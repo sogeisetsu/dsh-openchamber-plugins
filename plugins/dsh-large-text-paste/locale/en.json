@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Large-text paste to file",
+    "description": "When a pasted plain-text block is large, turn it into a pasted-context-N.txt attachment instead of filling the composer. A General setting chooses between asking, always attaching, and always pasting inline."
+  }
+}

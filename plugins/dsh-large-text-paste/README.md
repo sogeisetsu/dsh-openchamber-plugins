@@ -1,0 +1,126 @@
+# dsh-large-text-paste
+
+Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment
+instead of filling the composer.
+
+## Why
+
+Pasting a log, a stack trace, or a whole document into the composer leaves one
+huge draft and then one huge user bubble. DSH already handles generic file
+attachments well: the bytes are stored and the model receives one read-only path
+it can read on demand, instead of the whole text sitting in the prompt.
+
+This plugin moves large pastes from the message text to that attachment path,
+so the composer stays short and the model reads the block only when it needs it.
+It complements the separate "collapse long user messages" idea: that one changes
+how a long message is shown, this one changes what enters the conversation.
+
+## Usage
+
+Paste plain text into the composer as usual.
+
+- **Small text** (≤ 2000 characters and ≤ 25 lines): unchanged native paste.
+- **Large text**: depends on the preference (below). With the default `Ask`,
+  a small bar appears above the composer card:
+
+  | Gesture | Result |
+  | --- | --- |
+  | Click **Attach as file** / press `Enter` | The block becomes `pasted-context-N.txt` in the draft attachment rail |
+  | Click **Paste inline** / press `Escape` | The block is inserted at the caret, as before |
+  | Press `Tab`, `←`, `→` | Switch the highlighted choice |
+  | Start typing, move the caret, or click elsewhere | The block is pasted inline first, so nothing is lost |
+
+The attachment is uploaded through the composer's normal background upload, so
+the rail shows its own progress and failure states, and `Send` submits it like a
+file picked with the paperclip. The draft text stays untouched; the file card in
+the attachment rail is the reference.
+
+## Setting
+
+**Settings → General → Large paste** (`settings.general.item`, order 30):
+
+| Value | Behavior |
+| --- | --- |
+| `Ask every time` (default) | Show the choice bar above the composer |
+| `Always attach as file` | Attach immediately, no bar |
+| `Always paste inline` | Never intercept; the DSH paste path is untouched |
+
+The preference is browser-local, stored in
+`localStorage["dsh.large-text-paste.settings.v1"]` as `{"behavior": "..."}`. It
+persists across reloads and applies to the next paste immediately; no restart or
+reload is needed. Another window's change arrives through the `storage` event.
+The plugin writes no profile configuration and needs no Host round-trip.
+
+## How it works
+
+- Registers one entry in the Session-scoped `conversation.input.overlay` slot,
+  which the composer renders inside its card. The entry finds its own card
+  (`[data-composer-card]`) and editor (`[data-composer-input]`), so two mounted
+  composers never address each other.
+- Listens for `paste` in the capture phase on that card. Clipboard payloads that
+  contain files or images are left alone; plain text is measured with the same
+  thresholds as OpenChamber (more than 2000 characters **or** more than 25
+  lines, an OR; whitespace-only text never counts).
+- For a large block it calls `preventDefault()` and `stopPropagation()`, so
+  Lexical's own paste handler never receives the event, and remembers the exact
+  caret span through the public `inputActions.captureInsertion()`.
+- `Attach as file` builds a browser `File` (`text/plain`), registers it through
+  the conversation service's draft-attachment path, and appends its ids with the
+  public `inputActions.addAttachments()`. Any failure falls back to inline
+  insertion, with the composer's own notice row explaining it when available.
+- `Paste inline` inserts through `inputActions.insertText(text, span)`. If the
+  draft moved in the meantime, it retries at a freshly captured caret. If the
+  editor is locked, it reports that the text could not be inserted.
+- While the bar is open it captures `keydown`/`pointerdown` ahead of the editor;
+  the handlers are removed as soon as the offer resolves or the component
+  unmounts.
+
+## Requirements and compatibility
+
+- DSH `>= 0.2.2-rc.3` with the Web conversation composer
+  (`@deepseek-ai/dsh-client-ui-conversation`) and General settings
+  (`@deepseek-ai/dsh-client-ui-settings-general`).
+- Verified against DSH `0.2.2-rc.3`.
+
+**Version coupling:** creating draft attachments is not part of the public
+`IConversation` interface; the composer itself uses
+`ctx.conversation.createDrafts(...)` / `releaseDraftAttachments(...)`, and this
+plugin feature-detects and calls the same methods. A DSH build that renames them
+makes the plugin degrade: large pastes insert inline, the choice bar and the
+setting still work, and one console warning is logged. The stable pieces are the
+slot, the paste event, and the public input actions.
+
+## Differences from OpenChamber
+
+- OpenChamber inserts a `[name]` reference chip into the draft text. DSH's
+  attachment rail already renders the file as its own card, so this plugin does
+  not duplicate the name in the message text.
+- OpenChamber's `inline-double-paste` behavior (press Ctrl/Cmd+V twice within a
+  second to convert the already-inserted block) is not implemented. DSH exposes
+  no public "remove this draft range" action, so converting inserted text back
+  into a file cannot be done without rewriting the whole draft and dropping
+  reference chips. Only `ask`, `attach`, and `inline` are offered.
+- Thresholds are fixed, as upstream; there is no threshold UI.
+
+## Known limitations
+
+- The preference is per browser, not part of the DSH profile.
+- A paste that is intercepted while the composer is busy (`adjudicating`,
+  `submitting`, `sending`) is left to the native path instead of being held, so
+  an attachment cannot fail after the text was swallowed.
+- While a choice bar is open, a second large paste pastes the first block
+  inline and then offers the second one; two pastes never stack into one bar.
+- Switching sessions while the bar is open drops the offer without inserting the
+  text; the composer that owned it is gone.
+- Pasting with the Desktop application's native menu still arrives as a normal
+  `paste` event and is handled; middle-click paste on X11 does not raise a
+  `paste` event in every browser and is not covered.
+- The bar is drawn inside the composer card; on a viewport so short that there
+  is no room above the card it can be clipped by the scroll body. It still
+  resolves with `Enter`/`Escape`.
+
+## Uninstall
+
+Disable or remove the bundle in **Settings → Plugins**. The overlay and the
+General row disappear; the only stored value is the browser-local preference
+key above, which becomes inert and can be deleted manually.
