@@ -1,12 +1,13 @@
 ---
 title: deepwork 工作流技能（借原则，适配 DSH 的 Goal / Plan / Subagent / Team）
-status: backlog
+status: done
 created: 2026-11-16
 last_reviewed: 2026-11-16
 owner: 我
 related:
   - todo/verification-planning-skill.md
   - todo/simplify-skill.md
+  - skills/deepwork/
 ---
 
 # deepwork 工作流技能（借原则，适配 DSH 的 Goal / Plan / Subagent / Team）
@@ -119,3 +120,8 @@ Pass N（目标一行）
 
 - 2026-11-16 —— 创建（方案阶段，尚未实现；只借原则，适配 DSH 的
   Goal/Plan/Subagent/Team）。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/deepwork/`](../skills/deepwork/)；
+  验证：frontmatter 合法、描述 474 字符、DSH 技能目录实时发现、`skill` 工具
+  加载成功；保留 pass/lane/gate 与 step-back 原则，移除 OMO 7 agent 与
+  `.slim/deepwork/` 状态文件，v1 用 Goal + Plan + todo + 会话历史；已复制到
+  `<dshHome>/skills/`。

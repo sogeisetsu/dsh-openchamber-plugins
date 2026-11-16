@@ -36,6 +36,10 @@ DSH 会自动发现变化，无需重启。
 | [`grilling`](../skills/grilling) | 用设计树式追问压力测试一个计划或决定：frontier 轮次、`❓ / ➡️` 格式，事实由子代理去查。 | Matt Pocock 的 `grilling`，近乎逐字移植 |
 | [`install-review`](../skills/install-review) | 安装前只读审查技能、DSH 插件、npm 包、tarball 或 GitHub 仓库，最终给出 `PASS` / `WARN` / `BLOCK`。 | `skill-vetter`（A 轨）与自建插件审查（B 轨）合并 |
 | [`init`](../skills/init) | 扫描仓库，用已核实的命令、架构与约定创建或改进项目根目录的 `AGENTS.md`；不碰全局指令文件。 | OpenCode `/init` 行为，DSH 原生实现 |
+| [`catch-up`](../skills/catch-up) | 离开一段时间后帮你重新定位项目：git 状态、最近工作、可选的会话历史，最后给出一屏结论和一个实质性的下一步。只读。 | OpenChamber 的 `/catch-up`，已做 DSH 适配 |
+| [`verification-planning`](../skills/verification-planning) | 在非平凡改动前设计项目专属的证据路径，并在实现后报告证据是成立、受限还是被推翻。 | OMO Slim 的 `verification-planning`，已做 DSH 适配 |
+| [`simplify`](../skills/simplify) | 行为等价地简化代码：五条原则、一次改一处、跟随项目约定、用可复现证据验证。 | OMO Slim 的 `simplify`，已做 DSH 适配 |
+| [`deepwork`](../skills/deepwork) | 把大型高风险工作拆成多个 pass，用 lane、独立评审 gate 和 step-back 推进，并映射到 DSH 的 Goal / Plan / Todo / Subagent。 | OMO Slim 的 `deepwork` 原则，已做 DSH 适配 |
 
 ## 安装
 
@@ -71,6 +75,10 @@ skills/
   grilling/             # design-tree interview for plans and decisions
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
+  catch-up/             # post-absence project orientation (read-only)
+  verification-planning/ # design the evidence path before a non-trivial change
+  simplify/             # behavior-preserving code cleanup
+  deepwork/             # multi-pass workflow for large, high-risk work
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -82,6 +90,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   （`session.summary.*`），MIT 许可。
 - `grilling` 改编自 [Matt Pocock 的 skills](https://github.com/mattpocock/skills)，MIT 许可。
 - `reflect` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
+- `catch-up` 改编自 OpenChamber 的 `/catch-up` magic prompt（`session.catchup.instructions`），MIT 许可。
+- `simplify`、`verification-planning`、`deepwork` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
   许可说明见 [`skills/README.md`](../skills/README.md)。
 - `init` 移植了 OpenCode `/init` 命令的行为（[Rules → Initialize](https://opencode.ai/docs/rules#initialize)），MIT 许可；未复制上游提示词文本。

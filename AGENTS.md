@@ -28,6 +28,10 @@ skills/
   grilling/             # user-level DSH skill: design-tree interview for plans/decisions
   install-review/       # user-level DSH skill: pre-install review (skill / plugin / npm / tarball)
   init/                 # user-level DSH skill: /init → project AGENTS.md
+  catch-up/             # user-level DSH skill: post-absence project orientation (read-only)
+  verification-planning/ # user-level DSH skill: design the evidence path before a non-trivial change
+  simplify/             # user-level DSH skill: behavior-preserving code cleanup
+  deepwork/             # user-level DSH skill: multi-pass workflow for large, high-risk work
 ZH/                     # Chinese docs: README-zh.md is committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md

@@ -1,10 +1,11 @@
 ---
 title: 移植 OpenChamber 的 /catch-up 技能（我回来了，项目到哪了）
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-16
 owner: 我
-related: []
+related:
+  - skills/catch-up/
 ---
 
 # 移植 OpenChamber 的 /catch-up 技能（我回来了，项目到哪了）
@@ -100,3 +101,4 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/catch-up/`](../skills/catch-up/)；验证：frontmatter 合法、描述 338 字符、DSH 技能目录实时发现、`skill` 工具加载成功、脏工作区/非 git/干净分支三例输入检查；已复制到 `<dshHome>/skills/`。

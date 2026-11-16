@@ -58,8 +58,8 @@ front matter 和表格中使用以下状态：
 | [`prompt-enhance-button.md`](prompt-enhance-button.md) | 从 `dsh-agent-enhancer` 提取提示词优化：输入框小星星按钮，一键增强草稿并可撤销。 | `backlog` | 否 | 否 |
 | [`session-notifications.md`](session-notifications.md) | 类似 OpenChamber 的会话系统通知：完成/出错/提问/待批准时提醒，点击跳转会话，可配模板。 | `backlog` | 否 | 否 |
 | [`large-text-paste-to-file.md`](large-text-paste-to-file.md) | 粘贴大段文字时按设置自动/询问转成 `.txt` 文件附件，保持输入框整洁。 | `backlog` | 否 | 否 |
-| [`simplify-skill.md`](simplify-skill.md) | 移植 OMO Slim 的 simplify 技能：行为等价地简化代码，DSH 用户级 SKILL.md。 | `backlog` | 否 | 否 |
-| [`catch-up-skill.md`](catch-up-skill.md) | 移植 OpenChamber 的 `/catch-up`：查 git 状态 + 会话历史，快速说清「项目现在到哪了」。 | `backlog` | 否 | 否 |
+| [`simplify-skill.md`](simplify-skill.md) | 移植 OMO Slim 的 simplify 技能：行为等价地简化代码，DSH 用户级 SKILL.md。 | `done` | 否 | 已交付（[`skills/simplify/`](../skills/simplify)） |
+| [`catch-up-skill.md`](catch-up-skill.md) | 移植 OpenChamber 的 `/catch-up`：查 git 状态 + 会话历史，快速说清「项目现在到哪了」。 | `done` | 否 | 已交付（[`skills/catch-up/`](../skills/catch-up)） |
 | [`in-conversation-find.md`](in-conversation-find.md) | Ctrl+F 搜索当前会话并跳转到命中消息，复刻 OpenChamber 的会话内搜索。 | `backlog` | 否 | 否 |
 | [`table-copy-button.md`](table-copy-button.md) | 给对话里的 Markdown 表格加复制按钮，只复制这张表格（默认 Markdown）。 | `backlog` | 否 | 否 |
 | [`handoff-review-shuttle.md`](handoff-review-shuttle.md) | 自动往返评审插件方案：`/handoff-review` 启动实现会话 ↔ 评审会话 shuttle，多轮直到通过/轮次上限。 | `backlog` | 否 | 否 |
@@ -67,8 +67,8 @@ front matter 和表格中使用以下状态：
 | [`ai-rename-session.md`](ai-rename-session.md) | 会话侧栏菜单「AI 重命名」：按最近几轮对话生成标题并重命名，带 pending/失败提示。 | `backlog` | 否 | 否 |
 | [`prompt-history.md`](prompt-history.md) | 输入框 ↑↓ 回溯历史 + 可搜索历史面板（参考 OpenChamber / dsh-agent-enhancer）。 | `backlog` | 否 | 否 |
 | [`mcp-management-page.md`](mcp-management-page.md) | 设置里的 MCP 服务器管理页：增删/启停/状态，含三条落地路线与安全边界。 | `backlog` | 否 | 否 |
-| [`verification-planning-skill.md`](verification-planning-skill.md) | OMO Slim 的 verification-planning 技能移植：先设计证据路径再实现（用户级 SKILL.md）。 | `backlog` | 否 | 否 |
-| [`deepwork-workflow.md`](deepwork-workflow.md) | deepwork 原则移植：分 pass 推进，适配 DSH 的 Goal/Plan/Subagent/Team，不搬 OMO 7 agent 文本。 | `backlog` | 否 | 否 |
+| [`verification-planning-skill.md`](verification-planning-skill.md) | OMO Slim 的 verification-planning 技能移植：先设计证据路径再实现（用户级 SKILL.md）。 | `done` | 否 | 已交付（[`skills/verification-planning/`](../skills/verification-planning)） |
+| [`deepwork-workflow.md`](deepwork-workflow.md) | deepwork 原则移植：分 pass 推进，适配 DSH 的 Goal/Plan/Subagent/Team，不搬 OMO 7 agent 文本。 | `done` | 否 | 已交付（[`skills/deepwork/`](../skills/deepwork)） |
 | [`reflect-skill.md`](reflect-skill.md) | OMO Slim 的 reflect 技能：复盘→最小可复用改进，DSH 化后归档（含会话 miner 与作用域门槛）。 | `done` | 否 | 已交付 |
 | [`grilling-skill.md`](grilling-skill.md) | Matt Pocock 的 grilling 技能：设计树式追问评审，逐字移植归档。 | `done` | 否 | 已交付 |
 | [`install-review-skill.md`](install-review-skill.md) | 合并 skill-vetter 与自建插件审查的安装前审查技能（PASS/WARN/BLOCK，含离线扫描脚本）。 | `done` | 否 | 已交付 |

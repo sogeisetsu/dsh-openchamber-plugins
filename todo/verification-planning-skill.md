@@ -1,10 +1,11 @@
 ---
 title: verification-planning 技能（先设计证据路径，再动手实现）
-status: backlog
+status: done
 created: 2026-11-16
 last_reviewed: 2026-11-16
 owner: 我
-related: []
+related:
+  - skills/verification-planning/
 ---
 
 # verification-planning 技能（先设计证据路径，再动手实现）
@@ -83,3 +84,4 @@ related: []
 ## 实现记录
 
 - 2026-11-16 —— 创建（方案阶段，尚未实现）。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/verification-planning/`](../skills/verification-planning/)；验证：frontmatter 合法、描述 400 字符、DSH 技能目录实时发现、`skill` 工具加载成功；`@explorer` 替换为 subagent / fs / web，输出模板与「小改动跳过」门槛写入正文；已复制到 `<dshHome>/skills/`。

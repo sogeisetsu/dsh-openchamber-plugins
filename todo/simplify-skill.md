@@ -1,10 +1,11 @@
 ---
 title: 移植 OMO Slim 的 simplify 技能（行为等价地简化代码）
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-16
 owner: 我
-related: []
+related:
+  - skills/simplify/
 ---
 
 # 移植 OMO Slim 的 simplify 技能（行为等价地简化代码）
@@ -87,3 +88,4 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/simplify/`](../skills/simplify/)；验证：frontmatter 合法、描述 395 字符、DSH 技能目录实时发现、`skill` 工具加载成功；行为等价验证与「无测试时必须确认」的边界写入技能正文；已复制到 `<dshHome>/skills/`。

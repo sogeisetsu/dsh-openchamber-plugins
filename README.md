@@ -38,6 +38,10 @@ install step. [`zh-doc-sync`](.dsh/skills/zh-doc-sync) keeps the Chinese docs in
 | [`grilling`](skills/grilling) | Stress-tests a plan or decision with a design-tree interview: frontier rounds, `❓ / ➡️` format, facts looked up by a subagent. | Matt Pocock's `grilling`, near-verbatim |
 | [`install-review`](skills/install-review) | Read-only pre-install review of a skill, DSH plugin, npm package, tarball or GitHub repo, ending in `PASS` / `WARN` / `BLOCK`. | `skill-vetter` (track A) merged with a DSH-built plugin review (track B) |
 | [`init`](skills/init) | Scans a repository and creates or improves its project-root `AGENTS.md` from verified commands, architecture and conventions; leaves global instructions untouched. | OpenCode `/init` behaviour, DSH-native |
+| [`catch-up`](skills/catch-up) | Orients you in the current project after time away: git state, recent work, optional session history, then a one-screen answer with one substantive next step. Read-only. | OpenChamber `/catch-up`, DSH-adapted |
+| [`verification-planning`](skills/verification-planning) | Designs a project-specific evidence path before a non-trivial change and reports what the evidence established, limited, or refuted. | OMO Slim `verification-planning`, DSH-adapted |
+| [`simplify`](skills/simplify) | Behavior-preserving code cleanup: five principles, one change at a time, project conventions, and reproducible verification. | OMO Slim `simplify`, DSH-adapted |
+| [`deepwork`](skills/deepwork) | Runs large, high-risk work in passes with lanes, an independent review gate, and a step-back, mapped to DSH Goal / Plan / Todo / Subagent. | OMO Slim `deepwork` principles, DSH-adapted |
 
 ## Install
 
@@ -76,6 +80,10 @@ skills/
   grilling/             # design-tree interview for plans and decisions
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
+  catch-up/             # post-absence project orientation (read-only)
+  verification-planning/ # design the evidence path before a non-trivial change
+  simplify/             # behavior-preserving code cleanup
+  deepwork/             # multi-pass workflow for large, high-risk work
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -88,6 +96,8 @@ git-ignored and is not part of this repository.
   `packages/ui/src/lib/magicPrompts.ts` (`session.summary.*`), MIT licensed.
 - `grilling` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT licensed.
 - `reflect` is adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
+- `catch-up` is adapted from OpenChamber's `/catch-up` magic prompt (`session.catchup.instructions`), MIT licensed.
+- `simplify`, `verification-planning`, and `deepwork` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `install-review` merges the third-party `skill-vetter` skill with a DSH-built plugin review track; see [`skills/README.md`](skills/README.md) for provenance and license notes.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
 - Search behaviour and palette shape are inspired by dsh-claude-style's sidebar
