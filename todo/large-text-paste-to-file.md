@@ -1,10 +1,11 @@
 ---
 title: 粘贴大段文字自动转成文件附件
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-16
+last_reviewed: 2026-11-17
 owner: 我
-related: []
+related:
+  - plugins/dsh-large-text-paste/
 ---
 
 # 粘贴大段文字自动转成文件附件
@@ -61,26 +62,40 @@ related: []
   - 如果转换正在进行时用户又编辑了，已接收的文件会留在草稿里，但新的文本不会
     被替换。
 
-## DSH 侧接入与待解决
+## DSH 侧落地决策
 
-- DSH composer 是 Lexical 编辑器，插件不能直接替换它内部的粘贴路径。可行路线：
-  - 客户端插件在 composer DOM 上监听 `paste`（捕获阶段）判断文本大小，必要时
-    `preventDefault` 自己插入——agent-enhancer 已有在 composer DOM 上挂监听
-    的先例，但依赖 DOM 结构（`[data-composer-card]` / `[data-composer-input]`），
-    需要确认是否稳定。
-  - 写回草稿用 composer slot 提供的 `inputActions`（`insertText`/`setDraft`），
-    附件走 DSH 的附件上传通道（`dsh-client-file-upload` + 附件服务）；须确认
-    通用文本文件的上传/落盘 API（DSH 的图片有 `saveImages`，通用文件是
-    `saveFile`/`saveFileStream`，客户端能否直接调用要查）。
-  - 另一个选择：作为 DSH 上游功能（改 composer 源码）而不是插件，但要跟着
-    DSH 版本走；本仓库约定是插件优先。
-- 需要确认：插件能否在 Lexical 插入前拦到 paste；文本文件落盘后是否生成引用
-  chip、agent 能否按路径读取；虚拟文件（内存 File）在 DSH 是否支持。
-- 设置放哪：可挂 `settings.section`（和「行为设置」todo 的接法一致）或
-  `settings.general.item` 一行；阈值是否可配（OpenChamber 固定 2000/25）。
-- 先做 `ask` + `attach` + `inline` 三种；`inline-double-paste` 依赖键盘粘贴
-  识别，作为第二阶段。
-- 与「折叠长消息」todo 互补：那个管展示，这个管入口；一起做体验最完整。
+实现为独立 bundle [`plugins/dsh-large-text-paste/`](../plugins/dsh-large-text-paste/)，
+Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 后定下的做法：
+
+- **拦截点**：注册 `conversation.input.overlay` 槽位，在 composer card
+  （`[data-composer-card]`）上以 capture 阶段监听 `paste`；大段文本
+  `preventDefault()` + `stopPropagation()`，Lexical 的 `PASTE_COMMAND` 收不到
+  事件，正文不会被改动。只处理落在本卡 `[data-composer-input]` 内、无文件项、
+  非空白、且输入机处于 `plain` 的纯文本粘贴。
+- **阈值**：固定 `> 2000` 字符或 `> 25` 行（OR），与 OpenChamber 一致；不做阈值
+  设置项。
+- **写回草稿**：用公开的 `inputActions.captureInsertion()` / `insertText()`；
+  「直接粘贴」优先按粘贴时的 span 插入，草稿变了就按新光标重试，仍失败则通过
+  composer notice 提示。
+- **附件**：浏览器内构造 `File`（`text/plain`、`pasted-context-N.txt`），走
+  `ctx.conversation.createDrafts(...)` + `inputActions.addAttachments(...)`，
+  之后交给 DSH 原有的后台上传与附件栏；上传失败复用附件栏自己的失败卡片。
+  `createDrafts` 不在公开 `IConversation` 面上，因此做了特性检测：缺失时退化为
+  内联粘贴并打一条 console 警告（README 已标注版本耦合）。
+- **引用 chip**：DSH 的附件栏 FileCard 就是引用 chip，不再往草稿里插名字文本，
+  避免模型文本重复（与 OpenChamber 的 `[name]` 内联引用不同，已在插件 README
+  说明）。
+- **设置**：注册 `settings.general.item` 一行（「大段粘贴」，order 30），
+  浏览器 `localStorage["dsh.large-text-paste.settings.v1"]` 存
+  `{"behavior":"ask"|"attach"|"inline"}`；默认 `ask`，改完下一次粘贴即生效，
+  刷新保留，另一窗口通过 `storage` 事件同步。client-only 偏好不写 profile。
+
+## 未交付：inline-double-paste
+
+按原计划作为第二阶段，本次未做。原因：DSH 没有公开的「删除草稿中某段范围」
+动作（只有整段 `setDraft`），无法把已经内联的文本干净地替换成附件而不重写草稿、
+丢失引用 chip 与引用/引用块；需要 DSH 先提供范围级编辑动作，或在上游 composer
+里实现。若后续要做，沿用 OpenChamber 的 1000ms 双击窗口与失效条件即可。
 
 ## 实现记录
 
@@ -88,3 +103,9 @@ related: []
 - 2026-11-16 —— 复核：本条已覆盖「大段文本粘贴处理」需求（阈值、四种行为、
   文件协议、OpenChamber 参考都在这），无需再建重复条目；按新加的查重规则
   只更新 `last_reviewed`。
+- 2026-11-17 —— 实现并交付 `plugins/dsh-large-text-paste/`（版本 `0.1.0`）：
+  `ask / attach / inline` 三种行为、General 设置行、附件管线、失败降级都已落地；
+  已在 DSH `0.2.2-rc.3` 的隔离 web profile 里用真实 GUI 验证（询问条、附加为
+  文件后 Host 落盘 `pasted-context-1.txt`、直接粘贴、小段文本不受影响、设置
+  刷新后保留），并按仓库安装模型改用 `pnpm pack` 产物安装（desktop profile 为
+  `file:` tarball + 真实目录）。`inline-double-paste` 未做，原因见上。
