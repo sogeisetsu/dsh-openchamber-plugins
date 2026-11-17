@@ -1,7 +1,7 @@
 {
   "name": "dsh-large-text-paste",
   "description": "Turns a large pasted plain-text block into a pasted-context-N.txt attachment instead of filling the composer, with an ask / attach / inline preference in General settings.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "index.js",

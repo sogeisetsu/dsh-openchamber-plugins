@@ -61,6 +61,11 @@ window.__ModuleLoader__.load({
 				"notice.attachUnavailable": "The file attachment could not be added; the text was pasted inline instead.",
 				"notice.insertFailed": "The pasted text could not be inserted. Paste it again.",
 				"notice.unsupported": "This DSH build does not expose the draft-attachment API; the text was pasted inline.",
+				"preview.ariaLabel": "Pasted text preview",
+				"preview.close": "Close",
+				"preview.loading": "Loading preview…",
+				"preview.unavailable": "This attachment cannot be previewed in this DSH build.",
+				"preview.meta": "{name} · {size}",
 			},
 			zh: {
 				"choice.summary": "{chars} 字符 · {lines} 行",
@@ -78,6 +83,11 @@ window.__ModuleLoader__.load({
 				"notice.attachUnavailable": "附件添加失败，已改为直接粘贴。",
 				"notice.insertFailed": "粘贴的文本没能插入，请重新粘贴。",
 				"notice.unsupported": "当前 DSH 版本没有暴露草稿附件接口，已改为直接粘贴。",
+				"preview.ariaLabel": "粘贴文本预览",
+				"preview.close": "关闭",
+				"preview.loading": "正在加载预览…",
+				"preview.unavailable": "当前 DSH 版本无法预览这个附件。",
+				"preview.meta": "{name} · {size}",
 			},
 		};
 
@@ -198,6 +208,90 @@ window.__ModuleLoader__.load({
 		}
 
 		// ---------------------------------------------------------------------------
+		// Sent-attachment preview
+		// ---------------------------------------------------------------------------
+		/** Host route that serves one stored pasted-text attachment (see index.js). */
+		const PREVIEW_ROUTE = "/dsh-large-text-paste/attachment";
+		/** Same-origin request header the Host route requires. */
+		const PREVIEW_HEADERS = { "x-dsh-large-text-paste": "1" };
+
+		/** Current preview, or null when closed. */
+		let previewState = null;
+		const previewListeners = new Set();
+
+		function getPreviewState() {
+			return previewState;
+		}
+
+		function setPreviewState(next) {
+			previewState = next;
+			for (const listener of [...previewListeners]) {
+				try {
+					listener();
+				} catch {
+					// one listener's failure must not strand the others
+				}
+			}
+		}
+
+		function subscribePreview(listener) {
+			previewListeners.add(listener);
+			return () => {
+				previewListeners.delete(listener);
+			};
+		}
+
+		function closePreview() {
+			if (previewState !== null) setPreviewState(null);
+		}
+
+		/** Human-readable byte count for the preview header. */
+		function formatBytes(bytes) {
+			if (!Number.isFinite(bytes) || bytes < 0) return "";
+			if (bytes < 1024) return String(bytes) + " B";
+			if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+			return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+		}
+
+		/** Whether this preview still owns the store slot (a newer request may have replaced it). */
+		function previewIsCurrent(id) {
+			return previewState !== null && previewState.id === id;
+		}
+
+		/**
+		 * Read one stored pasted-text attachment back through the Host route.
+		 * @param ref - durable file reference from the sent message.
+		 */
+		async function openPreview(ref) {
+			if (ref === undefined || ref === null) return;
+			if (previewState !== null && previewState.id === ref.attachmentId && previewState.status !== "unavailable") return;
+			setPreviewState({ id: ref.attachmentId, name: ref.name, bytes: ref.bytes, status: "loading" });
+			let text;
+			try {
+				const query = new URLSearchParams({
+					id: ref.attachmentId,
+					bytes: String(ref.bytes),
+					name: ref.name,
+				});
+				const response = await fetch(PREVIEW_ROUTE + "?" + query.toString(), {
+					headers: PREVIEW_HEADERS,
+					cache: "no-store",
+				});
+				if (!previewIsCurrent(ref.attachmentId)) return;
+				if (!response.ok) {
+					setPreviewState({ ...previewState, status: "unavailable" });
+					return;
+				}
+				text = await response.text();
+			} catch {
+				if (previewIsCurrent(ref.attachmentId)) setPreviewState({ ...previewState, status: "unavailable" });
+				return;
+			}
+			if (!previewIsCurrent(ref.attachmentId)) return;
+			setPreviewState({ ...previewState, status: "ready", text });
+		}
+
+		// ---------------------------------------------------------------------------
 		// Styles (theme tokens only; copied rhythm from the composer chrome)
 		// ---------------------------------------------------------------------------
 		const STYLES = [
@@ -240,6 +334,41 @@ window.__ModuleLoader__.load({
 			"font:inherit;font-size:14px;line-height:22px;cursor:pointer;",
 			"}",
 			`.${STYLE_SCOPE}-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-previewBackdrop{`,
+			"position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;",
+			"padding:24px;background:rgb(0 0 0 / 42%);",
+			"}",
+			`.${STYLE_SCOPE}-previewPanel{`,
+			"box-sizing:border-box;display:flex;flex-direction:column;gap:10px;",
+			"width:min(720px,calc(100vw - 48px));max-height:min(76vh,680px);padding:16px 18px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);",
+			"}",
+			`.${STYLE_SCOPE}-previewHead{display:flex;align-items:flex-start;gap:12px;}`,
+			`.${STYLE_SCOPE}-previewTitle{`,
+			"flex:1;min-width:0;font-size:14px;font-weight:600;line-height:22px;",
+			"overflow-wrap:anywhere;",
+			"}",
+			`.${STYLE_SCOPE}-previewClose{`,
+			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
+			"width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm);",
+			"background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-previewClose:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			"}",
+			`.${STYLE_SCOPE}-previewClose:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-previewMeta{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;}`,
+			`.${STYLE_SCOPE}-previewBody{`,
+			"margin:0;flex:1;min-height:80px;overflow:auto;padding:10px 12px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);",
+			"font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);",
+			"font-size:12px;line-height:18px;white-space:pre-wrap;word-break:break-word;",
+			"}",
+			`.${STYLE_SCOPE}-previewEmpty{min-height:80px;display:flex;align-items:center;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;}`,
+			`.${STYLE_SCOPE}-previewFoot{display:flex;justify-content:flex-end;gap:8px;}`,
 		].join("");
 
 		// ---------------------------------------------------------------------------
@@ -298,6 +427,12 @@ window.__ModuleLoader__.load({
 
 			const useInputHook = props.useInput;
 			const phase = useInputHook ? useInputHook((state) => state.phase) : "plain";
+			// Sent-message clicks resolve their attachment reference from the Chat
+			// projection; the projection is live, so the latest value lives in a ref.
+			const useConversationHook = props.useConversation;
+			const chat = useConversationHook ? useConversationHook((snapshot) => snapshot.views.get("chat")) : undefined;
+			const chatRef = React.useRef(chat);
+			chatRef.current = chat;
 
 			// One latest-value cell keeps the long-lived native listeners free of
 			// stale React closures.
@@ -497,8 +632,45 @@ window.__ModuleLoader__.load({
 					showPending(entry);
 				};
 				card.addEventListener("paste", onPaste, true);
+				// A click on one of this feature's sent file cards opens its preview.
+				// The host card is a plain span, so the click is matched through the
+				// Chat node identity the row already carries; no host markup changes.
+				const onDocumentClick = (event) => {
+					if (event.defaultPrevented || event.button !== 0) return;
+					const target = event.target;
+					if (!(target instanceof Element)) return;
+					if (target.closest("[data-large-text-paste-bar], [data-large-text-paste-preview]") !== null) return;
+					const row = target.closest("[data-chat-node-key]");
+					if (row === null) return;
+					const flowKind = row.getAttribute("data-chat-flow-kind");
+					if (flowKind !== "user" && flowKind !== "steering") return;
+					const attachments = row.querySelector("[data-message-attachments]");
+					if (attachments === null || !attachments.contains(target)) return;
+					const cardElement = target.closest("[data-message-attachments] > span");
+					if (cardElement === null) return;
+					const name = /pasted-context-\d+\.txt/.exec(cardElement.textContent || "");
+					if (name === null) return;
+					const selection = window.getSelection();
+					if (selection !== null && !selection.isCollapsed) return;
+					const key = row.getAttribute("data-chat-node-key");
+					const chatSnapshot = chatRef.current;
+					const node = key === null || chatSnapshot === undefined ? undefined : chatSnapshot.nodes.get(key);
+					if (node === undefined || (node.kind !== "user" && node.kind !== "steering")) return;
+					const content = node.data && Array.isArray(node.data.content) ? node.data.content : [];
+					const block = content.find((candidate) => candidate !== null
+						&& typeof candidate === "object"
+						&& candidate.type === "file"
+						&& candidate.attachment !== undefined
+						&& candidate.attachment.name === name[0]);
+					if (block === undefined) return;
+					const ref = block.attachment;
+					if (typeof ref.attachmentId !== "string" || typeof ref.bytes !== "number") return;
+					void openPreview({ attachmentId: ref.attachmentId, name: ref.name, bytes: ref.bytes });
+				};
+				document.addEventListener("click", onDocumentClick, true);
 				return () => {
 					card.removeEventListener("paste", onPaste, true);
+					document.removeEventListener("click", onDocumentClick, true);
 				};
 				// The handlers above read the latest cell, so the card binding is stable.
 				// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -631,6 +803,128 @@ window.__ModuleLoader__.load({
 		}
 
 		// ---------------------------------------------------------------------------
+		// Sent-attachment preview dialog
+		// ---------------------------------------------------------------------------
+		function PastedTextPreview() {
+			const [, forceRender] = React.useReducer((value) => value + 1, 0);
+			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
+			const state = getPreviewState();
+			const closeRef = React.useRef(null);
+			const restoreRef = React.useRef(null);
+			const open = state !== null;
+
+			React.useEffect(() => subscribePreview(forceRender), []);
+
+			React.useEffect(() => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceLocaleRender);
+			}, []);
+
+			// Escape closes from anywhere; focus starts on Close and returns to the
+			// card that opened the preview.
+			React.useEffect(() => {
+				if (!open) return undefined;
+				restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					event.stopPropagation();
+					closePreview();
+				};
+				document.addEventListener("keydown", onKeyDown, true);
+				const timer = setTimeout(() => {
+					try {
+						if (closeRef.current !== null) closeRef.current.focus({ preventScroll: true });
+					} catch {
+						// focus is best effort
+					}
+				}, 0);
+				return () => {
+					clearTimeout(timer);
+					document.removeEventListener("keydown", onKeyDown, true);
+					const restore = restoreRef.current;
+					restoreRef.current = null;
+					if (restore !== null && typeof restore.focus === "function") {
+						try {
+							restore.focus({ preventScroll: true });
+						} catch {
+							// the card may be gone
+						}
+					}
+				};
+			}, [open]);
+
+			if (state === null) return null;
+			const t = services.translate;
+			return h(
+				React.Fragment,
+				null,
+				h("style", null, STYLES),
+				h(
+					"div",
+					{
+						className: `${STYLE_SCOPE}-previewBackdrop`,
+						"data-large-text-paste-preview": "",
+						onPointerDown: () => {
+							closePreview();
+						}
+					},
+					h(
+						"div",
+						{
+							className: `${STYLE_SCOPE}-previewPanel`,
+							role: "dialog",
+							"aria-modal": "true",
+							"aria-label": t("preview.ariaLabel"),
+							onPointerDown: (event) => {
+								event.stopPropagation();
+							}
+						},
+						h(
+							"div",
+							{ className: `${STYLE_SCOPE}-previewHead` },
+							h("div", { className: `${STYLE_SCOPE}-previewTitle` }, state.name),
+							h(
+								"button",
+								{
+									ref: closeRef,
+									type: "button",
+									className: `${STYLE_SCOPE}-previewClose`,
+									"aria-label": t("preview.close"),
+									title: t("preview.close"),
+									onClick: closePreview
+								},
+								"×"
+							)
+						),
+						h(
+							"div",
+							{ className: `${STYLE_SCOPE}-previewMeta` },
+							t("preview.meta", { name: state.name, size: formatBytes(state.bytes) })
+						),
+						state.status === "ready"
+							? h("pre", { className: `${STYLE_SCOPE}-previewBody` }, state.text)
+							: h(
+								"div",
+								{ className: `${STYLE_SCOPE}-previewEmpty` },
+								t(state.status === "loading" ? "preview.loading" : "preview.unavailable")
+							),
+						h(
+							"div",
+							{ className: `${STYLE_SCOPE}-previewFoot` },
+							h(
+								"button",
+								{ type: "button", className: `${STYLE_SCOPE}-option`, onClick: closePreview },
+								t("preview.close")
+							)
+						)
+					)
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
 		// General-settings preference row
 		// ---------------------------------------------------------------------------
 		function PasteBehaviorRow() {
@@ -736,6 +1030,13 @@ window.__ModuleLoader__.load({
 					id: "large-text-paste",
 					order: 130,
 				}, LargeTextPasteOverlay));
+
+				// Frame-wide preview dialog; it renders nothing while no preview is open.
+				ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+					name: "shell.overlay",
+					id: "large-text-paste-preview",
+					order: 160,
+				}, PastedTextPreview));
 
 				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
 					name: "settings.general.item",

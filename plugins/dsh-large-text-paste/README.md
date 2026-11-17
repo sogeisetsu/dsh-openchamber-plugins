@@ -35,6 +35,12 @@ the rail shows its own progress and failure states, and `Send` submits it like a
 file picked with the paperclip. The draft text stays untouched; the file card in
 the attachment rail is the reference.
 
+After the message is sent, clicking its `pasted-context-N.txt` card opens a
+read-only preview of the stored text (the model-facing name, size, and the exact
+bytes are shown in a scrollable dialog; `Esc` or **Close** dismisses it). The
+preview reads the durable attachment, so it also works after a reload and for
+messages sent earlier.
+
 ## Setting
 
 **Settings → General → Large paste** (`settings.general.item`, order 30):
@@ -74,13 +80,29 @@ The plugin writes no profile configuration and needs no Host round-trip.
 - While the bar is open it captures `keydown`/`pointerdown` ahead of the editor;
   the handlers are removed as soon as the offer resolves or the component
   unmounts.
+- The sent-message preview keeps one capture-phase `click` listener: a card
+  inside `[data-message-attachments]` whose text names a `pasted-context-N.txt`
+  is matched to its Chat node's `FileAttachmentRef` (the row's
+  `data-chat-node-key` is resolved through the live Chat projection), and the
+  reference is fetched from the Host preview route.
+- The Host half registers one `webServer` resource at
+  `/dsh-large-text-paste/attachment`. It is a content-addressed capability: the
+  caller supplies the sha256 attachment id and byte length, the attachment store
+  re-verifies both while reading, and only `pasted-context-N.txt` names within an
+  8 MiB preview cap are served. A same-origin request header is required, and no
+  CORS headers are returned, so a cross-site page cannot read the body.
 
 ## Requirements and compatibility
 
 - DSH `>= 0.2.2-rc.3` with the Web conversation composer
-  (`@deepseek-ai/dsh-client-ui-conversation`) and General settings
-  (`@deepseek-ai/dsh-client-ui-settings-general`).
+  (`@deepseek-ai/dsh-client-ui-conversation`), General settings
+  (`@deepseek-ai/dsh-client-ui-settings-general`), and the Web host
+  (`@deepseek-ai/dsh-host-webserver`) with the local attachment store.
 - Verified against DSH `0.2.2-rc.3`.
+
+The Host half changed with the preview feature (version `0.2.0`): after
+upgrading an installed copy, restart DSH so the route registers and the new
+Client bundle is served.
 
 **Version coupling:** creating draft attachments is not part of the public
 `IConversation` interface; the composer itself uses
@@ -118,9 +140,18 @@ slot, the paste event, and the public input actions.
 - The bar is drawn inside the composer card; on a viewport so short that there
   is no room above the card it can be clipped by the scroll body. It still
   resolves with `Enter`/`Escape`.
+- The sent-message preview applies to this feature's `pasted-context-N.txt`
+  cards, not to other attachment types. Without the Host route (for example a
+  profile without a Web host) the dialog reports that the attachment cannot be
+  previewed.
+- The preview route serves stored bytes by sha256 capability; it is not a general
+  attachment browser. A missing or corrupted stored object answers 404 and the
+  dialog shows the unavailable message.
 
 ## Uninstall
 
-Disable or remove the bundle in **Settings → Plugins**. The overlay and the
-General row disappear; the only stored value is the browser-local preference
-key above, which becomes inert and can be deleted manually.
+Disable or remove the bundle in **Settings → Plugins**. The overlay, the
+preview route, and the General row disappear; the only stored value is the
+browser-local preference key above, which becomes inert and can be deleted
+manually. Already stored attachments stay in the DSH attachment store, as with
+any other attachment.

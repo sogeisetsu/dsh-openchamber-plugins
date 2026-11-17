@@ -17,7 +17,7 @@ is not committed.
 | Plugin | What it does | Status |
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
-| [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment instead of filling the composer; an Ask / Attach / Inline preference lives in General settings. | delivered — packed install |
+| [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment instead of filling the composer; an Ask / Attach / Inline preference lives in General settings, and a sent pasted-text attachment previews when clicked. | delivered — packed install |
 | [`dsh-sidebar-search`](plugins/dsh-sidebar-search) | Adds a search button beside Settings at the sidebar foot. The palette searches session message content, session titles, and projects, and offers quick actions (new session, settings, plugins). | in development |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a `/summary [topic]` slash command that asks the current session for a non-destructive, hand-off-ready summary. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — dev-linked install; packed install pending |
 

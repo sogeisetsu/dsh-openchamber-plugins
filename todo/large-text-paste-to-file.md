@@ -89,6 +89,12 @@ Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 
   浏览器 `localStorage["dsh.large-text-paste.settings.v1"]` 存
   `{"behavior":"ask"|"attach"|"inline"}`；默认 `ask`，改完下一次粘贴即生效，
   刷新保留，另一窗口通过 `storage` 事件同步。client-only 偏好不写 profile。
+- **发送后预览**：用户消息里的 `pasted-context-N.txt` 卡片本身在 DSH 里是纯
+  `<span>`，没有点击行为。插件在 chat 行上按 `data-chat-node-key` 解析实时 Chat
+  投影里的 `FileAttachmentRef`，点击时向 Host 半边注册的
+  `/dsh-large-text-paste/attachment` 路由取回已落盘字节，在 `shell.overlay`
+  里显示只读预览。路由是内容寻址能力（sha256 id + 字节数，存储侧复核），只服务
+  `pasted-context-N.txt`、8 MiB 以内，并要求同源请求头；不是通用附件浏览器。
 
 ## 未交付：inline-double-paste
 
@@ -109,3 +115,6 @@ Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 
   文件后 Host 落盘 `pasted-context-1.txt`、直接粘贴、小段文本不受影响、设置
   刷新后保留），并按仓库安装模型改用 `pnpm pack` 产物安装（desktop profile 为
   `file:` tarball + 真实目录）。`inline-double-paste` 未做，原因见上。
+- 2026-11-17 —— 补充「发送后点击附件预览」：`0.2.0` 增加 Host 预览路由与
+  `shell.overlay` 只读预览对话框；点击用户消息里的 `pasted-context-N.txt`
+  卡片即可看到已落盘的原始文本。Host 半边发生变化，升级后需重启 DSH。
