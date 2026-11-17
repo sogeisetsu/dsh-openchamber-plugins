@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Long user message collapsing",
+    "description": "Collapses long user message bubbles to two lines and adds a small Show more / Show less control underneath. Short messages and the message's own attachments, references, and copy controls stay unchanged."
+  }
+}

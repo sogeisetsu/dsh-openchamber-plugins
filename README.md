@@ -16,6 +16,7 @@ is not committed.
 
 | Plugin | What it does | Status |
 | --- | --- | --- |
+| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | Collapses long user message bubbles to two lines with a small Show more / Show less control underneath. Only messages that really overflow get the control; short messages keep their normal height. | delivered — packed install |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
 | [`dsh-sidebar-search`](plugins/dsh-sidebar-search) | Adds a search button beside Settings at the sidebar foot. The palette searches session message content, session titles, and projects, and offers quick actions (new session, settings, plugins). | in development |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a `/summary [topic]` slash command that asks the current session for a non-destructive, hand-off-ready summary. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — dev-linked install; packed install pending |
@@ -68,6 +69,7 @@ Two behaviours worth knowing:
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
 todo/                   # idea backlog; see todo/README.md
 plugins/
+  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-sidebar-search/   # search trigger + palette (client half, host stub)
   dsh-summary-command/  # /summary human command (host half)
@@ -92,6 +94,9 @@ git-ignored and is not part of this repository.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
 - Search behaviour and palette shape are inspired by dsh-claude-style's sidebar
   search and by OpenChamber's search surface.
+- Long user message collapsing is modelled on OpenChamber's `UserTextPart.tsx`
+  (two-line clamp plus overflow detection) and `MessageBody.tsx` (one shared
+  Show more / Show less control), MIT licensed.
 
 ## License
 

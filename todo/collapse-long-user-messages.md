@@ -1,10 +1,11 @@
 ---
 title: 折叠超长的用户消息气泡
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-17
 owner: 我
-related: []
+related:
+  - plugins/dsh-collapse-long-user-messages/
 ---
 
 # 折叠超长的用户消息气泡
@@ -91,3 +92,28 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-11-17 —— 实现为独立插件 `plugins/dsh-collapse-long-user-messages/`：
+  - 入口：在 `conversation.chat.user.before` 链式 slot 挂一个
+    `data-dsh-user-fold` 标记节点；没有替换 `conversation.chat.user.content`
+    Factory（同名 Factory 会被注册器拒绝），也没有重写整个 user 节点。
+  - 折叠：插件样式经渲染器的稳定锚点
+    `[data-slot="conversation.chat.user.before"]` 选中同一行的
+    `[data-message-bubble]`，再选中它直接包裹用户文本的 `span`，用
+    `display:-webkit-box` + `-webkit-line-clamp:2` 折成两行；标记上的
+    `data-expanded` 放开。折文本节点而不是带内边距的气泡本身，避免第三行
+    残影出现在气泡底部 padding 里。
+  - 控件：组件向上找到自己的气泡，再找到文本 `span`，用
+    `scrollHeight > clientHeight` 判断真实溢出，只在溢出时渲染
+    「展开 / 收起」文字控件；`ResizeObserver`、`MutationObserver` 和窗口
+    resize 负责重测，不向气泡写 DOM。控件通过 `order` 排在气泡下方、
+    时间/复制行之前。
+  - 未做：设置开关、点击气泡展开、steering / pending echo 行（它们不渲染
+    该 chain seat）。展开状态是组件内存态，行重挂载会回到折叠。
+  - 验证：Desktop 中长用户消息显示「展开」控件，点击后变为「收起」且消息
+    展开；短消息（含正好两行）不出现控件。用同形状的 headless mock 复核了
+    折叠/展开/短消息三种 DOM：折叠文本 span 的 `scrollHeight/clientHeight`
+    为 132/44（判定溢出），短消息为 22/22（不出现控件），展开态恢复
+    `display:contents`；两行截断不会把第三行残影漏在气泡底部 padding 里。
+    live 的收起方向未单独复测（与展开共用同一个 toggle handler）。修改后
+    已重新打包并重装：`<repo>/.tmp/packs/dsh-collapse-long-user-messages-0.1.0.tgz`，
+    profile 记录为 `file:` 依赖且 `node_modules` 是真实目录。
