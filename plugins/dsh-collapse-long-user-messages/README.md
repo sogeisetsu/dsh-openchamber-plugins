@@ -1,8 +1,8 @@
 # dsh-collapse-long-user-messages
 
-Collapses **long user message bubbles** in Chat to two lines and puts a small
-**Show more / Show less** control directly underneath. Short messages keep their
-normal height and get no control.
+Collapses **long user message bubbles** in Chat to a configurable number of
+lines (default **two**) and puts a small **Show more / Show less** control
+directly underneath. Short messages keep their normal height and get no control.
 
 This ports the reading behaviour of OpenChamber's collapsible user messages to
 DeepSeek Harness.
@@ -16,21 +16,33 @@ what was sent to the model or stored in the Session.
 
 ## Usage
 
-- A durable user message that needs more than two lines is shown as two lines
-  plus `Show more` (English) or `展开` (Chinese).
+- Open **Settings → General** and find **Long user messages**.
+- Turn the row on or off with **Enable**.
+- Choose **Lines** from 2 to 10. The same number is both the trigger and the
+  folded height: a message longer than `N` lines is shown as `N` lines. The
+  default is `2`, which keeps the original behaviour.
+- A durable user message that overflows is shown folded, with `Show more`
+  (English) or `展开` (Chinese).
 - Press the control to reveal the complete text; its label becomes `Show less` /
   `收起`. Press it again to collapse.
+- Turning the feature off removes the clamp and every control immediately; all
+  messages return to their full height.
 - Copy still copies the complete text: clipping is visual only, and the shipped
   copy action receives the original message text.
-- Short messages and messages that fit in two lines render exactly as before.
+- Settings apply immediately and are kept in browser `localStorage` under
+  `dsh.collapse-long-user-messages.settings.v1` (`{ enabled, maxLines }`).
+  They are per browser profile, not synchronized across devices.
 
 ## Requirements and compatibility
 
 - DSH `>= 0.2.2-rc.3` with the shipped Chat view
-  (`@deepseek-ai/dsh-client-ui-chat`).
+  (`@deepseek-ai/dsh-client-ui-chat`) and General settings
+  (`@deepseek-ai/dsh-client-ui-settings-general`).
 - A browser engine with CSS `:has()` (current Chromium, WebKit, and Firefox).
   Without it the stylesheet does not match, no control appears, and messages
   stay at their normal height.
+- `localStorage` is optional. When it is unavailable (for example private mode),
+  the setting still applies for the current page but resets after reload.
 - Verified against DSH `0.2.2-rc.3`.
 
 ## How it works
@@ -43,19 +55,25 @@ The plugin is additive and does not replace any shipped component.
    `data-dsh-user-fold` and, when needed, the small text button.
 2. A plugin-owned stylesheet uses the renderer's stable `[data-slot]` anchor to
    find the row this marker belongs to, then clamps the shipped user text span
-   inside that row's `[data-message-bubble]` to two lines with
-   `display: -webkit-box` / `-webkit-line-clamp: 2`. Clamping the text span
+   inside that row's `[data-message-bubble]` to the configured number of lines
+   with `display: -webkit-box` / `-webkit-line-clamp: N`. Clamping the text span
    rather than the padded bubble clips whole lines without leaving a sliver of
    the next line in the bubble's bottom padding.
-3. The marker carries `data-expanded="true"` while open; a second rule removes
+3. The stylesheet is rebuilt when the preference changes: disabling the feature
+   removes the clamp rules, and changing `N` changes the clamp value.
+4. The marker carries `data-expanded="true"` while open; a second rule removes
    the clamp.
-4. The component finds its row's bubble, then the direct `span` that carries the
+5. The component finds its row's bubble, then the direct `span` that carries the
    user text, measures `scrollHeight > clientHeight` on that span, and only
    renders the control when text is really hidden. `ResizeObserver`,
    `MutationObserver`, and a window-resize listener keep that decision current.
    Nothing is written into the shipped bubble's DOM; the component only reads
    its dimensions.
-5. While the control is present, a scoped rule moves the shipped clock/copy row
+6. The General row is registered through `settings.general.item`. It reads and
+   writes the same small store and subscribes to locale changes. Same-window
+   changes notify every mounted message row directly; changes from another
+   window arrive through the browser `storage` event.
+7. While the control is present, a scoped rule moves the shipped clock/copy row
    (`[data-clock]`) after it with `order`, so the control sits directly under
    the bubble. Without a control the rule is inert.
 
@@ -76,14 +94,17 @@ locale service (`zh`, `en`).
   API. If a later DSH renames them, the plugin fails soft: no clamp, no control,
   one console warning when the bubble element itself is unavailable, and
   messages otherwise unaffected.
-- **No setting.** Installing the plugin turns it on; disabling or removing the
-  bundle restores the original transcript. A General-settings switch can be a
-  follow-up slice.
+- **Browser-local settings.** The preference is not stored in the DSH profile
+  and does not sync between browsers or machines. Clearing site data resets it
+  to enabled / two lines.
+- **Line-count semantics.** The selected number is both the trigger and the
+  folded height. A separate “only fold very long messages, but always to two
+  lines” threshold is not implemented.
 - **No click-to-expand on the bubble.** Clicking the text is left alone so text
   selection and copying keep working; use the small control.
 - **Per-mount expansion state.** Expanding a message is component-local, so a
   remount (for example a scroll position that unmounts the row) returns it to
-  the collapsed state. Nothing is persisted.
+  the collapsed state. Nothing about expanded rows is persisted.
 - **Clipped content remains in the DOM.** Copy, selection, and assistive
   technology still see the complete message. Browser find may locate text that
   is visually clipped without revealing it.
@@ -92,6 +113,7 @@ locale service (`zh`, `en`).
 
 ## Uninstall
 
-Disable or remove the bundle in **Settings → Plugins**. The style element and
-the slot entry disappear, and every message returns to its original height. The
-plugin stores no data, so nothing needs cleanup.
+Disable or remove the bundle in **Settings → Plugins**. The style element, the
+General row, and the slot entry disappear, and every message returns to its
+original height. The `localStorage` preference key remains but is inert; clear
+site data if you also want to remove it.

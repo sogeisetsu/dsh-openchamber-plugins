@@ -16,7 +16,7 @@ is not committed.
 
 | Plugin | What it does | Status |
 | --- | --- | --- |
-| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | Collapses long user message bubbles to two lines with a small Show more / Show less control underneath. Only messages that really overflow get the control; short messages keep their normal height. | delivered — packed install |
+| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | Collapses long user message bubbles to a configurable number of lines (default two) with a small Show more / Show less control underneath. Enable it and choose 2–10 lines in Settings → General; only messages that really overflow get the control. | delivered — packed install |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
 | [`dsh-sidebar-search`](plugins/dsh-sidebar-search) | Adds a search button beside Settings at the sidebar foot. The palette searches session message content, session titles, and projects, and offers quick actions (new session, settings, plugins). | in development |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a `/summary [topic]` slash command that asks the current session for a non-destructive, hand-off-ready summary. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — dev-linked install; packed install pending |

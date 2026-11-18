@@ -52,7 +52,7 @@ front matter 和表格中使用以下状态：
 | --- | --- | --- | --- | --- |
 | [`_TEMPLATE.md`](_TEMPLATE.md) | 新想法文件的复制模板。 | `template` | 不适用 | 不适用 |
 | [`behavior-settings-global-agents-md.md`](behavior-settings-global-agents-md.md) | 在 Settings 里加「行为」分区：编辑全局 AGENTS.md（带 Markdown 预览小眼睛）并设置回复风格预设。 | `backlog` | 否 | 否 |
-| [`collapse-long-user-messages.md`](collapse-long-user-messages.md) | 折叠超长的用户消息气泡，展开/收起按钮复刻 OpenChamber 的 Show more / Show less（已交付为插件 `plugins/dsh-collapse-long-user-messages/`）。 | `done` | 否 | 已交付（打包安装） |
+| [`collapse-long-user-messages.md`](collapse-long-user-messages.md) | 折叠超长的用户消息气泡，展开/收起按钮复刻 OpenChamber 的 Show more / Show less；已交付为插件 `plugins/dsh-collapse-long-user-messages/`，并支持在「设置 → 通用」中启用和配置折叠行数。 | `done` | 否 | 已交付（打包安装） |
 | [`btw-side-question.md`](btw-side-question.md) | 复刻 OpenChamber 的 `/btw` 侧问：fork 临时会话答题，composer 上方流式面板，可收起/保留/丢弃。 | `backlog` | 否 | 否 |
 | [`session-delete-cascade-cleanup.md`](session-delete-cascade-cleanup.md) | 先行为不变地简化 `dsh-session-delete-cascade`，再加「删会话时按引用清理图片」能力。 | `backlog` | 否 | 否 |
 | [`prompt-enhance-button.md`](prompt-enhance-button.md) | 从 `dsh-agent-enhancer` 提取提示词优化：输入框小星星按钮，一键增强草稿并可撤销。 | `backlog` | 否 | 否 |

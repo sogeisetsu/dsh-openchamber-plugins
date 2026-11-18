@@ -1,7 +1,7 @@
 {
   "name": "dsh-collapse-long-user-messages",
-  "description": "Collapses long user message bubbles to two lines and adds a small Show more / Show less control underneath, so a pasted log or requirement no longer fills the screen.",
-  "version": "0.1.0",
+  "description": "Collapses long user message bubbles to a configurable number of lines (default two) and adds a small Show more / Show less control underneath. Enabled and line count are configurable in General settings.",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -31,7 +31,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-chat"
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-settings-general"
       ]
     }
   }

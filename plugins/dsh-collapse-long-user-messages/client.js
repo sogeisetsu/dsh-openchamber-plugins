@@ -7,10 +7,13 @@
  * file cards, references, and the shipped bubble. The additive chain seat
  * `conversation.chat.user.before` is rendered inside the same user row, so this
  * plugin uses it as an addressable marker and lets a small stylesheet clamp the
- * shipped user text span inside `[data-message-bubble]` to two lines through the
- * renderer's documented `[data-slot]` anchor. The component measures the real
- * overflow and owns the Show more / Show less control; it never writes to the
- * shipped bubble.
+ * shipped user text span inside `[data-message-bubble]` to the configured number
+ * of lines through the renderer's documented `[data-slot]` anchor. The component
+ * measures the real overflow and owns the Show more / Show less control; it never
+ * writes to the shipped bubble.
+ *
+ * The preference lives in General settings (`settings.general.item`) and is
+ * stored in browser localStorage, matching the other feature-owned General rows.
  *
  * Feature originated in OpenChamber's collapsible user messages.
  */
@@ -20,7 +23,7 @@ window.__ModuleLoader__.load({
 	factory(require) {
 		const React = require("react");
 		const h = React.createElement;
-		const { useCallback, useLayoutEffect, useRef, useState } = React;
+		const { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } = React;
 
 		const NS = "collapseLongUserMessages";
 		const PLUGIN = "dsh-collapse-long-user-messages";
@@ -29,23 +32,151 @@ window.__ModuleLoader__.load({
 		const ANCHOR_SELECTOR = '[data-slot="conversation.chat.user.before"]';
 		const CONTENTS_STYLE = { display: "contents" };
 
+		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
+		const MIN_LINES = 2;
+		const MAX_LINES = 10;
+		const DEFAULT_SETTINGS = Object.freeze({ enabled: true, maxLines: 2 });
+
 		const DICTS = {
 			en: {
 				showMore: "Show more",
-				showLess: "Show less"
+				showLess: "Show less",
+				"settings.title": "Long user messages",
+				"settings.description":
+					"Collapse user messages longer than the selected number of lines. Short messages stay unchanged.",
+				"settings.enabled": "Enable",
+				"settings.linesLabel": "Lines",
+				"settings.linesOption": "{n} lines",
+				"settings.linesAria": "Lines before collapsing",
+				"settings.enabledAria": "Enable long user message collapsing"
 			},
 			zh: {
 				showMore: "展开",
-				showLess: "收起"
+				showLess: "收起",
+				"settings.title": "长用户消息折叠",
+				"settings.description":
+					"超过所选行数的用户消息会折叠显示，可展开查看全文；短消息保持原样。",
+				"settings.enabled": "启用",
+				"settings.linesLabel": "折叠行数",
+				"settings.linesOption": "{n} 行",
+				"settings.linesAria": "折叠行数",
+				"settings.enabledAria": "启用长用户消息折叠"
 			}
 		};
 
-		const fallbackTranslate = (key) => DICTS.en[key] ?? key;
+		/** Fallback dictionary that also expands `{name}` placeholders. */
+		const fallbackTranslate = (key, params) => {
+			let text = DICTS.en[key] ?? key;
+			if (params && typeof text === "string") {
+				for (const [name, value] of Object.entries(params)) {
+					text = text.split(`{${name}}`).join(String(value));
+				}
+			}
+			return text;
+		};
+
+		/** Locale face captured in `apply`; settings components receive no props. */
+		const services = {
+			locale: null,
+			translate: fallbackTranslate
+		};
+
+		/** Prefer the slot-provided translator, then fall back to the module locale. */
+		function makeTranslate(t) {
+			if (typeof t !== "function") return services.translate;
+			return (key, params) => {
+				try {
+					const text = t(key, params);
+					if (typeof text === "string" && text.length > 0 && text !== key) return text;
+				} catch {
+					// fall through to the module dictionary
+				}
+				return services.translate(key, params);
+			};
+		}
 
 		/** Stable chain election value: one marker per durable user row. */
 		const MATCHED = Object.freeze({});
 
 		let warnedMissingBubble = false;
+
+		// ---------------------------------------------------------------------------
+		// Preference store (browser-local, one small subscription list)
+		// ---------------------------------------------------------------------------
+		function normalizeMaxLines(value) {
+			const number = typeof value === "number" ? value : Number(value);
+			if (!Number.isInteger(number) || number < MIN_LINES || number > MAX_LINES) {
+				return DEFAULT_SETTINGS.maxLines;
+			}
+			return number;
+		}
+
+		function normalizeSettings(value) {
+			const source = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+			return {
+				enabled: typeof source.enabled === "boolean" ? source.enabled : DEFAULT_SETTINGS.enabled,
+				maxLines: normalizeMaxLines(source.maxLines)
+			};
+		}
+
+		function readStoredSettings() {
+			if (typeof localStorage === "undefined") return { ...DEFAULT_SETTINGS };
+			try {
+				const raw = localStorage.getItem(SETTINGS_KEY);
+				if (raw === null) return { ...DEFAULT_SETTINGS };
+				return normalizeSettings(JSON.parse(raw));
+			} catch {
+				return { ...DEFAULT_SETTINGS };
+			}
+		}
+
+		let currentSettings = readStoredSettings();
+		const settingsListeners = new Set();
+
+		function getSettings() {
+			return currentSettings;
+		}
+
+		function emitSettings() {
+			for (const listener of [...settingsListeners]) {
+				try {
+					listener();
+				} catch {
+					// one listener's failure must not strand the others
+				}
+			}
+		}
+
+		function writeStoredSettings(settings) {
+			if (typeof localStorage === "undefined") return;
+			try {
+				localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+			} catch {
+				// storage can be unavailable (private mode); the in-memory choice still applies
+			}
+		}
+
+		function updateSettings(patch) {
+			const next = normalizeSettings({ ...currentSettings, ...patch });
+			if (next.enabled === currentSettings.enabled && next.maxLines === currentSettings.maxLines) return;
+			currentSettings = next;
+			writeStoredSettings(next);
+			emitSettings();
+		}
+
+		function subscribeSettings(listener) {
+			settingsListeners.add(listener);
+			return () => {
+				settingsListeners.delete(listener);
+			};
+		}
+
+		function syncSettingsFromStorage() {
+			const next = readStoredSettings();
+			if (next.enabled === currentSettings.enabled && next.maxLines === currentSettings.maxLines) return;
+			currentSettings = next;
+			emitSettings();
+		}
 
 		// ---------------------------------------------------------------------------
 		// The shipped bubble that belongs to this marker's user row
@@ -111,24 +242,27 @@ window.__ModuleLoader__.load({
 		// The marker and its control
 		// ---------------------------------------------------------------------------
 		function UserMessageFold(props) {
-			const { t } = props;
 			const rootRef = useRef(null);
 			const textRef = useRef(null);
 			const frameRef = useRef(null);
 			const [overflowing, setOverflowing] = useState(false);
 			const [expanded, setExpanded] = useState(false);
+			const [settings, setSettings] = useState(getSettings);
 
-			const translate = useCallback((key) => {
-				if (typeof t !== "function") return fallbackTranslate(key);
-				try {
-					const text = t(key);
-					return typeof text === "string" && text.length > 0 && text !== key
-						? text
-						: fallbackTranslate(key);
-				} catch {
-					return fallbackTranslate(key);
+			const enabled = settings.enabled;
+			const maxLines = settings.maxLines;
+			const translate = makeTranslate(props?.t);
+
+			useEffect(() => subscribeSettings(() => {
+				setSettings(getSettings());
+			}), []);
+
+			useEffect(() => {
+				if (!enabled) {
+					setExpanded(false);
+					setOverflowing(false);
 				}
-			}, [t]);
+			}, [enabled]);
 
 			const cancelFrame = useCallback(() => {
 				if (frameRef.current !== null && typeof cancelAnimationFrame === "function") {
@@ -138,12 +272,12 @@ window.__ModuleLoader__.load({
 			}, []);
 
 			const measure = useCallback(() => {
-				if (expanded) return;
+				if (!enabled || expanded) return;
 				const text = textRef.current;
 				if (!text || !text.isConnected) return;
 				const next = isTruncated(text);
 				setOverflowing((current) => (current === next ? current : next));
-			}, [expanded]);
+			}, [enabled, expanded]);
 
 			const scheduleMeasure = useCallback(() => {
 				if (frameRef.current !== null) return;
@@ -157,10 +291,15 @@ window.__ModuleLoader__.load({
 				});
 			}, [measure]);
 
-			// Resolve the row's text span once and re-measure when its content or
-			// width changes. The marker and the slot anchor are display:contents,
-			// so the control they carry is a flex item of the shipped user row.
+			// Resolve the row's text span once and re-measure when its content,
+			// width, or the configured line count changes. The marker and the slot
+			// anchor are display:contents, so the control they carry is a flex item
+			// of the shipped user row.
 			useLayoutEffect(() => {
+				if (!enabled) {
+					textRef.current = null;
+					return undefined;
+				}
 				const root = rootRef.current;
 				const bubble = findBubble(root);
 				const text = findText(bubble);
@@ -195,7 +334,7 @@ window.__ModuleLoader__.load({
 					mutationObserver?.disconnect();
 					window.removeEventListener("resize", onWindowResize);
 				};
-			}, [scheduleMeasure, cancelFrame]);
+			}, [enabled, maxLines, scheduleMeasure, cancelFrame]);
 
 			const toggle = useCallback(() => {
 				setExpanded((current) => !current);
@@ -209,7 +348,7 @@ window.__ModuleLoader__.load({
 					"data-expanded": expanded ? "true" : undefined,
 					style: CONTENTS_STYLE
 				},
-				(overflowing || expanded)
+				enabled && (overflowing || expanded)
 					? h(
 						"button",
 						{
@@ -225,31 +364,82 @@ window.__ModuleLoader__.load({
 		}
 
 		// ---------------------------------------------------------------------------
+		// General-settings preference row
+		// ---------------------------------------------------------------------------
+		function FoldSettingsRow() {
+			const [settings, setSettings] = useState(getSettings);
+			const [, forceLocaleRender] = useReducer((value) => value + 1, 0);
+
+			useEffect(() => subscribeSettings(() => {
+				setSettings(getSettings());
+			}), []);
+
+			useEffect(() => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceLocaleRender);
+			}, []);
+
+			const translate = services.translate;
+			const lineOptions = [];
+			for (let lines = MIN_LINES; lines <= MAX_LINES; lines += 1) lineOptions.push(lines);
+
+			return h(
+				"div",
+				{ className: `${STYLE_SCOPE}-settingsRow` },
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-settingsText` },
+					h("div", { className: `${STYLE_SCOPE}-settingsTitle` }, translate("settings.title")),
+					h("div", { className: `${STYLE_SCOPE}-settingsDesc` }, translate("settings.description"))
+				),
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-settingsControls` },
+					h(
+						"label",
+						{ className: `${STYLE_SCOPE}-settingsCheck` },
+						h("input", {
+							type: "checkbox",
+							checked: settings.enabled,
+							"aria-label": translate("settings.enabledAria"),
+							onChange: (event) => updateSettings({ enabled: event.target.checked })
+						}),
+						h("span", null, translate("settings.enabled"))
+					),
+					h(
+						"label",
+						{ className: `${STYLE_SCOPE}-settingsField` },
+						h("span", null, translate("settings.linesLabel")),
+						h(
+							"select",
+							{
+								className: `${STYLE_SCOPE}-settingsSelect`,
+								value: settings.maxLines,
+								disabled: !settings.enabled,
+								"aria-label": translate("settings.linesAria"),
+								onChange: (event) => updateSettings({ maxLines: Number(event.target.value) })
+							},
+							lineOptions.map((lines) => h(
+								"option",
+								{ key: lines, value: lines },
+								translate("settings.linesOption", { n: lines })
+							))
+						)
+					)
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
 		// Styles
 		// ---------------------------------------------------------------------------
 		// The marker is a direct child of the renderer's `[data-slot]` anchor, which
 		// is itself a direct child of the shipped user row. Clamping the user text
 		// span from that structure keeps the rule scoped to rows this plugin
 		// marked, and clips at the span's content edge instead of the bubble's
-		// padding edge.
-		const STYLES = [
-			`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) ${BUBBLE_SELECTOR} > span{`,
-			"display:-webkit-box;",
-			"-webkit-box-orient:vertical;",
-			"-webkit-line-clamp:2;",
-			"line-clamp:2;",
-			"overflow:hidden;",
-			"}",
-			`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
-			"display:contents;",
-			"-webkit-line-clamp:unset;",
-			"line-clamp:unset;",
-			"overflow:visible;",
-			"}",
-			// Put the control directly under the bubble and the shipped clock/copy
-			// row after it. The row only has a control while the message overflows,
-			// and `order` on the display:contents wrappers is inert otherwise.
-			`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`,
+		// padding edge. The clamp rules are rebuilt when the preference changes.
+		const TOGGLE_STYLES = [
 			`.${STYLE_SCOPE}-toggle{`,
 			"order:1;",
 			"align-self:flex-end;",
@@ -278,28 +468,139 @@ window.__ModuleLoader__.load({
 			"}"
 		].join("");
 
+		const SETTINGS_ROW_STYLES = [
+			`.${STYLE_SCOPE}-settingsRow{`,
+			"display:flex;align-items:center;gap:16px;padding:16px 0;",
+			"border-bottom:0.5px solid var(--dsw-alias-border-l2);",
+			"flex-wrap:wrap;",
+			"}",
+			`.${STYLE_SCOPE}-settingsText{`,
+			"flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:12px;",
+			"}",
+			`.${STYLE_SCOPE}-settingsTitle{`,
+			"font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary);",
+			"}",
+			`.${STYLE_SCOPE}-settingsDesc{`,
+			"font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary);",
+			"}",
+			`.${STYLE_SCOPE}-settingsControls{`,
+			"display:flex;align-items:center;gap:14px;flex-wrap:wrap;",
+			"}",
+			`.${STYLE_SCOPE}-settingsCheck{`,
+			"display:inline-flex;align-items:center;gap:8px;",
+			"font-size:13px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-settingsCheck input{`,
+			"width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-settingsField{`,
+			"display:inline-flex;align-items:center;gap:8px;",
+			"font-size:13px;line-height:22px;color:var(--dsw-alias-label-secondary);",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect{`,
+			"flex:none;height:36px;min-width:104px;max-width:180px;padding:0 10px;",
+			"border:0;border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);",
+			"font:inherit;font-size:13px;line-height:22px;cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect:disabled{`,
+			"opacity:.55;cursor:not-allowed;",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect:focus-visible{`,
+			"outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;",
+			"}"
+		].join("");
+
+		function buildClampStyles(maxLines) {
+			return [
+				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) ${BUBBLE_SELECTOR} > span{`,
+				"display:-webkit-box;",
+				"-webkit-box-orient:vertical;",
+				`-webkit-line-clamp:${maxLines};`,
+				`line-clamp:${maxLines};`,
+				"overflow:hidden;",
+				"}",
+				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
+				"display:contents;",
+				"-webkit-line-clamp:unset;",
+				"line-clamp:unset;",
+				"overflow:visible;",
+				"}",
+				// Put the control directly under the bubble and the shipped clock/copy
+				// row after it. The row only has a control while the message overflows,
+				// and `order` on the display:contents wrappers is inert otherwise.
+				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`
+			].join("");
+		}
+
+		function buildStyles(settings) {
+			return (settings.enabled ? buildClampStyles(settings.maxLines) : "") +
+				TOGGLE_STYLES +
+				SETTINGS_ROW_STYLES;
+		}
+
 		// ---------------------------------------------------------------------------
 		// Module wiring
 		// ---------------------------------------------------------------------------
 		return {
 			inject: ["slots", "locale"],
 			apply(ctx) {
+				services.locale = ctx.locale ?? null;
 				try {
 					ctx.effect(() => ctx.locale.register(NS, DICTS));
 				} catch {
 					// dictionary registration must never block activation
 				}
 				try {
+					const bound = ctx.locale.bind(NS);
+					services.translate = (key, params) => {
+						try {
+							const text = bound(key, params);
+							if (typeof text === "string" && text.length > 0 && text !== key) return text;
+						} catch {
+							// fall through to the bundled dictionary
+						}
+						return fallbackTranslate(key, params);
+					};
+				} catch {
+					services.translate = fallbackTranslate;
+				}
+
+				let styleElement = null;
+				const renderStyles = () => {
+					if (styleElement) styleElement.textContent = buildStyles(getSettings());
+				};
+				try {
 					ctx.effect(() => {
-						const style = document.createElement("style");
-						style.dataset.dshPlugin = PLUGIN;
-						style.textContent = STYLES;
-						(document.head ?? document.documentElement).appendChild(style);
-						return () => { style.remove(); };
+						styleElement = document.createElement("style");
+						styleElement.dataset.dshPlugin = PLUGIN;
+						(document.head ?? document.documentElement).appendChild(styleElement);
+						renderStyles();
+						const unsubscribe = subscribeSettings(renderStyles);
+						return () => {
+							unsubscribe();
+							styleElement?.remove();
+							styleElement = null;
+						};
 					});
 				} catch {
 					// a stylesheet failure leaves the feature inert, not broken
 				}
+
+				ctx.effect(() => {
+					if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+						return () => {};
+					}
+					const onStorage = (event) => {
+						if (event.key !== null && event.key !== SETTINGS_KEY) return;
+						syncSettingsFromStorage();
+					};
+					window.addEventListener("storage", onStorage);
+					return () => {
+						window.removeEventListener("storage", onStorage);
+					};
+				});
+
 				try {
 					ctx.slots.inject("conversation.chat.user.before", () =>
 						ctx.slots.register(
@@ -313,6 +614,20 @@ window.__ModuleLoader__.load({
 					);
 				} catch {
 					// an older Harness without this seat keeps the plugin inactive
+				}
+				try {
+					ctx.slots.inject("settings.general.item", () =>
+						ctx.slots.register(
+							{
+								name: "settings.general.item",
+								id: "collapse-long-user-messages",
+								order: 32
+							},
+							FoldSettingsRow
+						)
+					);
+				} catch {
+					// the folding feature still works with its defaults on older Harness builds
 				}
 			}
 		};

@@ -2,7 +2,7 @@
 title: 折叠超长的用户消息气泡
 status: done
 created: 2026-11-15
-last_reviewed: 2026-11-17
+last_reviewed: 2026-11-19
 owner: 我
 related:
   - plugins/dsh-collapse-long-user-messages/
@@ -107,8 +107,8 @@ related:
     「展开 / 收起」文字控件；`ResizeObserver`、`MutationObserver` 和窗口
     resize 负责重测，不向气泡写 DOM。控件通过 `order` 排在气泡下方、
     时间/复制行之前。
-  - 未做：设置开关、点击气泡展开、steering / pending echo 行（它们不渲染
-    该 chain seat）。展开状态是组件内存态，行重挂载会回到折叠。
+  - 未做（当时）：点击气泡展开、steering / pending echo 行（它们不渲染该 chain
+    seat）。展开状态是组件内存态，行重挂载会回到折叠。
   - 验证：Desktop 中长用户消息显示「展开」控件，点击后变为「收起」且消息
     展开；短消息（含正好两行）不出现控件。用同形状的 headless mock 复核了
     折叠/展开/短消息三种 DOM：折叠文本 span 的 `scrollHeight/clientHeight`
@@ -117,3 +117,15 @@ related:
     live 的收起方向未单独复测（与展开共用同一个 toggle handler）。修改后
     已重新打包并重装：`<repo>/.tmp/packs/dsh-collapse-long-user-messages-0.1.0.tgz`，
     profile 记录为 `file:` 依赖且 `node_modules` 是真实目录。
+- 2026-11-19 —— 增加 General 设置（v0.1.1）：
+  - 在 `settings.general.item` 注册「长用户消息折叠」行（id
+    `collapse-long-user-messages`，order 32），提供启用开关和 2–10 行的折叠行数；
+    行本身渲染标题、说明和原生 checkbox/select，不依赖 Harness 内部组件。
+  - 设置保存在浏览器 `localStorage` 的
+    `dsh.collapse-long-user-messages.settings.v1`（`{ enabled, maxLines }`），
+    默认启用、2 行；同窗口直接通过 store 通知，跨窗口通过 `storage` 事件同步。
+  - clamp 样式按设置动态重建：关闭时移除 clamp 和按钮，改变行数时重新
+    `-webkit-line-clamp` 并重测；已展开的消息保持展开，关闭开关时回到无折叠状态。
+  - 行数语义：超过 `N` 行折叠为 `N` 行（`N` 同时是触发阈值和折叠高度）。
+  - `package.json` 注入 `@deepseek-ai/dsh-client-ui-settings-general`，版本升到
+    `0.1.1`；README / ZH README / todo 索引同步。
