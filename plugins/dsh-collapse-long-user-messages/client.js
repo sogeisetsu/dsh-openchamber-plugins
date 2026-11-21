@@ -31,6 +31,11 @@ window.__ModuleLoader__.load({
 		const BUBBLE_SELECTOR = "[data-message-bubble]";
 		const ANCHOR_SELECTOR = '[data-slot="conversation.chat.user.before"]';
 		const CONTENTS_STYLE = { display: "contents" };
+		/** Steering rows do not receive the user chain seat; a small DOM controller marks them instead. */
+		const STEERING_MARKER = "steering";
+		const STEERING_BUBBLE_SELECTOR =
+			'[data-chat-flow-kind="steering"] [data-message-bubble], ' +
+			"[data-pending-steering] [data-message-bubble]";
 
 		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
 		const MIN_LINES = 2;
@@ -236,6 +241,196 @@ window.__ModuleLoader__.load({
 		 */
 		function isTruncated(text) {
 			return text.scrollHeight > text.clientHeight + 1;
+		}
+
+		// ---------------------------------------------------------------------------
+		// Steering rows
+		// ---------------------------------------------------------------------------
+		// `/plan <message>` (and other steering submissions) call `agent.steer`
+		// instead of creating a normal user node. The shipped steering renderer
+		// deliberately does not consume `conversation.chat.user.before`, so the
+		// React marker above cannot reach it. These rows still expose the same
+		// `[data-message-bubble]` and text span, so a small DOM controller adds the
+		// same marker/control without replacing the shipped renderer.
+		let steeringObserver = null;
+		let steeringScanFrame = null;
+		let steeringRows = new WeakMap();
+		const steeringControllers = new Set();
+
+		function createSteeringFold(row, stack, bubble, text) {
+			const marker = document.createElement("div");
+			marker.dataset.dshUserFold = STEERING_MARKER;
+			marker.style.display = "contents";
+			stack.insertAdjacentElement("afterend", marker);
+
+			let currentSettings = getSettings();
+			let expanded = false;
+			let overflowing = false;
+			let button = null;
+			let frame = null;
+			let resizeObserver;
+			let mutationObserver;
+
+			const translate = makeTranslate();
+			const cancelFrame = () => {
+				if (frame !== null && typeof cancelAnimationFrame === "function") {
+					cancelAnimationFrame(frame);
+				}
+				frame = null;
+			};
+
+			const render = () => {
+				if (currentSettings.enabled && (overflowing || expanded)) {
+					if (!button) {
+						button = document.createElement("button");
+						button.type = "button";
+						button.className = `${STYLE_SCOPE}-toggle`;
+						button.addEventListener("click", toggle);
+						marker.appendChild(button);
+					}
+					button.textContent = translate(expanded ? "showLess" : "showMore");
+					button.setAttribute("aria-expanded", expanded ? "true" : "false");
+				} else if (button) {
+					button.remove();
+					button = null;
+				}
+				if (expanded) marker.dataset.expanded = "true";
+				else delete marker.dataset.expanded;
+			};
+
+			const measure = () => {
+				if (!currentSettings.enabled || expanded) return;
+				const next = isTruncated(text);
+				if (next === overflowing) return;
+				overflowing = next;
+				render();
+			};
+
+			const scheduleMeasure = () => {
+				if (frame !== null) return;
+				if (typeof requestAnimationFrame !== "function") {
+					measure();
+					return;
+				}
+				frame = requestAnimationFrame(() => {
+					frame = null;
+					measure();
+				});
+			};
+
+			const toggle = () => {
+				expanded = !expanded;
+				render();
+				if (!expanded) scheduleMeasure();
+			};
+
+			const unsubscribeSettings = subscribeSettings(() => {
+				currentSettings = getSettings();
+				if (!currentSettings.enabled) {
+					expanded = false;
+					overflowing = false;
+				}
+				render();
+				if (currentSettings.enabled) scheduleMeasure();
+			});
+
+			let unsubscribeLocale = () => {};
+			if (services.locale && typeof services.locale.subscribe === "function") {
+				unsubscribeLocale = services.locale.subscribe(() => { render(); });
+			}
+
+			if (typeof ResizeObserver !== "undefined") {
+				resizeObserver = new ResizeObserver(() => { scheduleMeasure(); });
+				resizeObserver.observe(text);
+			}
+			if (typeof MutationObserver !== "undefined") {
+				mutationObserver = new MutationObserver(() => { scheduleMeasure(); });
+				mutationObserver.observe(text, { subtree: true, childList: true, characterData: true });
+			}
+			const onWindowResize = () => { scheduleMeasure(); };
+			window.addEventListener("resize", onWindowResize, { passive: true });
+
+			render();
+			scheduleMeasure();
+
+			return {
+				row,
+				text,
+				destroy() {
+					cancelFrame();
+					unsubscribeSettings();
+					unsubscribeLocale();
+					resizeObserver?.disconnect();
+					mutationObserver?.disconnect();
+					window.removeEventListener("resize", onWindowResize);
+					button?.remove();
+					button = null;
+					marker.remove();
+				}
+			};
+		}
+
+		function scanSteering() {
+			for (const controller of [...steeringControllers]) {
+				if (!controller.row.isConnected) {
+					controller.destroy();
+					steeringControllers.delete(controller);
+					steeringRows.delete(controller.row);
+				}
+			}
+			for (const bubble of document.querySelectorAll(STEERING_BUBBLE_SELECTOR)) {
+				const stack = bubble.parentElement;
+				const row = stack?.parentElement;
+				if (!row || !row.isConnected) continue;
+				const previous = steeringRows.get(row);
+				if (previous) {
+					if (previous.text.isConnected) continue;
+					previous.destroy();
+					steeringControllers.delete(previous);
+					steeringRows.delete(row);
+				}
+				const existing = row.querySelector(`:scope > [data-dsh-user-fold="${STEERING_MARKER}"]`);
+				if (existing) existing.remove();
+				const text = findText(bubble);
+				if (!text) continue;
+				const controller = createSteeringFold(row, stack, bubble, text);
+				steeringRows.set(row, controller);
+				steeringControllers.add(controller);
+			}
+		}
+
+		function scheduleSteeringScan() {
+			if (steeringScanFrame !== null) return;
+			if (typeof requestAnimationFrame !== "function") {
+				scanSteering();
+				return;
+			}
+			steeringScanFrame = requestAnimationFrame(() => {
+				steeringScanFrame = null;
+				scanSteering();
+			});
+		}
+
+		function startSteeringObserver() {
+			if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+				return () => {};
+			}
+			const root = document.body ?? document.documentElement;
+			if (!root) return () => {};
+			scanSteering();
+			steeringObserver = new MutationObserver(scheduleSteeringScan);
+			steeringObserver.observe(root, { childList: true, subtree: true });
+			return () => {
+				steeringObserver?.disconnect();
+				steeringObserver = null;
+				if (steeringScanFrame !== null && typeof cancelAnimationFrame === "function") {
+					cancelAnimationFrame(steeringScanFrame);
+				}
+				steeringScanFrame = null;
+				for (const controller of [...steeringControllers]) controller.destroy();
+				steeringControllers.clear();
+				steeringRows = new WeakMap();
+			};
 		}
 
 		// ---------------------------------------------------------------------------
@@ -529,7 +724,23 @@ window.__ModuleLoader__.load({
 				// Put the control directly under the bubble and the shipped clock/copy
 				// row after it. The row only has a control while the message overflows,
 				// and `order` on the display:contents wrappers is inert otherwise.
-				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`
+				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`,
+				// Steering rows have no chain seat. Their marker is a direct child of
+				// the shipped user row; the same clamp and clock placement apply.
+				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) ${BUBBLE_SELECTOR} > span{`,
+				"display:-webkit-box;",
+				"-webkit-box-orient:vertical;",
+				`-webkit-line-clamp:${maxLines};`,
+				`line-clamp:${maxLines};`,
+				"overflow:hidden;",
+				"}",
+				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
+				"display:contents;",
+				"-webkit-line-clamp:unset;",
+				"line-clamp:unset;",
+				"overflow:visible;",
+				"}",
+				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) > [data-clock]{order:2;}`
 			].join("");
 		}
 
@@ -600,6 +811,8 @@ window.__ModuleLoader__.load({
 						window.removeEventListener("storage", onStorage);
 					};
 				});
+
+				ctx.effect(() => startSteeringObserver());
 
 				try {
 					ctx.slots.inject("conversation.chat.user.before", () =>

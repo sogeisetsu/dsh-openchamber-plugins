@@ -3,6 +3,7 @@
 Collapses **long user message bubbles** in Chat to a configurable number of
 lines (default **two**) and puts a small **Show more / Show less** control
 directly underneath. Short messages keep their normal height and get no control.
+Steering messages, including prompts sent with `/plan <message>`, are folded too.
 
 This ports the reading behaviour of OpenChamber's collapsible user messages to
 DeepSeek Harness.
@@ -23,6 +24,9 @@ what was sent to the model or stored in the Session.
   default is `2`, which keeps the original behaviour.
 - A durable user message that overflows is shown folded, with `Show more`
   (English) or `展开` (Chinese).
+- A steering message that overflows is folded the same way. This includes the
+  text sent after `/plan`, which the command handler delivers through
+  `agent.steer` rather than through a normal user submission.
 - Press the control to reveal the complete text; its label becomes `Show less` /
   `收起`. Press it again to collapse.
 - Turning the feature off removes the clamp and every control immediately; all
@@ -76,6 +80,13 @@ The plugin is additive and does not replace any shipped component.
 7. While the control is present, a scoped rule moves the shipped clock/copy row
    (`[data-clock]`) after it with `order`, so the control sits directly under
    the bubble. Without a control the rule is inert.
+8. Steering rows do not expose the `conversation.chat.user.before` seat: the
+   shipped renderer declares it for `user` rows, and a steering row renders the
+   same bubble without that seat. A small DOM controller watches for
+   `[data-chat-flow-kind="steering"]` and `[data-pending-steering]` rows, inserts
+   a marker after the shipped message stack, and reuses the same clamp,
+   measurement, observers, and control logic. It only annotates those rows; it
+   does not replace the shipped renderer.
 
 The plugin uses only `--dsw-alias-*` theme tokens and the host's existing
 `--dsh-content-font-*` variables. Visible text is localized through the Client
@@ -83,17 +94,19 @@ locale service (`zh`, `en`).
 
 ## Known limitations
 
-- **Durable user messages only.** The `conversation.chat.user.before` seat is
-  rendered for settled user rows, not for local submission echoes or steering
-  messages. An echo is replaced by its durable row and then collapses; a
-  steering message (sent while the agent is running) is not collapsed.
+- **Coverage.** Settled user rows use the chain seat. Steering rows, including
+  `/plan <message>` prompts, use the DOM marker described above; pending
+  steering rows are handled as soon as they appear. Local submission echoes are
+  replaced by their durable rows and do not need their own fold.
 - **Shipped implementation details.** The stylesheet depends on
-  `[data-slot="conversation.chat.user.before"]`, `[data-message-bubble]`, and the
-  direct `span` that carries the shipped user text. They are stable
+  `[data-slot="conversation.chat.user.before"]`, `[data-message-bubble]`, the
+  direct `span` that carries the shipped user text, and for steering rows
+  `[data-chat-flow-kind="steering"]` / `[data-pending-steering]`. They are stable
   renderer/shipped UI seams in the verified version but are not a public plugin
   API. If a later DSH renames them, the plugin fails soft: no clamp, no control,
   one console warning when the bubble element itself is unavailable, and
-  messages otherwise unaffected.
+  messages otherwise unaffected. A renamed steering marker only loses folding for
+  steering rows; normal user rows keep working.
 - **Browser-local settings.** The preference is not stored in the DSH profile
   and does not sync between browsers or machines. Clearing site data resets it
   to enabled / two lines.

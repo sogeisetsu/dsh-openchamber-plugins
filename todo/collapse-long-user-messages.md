@@ -2,7 +2,7 @@
 title: 折叠超长的用户消息气泡
 status: done
 created: 2026-11-15
-last_reviewed: 2026-11-19
+last_reviewed: 2026-11-21
 owner: 我
 related:
   - plugins/dsh-collapse-long-user-messages/
@@ -129,3 +129,17 @@ related:
   - 行数语义：超过 `N` 行折叠为 `N` 行（`N` 同时是触发阈值和折叠高度）。
   - `package.json` 注入 `@deepseek-ai/dsh-client-ui-settings-general`，版本升到
     `0.1.1`；README / ZH README / todo 索引同步。
+- 2026-11-21 —— 修复 `/plan <message>` 不折叠（v0.1.2）：
+  - 根因：`/plan` 命令带文字时走 `agent.steer`，生成的是 **steering** 行；
+    shipped `UserMessageNodeView` 对 steering 行故意不消费
+    `conversation.chat.user.before` 链式座位，所以插件原有的 React 标记不会出现。
+  - 方案：增加一个仅针对 steering 的 DOM 控制器，监听
+    `[data-chat-flow-kind="steering"]` 与 `[data-pending-steering]` 行，在消息
+    stack 后插入 `data-dsh-user-fold="steering"` 标记，复用同一套 clamp、
+    测量、ResizeObserver/MutationObserver、设置和展开/收起逻辑；不替换 shipped
+    renderer。
+  - 样式新增 steering 选择器；关闭设置时同样不 clamp、不显示按钮；steering 的
+    时钟行继续排在控件之后。
+  - 版本升到 `0.1.2`；用 headless mock 实际加载 client.js，验证 steering 行在
+    折叠态 `clientHeight=44`、显示 Show more，点击后 `data-expanded=true` 并恢复
+    全文。README / ZH README / todo 索引同步。
