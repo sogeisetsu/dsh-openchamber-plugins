@@ -32,6 +32,11 @@ skills/
   verification-planning/ # user-level DSH skill: design the evidence path before a non-trivial change
   simplify/             # user-level DSH skill: behavior-preserving code cleanup
   deepwork/             # user-level DSH skill: multi-pass workflow for large, high-risk work
+  dsh-surface-check/    # user-level DSH skill: Desktop / Web / CLI surface check before UI advice
+  dsh-plugin-ui-preview/ # user-level DSH skill: isolated visual verification for plugin UI
+  external-submission/  # user-level DSH skill: external issue / PR / security submission rules
+  ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
+  deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
 ZH/                     # Chinese docs: README-zh.md is committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
@@ -45,10 +50,10 @@ locale files, icon, and its implementation files.
 discovery) and are committed with the repository.
 
 **User-level skills** live in `skills/`: a `SKILL.md` with YAML frontmatter
-(`name` + `description` are required) plus an optional zero-dependency
-`scripts/` directory. Installing one means copying its directory into
-`<dshHome>/skills/` (default `~/.dsh/skills/`, rank 400 in DSH's skill
-discovery); user-level skills are not packed, installed through
+(`name` + `description` are required) plus optional zero-dependency resources
+such as `scripts/`, `references/`, or `templates/`. Installing one means copying
+its directory into `<dshHome>/skills/` (default `~/.dsh/skills/`, rank 400 in
+DSH's skill discovery); user-level skills are not packed, installed through
 `plugin_manager`, or linked like plugins. [`skills/README.md`](skills/README.md)
 lists provenance and DSH adaptations.
 

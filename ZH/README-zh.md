@@ -23,7 +23,7 @@
 ## 技能
 
 用户级技能放在 [`skills/`](../skills/)：每个技能一个目录，目录里是 `SKILL.md`
-（需要时带零依赖的 Node 脚本）。把目录复制到 `<dshHome>/skills/` 即可安装；
+（需要时带零依赖的脚本、参考文档或模板）。把目录复制到 `<dshHome>/skills/` 即可安装；
 DSH 会自动发现变化，无需重启。
 
 项目级技能放在 [`.dsh/skills/`](../.dsh/skills/)：随仓库一起提交，在 rank 100
@@ -40,6 +40,11 @@ DSH 会自动发现变化，无需重启。
 | [`verification-planning`](../skills/verification-planning) | 在非平凡改动前设计项目专属的证据路径，并在实现后报告证据是成立、受限还是被推翻。 | OMO Slim 的 `verification-planning`，已做 DSH 适配 |
 | [`simplify`](../skills/simplify) | 行为等价地简化代码：五条原则、一次改一处、跟随项目约定、用可复现证据验证。 | OMO Slim 的 `simplify`，已做 DSH 适配 |
 | [`deepwork`](../skills/deepwork) | 把大型高风险工作拆成多个 pass，用 lane、独立评审 gate 和 step-back 推进，并映射到 DSH 的 Goal / Plan / Todo / Subagent。 | OMO Slim 的 `deepwork` 原则，已做 DSH 适配 |
+| [`dsh-surface-check`](../skills/dsh-surface-check) | 在给用户任何界面操作建议前，判定当前会话是 Desktop、浏览器 Web 还是 CLI/headless，避免让桌面端用户按 F5。 | 自写，DSH 原生 |
+| [`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) | DSH 插件 UI 的视觉验证闭环：隔离临时 `DSH_HOME`、起 `dsh web`、用 `bsk` 截图、按清单判断，改完再截。 | 自写，DSH 原生 |
+| [`external-submission`](../skills/external-submission) | 对外提 issue / PR / 安全报告前的规则：上报渠道、AI 生成内容政策、重复项搜索。 | OpenCode 的 `external-submission`，移植 |
+| [`ai-estimates`](../skills/ai-estimates) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度，决策与审批按人的速度，给区间并指出主导项。 | OMO Slim 的 `ai-estimates`，已做 DSH 适配 |
+| [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
 
 ## 安装
 
@@ -79,6 +84,11 @@ skills/
   verification-planning/ # design the evidence path before a non-trivial change
   simplify/             # behavior-preserving code cleanup
   deepwork/             # multi-pass workflow for large, high-risk work
+  dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
+  dsh-plugin-ui-preview/ # isolated visual verification for DSH plugin UI
+  external-submission/  # external issue / PR / security submission rules
+  ai-estimates/         # human + AI collaboration estimates
+  deanchor/             # examples as intent evidence, not copy targets
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -92,6 +102,9 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 - `reflect` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `catch-up` 改编自 OpenChamber 的 `/catch-up` magic prompt（`session.catchup.instructions`），MIT 许可。
 - `simplify`、`verification-planning`、`deepwork` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
+- `dsh-surface-check` 与 `dsh-plugin-ui-preview` 是自写的 DSH 原生技能。
+- `external-submission` 移植自 OpenCode，MIT 许可。
+- `ai-estimates`、`deanchor` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
   许可说明见 [`skills/README.md`](../skills/README.md)。
 - `init` 移植了 OpenCode `/init` 命令的行为（[Rules → Initialize](https://opencode.ai/docs/rules#initialize)），MIT 许可；未复制上游提示词文本。
