@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" role="img" aria-label="Deep sea waves drawn in outline">
+  <g fill="none" stroke="#bfe9ff" stroke-opacity="0.115" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 118 C 100 98 180 138 280 118 C 380 98 460 138 560 118 C 660 98 740 138 840 118 C 920 102 980 128 1000 118"/>
+    <path d="M0 198 C 100 178 180 218 280 198 C 380 178 460 218 560 198 C 660 178 740 218 840 198 C 920 182 980 208 1000 198"/>
+    <path d="M0 278 C 100 258 180 298 280 278 C 380 258 460 298 560 278 C 660 258 740 298 840 278 C 920 262 980 288 1000 278"/>
+  </g>
+  <g fill="none" stroke="#bfe9ff" stroke-opacity="0.086" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- curling crests -->
+    <path d="M276 118 C 268 106 272 96 282 94 C 292 92 298 100 294 108"/>
+    <path d="M556 198 C 548 186 552 176 562 174 C 572 172 578 180 574 188"/>
+    <path d="M836 278 C 828 266 832 256 842 254 C 852 252 858 260 854 268"/>
+    <!-- rising bubbles -->
+    <circle cx="150" cy="232" r="4"/>
+    <circle cx="168" cy="204" r="2.6"/>
+    <circle cx="470" cy="126" r="3.4"/>
+    <circle cx="486" cy="150" r="2.2"/>
+    <circle cx="720" cy="238" r="4.4"/>
+    <circle cx="742" cy="210" r="2.6"/>
+  </g>
+</svg>

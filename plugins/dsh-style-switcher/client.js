@@ -1,0 +1,2692 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-style-switcher',
+  factory(require) {
+    const React = require('react');
+    const h = React.createElement;
+
+    const NS = 'styleSwitcher';
+    const SOURCE = '@local/dsh-style-switcher';
+    const STORAGE_KEY = 'dsh-style-switcher.active';
+    const STYLE_ATTR = 'data-dsh-style';
+    const PANEL_KEY = 'style-switcher';
+
+    /* ------------------------------------------------------------------ *
+     * Small color helpers: the style header is a compact role palette, and *
+     * every alias token below is derived from it, so the five looks stay   *
+     * internally consistent instead of hand-tuning hundreds of hex values. *
+     * ------------------------------------------------------------------ */
+
+    function parseHex(value) {
+      let text = String(value).replace('#', '');
+      if (text.length === 3) text = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
+      const num = parseInt(text, 16);
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function toHex(color) {
+      const part = (input) => Math.max(0, Math.min(255, Math.round(input))).toString(16).padStart(2, '0');
+      return '#' + part(color.r) + part(color.g) + part(color.b);
+    }
+
+    function mix(from, to, weight) {
+      const a = parseHex(from);
+      const b = parseHex(to);
+      return toHex({
+        r: a.r + (b.r - a.r) * weight,
+        g: a.g + (b.g - a.g) * weight,
+        b: a.b + (b.b - a.b) * weight,
+      });
+    }
+
+    function alpha(value, opacity) {
+      const color = parseHex(value);
+      return 'rgba(' + color.r + ', ' + color.g + ', ' + color.b + ', ' + opacity + ')';
+    }
+
+    function channel(value) {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : Math.pow((unit + 0.055) / 1.055, 2.4);
+    }
+
+    function luminance(value) {
+      const color = parseHex(value);
+      return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+    }
+
+    function readableOn(value) {
+      return luminance(value) > 0.52 ? '#111310' : '#ffffff';
+    }
+
+    /* ------------------------------------------------------------------ *
+     * The nine looks. Each one carries a light and a dark palette so the   *
+     * user's light/dark/system preference keeps working; the named roles   *
+     * are expanded into every alias token by modeTokens().                 *
+     * ------------------------------------------------------------------ */
+
+    const BASE_STYLES = [
+      {
+        id: 'pixel',
+        shadow: 'hard',
+        fontFamily: '"Courier New", "Lucida Console", ui-monospace, "SF Mono", Consolas, monospace',
+        codeFontFamily: '"Courier New", ui-monospace, "SF Mono", Consolas, monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#1a211a', surface: '#262e23', ink: '#b6e88a', accent: '#7ad34a', accent2: '#d8b04a' },
+        light: {
+          dark: false,
+          bg: '#eef3e4', surface: '#f6f9ee', surface2: '#e3ead4', surface3: '#d7e0c6',
+          ink: '#20301a', ink2: '#3c5230', ink3: '#5b7248', caption: '#7d9169',
+          accent: '#3f7d20', accent2: '#8a6a1f',
+          success: '#3f8a3f', warn: '#a9761c', error: '#b03a2e', idle: '#a9b89a',
+          primaryFill: '#2f6b17', onPrimary: '#f4ffdf',
+          codeBg: '#e6edd8', inlineCodeBg: '#dfe8cf', module: '#e9efdd',
+        },
+        dark: {
+          dark: true,
+          bg: '#1a211a', surface: '#20271e', surface2: '#262e23', surface3: '#2d3628',
+          ink: '#b6e88a', ink2: '#8fc46a', ink3: '#6d9e52', caption: '#567a42',
+          accent: '#7ad34a', accent2: '#d8b04a',
+          success: '#6ac46a', warn: '#d8a83c', error: '#e0604f', idle: '#46593d',
+          primaryFill: '#7ad34a', onPrimary: '#0a1408',
+          codeBg: '#151c15', inlineCodeBg: '#232c21', module: '#1e261c',
+        },
+      },
+      {
+        id: 'minimal',
+        shadow: 'soft',
+        radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
+        preview: { bg: '#fdfdfc', surface: '#efefec', ink: '#1a1a18', accent: '#2f6feb', accent2: '#7a4fe0' },
+        light: {
+          dark: false,
+          bg: '#fdfdfc', surface: '#f6f6f4', surface2: '#efefec', surface3: '#e7e7e3',
+          ink: '#1a1a18', ink2: '#4a4a46', ink3: '#6e6e68', caption: '#9b9b94',
+          accent: '#2f6feb', accent2: '#7a4fe0',
+          success: '#2e9e5b', warn: '#b8801f', error: '#d14343', idle: '#c2c2bc',
+          primaryFill: '#1a1a18', onPrimary: '#ffffff',
+          codeBg: '#f4f4f2', inlineCodeBg: '#ecece8', module: '#f2f2ef',
+        },
+        dark: {
+          dark: true,
+          bg: '#141416', surface: '#1b1b1e', surface2: '#222226', surface3: '#2a2a2f',
+          ink: '#ececee', ink2: '#b9b9be', ink3: '#8c8c93', caption: '#63636a',
+          accent: '#8fb4ff', accent2: '#b99bff',
+          success: '#5fd08a', warn: '#e8c06a', error: '#ff8080', idle: '#3a3a40',
+          primaryFill: '#ececee', onPrimary: '#141416',
+          codeBg: '#101012', inlineCodeBg: '#26262b', module: '#1f1f23',
+        },
+      },
+      {
+        id: 'neon',
+        shadow: 'glow',
+        radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
+        preview: { bg: '#17141f', surface: '#241f33', ink: '#ece9ff', accent: '#22e0ff', accent2: '#ff4fd8' },
+        light: {
+          dark: false,
+          bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
+          ink: '#1b1240', ink2: '#3b2f6e', ink3: '#5c4f93', caption: '#7f74ab',
+          accent: '#6c2bff', accent2: '#0093b0',
+          success: '#1fae83', warn: '#c07a00', error: '#d63c76', idle: '#c3bce0',
+          primaryFill: '#6c2bff', onPrimary: '#ffffff',
+          codeBg: '#f0edff', inlineCodeBg: '#e7e2ff', module: '#efeaff',
+        },
+        dark: {
+          dark: true,
+          bg: '#17141f', surface: '#1d1a2a', surface2: '#241f33', surface3: '#2c2640',
+          ink: '#ece9ff', ink2: '#bdb5e8', ink3: '#8f87bd', caption: '#6a6392',
+          accent: '#22e0ff', accent2: '#ff4fd8',
+          success: '#3ce6a4', warn: '#ffc24a', error: '#ff5c8a', idle: '#4a4466',
+          primaryFill: '#22e0ff', onPrimary: '#04101a',
+          codeBg: '#141120', inlineCodeBg: '#221c33', module: '#1a1628',
+        },
+      },
+      {
+        id: 'forest',
+        shadow: 'soft',
+        radiusScale: { xs: 6, sm: 10, md: 14, lg: 18, xl: 22, panel: 28 },
+        preview: { bg: '#1b2018', surface: '#282f22', ink: '#e2e8d8', accent: '#9cc47a', accent2: '#d9a76a' },
+        light: {
+          dark: false,
+          bg: '#f4f1e6', surface: '#fbf9f1', surface2: '#e9e5d5', surface3: '#ded9c6',
+          ink: '#2a3223', ink2: '#4a5540', ink3: '#6a755d', caption: '#8d977f',
+          accent: '#4f7942', accent2: '#a46b30',
+          success: '#3f8a4f', warn: '#a97a26', error: '#b14b3a', idle: '#c3c6b5',
+          primaryFill: '#3f6136', onPrimary: '#f7f8ee',
+          codeBg: '#ece8da', inlineCodeBg: '#e4dfcf', module: '#eeeadd',
+        },
+        dark: {
+          dark: true,
+          bg: '#1b2018', surface: '#21271d', surface2: '#282f22', surface3: '#303827',
+          ink: '#e2e8d8', ink2: '#b4bda9', ink3: '#8a957f', caption: '#69735f',
+          accent: '#9cc47a', accent2: '#d9a76a',
+          success: '#74c58d', warn: '#e0bd72', error: '#e58a76', idle: '#4a5442',
+          primaryFill: '#9cc47a', onPrimary: '#101a0b',
+          codeBg: '#171c14', inlineCodeBg: '#252d20', module: '#1f261c',
+        },
+      },
+      {
+        id: 'dusk',
+        shadow: 'soft',
+        radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
+        preview: { bg: '#221a20', surface: '#31242f', ink: '#f2e2dc', accent: '#ff8f6b', accent2: '#c39bff' },
+        light: {
+          dark: false,
+          bg: '#fdf4ee', surface: '#fff9f4', surface2: '#f7e9de', surface3: '#eedccd',
+          ink: '#3a2620', ink2: '#5f443a', ink3: '#86685b', caption: '#a98f82',
+          accent: '#c2552f', accent2: '#7b4a8f',
+          success: '#4f8a5f', warn: '#b07a1c', error: '#bf4436', idle: '#d3c1b6',
+          primaryFill: '#a8441f', onPrimary: '#fff5ee',
+          codeBg: '#f7ece3', inlineCodeBg: '#f2e4d9', module: '#f9efe7',
+        },
+        dark: {
+          dark: true,
+          bg: '#221a20', surface: '#2a1f28', surface2: '#31242f', surface3: '#392b36',
+          ink: '#f2e2dc', ink2: '#cbafa7', ink3: '#a3877e', caption: '#7c655e',
+          accent: '#ff8f6b', accent2: '#c39bff',
+          success: '#7ec98f', warn: '#f0c070', error: '#ff7a6a', idle: '#54414c',
+          primaryFill: '#ff8f6b', onPrimary: '#26120a',
+          codeBg: '#1d151b', inlineCodeBg: '#33252f', module: '#281d26',
+        },
+      },
+      {
+        id: 'pixel-core',
+        shadow: 'hard',
+        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+        codeFontFamily: '"Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#efefef', surface3: '#e2e2e2',
+          ink: '#141414', ink2: '#3a3a3a', ink3: '#5c5c5c', caption: '#8a8a8a',
+          accent: '#d03050', accent2: '#3050d0',
+          success: '#2f8a46', warn: '#b07a12', error: '#c02626', idle: '#bdbdbd',
+          primaryFill: '#141414', onPrimary: '#ffffff',
+          codeBg: '#f0f0f0', inlineCodeBg: '#e6e6e6', module: '#f2f2f2',
+        },
+        dark: {
+          dark: true,
+          bg: '#1d1d1d', surface: '#242424', surface2: '#2b2b2b', surface3: '#333333',
+          ink: '#ededed', ink2: '#c4c4c4', ink3: '#9a9a9a', caption: '#6f6f6f',
+          accent: '#ff5a76', accent2: '#6a8cff',
+          success: '#5ec97a', warn: '#e6b34a', error: '#ff6b6b', idle: '#4a4a4a',
+          primaryFill: '#ededed', onPrimary: '#141414',
+          codeBg: '#191919', inlineCodeBg: '#2c2c2c', module: '#232323',
+        },
+      },
+      {
+        id: 'github',
+        shadow: 'soft',
+        codeFontFamily: '"Fira Code", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
+        preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
+        light: {
+          dark: false,
+          bg: '#ffffff', surface: '#f6f8fa', surface2: '#eaeef2', surface3: '#d0d7de',
+          ink: '#1f2328', ink2: '#424a53', ink3: '#656d76', caption: '#8c959f',
+          accent: '#0969da', accent2: '#8250df',
+          success: '#1a7f37', warn: '#9a6700', error: '#cf222e', idle: '#d0d7de',
+          primaryFill: '#1f883d', onPrimary: '#ffffff',
+          codeBg: '#f6f8fa', inlineCodeBg: '#eff1f3', module: '#f6f8fa',
+        },
+        dark: {
+          dark: true,
+          bg: '#212a35', surface: '#27313d', surface2: '#303b48', surface3: '#3b4756',
+          ink: '#e6edf3', ink2: '#b6c2d0', ink3: '#8b98a7', caption: '#6b7887',
+          accent: '#58a6ff', accent2: '#bc8cff',
+          success: '#3fb950', warn: '#d29922', error: '#f85149', idle: '#3d4855',
+          primaryFill: '#238636', onPrimary: '#ffffff',
+          codeBg: '#1b242f', inlineCodeBg: '#2c3744', module: '#252f3b',
+          sidebarFill: '#1a232e',
+        },
+      },
+      {
+        id: 'vscode',
+        shadow: 'soft',
+        fontFamily: '"Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif',
+        codeFontFamily: '"Cascadia Code", "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
+        preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
+        light: {
+          dark: false,
+          bg: '#ffffff', surface: '#f3f3f3', surface2: '#ececec', surface3: '#e0e0e0',
+          ink: '#333333', ink2: '#5f5f5f', ink3: '#7d7d7d', caption: '#9d9d9d',
+          accent: '#005fb8', accent2: '#007acc',
+          success: '#17863a', warn: '#b8891b', error: '#c72e2e', idle: '#cfcfcf',
+          primaryFill: '#005fb8', onPrimary: '#ffffff',
+          codeBg: '#f3f3f3', inlineCodeBg: '#eaeaea', module: '#f3f3f3',
+        },
+        dark: {
+          dark: true,
+          bg: '#232326', surface: '#2b2b2e', surface2: '#333336', surface3: '#3f3f43',
+          ink: '#cccccc', ink2: '#b0b0b0', ink3: '#8f8f8f', caption: '#6e6e6e',
+          accent: '#007acc', accent2: '#4ec9b0',
+          success: '#4ec9b0', warn: '#dcdcaa', error: '#f44747', idle: '#4d4d4d',
+          primaryFill: '#0e639c', onPrimary: '#ffffff',
+          codeBg: '#1c1c1e', inlineCodeBg: '#313134', module: '#28282a',
+          sidebarFill: '#252528',
+        },
+      },
+      {
+        id: 'blue',
+        shadow: 'soft',
+        radiusScale: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, panel: 26 },
+        preview: { bg: '#f3f7ff', surface: '#e7efff', ink: '#102a43', accent: '#1d4ed8', accent2: '#0ea5e9' },
+        light: {
+          dark: false,
+          bg: '#f3f7ff', surface: '#ffffff', surface2: '#e7efff', surface3: '#d6e4ff',
+          ink: '#102a43', ink2: '#334e68', ink3: '#526d8a', caption: '#7b93ad',
+          accent: '#1d4ed8', accent2: '#0ea5e9',
+          success: '#15803d', warn: '#b45309', error: '#b91c1c', idle: '#c3d4e8',
+          primaryFill: '#1d4ed8', onPrimary: '#ffffff',
+          codeBg: '#eef4ff', inlineCodeBg: '#e2ecff', module: '#eaf1ff',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1c2e', surface: '#14253a', surface2: '#1a2e47', surface3: '#223a57',
+          ink: '#dbeafe', ink2: '#a9c7e8', ink3: '#7fa3c9', caption: '#5f7f9f',
+          accent: '#60a5fa', accent2: '#38bdf8',
+          success: '#34d399', warn: '#fbbf24', error: '#f87171', idle: '#2f4a68',
+          primaryFill: '#2563eb', onPrimary: '#ffffff',
+          codeBg: '#0c1929', inlineCodeBg: '#1d3552', module: '#122338',
+        },
+      },
+    ];
+
+    /* ------------------------------------------------------------------ *
+     * The eleven added looks: one comfort palette, five playful ones, two  *
+     * brand homages, two cities and a phosphor terminal.                   *
+     * ------------------------------------------------------------------ */
+
+    const ADDED_STYLES = [
+      {
+        id: 'eyecare',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
+        preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
+        light: {
+          dark: false,
+          bg: '#dfe7d3', surface: '#e9efdf', surface2: '#d5dfc7', surface3: '#c8d4b8',
+          ink: '#2c3a2c', ink2: '#46543f', ink3: '#64715a', caption: '#7f8a75',
+          accent: '#4c7a4c', accent2: '#8a7a3c',
+          success: '#3f8a4f', warn: '#a9761c', error: '#b0523f', idle: '#b3bfa3',
+          primaryFill: '#3f6b3f', onPrimary: '#f5faf0',
+          codeBg: '#d8e2ca', inlineCodeBg: '#cfdac0', module: '#e2e9d6',
+          sidebarFill: '#d5e0c6',
+        },
+        dark: {
+          dark: true,
+          bg: '#1f231d', surface: '#252a22', surface2: '#2b3128', surface3: '#333a2e',
+          ink: '#d9e2cf', ink2: '#b3bda8', ink3: '#8d9883', caption: '#6b7562',
+          accent: '#a8c98a', accent2: '#d3b06a',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#4a5442',
+          primaryFill: '#a8c98a', onPrimary: '#12160f',
+          codeBg: '#1a1e18', inlineCodeBg: '#262d23', module: '#22271f',
+          sidebarFill: '#191d17',
+        },
+      },
+      {
+        id: 'mario',
+        shadow: 'hard',
+        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
+        light: {
+          dark: false,
+          bg: '#dceeff', surface: '#eaf4ff', surface2: '#cfe4fb', surface3: '#b9d6f5',
+          ink: '#101a2c', ink2: '#33455f', ink3: '#5b6f88', caption: '#8296ad',
+          accent: '#c8430c', accent2: '#e6a700',
+          success: '#2f8a46', warn: '#b07a12', error: '#c02626', idle: '#a9c4e2',
+          primaryFill: '#1f6fd0', onPrimary: '#f4faff',
+          codeBg: '#cfe6fb', inlineCodeBg: '#c3ddf6', module: '#dcecfc',
+          sidebarFill: '#cfe2f7',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1b2d', surface: '#16233a', surface2: '#1d2d48', surface3: '#263956',
+          ink: '#eaf2ff', ink2: '#bccbe2', ink3: '#8fa3c0', caption: '#66799a',
+          accent: '#ff6b3d', accent2: '#ffd23f',
+          success: '#5ec97a', warn: '#e6b34a', error: '#ff6b6b', idle: '#3c4d6b',
+          primaryFill: '#ff6b3d', onPrimary: '#1a0d06',
+          codeBg: '#0b1626', inlineCodeBg: '#1c2a42', module: '#142135',
+          sidebarFill: '#0c1626',
+        },
+      },
+      {
+        id: 'gta',
+        shadow: 'hard',
+        fontFamily: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
+        preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
+        light: {
+          dark: false,
+          bg: '#fff1e6', surface: '#fff7f0', surface2: '#ffe0cf', surface3: '#f5cdb8',
+          ink: '#2a1d28', ink2: '#4f3a44', ink3: '#75585f', caption: '#9a7d80',
+          accent: '#c2410c', accent2: '#7c3aed',
+          success: '#2f8a46', warn: '#a9761c', error: '#b03a2e', idle: '#e0c4b0',
+          primaryFill: '#a3341a', onPrimary: '#fff6ef',
+          codeBg: '#ffe8d8', inlineCodeBg: '#fbdcc9', module: '#fdece0',
+          sidebarFill: '#f3ddcd',
+        },
+        dark: {
+          dark: true,
+          bg: '#221826', surface: '#2a1e2f', surface2: '#33253a', surface3: '#3e2d46',
+          ink: '#f7e6dc', ink2: '#cfb6b0', ink3: '#a68b90', caption: '#7d656d',
+          accent: '#ff8b3d', accent2: '#ff4f8b',
+          success: '#7cc98a', warn: '#e0bd72', error: '#ff7a6a', idle: '#544150',
+          primaryFill: '#ff8b3d', onPrimary: '#26120a',
+          codeBg: '#1b1322', inlineCodeBg: '#2c2031', module: '#241a2b',
+          sidebarFill: '#1b121f',
+        },
+      },
+      {
+        id: 'sakura',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
+        preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
+        light: {
+          dark: false,
+          bg: '#fff5f8', surface: '#fffafc', surface2: '#ffe8ef', surface3: '#ffd9e4',
+          ink: '#3a2430', ink2: '#5d4450', ink3: '#82666f', caption: '#a88d95',
+          accent: '#d6336c', accent2: '#8a5cc7',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a3a', idle: '#f0cfd8',
+          primaryFill: '#b02a5b', onPrimary: '#fff5f9',
+          codeBg: '#ffe9f0', inlineCodeBg: '#fcdde7', module: '#fff0f4',
+          sidebarFill: '#f7dfe8',
+        },
+        dark: {
+          dark: true,
+          bg: '#1f161b', surface: '#261b22', surface2: '#2e2029', surface3: '#382731',
+          ink: '#f8e8ee', ink2: '#d4b7c2', ink3: '#aa8b96', caption: '#806670',
+          accent: '#ff8fb1', accent2: '#c9a0ff',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#543e49',
+          primaryFill: '#ff8fb1', onPrimary: '#26121a',
+          codeBg: '#191217', inlineCodeBg: '#2f222b', module: '#261b22',
+          sidebarFill: '#1a1217',
+        },
+      },
+      {
+        id: 'ocean',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
+        preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
+        light: {
+          dark: false,
+          bg: '#eef7fb', surface: '#f6fbfe', surface2: '#ddeef7', surface3: '#c9e2ef',
+          ink: '#0b2b3c', ink2: '#2e5163', ink3: '#547a8c', caption: '#7d9dab',
+          accent: '#0e7490', accent2: '#0ea5e9',
+          success: '#2f8a56', warn: '#a9761c', error: '#b03a2e', idle: '#bcd8e6',
+          primaryFill: '#0f5f78', onPrimary: '#f2fbff',
+          codeBg: '#e3f2fa', inlineCodeBg: '#d8ecf7', module: '#edf6fb',
+          sidebarFill: '#dcecf6',
+        },
+        dark: {
+          dark: true,
+          bg: '#051620', surface: '#0a1f2c', surface2: '#0f2939', surface3: '#153548',
+          ink: '#dcf1fb', ink2: '#aac9db', ink3: '#7fa2b6', caption: '#5b7d91',
+          accent: '#38bdf8', accent2: '#2dd4bf',
+          success: '#4ec9b0', warn: '#e0bd72', error: '#fa6a6a', idle: '#2b4b60',
+          primaryFill: '#38bdf8', onPrimary: '#04121a',
+          codeBg: '#061722', inlineCodeBg: '#102e40', module: '#0a2231',
+          sidebarFill: '#061620',
+        },
+      },
+      {
+        id: 'newsprint',
+        shadow: 'none',
+        fontFamily: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
+        preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
+        light: {
+          dark: false,
+          bg: '#f6f2e8', surface: '#fbf8f0', surface2: '#efe9dc', surface3: '#e3dccd',
+          ink: '#1e1c18', ink2: '#453f35', ink3: '#6b6355', caption: '#938b7c',
+          accent: '#8a3324', accent2: '#3c5a72',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d6cdbb',
+          primaryFill: '#2b2a26', onPrimary: '#f8f5ee',
+          codeBg: '#f0ebdf', inlineCodeBg: '#e8e1d2', module: '#f2ecdf',
+          sidebarFill: '#efe9db',
+        },
+        dark: {
+          dark: true,
+          bg: '#1a1917', surface: '#201f1c', surface2: '#262521', surface3: '#2e2c27',
+          ink: '#ece7db', ink2: '#c6bfae', ink3: '#9d9686', caption: '#777162',
+          accent: '#d98a5f', accent2: '#8fb0c8',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#4a463d',
+          primaryFill: '#c9c3b6', onPrimary: '#141311',
+          codeBg: '#141311', inlineCodeBg: '#292722', module: '#1e1d1a',
+          sidebarFill: '#131210',
+        },
+      },
+      {
+        id: 'claude',
+        shadow: 'soft',
+        fontFamily: '"Anthropic Sans", "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif',
+        codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
+        preview: { bg: '#faf9f5', surface: '#ffffff', ink: '#1f1e1d', accent: '#c96442', accent2: '#8a7a68' },
+        light: {
+          dark: false,
+          bg: '#faf9f5', surface: '#ffffff', surface2: '#f0eee6', surface3: '#e6e2d8',
+          ink: '#1f1e1d', ink2: '#3d3a35', ink3: '#6b665c', caption: '#908a7e',
+          accent: '#c96442', accent2: '#8a7a68',
+          success: '#3f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8d2c6',
+          primaryFill: '#c96442', onPrimary: '#fff8f3',
+          codeBg: '#f2efe8', inlineCodeBg: '#eae5da', module: '#f6f3ec',
+          sidebarFill: '#f0eee6',
+        },
+        dark: {
+          dark: true,
+          bg: '#151515', surface: '#1a1a19', surface2: '#1f1f1e', surface3: '#272624',
+          ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
+          accent: '#d97757', accent2: '#a89a86',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',
+          primaryFill: '#d97757', onPrimary: '#1a0f0a',
+          codeBg: '#101010', inlineCodeBg: '#222221', module: '#1a1a19',
+          sidebarFill: '#111111',
+        },
+      },
+      {
+        id: 'opencode',
+        shadow: 'soft',
+        fontFamily: '"Inter", system-ui, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
+        preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#f3f3f3', surface3: '#e8e8e8',
+          ink: '#171717', ink2: '#6f6f6f', ink3: '#8f8f8f', caption: '#c7c7c7',
+          accent: '#3b5cf6', accent2: '#b8a41f',
+          success: '#2eaf5a', warn: '#cb9f34', error: '#d92e3c', idle: '#dcdcdc',
+          primaryFill: '#171717', onPrimary: '#ffffff',
+          codeBg: '#f2f2f2', inlineCodeBg: '#ececec', module: '#f5f5f5',
+          sidebarFill: '#f3f3f3',
+        },
+        dark: {
+          dark: true,
+          bg: '#1c1c1c', surface: '#232323', surface2: '#2a2a2a', surface3: '#333333',
+          ink: '#ededed', ink2: '#a0a0a0', ink3: '#707070', caption: '#505050',
+          accent: '#fab283', accent2: '#a2bcff',
+          success: '#6bd586', warn: '#f2cf76', error: '#f17471', idle: '#3a3a3a',
+          primaryFill: '#fab283', onPrimary: '#241a12',
+          codeBg: '#161616', inlineCodeBg: '#262626', module: '#202020',
+          sidebarFill: '#1f1f1f',
+        },
+      },
+      {
+        id: 'jinan',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
+        preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
+        light: {
+          dark: false,
+          bg: '#f0f5f2', surface: '#f8fbf8', surface2: '#e2ece7', surface3: '#d3e2dc',
+          ink: '#1c3230', ink2: '#3a5450', ink3: '#5d7671', caption: '#829691',
+          accent: '#2f7f78', accent2: '#7fae63',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#c3d6cf',
+          primaryFill: '#246a64', onPrimary: '#f4fbf8',
+          codeBg: '#e6f0eb', inlineCodeBg: '#dcebe4', module: '#ecf3ef',
+          sidebarFill: '#e6efea',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1a18', surface: '#14211e', surface2: '#1a2a26', surface3: '#22342f',
+          ink: '#d9ece5', ink2: '#adc9c0', ink3: '#86a49a', caption: '#647f76',
+          accent: '#5fd3c0', accent2: '#a8d08a',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3f544e',
+          primaryFill: '#5fd3c0', onPrimary: '#04120f',
+          codeBg: '#0b1513', inlineCodeBg: '#1b2c27', module: '#12201c',
+          sidebarFill: '#0d1715',
+        },
+      },
+      {
+        id: 'paris',
+        shadow: 'soft',
+        fontFamily: '"Noto Serif SC", Georgia, "Songti SC", serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
+        preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
+        light: {
+          dark: false,
+          bg: '#f6f1e7', surface: '#fcfaf4', surface2: '#ece4d6', surface3: '#ded3c2',
+          ink: '#2a2320', ink2: '#4c423c', ink3: '#72665d', caption: '#9a8d82',
+          accent: '#a8576a', accent2: '#5b6f9e',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8cbb8',
+          primaryFill: '#8a3f52', onPrimary: '#fff7f2',
+          codeBg: '#f2ece0', inlineCodeBg: '#eae2d3', module: '#f5efe4',
+          sidebarFill: '#efe8dc',
+        },
+        dark: {
+          dark: true,
+          bg: '#14121a', surface: '#1a1721', surface2: '#221e2b', surface3: '#2c2737',
+          ink: '#efe6dc', ink2: '#c6b9b0', ink3: '#9c918c', caption: '#736a6d',
+          accent: '#e3a3a3', accent2: '#d9b877',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#453e51',
+          primaryFill: '#e3a3a3', onPrimary: '#1a1116',
+          codeBg: '#100e15', inlineCodeBg: '#262130', module: '#1a1721',
+          sidebarFill: '#110f16',
+        },
+      },
+      {
+        id: 'terminal',
+        shadow: 'none',
+        fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
+        codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#ffb000' },
+        light: {
+          dark: false,
+          bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
+          ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
+          accent: '#1f7a3a', accent2: '#b8862b',
+          success: '#2f8a46', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
+          primaryFill: '#12301c', onPrimary: '#f2f8ee',
+          codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
+          sidebarFill: '#e7ede0',
+        },
+        dark: {
+          dark: true,
+          bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
+          ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
+          accent: '#33ff66', accent2: '#ffb000',
+          success: '#33ff66', warn: '#ffb000', error: '#ff5f5f', idle: '#2b3d2f',
+          primaryFill: '#33ff66', onPrimary: '#021004',
+          codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
+          sidebarFill: '#060a06',
+        },
+      },
+    ];
+
+    const STYLES = BASE_STYLES.concat(ADDED_STYLES);
+
+    function findStyle(id) {
+      if (id === 'default') return null;
+      return STYLES.find((style) => style.id === id) || null;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Alias-token expansion. Only values are computed; token names are the *
+     * host's own --dsw-alias-* / radius / font / shadow variables.         *
+     * ------------------------------------------------------------------ */
+
+    function modeTokens(style, mode) {
+      const out = {};
+      const put = (name, value) => {
+        out[name] = value;
+      };
+
+      const bg = mode.bg;
+      const surface = mode.surface;
+      const surface2 = mode.surface2;
+      const surface3 = mode.surface3;
+      const ink = mode.ink;
+      // The added looks only declare the role colors they care about; the
+      // secondary text steps stay a fixed distance from ink toward bg.
+      const ink2 = mode.ink2 || mix(ink, bg, 0.18);
+      const ink3 = mode.ink3 || mix(ink, bg, 0.34);
+      const caption = mode.caption || mix(ink, bg, 0.52);
+      const accent = mode.accent;
+      const accent2 = mode.accent2 || mode.accent;
+      const success = mode.success;
+      const warn = mode.warn;
+      const error = mode.error;
+      const moduleBg = mode.module || mix(bg, ink, 0.05);
+      const codeBg = mode.codeBg || mix(bg, ink, 0.06);
+      const inlineCode = mode.inlineCodeBg || mix(bg, ink, 0.09);
+      const primary = mode.primaryFill || ink;
+      const onPrimary = mode.onPrimary || readableOn(primary);
+      const tooltipBg = mode.tooltipBg || (mode.dark ? mix(bg, ink, 0.24) : mix(ink, '#000000', 0.12));
+      const toastBg = mode.dark ? surface3 : mix(ink, '#000000', 0.06);
+      const line1 = alpha(ink, 0.06);
+      const line2 = alpha(ink, 0.1);
+      const line3 = alpha(ink, 0.16);
+      const line4 = alpha(ink, 0.22);
+
+      // Surfaces.
+      put('--dsw-alias-bg-base', bg);
+      put('--dsw-alias-bg-layer-1', surface);
+      put('--dsw-alias-bg-layer-2', surface2);
+      put('--dsw-alias-bg-layer-3', surface3);
+      put('--dsw-alias-bg-overlay', surface2);
+      put('--dsw-alias-bg-module-platform', moduleBg);
+      put('--dsw-alias-bg-multi-select', surface3);
+      put('--dsw-alias-bg-skeleton', alpha(ink, 0.07));
+      put('--dsw-alias-bg-document-preview', mix(bg, ink, 0.05));
+      put('--dsw-alias-bg-document-selection', alpha(accent, 0.32));
+      put('--dsw-alias-bg-mask-1', alpha(ink, 0.3));
+      put('--dsw-alias-bg-mask-2', alpha(ink, 0.16));
+      put('--dsw-alias-bg-mask-3', alpha(ink, 0.62));
+      put('--dsw-alias-bg-mask-drop', alpha(surface2, 0.76));
+      put('--dsw-alias-bg-mask-photo', 'rgba(0, 0, 0, 0.88)');
+
+      // The sidebar column and the Windows title row share this fill; without
+      // an override the host paints them with its near-black neutral, which
+      // reads as a black bar next to a tinted palette.
+      const sidebarFill = mode.sidebarFill || mix(bg, ink, mode.dark ? 0.06 : 0.035);
+      put('--dsw-specific-sidebar-fill', sidebarFill);
+      put('--dsw-specific-sidebar-tint', alpha(sidebarFill, 0.5));
+      put('--dsw-specific-sidebar-nav-item-active', mix(surface2, accent, 0.18));
+      put('--dsw-specific-sidebar-nav-item-active-accent', alpha(accent, 0.22));
+
+      // User message bubbles: the host leaves them on its own neutral, which
+      // reads as a grey slab next to a tinted palette. Tie them to the look and
+      // give them a visible hairline, since their border is not drawn by the
+      // chat component itself.
+      put('--dsw-specific-bubble', mix(surface2, accent, 0.12));
+      put('--dsw-specific-bubble-highlight', mix(surface3, accent, 0.2));
+
+      // Lines.
+      put('--dsw-alias-border-l1', line1);
+      put('--dsw-alias-border-l2', line2);
+      put('--dsw-alias-border-l3', line3);
+      put('--dsw-alias-border-l4', line4);
+      put('--dsw-alias-border-l2-darkmode-thin', line1);
+      put('--dsw-alias-border-inverted', alpha(ink, 0.05));
+      put('--dsw-alias-border-inverted2', alpha(ink, 0.1));
+
+      // Text and icons.
+      put('--dsw-alias-label-primary', ink);
+      put('--dsw-alias-label-primary-dimmed', mix(ink, bg, 0.16));
+      put('--dsw-alias-label-primary-bluish', ink);
+      put('--dsw-alias-label-primary-foreground', onPrimary);
+      put('--dsw-alias-label-primary-inverted', bg);
+      put('--dsw-alias-label-secondary', ink2);
+      put('--dsw-alias-label-tertiary', ink3);
+      put('--dsw-alias-label-caption', caption);
+      put('--dsw-alias-label-dimmed', mix(ink, bg, 0.42));
+      put('--dsw-alias-label-document-preview', ink2);
+      put('--dsw-alias-label-shimmer', alpha(ink, 0.35));
+      put('--dsw-alias-label-deep-diving', accent);
+      put('--dsw-alias-label-deep-diving-shimmer', alpha(accent, 0.5));
+      put('--dsw-alias-link', accent);
+      put('--dsw-alias-menu-icon', ink2);
+
+      // Brand and primary actions.
+      put('--dsw-alias-brand-primary', primary);
+      put('--dsw-alias-brand-primary-invert', primary);
+      put('--dsw-alias-brand-text', ink);
+      put('--dsw-alias-brand-primary-new-colorprimary-new-color', accent);
+      put('--dsw-alias-button-primary-fill', primary);
+      put('--dsw-alias-button-primary-hover', mix(primary, ink, 0.16));
+      put('--dsw-alias-button-primary-dimmed', mix(primary, bg, 0.36));
+      put('--dsw-alias-button-contrast-fill', primary);
+      put('--dsw-alias-button-info-fill', accent);
+      put('--dsw-alias-button-info-hover', mix(accent, ink, 0.15));
+      put('--dsw-alias-button-elevated-fill', surface);
+      put('--dsw-alias-button-floating-fill', surface);
+      put('--dsw-alias-button-floating-hover', surface3);
+      put('--dsw-alias-button-ghost-active-fill', surface3);
+      put('--dsw-alias-button-ghost-active-hover', surface2);
+      put('--dsw-alias-button-ghost-active-border', mix(ink, bg, 0.55));
+
+      // Interaction tints.
+      put('--dsw-alias-interactive-bg-hover', alpha(ink, 0.07));
+      put('--dsw-alias-interactive-bg-active', alpha(ink, 0.11));
+      put('--dsw-alias-interactive-bg-hover-accent', alpha(accent, 0.16));
+      put('--dsw-alias-interactive-bg-hover-danger', alpha(error, 0.12));
+      put('--dsw-alias-interactive-bg-hover-solid', surface3);
+
+      // Panels, menus, notices.
+      put('--dsw-alias-menu-group-header-fill', alpha(surface2, 0.94));
+      put('--dsw-alias-settings-card-fill', surface2);
+      put('--dsw-alias-settings-card-stroke', alpha(ink, 0.12));
+      put('--dsw-alias-turn-trigger-bg', surface2);
+      put('--dsw-alias-turn-trigger-bg-hover', surface3);
+      put('--dsw-alias-tooltip-bg', tooltipBg);
+      put('--dsw-alias-tooltip-key-bg', mix(tooltipBg, '#ffffff', 0.18));
+      put('--dsw-alias-toast-bg', toastBg);
+      put('--dsw-alias-toast-label', mode.dark ? ink : '#ffffff');
+
+      // State colors.
+      put('--dsw-alias-state-business-primary', accent);
+      put('--dsw-alias-state-business-tertiary', mix(accent, bg, 0.82));
+      put('--dsw-alias-state-done-primary', accent2);
+      put('--dsw-alias-state-success-primary', success);
+      put('--dsw-alias-state-success-secondary', mix(success, ink, 0.28));
+      put('--dsw-alias-state-success-tertiary', mix(success, bg, 0.82));
+      put('--dsw-alias-state-warn-label', mix(warn, ink, 0.12));
+      put('--dsw-alias-state-warn-primary', warn);
+      put('--dsw-alias-state-warn-secondary', mix(warn, ink, 0.28));
+      put('--dsw-alias-state-warn-tertiary', mix(warn, bg, 0.82));
+      put('--dsw-alias-state-error-primary', error);
+      put('--dsw-alias-state-error-secondary', mix(error, ink, 0.28));
+      put('--dsw-alias-state-idle-primary', mix(ink, bg, 0.6));
+
+      // Code and diffs.
+      put('--dsw-alias-markdown-code-block', codeBg);
+      put('--dsw-alias-markdown-code-block-banner', mix(codeBg, ink, 0.05));
+      put('--dsw-alias-markdown-inline-code', inlineCode);
+      put('--dsw-alias-markdown-code-segment-selected', surface);
+      put('--dsw-alias-markdown-code-segment-unselected', surface2);
+      put('--dsw-alias-markdown-citation', surface2);
+      put('--dsw-alias-markdown-placeholder', surface3);
+      put('--dsw-alias-markdown-tag', surface3);
+      put('--dsw-alias-code-diff-added', alpha(success, 0.14));
+      put('--dsw-alias-code-diff-deleted', alpha(error, 0.14));
+      put('--dsw-alias-file-diff-added-bg', mix(bg, success, 0.15));
+      put('--dsw-alias-file-diff-added-gutter', mix(bg, success, 0.22));
+      put('--dsw-alias-file-diff-added-marker', success);
+      put('--dsw-alias-file-diff-deleted-bg', mix(bg, error, 0.15));
+      put('--dsw-alias-file-diff-deleted-gutter', mix(bg, error, 0.22));
+      put('--dsw-alias-file-diff-deleted-marker', error);
+
+      // Scrollbars and thumb controls.
+      put('--dsw-alias-scrollbar-bg-l1', alpha(ink, 0.2));
+      put('--dsw-alias-scrollbar-bg-l2', alpha(ink, 0.28));
+      put('--dsw-alias-scrollbar-hover-l1', alpha(ink, 0.34));
+      put('--dsw-alias-scrollbar-hover-l2', alpha(ink, 0.44));
+      put('--dsw-alias-switch-thumb', mode.dark ? mix(ink, bg, 0.4) : surface);
+
+      // Elevation: the look's own signature (hard offset, glow, soft, none).
+      const shadow = style.shadow;
+      if (shadow === 'hard') {
+        put('--dsw-shadow-lv1', '2px 2px 0 0 ' + alpha(ink, 0.82));
+        put('--dsw-shadow-lv1-blur', '2px 2px 0 0 ' + alpha(ink, 0.78));
+        put('--dsw-shadow-lv2', '3px 3px 0 0 ' + alpha(ink, 0.86) + ', 0 0 0 1px ' + line3);
+        put('--dsw-shadow-lv3', '5px 5px 0 0 ' + alpha(ink, 0.9) + ', 0 0 0 1px ' + line4);
+      } else if (shadow === 'glow') {
+        put('--dsw-shadow-lv1', '0 0 0 1px ' + alpha(accent, 0.16) + ', 0 0 12px ' + alpha(accent, 0.28));
+        put('--dsw-shadow-lv1-blur', '0 0 18px ' + alpha(accent, 0.2));
+        put('--dsw-shadow-lv2', '0 0 0 1px ' + alpha(accent, 0.22) + ', 0 0 22px ' + alpha(accent, 0.3));
+        put('--dsw-shadow-lv3', '0 0 0 1px ' + alpha(accent, 0.28) + ', 0 0 34px ' + alpha(accent, 0.34) + ', 0 0 64px ' + alpha(accent2, 0.18));
+      } else if (shadow === 'soft') {
+        put('--dsw-shadow-lv1', '0 1px 2px ' + alpha(ink, 0.06));
+        put('--dsw-shadow-lv1-blur', '0 4px 12px ' + alpha(ink, 0.05));
+        put('--dsw-shadow-lv2', '0 2px 8px ' + alpha(ink, 0.08) + ', 0 1px 2px ' + alpha(ink, 0.05));
+        put('--dsw-shadow-lv3', '0 8px 26px ' + alpha(ink, 0.13) + ', 0 1px 3px ' + alpha(ink, 0.06));
+      } else {
+        put('--dsw-shadow-lv1', 'none');
+        put('--dsw-shadow-lv1-blur', 'none');
+        put('--dsw-shadow-lv2', 'none');
+        put('--dsw-shadow-lv3', 'none');
+      }
+      put('--dsw-elevation-stroke-color', line4);
+
+      return out;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Host default alias values: a snapshot of the aliases declared by
+     * @deepseek-ai/dsh-client-ui-theme 0.2.2-rc.1 (design-platform.css for
+     * body and body[data-ds-dark-theme]). A split light/dark choice needs
+     * the untouched host value for the side set to "default", because
+     * theme.overrideTokens() always carries both schemes. Regenerate this
+     * block from the ui-theme package when the DSH release moves.         *
+     * ------------------------------------------------------------------ */
+
+    const DEFAULT_TEXT_FONT = 'var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)';
+    const DEFAULT_CODE_FONT = 'var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)';
+
+    // name|light value|dark value
+    const DEFAULT_ALIAS_ROWS = `
+--dsw-alias-bg-base|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-950)
+--dsw-alias-bg-document-preview|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-950)
+--dsw-alias-bg-document-selection|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)
+--dsw-alias-bg-layer-1|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-875)
+--dsw-alias-bg-layer-2|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-bg-layer-3|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-bg-mask-1|#0000003d|#00000080
+--dsw-alias-bg-mask-2|#0000001f|#0003
+--dsw-alias-bg-mask-3|#0000007a|#0000007a
+--dsw-alias-bg-mask-drop|#ffffffb3|#272730b3
+--dsw-alias-bg-mask-photo|#000000e0|#000000e0
+--dsw-alias-bg-module-platform|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-bg-multi-select|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-850)
+--dsw-alias-bg-overlay|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-bg-skeleton|#0000000a|#ffffff14
+--dsw-alias-border-inverted|#0000|#ffffff0f
+--dsw-alias-border-inverted2|#0000|#ffffff14
+--dsw-alias-border-l1|#0000000a|#ffffff0f
+--dsw-alias-border-l2|#0000001a|#ffffff1f
+--dsw-alias-border-l2-darkmode-thin|#0000001a|#ffffff0f
+--dsw-alias-border-l3|#0000001f|#ffffff29
+--dsw-alias-border-l4|#00000029|#fff3
+--dsw-alias-brand-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-brand-primary-invert|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-brand-primary-new-colorprimary-new-color|#4176e6|var(--dsw-static-deepseek-450)
+--dsw-alias-brand-text|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-button-contrast-fill|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-button-elevated-fill|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-floating-fill|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-button-floating-hover|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-button-ghost-active-border|var(--dsw-static-neutral-bluish-500)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-button-ghost-active-fill|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-ghost-active-hover|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-button-info-fill|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-button-info-hover|var(--dsw-static-deepseek-400)|var(--dsw-static-deepseek-500)
+--dsw-alias-button-primary-dimmed|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-primary-fill|var(--dsw-alias-brand-primary)|var(--dsw-alias-brand-primary)
+--dsw-alias-button-primary-hover|var(--dsw-static-neutral-bluish-750)|var(--dsw-static-neutral-bluish-100)
+--dsw-alias-code-diff-added|var(--dsw-static-green-500-a08)|var(--dsw-static-green-500-a12)
+--dsw-alias-code-diff-deleted|var(--dsw-static-red-600-a08)|var(--dsw-static-red-400-a12)
+--dsw-alias-file-diff-added-bg|#e6f4e7|#1f3124
+--dsw-alias-file-diff-added-gutter|#edf7ed|#132016
+--dsw-alias-file-diff-added-marker|#01a241|#41c977
+--dsw-alias-file-diff-deleted-bg|#fce6e2|#3c1f1b
+--dsw-alias-file-diff-deleted-gutter|#fdece9|#28130e
+--dsw-alias-file-diff-deleted-marker|#ba2723|#fa423e
+--dsw-alias-interactive-bg-active|#2631481a|#ffffff24
+--dsw-alias-interactive-bg-hover|#2631480f|#ffffff14
+--dsw-alias-interactive-bg-hover-accent|#26314824|#ffffff3d
+--dsw-alias-interactive-bg-hover-danger|#ec13130d|#f25a5a26
+--dsw-alias-interactive-bg-hover-solid|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-label-caption|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-label-deep-diving|color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400))
+--dsw-alias-label-deep-diving-shimmer|color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400))
+--dsw-alias-label-dimmed|var(--dsw-static-neutral-bluish-200)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-label-document-preview|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-label-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-label-primary-bluish|var(--dsw-static-blue-900)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-label-primary-dimmed|var(--dsw-static-neutral-bluish-950)|var(--dsw-static-neutral-bluish-100)
+--dsw-alias-label-primary-foreground|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-1000)
+--dsw-alias-label-primary-inverted|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-label-secondary|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-label-shimmer|color-mix(in srgb, var(--dsw-static-neutral-1000) 30%, transparent)|color-mix(in srgb, var(--dsw-static-neutral-00) 45%, transparent)
+--dsw-alias-label-tertiary|var(--dsw-static-neutral-bluish-600)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-link|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-markdown-citation|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-markdown-code-block|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-alias-markdown-code-block-banner|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-markdown-code-segment-selected|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-markdown-code-segment-unselected|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-900)
+--dsw-alias-markdown-inline-code|var(--dsw-static-neutral-50)|var(--dsw-static-neutral-800)
+--dsw-alias-markdown-placeholder|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-markdown-tag|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-menu-group-header-fill|#f8f9faf0|#303136f0
+--dsw-alias-menu-icon|var(--dsw-static-neutral-bluish-800)|var(--dsw-alias-label-primary-dimmed)
+--dsw-alias-scrollbar-bg-l1|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-700)
+--dsw-alias-scrollbar-bg-l2|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-600)
+--dsw-alias-scrollbar-hover-l1|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-600)
+--dsw-alias-scrollbar-hover-l2|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-550)
+--dsw-alias-state-business-primary|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-state-business-tertiary|var(--dsw-static-deepseek-100)|var(--dsw-static-deepseek-800)
+--dsw-alias-state-done-primary|var(--dsw-static-violet-600)|var(--dsw-static-violet-400)
+--dsw-alias-state-error-primary|var(--dsw-static-red-600)|var(--dsw-static-red-400)
+--dsw-alias-state-error-secondary|var(--dsw-static-red-400)|var(--dsw-static-red-400)
+--dsw-alias-state-idle-primary|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-600)
+--dsw-alias-state-success-primary|var(--dsw-static-green-500)|var(--dsw-static-green-500)
+--dsw-alias-state-success-secondary|var(--dsw-static-green-400)|var(--dsw-static-green-400)
+--dsw-alias-state-success-tertiary|var(--dsw-static-green-100)|var(--dsw-static-green-900)
+--dsw-alias-state-warn-label|var(--dsw-static-amber-600)|var(--dsw-static-amber-600)
+--dsw-alias-state-warn-primary|var(--dsw-static-amber-500)|var(--dsw-static-amber-500)
+--dsw-alias-state-warn-secondary|var(--dsw-static-amber-400)|var(--dsw-static-amber-400)
+--dsw-alias-state-warn-tertiary|var(--dsw-static-amber-100)|var(--dsw-static-amber-900)
+--dsw-alias-switch-thumb|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-toast-bg|var(--dsw-static-neutral-bluish-800)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-toast-label|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-tooltip-bg|var(--dsw-static-neutral-bluish-850)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-tooltip-key-bg|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)
+--dsw-alias-turn-trigger-bg|var(--dsw-alias-markdown-code-block)|var(--dsw-alias-interactive-bg-hover)
+--dsw-alias-turn-trigger-bg-hover|var(--dsw-alias-interactive-bg-hover)|var(--dsw-alias-interactive-bg-active)
+--dsw-specific-sidebar-fill|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-specific-sidebar-nav-item-active|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-specific-sidebar-nav-item-active-accent|var(--dsw-static-deepseek-100)|var(--dsw-static-neutral-bluish-800)
+--dsw-specific-sidebar-tint|color-mix(in srgb, color-mix(in srgb, var(--dsw-specific-sidebar-fill) 97%, rgb(122 155 240)) 40%, transparent)|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)
+--dsw-specific-bubble|var(--dsw-static-deepseek-50)|var(--dsw-static-neutral-bluish-850)
+--dsw-specific-bubble-highlight|var(--dsw-static-deepseek-200)|var(--dsw-static-neutral-bluish-750)
+`.trim().split('\n');
+
+    const DEFAULT_TOKENS = (function buildDefaultTokens() {
+      const tokens = {};
+      for (const row of DEFAULT_ALIAS_ROWS) {
+        const parts = row.split('|');
+        tokens[parts[0]] = { light: parts[1], dark: parts[2] };
+      }
+      // Declared by the host base stylesheet on body rather than by design-platform.css.
+      tokens['--dsw-alias-settings-card-fill'] = { light: 'var(--dsw-alias-bg-layer-2)', dark: 'var(--dsw-alias-bg-layer-2)' };
+      tokens['--dsw-alias-settings-card-stroke'] = { light: 'var(--dsw-alias-border-l4)', dark: 'var(--dsw-alias-border-l4)' };
+      // Shape, type and elevation defaults.
+      tokens['--dsw-radius-xs'] = { light: '4px', dark: '4px' };
+      tokens['--dsw-radius-sm'] = { light: '8px', dark: '8px' };
+      tokens['--dsw-radius-md'] = { light: '12px', dark: '12px' };
+      tokens['--dsw-radius-lg'] = { light: '16px', dark: '16px' };
+      tokens['--dsw-radius-xl'] = { light: '20px', dark: '20px' };
+      tokens['--dsw-radius-panel'] = { light: '28px', dark: '28px' };
+      tokens['--dsw-font-family'] = { light: DEFAULT_TEXT_FONT, dark: DEFAULT_TEXT_FONT };
+      tokens['--ds-font-family-code'] = { light: DEFAULT_CODE_FONT, dark: DEFAULT_CODE_FONT };
+      tokens['--dsw-shadow-lv1'] = { light: '0 2px 4px 0 #0000000d', dark: '0 2px 4px 0 #0000000d' };
+      tokens['--dsw-shadow-lv1-blur'] = { light: '0 4px 12px 0 #00000005', dark: '0 4px 12px 0 #00000005' };
+      tokens['--dsw-shadow-lv2'] = { light: '0 4px 12px 0 #00000005, 0 2px 8px 0 #0000000a', dark: '0 4px 12px 0 #00000005, 0 2px 8px 0 #0000000a' };
+      tokens['--dsw-shadow-lv3'] = { light: '0 0 1px 0 #0003, 0 0 4px 0 #00000005, 0 12px 32px 0 #00000014', dark: '0 0 1px 0 #0003, 0 0 4px 0 #00000005, 0 12px 32px 0 #00000014' };
+      tokens['--dsw-elevation-stroke-color'] = { light: 'var(--dsw-alias-border-l4)', dark: 'var(--dsw-alias-border-l4)' };
+      return tokens;
+    })();
+
+    /** Flat token map for one style in one scheme, or null for the default look. */
+    function tokensForScheme(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const mode = scheme === 'dark' ? style.dark : style.light;
+      const tokens = modeTokens(style, mode);
+      const radii = style.radiusScale;
+      if (radii !== undefined) {
+        tokens['--dsw-radius-xs'] = radii.xs + 'px';
+        tokens['--dsw-radius-sm'] = radii.sm + 'px';
+        tokens['--dsw-radius-md'] = radii.md + 'px';
+        tokens['--dsw-radius-lg'] = radii.lg + 'px';
+        tokens['--dsw-radius-xl'] = radii.xl + 'px';
+        tokens['--dsw-radius-panel'] = radii.panel + 'px';
+      }
+      if (style.fontFamily !== undefined) tokens['--dsw-font-family'] = style.fontFamily;
+      if (style.codeFontFamily !== undefined) tokens['--ds-font-family-code'] = style.codeFontFamily;
+      return tokens;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
+     * them from /style-switcher/assets and also lists the fonts installed  *
+     * on this machine. One role stores exactly one of:                     *
+     *   default          follow the selected look                          *
+     *   builtin:<id>     one bundled family                                *
+     *   system:<family>  an installed family, or a typed family name       *
+     * ------------------------------------------------------------------ */
+
+    const FONT_FACE_VERSION = '1.4.5';
+    const ASSET_VERSION = '1.4.5';
+
+    // `adjust` is emitted as the `size-adjust` descriptor. The bundled mono faces
+    // (and the 12px pixel face) carry noticeably larger glyphs than the Windows
+    // fallback the UI used before they loaded, so at the same font-size the code
+    // block and the file preview looked bigger. These factors bring them back to
+    // the fallback's optical size: font-size itself is untouched, so the user's
+    // own text-size preference keeps working.
+    const FONT_FACES = [
+      { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-400.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-500.woff2', weight: 500 },
+      { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
+      { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
+      { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
+      { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
+      { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
+      { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
+      { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
+      { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
+    ];
+
+    const FONT_CSS = FONT_FACES.map(function (face) {
+      return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
+        + (face.adjust === undefined ? '' : ';size-adjust:' + face.adjust + '%')
+        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+    }).join('\n');
+
+    const BUILTIN_FONTS = [
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', roles: ['text', 'code'] },
+      { id: 'noto-sans-sc', family: 'Noto Sans SC', roles: ['text'] },
+      { id: 'noto-serif-sc', family: 'Noto Serif SC', roles: ['text'] },
+      { id: 'inter', family: 'Inter', roles: ['text'] },
+      { id: 'ibm-plex-sans', family: 'IBM Plex Sans', roles: ['text'] },
+      { id: 'lexend', family: 'Lexend', roles: ['text'] },
+      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', roles: ['text'] },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', roles: ['code', 'terminal'] },
+      { id: 'fira-code', family: 'Fira Code', roles: ['code', 'terminal'] },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', roles: ['code', 'terminal'] },
+      { id: 'source-code-pro', family: 'Source Code Pro', roles: ['code', 'terminal'] },
+      { id: 'cascadia-code', family: 'Cascadia Code', roles: ['code', 'terminal'] },
+      { id: 'consolas', family: 'Consolas', roles: ['code', 'terminal'] },
+    ];
+
+    const FONT_FALLBACKS = {
+      text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
+      code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+      terminal: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+    };
+
+    const DEFAULT_FONT = Object.freeze({ on: false, text: 'default', code: 'default', terminal: 'default' });
+
+    const FONT_ROLE_TOKENS = {
+      text: ['--dsw-font-family', '--dsh-font-family-text'],
+      code: ['--ds-font-family-code', '--dsh-font-family-code'],
+      terminal: ['--dsh-font-family-terminal'],
+    };
+
+    const FAMILY_MAX_LENGTH = 120;
+
+    function sanitizeFamily(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/["'\\<>\r\n\t]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, FAMILY_MAX_LENGTH);
+    }
+
+    /** Coerce one stored role value into the accepted triple. */
+    function fontValueOf(value) {
+      if (typeof value !== 'string') return 'default';
+      if (value.indexOf('builtin:') === 0) {
+        const id = value.slice('builtin:'.length);
+        return BUILTIN_FONTS.some(function (font) { return font.id === id; }) ? 'builtin:' + id : 'default';
+      }
+      if (value.indexOf('system:') === 0) {
+        const family = sanitizeFamily(value.slice('system:'.length));
+        return family === '' ? 'default' : 'system:' + family;
+      }
+      return 'default';
+    }
+
+    function normalizeFont(value) {
+      const source = value !== null && typeof value === 'object' ? value : {};
+      return {
+        on: source.on === true,
+        text: fontValueOf(source.text),
+        code: fontValueOf(source.code),
+        terminal: fontValueOf(source.terminal),
+      };
+    }
+
+    /** CSS font-family stack for one role value, or null for "follow the look". */
+    function fontStack(role, value) {
+      const normalized = fontValueOf(value);
+      const fallback = FONT_FALLBACKS[role] || FONT_FALLBACKS.text;
+      let family = '';
+      if (normalized.indexOf('builtin:') === 0) {
+        const id = normalized.slice('builtin:'.length);
+        const font = BUILTIN_FONTS.filter(function (item) { return item.id === id; })[0];
+        if (font === undefined) return null;
+        family = font.family;
+      } else if (normalized.indexOf('system:') === 0) {
+        family = normalized.slice('system:'.length);
+      } else {
+        return null;
+      }
+      if (family === '') return null;
+      return '"' + family.replace(/"/g, '') + '", ' + fallback;
+    }
+
+    /** Family names offered for one role: bundled first, then system families. */
+    function fontOptions(role, systemFonts) {
+      const builtin = BUILTIN_FONTS.filter(function (font) {
+        return font.roles.indexOf(role) !== -1;
+      }).map(function (font) {
+        return { value: 'builtin:' + font.id, id: font.id, family: font.family };
+      });
+      const system = (systemFonts || []).map(function (family) {
+        return { value: 'system:' + family, family: family, key: null };
+      });
+      return { builtin: builtin, system: system };
+    }
+
+    /**
+     * Compose the override layer from two independent picks and the optional
+     * custom-font override. A null pick means "host default": that scheme
+     * receives the untouched alias value so the other scheme can still carry
+     * its own style.
+     */
+    function buildLayerTokens(lightStyle, darkStyle, font) {
+      const light = tokensForScheme(lightStyle, 'light');
+      const dark = tokensForScheme(darkStyle, 'dark');
+      const names = new Set(Object.keys(DEFAULT_TOKENS));
+      if (light !== null) for (const name of Object.keys(light)) names.add(name);
+      if (dark !== null) for (const name of Object.keys(dark)) names.add(name);
+      const layer = {};
+      for (const name of names) {
+        const fallback = DEFAULT_TOKENS[name];
+        layer[name] = {
+          light: light !== null && light[name] !== undefined ? light[name] : fallback.light,
+          dark: dark !== null && dark[name] !== undefined ? dark[name] : fallback.dark,
+        };
+      }
+      // Custom fonts sit on top of the look's own families. The role variables
+      // are not part of DEFAULT_TOKENS on purpose: while the override is off
+      // they must stay absent so the host keeps honouring the user's settings.
+      const fontTokens = fontOnlyLayer(font);
+      for (const name of Object.keys(fontTokens)) layer[name] = fontTokens[name];
+      return layer;
+    }
+
+    /** The override layer carrying just the custom fonts (empty when disabled). */
+    function fontOnlyLayer(font) {
+      const picked = normalizeFont(font);
+      const layer = {};
+      if (!picked.on) return layer;
+      for (const role of ['text', 'code', 'terminal']) {
+        const stack = fontStack(role, picked[role]);
+        if (stack === null) continue;
+        for (const name of FONT_ROLE_TOKENS[role]) layer[name] = { light: stack, dark: stack };
+      }
+      return layer;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Stylesheet: the panel's own chrome (host tokens only) plus the few    *
+     * decorative overlays that give a look its texture.                    *
+     * ------------------------------------------------------------------ */
+
+    const STYLESHEET_RAW = [
+      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:30px 44px 56px}',
+      '.dshss-inner{max-width:960px;margin:0 auto}',
+      '.dshss-headerRow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
+      '.dshss-title{margin:0;font-size:20px;line-height:28px;font-weight:600}',
+      '.dshss-subtitle{margin:6px 0 0;max-width:62ch;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dshss-close:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer}',
+      '.dshss-check{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
+      '.dshss-checkText{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.dshss-checkTitle{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-checkHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:16px}',
+      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}',
+      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4)}',
+      '.dshss-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
+      '.dshss-card[data-active="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary)}',
+      '.dshss-preview{display:flex;height:86px;width:100%;overflow:hidden}',
+      '.dshss-previewRail{display:flex;flex-direction:column;justify-content:center;gap:6px;width:36%;padding:12px}',
+      '.dshss-previewMain{display:flex;flex:1;flex-direction:column;justify-content:space-between;gap:10px;padding:12px}',
+      '.dshss-bar{display:block;height:6px;border-radius:999px}',
+      '.dshss-swatch{display:block;width:14px;height:14px;border-radius:4px}',
+      '.dshss-cardBody{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}',
+      '.dshss-cardName{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:22px}',
+      '.dshss-active{font-size:11px;font-weight:500;line-height:16px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}',
+      '.dshss-cardDesc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-footer{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:26px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-reset{font:inherit;font-size:13px;line-height:20px;padding:7px 14px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.dshss-reset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-reset:disabled{opacity:.45;cursor:default}',
+      '.dshss-note{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '.dshss-splitRow{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);padding:12px 14px 14px}',
+      '.dshss-splitHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}',
+      '.dshss-splitTitle{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-combo{display:inline-flex;gap:4px}',
+      '.dshss-comboDot{display:block;width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}',
+      '.dshss-chips{display:flex;flex-wrap:wrap;gap:8px}',
+      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dshss-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}',
+      '.dshss-chip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-chipDot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}',
+      '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
+      '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-fontSection .dshss-sameRow{margin-top:0}',
+      '.dshss-fontRows{display:flex;flex-direction:column;gap:12px;margin-top:12px}',
+      '.dshss-fontRow{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.dshss-fontHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
+      '.dshss-fontLabel{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-fontInput{flex:1 1 200px;min-width:150px;max-width:300px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px}',
+      '.dshss-fontInput:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-fontPreview{padding:12px 14px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);font-size:15px;line-height:24px;color:var(--dsw-alias-label-secondary);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      // Decorative layers paint on the conversation root's own background, i.e.
+      // behind every message: sidebars, the caption row and the style panel stay
+      // clean and the art never tints text.
+      //
+      // --dshss-veil is the FIRST layer of every style's background: an opaque
+      // fade to the style's base colour across the last ~236px of the pane. The
+      // composer is a translucent card, so any drawing painted beneath it shows
+      // through it; the veil keeps the art (and the pattern repeats) away from
+      // the input area entirely and leaves the last lines of the transcript easy
+      // to read. Art anchored to the bottom is offset above the veil instead.
+      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]){--dshss-veil:none}',
+      'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
+      // The host styles code blocks with the `font:` shorthand fed by
+      // --dsw-font-markdown-code-block. If that variable does not resolve on the
+      // element the shorthand is dropped and the block inherits 16px, which reads
+      // larger than the 14px body copy. Pin the intended values explicitly; they
+      // still follow the user's --dsh-code-font-size when the host sets it.
+      // Brand mark. The official whale and wordmark artwork stay in place: they
+      // are the product's own mark and the mark slot is sized by the host, so
+      // swapping its geometry is what broke the hero before. Each look only
+      // tints them through the inherited colour, which keeps pixel / mario /
+      // claude / opencode inside their palette while github-dark, vscode,
+      // minimal, blue, forest, dusk and eyecare keep the untouched ink colour.
+      'html[data-dsh-style]{--dshss-brand-tint:currentColor}',
+      'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
+      'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
+      'html[data-dsh-style="pixel"]{--dshss-brand-tint:#101010}',
+      'html[data-dsh-style="pixel"] body[data-ds-dark-theme]{--dshss-brand-tint:#e8e8e8}',
+      'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
+      'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
+      'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
+      'html[data-dsh-style="terminal"] body[data-ds-dark-theme]{--dshss-brand-tint:#33ff66}',
+      'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
+      'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
+      'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme]{--dshss-brand-tint:#5fd3c0}',
+      'html[data-dsh-style="ocean"]{--dshss-brand-tint:#0e7490}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme]{--dshss-brand-tint:#38bdf8}',
+      'html[data-dsh-style="sakura"]{--dshss-brand-tint:#d6336c}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffb3c9}',
+      'html[data-dsh-style="paris"]{--dshss-brand-tint:#a8576a}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme]{--dshss-brand-tint:#e3a3a3}',
+      'html[data-dsh-style="newsprint"]{--dshss-brand-tint:#1e1c18}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme]{--dshss-brand-tint:#ece7db}',
+      'html[data-dsh-style="neon"]{--dshss-brand-tint:#22e0ff}',
+      'html[data-dsh-style="gta"]{--dshss-brand-tint:#c2410c}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme]{--dshss-brand-tint:#ff8b3d}',
+      // The composer card is glass in the host. Painting the drawing behind it
+      // therefore leaks into the input, and cutting the drawing away instead
+      // left every tiling look with a visibly truncated pattern. Fill the card
+      // with the look's own raised surface so it reads as a normal card and the
+      // art can cover the whole pane.
+      // Keep the composer on the host's neutral surface: opaque (the host's own
+      // fill is glass, so the drawing behind it shows through) and neutral (the
+      // input box is not part of the look's palette). Literal colours on purpose:
+      // a var() reference did not resolve on this element, while a literal did —
+      // verified by painting the card magenta through the host's own hook.
+      'html[data-dsh-style] [data-composer-card]{background-color:#ffffff !important;background-image:linear-gradient(#ffffff,#ffffff) !important}',
+      'html[data-dsh-style] body[data-ds-dark-theme] [data-composer-card]{background-color:#2c2c2e !important;background-image:linear-gradient(#2c2c2e,#2c2c2e) !important}',
+      'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
+      // A little more than a recolour where the look has a texture of its own.
+      'html[data-dsh-style="pixel"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="conversation.hero.brand.mark"] svg{image-rendering:pixelated}',
+      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
+      'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
+      'html[data-dsh-style="pixel"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0 1px,rgba(0,0,0,0) 1px 3px),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,rgba(255,255,255,0) 1px 3px)}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
+      'html[data-dsh-style="forest"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(66rem 40rem at 50% -12%,rgba(96,140,72,.10),transparent 64%)}',
+      'html[data-dsh-style="dusk"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 40rem at 50% -10%,rgba(212,98,60,.13),transparent 62%),radial-gradient(48rem 30rem at 92% 4%,rgba(123,74,143,.10),transparent 60%)}',
+      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
+      'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
+      'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
+      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
+      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
+      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
+      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.09) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.06) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
+      'html[data-dsh-style="claude"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 36rem at 50% -10%,rgba(217,119,87,.08),transparent 62%)}',
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 36rem at 50% -10%,rgba(217,119,87,.07),transparent 62%)}',
+      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
+      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="terminal"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(18,48,28,.03) 0 1px,transparent 1px 3px),radial-gradient(70rem 36rem at 50% -10%,rgba(31,122,58,.07),transparent 60%)}',
+      'html[data-dsh-style="terminal"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px),radial-gradient(80rem 40rem at 50% -6%,rgba(51,255,102,.10),transparent 60%)}'
+    ].join('\n');
+
+    // Bump ASSET_VERSION whenever an art file changes: the Host serves assets
+    // as immutable, so a stable URL would keep an old drawing in the browser.
+    const STYLESHEET = STYLESHEET_RAW.replace(
+      /style-switcher\/assets\/([a-z0-9.-]+)\.svg/g,
+      'style-switcher/assets/$1.svg?v=' + ASSET_VERSION
+    );
+
+    /* ------------------------------------------------------------------ *
+     * Copy. All eight built-in locales are registered so the panel follows  *
+     * the interface language.                                               *
+     * ------------------------------------------------------------------ */
+
+    const DICTS = {
+      zh: {
+        'panel.label': '视觉风格',
+        'panel.title': '视觉风格',
+        'panel.subtitle': '为整个界面选择一套外观，切换后立即生效，并保存在本机。',
+        'panel.active': '使用中',
+        'panel.reset': '恢复默认外观',
+        'panel.note': '选择会保存在本机，下次打开仍然生效。',
+        'panel.close': '返回对话',
+        'style.pixel.name': '像素风',
+        'style.pixel.desc': '8-bit 街机质感：等宽字体、硬边直角与扫描线。',
+        'style.minimal.name': '极简',
+        'style.minimal.desc': '近乎纯粹的纸白界面，收掉阴影，把注意力留给内容。',
+        'style.neon.name': '霓虹',
+        'style.neon.desc': '深空底色配青紫霓虹光晕，圆角与辉光。',
+        'style.forest.name': '森系',
+        'style.forest.desc': '苔绿与暖砂交织的自然配色，柔和不刺眼。',
+        'style.dusk.name': '暮霞',
+        'style.dusk.desc': '赤陶与暮紫的黄昏色调，温暖而安静。',
+      },
+      en: {
+        'panel.label': 'Visual styles',
+        'panel.title': 'Visual styles',
+        'panel.subtitle': 'Choose a look for the whole interface. Changes apply instantly and are saved on this device.',
+        'panel.active': 'In use',
+        'panel.reset': 'Restore default look',
+        'panel.note': 'Saved on this device and restored next time.',
+        'panel.close': 'Back to conversation',
+        'style.pixel.name': 'Pixel',
+        'style.pixel.desc': '8-bit arcade flavor: monospace type, hard edges, and scanlines.',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Near-plain paper surfaces with shadows dialed back so content leads.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Deep-space backdrop with cyan and magenta glow.',
+        'style.forest.name': 'Forest',
+        'style.forest.desc': 'Mossy greens and warm sand, soft on the eyes.',
+        'style.dusk.name': 'Dusk',
+        'style.dusk.desc': 'Terracotta and dusk violet, a warm evening palette.',
+      },
+      ja: {
+        'panel.label': 'ビジュアルスタイル',
+        'panel.title': 'ビジュアルスタイル',
+        'panel.subtitle': 'インターフェース全体の外観を選びます。選択はすぐに反映され、この端末に保存されます。',
+        'panel.active': '使用中',
+        'panel.reset': '既定の外観に戻す',
+        'panel.note': 'この端末に保存され、次回も復元されます。',
+        'panel.close': '会話に戻る',
+        'style.pixel.name': 'ピクセル',
+        'style.pixel.desc': '8 ビット風：等幅フォント、角ばった輪郭、走査線。',
+        'style.minimal.name': 'ミニマル',
+        'style.minimal.desc': 'ほぼ無装飾の紙のような画面。影を抑え、内容に集中。',
+        'style.neon.name': 'ネオン',
+        'style.neon.desc': '深宇宙の背景にシアンとマゼンタの輝き。',
+        'style.forest.name': 'フォレスト',
+        'style.forest.desc': '苔の緑と暖かな砂色の自然な配色。',
+        'style.dusk.name': 'トワイライト',
+        'style.dusk.desc': 'テラコッタと夕暮れの紫。暖かな夕方の色。',
+      },
+      es: {
+        'panel.label': 'Estilo visual',
+        'panel.title': 'Estilo visual',
+        'panel.subtitle': 'Elige el aspecto de toda la interfaz. Se aplica al instante y se guarda en este dispositivo.',
+        'panel.active': 'En uso',
+        'panel.reset': 'Restaurar aspecto predeterminado',
+        'panel.note': 'Se guarda en este dispositivo y se restaura la próxima vez.',
+        'panel.close': 'Volver a la conversación',
+        'style.pixel.name': 'Píxel',
+        'style.pixel.desc': 'Estética de 8 bits: tipografía monoespaciada, bordes duros y líneas de barrido.',
+        'style.minimal.name': 'Minimalista',
+        'style.minimal.desc': 'Superficies casi lisas con sombras atenuadas para dar prioridad al contenido.',
+        'style.neon.name': 'Neón',
+        'style.neon.desc': 'Fondo de espacio profundo con brillo cian y magenta.',
+        'style.forest.name': 'Bosque',
+        'style.forest.desc': 'Verdes musgosos y arena cálida, suave a la vista.',
+        'style.dusk.name': 'Ocaso',
+        'style.dusk.desc': 'Terracota y violeta crepuscular: una paleta cálida de atardecer.',
+      },
+      fr: {
+        'panel.label': 'Style visuel',
+        'panel.title': 'Style visuel',
+        'panel.subtitle': "Choisissez l'apparence de toute l'interface. Appliqué immédiatement et enregistré sur cet appareil.",
+        'panel.active': 'Utilisé',
+        'panel.reset': "Rétablir l'apparence par défaut",
+        'panel.note': 'Enregistré sur cet appareil et restauré la prochaine fois.',
+        'panel.close': 'Retour à la conversation',
+        'style.pixel.name': 'Pixel',
+        'style.pixel.desc': 'Ambiance 8 bits : police à chasse fixe, angles nets et lignes de balayage.',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Surfaces presque nues, ombres discrètes pour laisser la place au contenu.',
+        'style.neon.name': 'Néon',
+        'style.neon.desc': 'Fond spatial profond avec des lueurs cyan et magenta.',
+        'style.forest.name': 'Forêt',
+        'style.forest.desc': 'Verts moussus et sable chaud, doux pour les yeux.',
+        'style.dusk.name': 'Crépuscule',
+        'style.dusk.desc': 'Terre cuite et violet crépusculaire, une palette chaude de fin de journée.',
+      },
+      de: {
+        'panel.label': 'Visueller Stil',
+        'panel.title': 'Visueller Stil',
+        'panel.subtitle': 'Wähle das Aussehen der gesamten Oberfläche. Änderungen gelten sofort und werden auf diesem Gerät gespeichert.',
+        'panel.active': 'Aktiv',
+        'panel.reset': 'Standardaussehen wiederherstellen',
+        'panel.note': 'Wird auf diesem Gerät gespeichert und beim nächsten Mal wiederhergestellt.',
+        'panel.close': 'Zurück zum Gespräch',
+        'style.pixel.name': 'Pixel',
+        'style.pixel.desc': '8-Bit-Look: Monospace-Schrift, harte Kanten und Scanlines.',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Fast blanke Papierflächen, Schatten zurückgenommen, Inhalt im Vordergrund.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Tiefraum-Hintergrund mit Cyan- und Magenta-Leuchten.',
+        'style.forest.name': 'Wald',
+        'style.forest.desc': 'Moosgrün und warmer Sand, angenehm für die Augen.',
+        'style.dusk.name': 'Dämmerung',
+        'style.dusk.desc': 'Terrakotta und Dämmerungsviolett, eine warme Abendpalette.',
+      },
+      ru: {
+        'panel.label': 'Визуальный стиль',
+        'panel.title': 'Визуальный стиль',
+        'panel.subtitle': 'Выберите оформление всего интерфейса. Изменения применяются сразу и сохраняются на этом устройстве.',
+        'panel.active': 'Используется',
+        'panel.reset': 'Вернуть оформление по умолчанию',
+        'panel.note': 'Сохраняется на этом устройстве и восстанавливается при следующем открытии.',
+        'panel.close': 'Вернуться к диалогу',
+        'style.pixel.name': 'Пиксель',
+        'style.pixel.desc': 'Эстетика 8 бит: моноширинный шрифт, жёсткие углы и строки развёртки.',
+        'style.minimal.name': 'Минимализм',
+        'style.minimal.desc': 'Почти чистые бумажные поверхности, тени приглушены, главное — контент.',
+        'style.neon.name': 'Неон',
+        'style.neon.desc': 'Глубокий космический фон с бирюзовым и пурпурным свечением.',
+        'style.forest.name': 'Лес',
+        'style.forest.desc': 'Мшистая зелень и тёплый песок, мягко для глаз.',
+        'style.dusk.name': 'Сумерки',
+        'style.dusk.desc': 'Терракота и сумеречный фиолетовый — тёплая вечерняя палитра.',
+      },
+      pt: {
+        'panel.label': 'Estilo visual',
+        'panel.title': 'Estilo visual',
+        'panel.subtitle': 'Escolha a aparência de toda a interface. As alterações aplicam-se na hora e ficam guardadas neste dispositivo.',
+        'panel.active': 'Em uso',
+        'panel.reset': 'Restaurar aparência predefinida',
+        'panel.note': 'Guardado neste dispositivo e restaurado da próxima vez.',
+        'panel.close': 'Voltar à conversa',
+        'style.pixel.name': 'Pixel',
+        'style.pixel.desc': 'Estética de 8 bits: tipo monoespaçado, cantos duros e linhas de varrimento.',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Superfícies quase lisas com sombras atenuadas para dar destaque ao conteúdo.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Fundo de espaço profundo com brilho ciano e magenta.',
+        'style.forest.name': 'Floresta',
+        'style.forest.desc': 'Verdes musgosos e areia quente, suaves para os olhos.',
+        'style.dusk.name': 'Crepúsculo',
+        'style.dusk.desc': 'Terracota e violeta crepuscular, uma paleta quente de fim de tarde.',
+      },
+    };
+
+    /* ------------------------------------------------------------------ *
+     * v1.1 copy: split light/dark picks and the four added looks.          *
+     * ------------------------------------------------------------------ */
+
+    const EXTRA_COPY = {
+      zh: {
+        'panel.same': '浅色和深色使用同一种风格',
+        'panel.sameHint': '取消勾选后，可以分别给浅色和深色挑选风格。',
+        'panel.light': '浅色时',
+        'panel.dark': '深色时',
+        'panel.defaultOption': '默认',
+        'style.pixel-core.name': '像素·硬核',
+        'style.pixel-core.desc': '去掉扫描线的硬核像素：点阵字体、零圆角、硬阴影与主色块。',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHub 的浅色与深色配色，克制清晰，配 Fira Code 代码字体。',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': '编辑器经典的深色与浅色界面，配 Cascadia Code 代码字体。',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': '以蓝色为主色的单色主题，清澈安静。',
+      },
+      en: {
+        'panel.same': 'Use one style for light and dark',
+        'panel.sameHint': 'Uncheck to pick a style for light and dark separately.',
+        'panel.light': 'In light mode',
+        'panel.dark': 'In dark mode',
+        'panel.defaultOption': 'Default',
+        'style.pixel-core.name': 'Pixel HD',
+        'style.pixel-core.desc': 'Hardcore pixel with the scanlines removed: bitmap type, zero radius and primary-color blocks.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': "GitHub's light and dark palettes, restrained and crisp, with Fira Code for code.",
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': "The editor's classic dark and light chrome, with Cascadia Code for code.",
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'A monochrome blue palette, calm and clear.',
+      },
+      ja: {
+        'panel.same': 'ライトとダークで同じスタイルを使う',
+        'panel.sameHint': 'チェックを外すと、ライトとダークで別々のスタイルを選べます。',
+        'panel.light': 'ライト時',
+        'panel.dark': 'ダーク時',
+        'panel.defaultOption': '既定',
+        'style.pixel-core.name': 'ピクセル・ハード',
+        'style.pixel-core.desc': '走査線を外した硬派なピクセル：ドット調フォント、角丸なし、原色ブロック。',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHub のライト／ダーク配色。抑制の効いた見やすさ、コードは Fira Code。',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'エディタ定番のダーク／ライト画面。コードは Cascadia Code。',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': '青を基調にしたモノクロームテーマ。澄んで静か。',
+      },
+      es: {
+        'panel.same': 'Un mismo estilo para claro y oscuro',
+        'panel.sameHint': 'Desmarca para elegir un estilo distinto para claro y oscuro.',
+        'panel.light': 'En modo claro',
+        'panel.dark': 'En modo oscuro',
+        'panel.defaultOption': 'Predeterminado',
+        'style.pixel-core.name': 'Píxel HD',
+        'style.pixel-core.desc': 'Píxel duro sin líneas de barrido: tipografía de puntos, sin redondeo y bloques de color.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Paletas clara y oscura de GitHub, sobrias y nítidas, con Fira Code para el código.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'La interfaz clásica clara y oscura del editor, con Cascadia Code para el código.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Un tema monocromo azul, sereno y claro.',
+      },
+      fr: {
+        'panel.same': 'Un seul style pour clair et sombre',
+        'panel.sameHint': 'Décochez pour choisir un style différent en clair et en sombre.',
+        'panel.light': 'En mode clair',
+        'panel.dark': 'En mode sombre',
+        'panel.defaultOption': 'Par défaut',
+        'style.pixel-core.name': 'Pixel HD',
+        'style.pixel-core.desc': 'Pixel radical sans lignes de balayage : typo en points, angles vifs et blocs de couleur.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Les palettes claire et sombre de GitHub, sobres et nettes, avec Fira Code pour le code.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': "L'interface claire et sombre classique de l'éditeur, avec Cascadia Code pour le code.",
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Un thème monochrome bleu, calme et limpide.',
+      },
+      de: {
+        'panel.same': 'Ein Stil für Hell und Dunkel',
+        'panel.sameHint': 'Häkchen entfernen, um Hell und Dunkel getrennt zu wählen.',
+        'panel.light': 'Im hellen Modus',
+        'panel.dark': 'Im dunklen Modus',
+        'panel.defaultOption': 'Standard',
+        'style.pixel-core.name': 'Pixel HD',
+        'style.pixel-core.desc': 'Kompromissloser Pixel-Look ohne Scanlines: Punktschrift, harte Kanten und Farbblöcke.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHubs helle und dunkle Palette, zurückhaltend und klar, mit Fira Code für Code.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'Die klassische helle und dunkle Editor-Oberfläche, mit Cascadia Code für Code.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Ein monochromes Blau-Thema, ruhig und klar.',
+      },
+      ru: {
+        'panel.same': 'Один стиль для светлой и тёмной темы',
+        'panel.sameHint': 'Снимите галочку, чтобы выбрать разные стили для светлой и тёмной темы.',
+        'panel.light': 'В светлой теме',
+        'panel.dark': 'В тёмной теме',
+        'panel.defaultOption': 'По умолчанию',
+        'style.pixel-core.name': 'Пиксель HD',
+        'style.pixel-core.desc': 'Жёсткий пиксель без строк развёртки: точечный шрифт, без скруглений и цветные блоки.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Светлая и тёмная палитры GitHub, сдержанные и чёткие, с Fira Code для кода.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'Классический светлый и тёмный интерфейс редактора с Cascadia Code для кода.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Монохромная синяя тема, спокойная и ясная.',
+      },
+      pt: {
+        'panel.same': 'Um estilo para claro e escuro',
+        'panel.sameHint': 'Desmarque para escolher um estilo diferente para claro e escuro.',
+        'panel.light': 'No modo claro',
+        'panel.dark': 'No modo escuro',
+        'panel.defaultOption': 'Predefinido',
+        'style.pixel-core.name': 'Pixel HD',
+        'style.pixel-core.desc': 'Pixel duro sem linhas de varrimento: tipo pontilhado, sem cantos redondos e blocos de cor.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'As paletas clara e escura do GitHub, sóbrias e nítidas, com Fira Code para código.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'A interface clássica clara e escura do editor, com Cascadia Code para código.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Um tema monocromático azul, calmo e límpido.',
+      },
+    };
+
+    const DICTS_V11 = (function mergeDictionaries() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS)) {
+        merged[locale] = Object.assign({}, DICTS[locale], EXTRA_COPY[locale]);
+      }
+      return merged;
+    })();
+
+    /* ------------------------------------------------------------------ *
+     * v1.2 copy: eleven added looks and the custom-font section.           *
+     * ------------------------------------------------------------------ */
+
+    const EXTRA_COPY_V12 = {
+      zh: {
+        'panel.fonts': '使用自定义字体',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可用插件自带或本机已安装的字体覆盖界面、代码与终端。',
+        'panel.fontRoleText': '界面与对话',
+        'panel.fontRoleCode': '代码',
+        'panel.fontRoleTerminal': '终端',
+        'panel.fontPreview': '预览',
+        'panel.fontsNote': '自带字体随插件分发（SIL OFL 1.1）；系统字体列表读取自本机，仅在本机使用。',
+        'panel.fontSystemGroup': '本机已安装',
+        'panel.fontBuiltinGroup': '插件自带',
+        'panel.fontInputPlaceholder': '输入或选择字体名',
+        'panel.fontSystemFailed': '读取本机字体失败，仅显示自带字体。',
+        'style.eyecare.name': '护眼',
+        'style.eyecare.desc': '低对比豆沙绿，长时间阅读也不刺眼。',
+        'style.mario.name': '蘑菇王国',
+        'style.mario.desc': '蓝天、金币与像素水管工，8-bit 街机怀旧。',
+        'style.gta.name': '洛圣都',
+        'style.gta.desc': '落日橙粉与深夜紫，霓虹海岸的犯罪都市。',
+        'style.sakura.name': '樱花',
+        'style.sakura.desc': '淡粉花瓣与暖白纸面，春日京都的柔光。',
+        'style.ocean.name': '深海',
+        'style.ocean.desc': '幽蓝水波与青绿冷光，安静地下潜。',
+        'style.newsprint.name': '报纸',
+        'style.newsprint.desc': '米色纸张与半调网点，老式铅印的阅读感。',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': '暖白纸面与陶土橙，安静的无衬线阅读界面。',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': '中性灰底配蜜桃橙强调，克制的工具感。',
+        'style.jinan.name': '济南',
+        'style.jinan.desc': '泉城青碧：泉城广场泉标、趵突泉三股水与千佛山。',
+        'style.paris.name': '巴黎',
+        'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
+        'style.terminal.name': '终端',
+        'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+      },
+      en: {
+        'panel.fonts': 'Use custom fonts',
+        'panel.fontsHint': "Keeps the selected look's own fonts by default; when checked, bundled or installed fonts override the interface, code and terminal.",
+        'panel.fontRoleText': 'Interface & conversation',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Preview',
+        'panel.fontsNote': 'Bundled fonts ship with the plugin (SIL OFL 1.1); the system list is read from this machine and never leaves it.',
+        'panel.fontSystemGroup': 'Installed on this machine',
+        'panel.fontBuiltinGroup': 'Bundled with the plugin',
+        'panel.fontInputPlaceholder': 'Type or pick a family name',
+        'panel.fontSystemFailed': 'Could not read installed fonts; showing bundled fonts only.',
+        'style.eyecare.name': 'Eye comfort',
+        'style.eyecare.desc': 'Low-contrast bean green that stays gentle over long readings.',
+        'style.mario.name': 'Mushroom Kingdom',
+        'style.mario.desc': 'Blue skies, coins and a pixel plumber; 8-bit arcade nostalgia.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Sunset orange and night violet over a neon coastline.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pale petals on warm white paper, soft Kyoto spring light.',
+        'style.ocean.name': 'Deep sea',
+        'style.ocean.desc': 'Quiet blue water, teal caustics and a slow dive.',
+        'style.newsprint.name': 'Newsprint',
+        'style.newsprint.desc': 'Cream paper and halftone dots, the feel of hot-metal type.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Warm paper and terracotta, a calm sans-serif reading surface.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Neutral greys with a peach accent, understated tooling.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Spring-city teal: the Quancheng Square spring mark, the Baotu springs and the Qianfo ridge.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+      },
+      ja: {
+        'panel.fonts': 'カスタムフォントを使う',
+        'panel.fontsHint': '既定では選択したスタイルのフォントを使います。チェックすると、同梱またはインストール済みのフォントで UI・コード・ターミナルを上書きします。',
+        'panel.fontRoleText': 'インターフェースと会話',
+        'panel.fontRoleCode': 'コード',
+        'panel.fontRoleTerminal': 'ターミナル',
+        'panel.fontPreview': 'プレビュー',
+        'panel.fontsNote': '同梱フォントはプラグインに含まれます（SIL OFL 1.1）。システムの一覧はこの端末から読み取り、外部送信しません。',
+        'panel.fontSystemGroup': 'この端末にインストール済み',
+        'panel.fontBuiltinGroup': 'プラグイン同梱',
+        'panel.fontInputPlaceholder': 'フォント名を入力または選択',
+        'panel.fontSystemFailed': '端末のフォントを読み取れませんでした。同梱フォントのみ表示します。',
+        'style.eyecare.name': 'アイケア',
+        'style.eyecare.desc': '低コントラストの豆沙色で長時間読んでも目に優しい。',
+        'style.mario.name': 'キノコ王国',
+        'style.mario.desc': '青空とコイン、ピクセルの配管工。8 ビットの懐かしさ。',
+        'style.gta.name': 'ロスサントス',
+        'style.gta.desc': '夕日のオレンジと夜の紫、ネオン海岸の犯罪都市。',
+        'style.sakura.name': '桜',
+        'style.sakura.desc': '淡い花びらと温かな白い紙、春の京都の柔らかな光。',
+        'style.ocean.name': '深海',
+        'style.ocean.desc': '静かな青い水と青緑の光、ゆっくり潜る。',
+        'style.newsprint.name': '新聞',
+        'style.newsprint.desc': '生成りの紙とハーフトーンの網点、活版印刷の読後感。',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': '温かな紙色とテラコッタ、静かなサンセリフの読書面。',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'ニュートラルグレーにピーチのアクセント、抑制の効いた道具感。',
+        'style.jinan.name': '済南',
+        'style.jinan.desc': '泉城の青緑：千佛山の稜線と趵突泉の湧き水。',
+        'style.paris.name': 'パリ',
+        'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
+        'style.terminal.name': 'ターミナル',
+        'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+      },
+      es: {
+        'panel.fonts': 'Usar fuentes personalizadas',
+        'panel.fontsHint': 'Mantiene las fuentes del estilo por defecto; al marcarlo, las fuentes incluidas o instaladas sustituyen la interfaz, el código y la terminal.',
+        'panel.fontRoleText': 'Interfaz y conversación',
+        'panel.fontRoleCode': 'Código',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Vista previa',
+        'panel.fontsNote': 'Las fuentes incluidas viajan con el plugin (SIL OFL 1.1); la lista del sistema se lee en este equipo y no sale de él.',
+        'panel.fontSystemGroup': 'Instaladas en este equipo',
+        'panel.fontBuiltinGroup': 'Incluidas con el plugin',
+        'panel.fontInputPlaceholder': 'Escribe o elige un nombre de fuente',
+        'panel.fontSystemFailed': 'No se pudieron leer las fuentes del sistema; solo se muestran las incluidas.',
+        'style.eyecare.name': 'Descanso visual',
+        'style.eyecare.desc': 'Superficies verde haba de bajo contraste para leer mucho rato.',
+        'style.mario.name': 'Reino Champiñón',
+        'style.mario.desc': 'Cielo azul, monedas y un fontanero de píxeles; nostalgia de 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Naranja de atardecer y violeta nocturno en una costa de neón.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétalos pálidos sobre papel cálido, luz suave de primavera.',
+        'style.ocean.name': 'Mar profundo',
+        'style.ocean.desc': 'Agua azul tranquila y cáusticas turquesa.',
+        'style.newsprint.name': 'Periódico',
+        'style.newsprint.desc': 'Papel crema y tramas de semitono, sabor de imprenta.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papel cálido y terracota, una superficie de lectura serena sin serifas.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Grises neutros con acento melocotón, herramienta sobria.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Verde de la ciudad de las fuentes: la cresta de Qianfo y los manantiales de Baotu.',
+        'style.paris.name': 'París',
+        'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+      },
+      fr: {
+        'panel.fonts': 'Utiliser des polices personnalisées',
+        'panel.fontsHint': "Conserve les polices du style par défaut ; une fois coché, les polices fournies ou installées remplacent l'interface, le code et le terminal.",
+        'panel.fontRoleText': 'Interface et conversation',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Aperçu',
+        'panel.fontsNote': "Les polices fournies accompagnent le plugin (SIL OFL 1.1) ; la liste système est lue sur cette machine et n'en sort pas.",
+        'panel.fontSystemGroup': 'Installées sur cette machine',
+        'panel.fontBuiltinGroup': 'Fournies avec le plugin',
+        'panel.fontInputPlaceholder': 'Saisir ou choisir un nom de police',
+        'panel.fontSystemFailed': 'Impossible de lire les polices installées ; seules les polices fournies sont affichées.',
+        'style.eyecare.name': 'Confort visuel',
+        'style.eyecare.desc': 'Surfaces vert pois à faible contraste pour de longues lectures.',
+        'style.mario.name': 'Royaume Champignon',
+        'style.mario.desc': 'Ciel bleu, pièces et plombier en pixels ; nostalgie 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Orange couchant et violet nocturne sur un littoral néon.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétales pâles sur papier chaud, douce lumière de printemps.',
+        'style.ocean.name': 'Grand bleu',
+        'style.ocean.desc': 'Eau bleue paisible et caustiques turquoise.',
+        'style.newsprint.name': 'Journal',
+        'style.newsprint.desc': "Papier crème et trame demi-teinte, saveur d'imprimerie.",
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papier chaud et terre cuite, une surface de lecture sereine sans empattement.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Gris neutres et accent pêche, outillage discret.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Vert de la ville des sources : la crête de Qianfo et les sources de Baotu.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+      },
+      de: {
+        'panel.fonts': 'Eigene Schriften verwenden',
+        'panel.fontsHint': 'Behält standardmäßig die Schriften des Stils; aktiviert überschreiben mitgelieferte oder installierte Schriften Oberfläche, Code und Terminal.',
+        'panel.fontRoleText': 'Oberfläche und Gespräch',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Vorschau',
+        'panel.fontsNote': 'Mitgelieferte Schriften gehören zum Plugin (SIL OFL 1.1); die Systemliste wird lokal gelesen und verlässt das Gerät nicht.',
+        'panel.fontSystemGroup': 'Auf diesem Gerät installiert',
+        'panel.fontBuiltinGroup': 'Im Plugin enthalten',
+        'panel.fontInputPlaceholder': 'Schriftnamen eingeben oder wählen',
+        'panel.fontSystemFailed': 'Installierte Schriften konnten nicht gelesen werden; es werden nur mitgelieferte angezeigt.',
+        'style.eyecare.name': 'Augenschonend',
+        'style.eyecare.desc': 'Kontrastarme bohnengrüne Flächen für langes Lesen.',
+        'style.mario.name': 'Pilzkönigreich',
+        'style.mario.desc': 'Blauer Himmel, Münzen und ein Pixel-Klempner; 8-Bit-Nostalgie.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Sonnenuntergangsorange und Nachtviolett an einer Neonküste.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Blasse Blüten auf warmem Papier, weiches Frühlingslicht.',
+        'style.ocean.name': 'Tiefsee',
+        'style.ocean.desc': 'Ruhiges blaues Wasser und türkise Lichtmuster.',
+        'style.newsprint.name': 'Zeitung',
+        'style.newsprint.desc': 'Cremepapier und Rasterpunkte, Gefühl von Bleisatz.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Warmes Papier und Terrakotta, eine ruhige serifenlose Lesefläche.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Neutrale Grautöne mit Pfirsich-Akzent, zurückhaltendes Werkzeug.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Quellstadt-Grün: Qianfo-Grat und Baotu-Quellen.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+      },
+      ru: {
+        'panel.fonts': 'Свои шрифты',
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля; с галочкой встроенные или установленные шрифты заменяют интерфейс, код и терминал.',
+        'panel.fontRoleText': 'Интерфейс и диалог',
+        'panel.fontRoleCode': 'Код',
+        'panel.fontRoleTerminal': 'Терминал',
+        'panel.fontPreview': 'Предпросмотр',
+        'panel.fontsNote': 'Встроенные шрифты поставляются с плагином (SIL OFL 1.1); список системных читается на этом устройстве и никуда не отправляется.',
+        'panel.fontSystemGroup': 'Установлены на этом устройстве',
+        'panel.fontBuiltinGroup': 'Встроены в плагин',
+        'panel.fontInputPlaceholder': 'Введите или выберите название шрифта',
+        'panel.fontSystemFailed': 'Не удалось прочитать системные шрифты; показаны только встроенные.',
+        'style.eyecare.name': 'Комфорт для глаз',
+        'style.eyecare.desc': 'Малоконтрастные бобово-зелёные поверхности для долгого чтения.',
+        'style.mario.name': 'Грибное королевство',
+        'style.mario.desc': 'Синее небо, монеты и пиксельный сантехник; ностальгия 8 бит.',
+        'style.gta.name': 'Лос-Сантос',
+        'style.gta.desc': 'Закатный оранжевый и ночной фиолетовый на неоновом побережье.',
+        'style.sakura.name': 'Сакура',
+        'style.sakura.desc': 'Бледные лепестки на тёплой бумаге, мягкий весенний свет.',
+        'style.ocean.name': 'Глубина',
+        'style.ocean.desc': 'Спокойная синяя вода и бирюзовые блики.',
+        'style.newsprint.name': 'Газета',
+        'style.newsprint.desc': 'Кремовая бумага и полутоновая сетка, дух типографии.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Тёплая бумага и терракота, спокойная поверхность для чтения без засечек.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Нейтральные серые с персиковым акцентом, сдержанный инструмент.',
+        'style.jinan.name': 'Цзинань',
+        'style.jinan.desc': 'Зелень города источников: хребет Цяньфо и ключи Баоту.',
+        'style.paris.name': 'Париж',
+        'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
+        'style.terminal.name': 'Терминал',
+        'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+      },
+      pt: {
+        'panel.fonts': 'Usar fontes personalizadas',
+        'panel.fontsHint': 'Mantém as fontes do estilo por padrão; ao marcar, fontes incluídas ou instaladas substituem a interface, o código e o terminal.',
+        'panel.fontRoleText': 'Interface e conversa',
+        'panel.fontRoleCode': 'Código',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Pré-visualização',
+        'panel.fontsNote': 'As fontes incluídas acompanham o plugin (SIL OFL 1.1); a lista do sistema é lida nesta máquina e não sai dela.',
+        'panel.fontSystemGroup': 'Instaladas nesta máquina',
+        'panel.fontBuiltinGroup': 'Incluídas no plugin',
+        'panel.fontInputPlaceholder': 'Digite ou escolha o nome da fonte',
+        'panel.fontSystemFailed': 'Não foi possível ler as fontes do sistema; apenas as incluídas são exibidas.',
+        'style.eyecare.name': 'Conforto visual',
+        'style.eyecare.desc': 'Superfícies verde-feijão de baixo contraste para leituras longas.',
+        'style.mario.name': 'Reino Cogumelo',
+        'style.mario.desc': 'Céu azul, moedas e um encanador em pixels; nostalgia 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Laranja de pôr do sol e violeta noturno numa costa neon.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétalas pálidas em papel quente, luz suave de primavera.',
+        'style.ocean.name': 'Mar profundo',
+        'style.ocean.desc': 'Água azul tranquila e cáusticas turquesa.',
+        'style.newsprint.name': 'Jornal',
+        'style.newsprint.desc': 'Papel creme e retícula de meio-tom, sabor de tipografia.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papel quente e terracota, uma superfície de leitura serena sem serifa.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Cinzas neutros com acento pêssego, ferramenta discreta.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Verde da cidade das fontes: a crista de Qianfo e as fontes de Baotu.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+      },
+    };
+
+    const DICTS_V12 = (function mergeV12() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS_V11)) {
+        merged[locale] = Object.assign({}, DICTS_V11[locale], EXTRA_COPY_V12[locale]);
+      }
+      return merged;
+    })();
+
+    /* ------------------------------------------------------------------ *
+     * Selection state. Persisted per browser, applied through the theme    *
+     * service's override layer so it composes with the host palette.      *
+     * ------------------------------------------------------------------ */
+
+    let store = null;
+    let applyActive = function () {};
+
+    const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
+
+    function normalizeStyleId(value) {
+      return value === 'default' || STYLES.some((style) => style.id === value) ? value : 'default';
+    }
+
+    function normalizeSelection(value) {
+      const same = !(value !== null && typeof value === 'object' && value.same === false);
+      const light = normalizeStyleId(value !== null && typeof value === 'object' ? value.light : 'default');
+      const dark = normalizeStyleId(value !== null && typeof value === 'object' ? value.dark : 'default');
+      const font = normalizeFont(value !== null && typeof value === 'object' ? value.font : null);
+      if (same) {
+        const unified = light === 'default' ? dark : light;
+        return { same: true, light: unified, dark: unified, font: font };
+      }
+      return { same: false, light: light, dark: dark, font: font };
+    }
+
+    function readStoredSelection() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw === null || raw === '') return normalizeSelection(DEFAULT_SELECTION);
+        // v1 stored a bare style id; v2/v3 store {v, same, light, dark[, font]}.
+        if (raw === 'default' || STYLES.some((style) => style.id === raw)) {
+          return normalizeSelection({ same: true, light: raw, dark: raw });
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed !== null && typeof parsed === 'object' && (parsed.v === 2 || parsed.v === 3)) {
+          return normalizeSelection(parsed);
+        }
+      } catch (_error) {
+        // Unreadable storage or malformed JSON: fall back to the default look.
+      }
+      return normalizeSelection(DEFAULT_SELECTION);
+    }
+
+    function currentScheme() {
+      return typeof document !== 'undefined' && document.body !== null && document.body.hasAttribute('data-ds-dark-theme')
+        ? 'dark'
+        : 'light';
+    }
+
+    function createStore(initial) {
+      let state = normalizeSelection(initial);
+      const listeners = new Set();
+      const commit = (next) => {
+        state = next;
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ v: 3, same: state.same, light: state.light, dark: state.dark, font: state.font })
+          );
+        } catch (_error) {
+          // Storage can be unavailable in restricted contexts; the session keeps working.
+        }
+        for (const listener of Array.from(listeners)) {
+          try {
+            listener();
+          } catch (_error) {
+            // A broken subscriber must not stop the others.
+          }
+        }
+      };
+      return {
+        getSnapshot: function () {
+          return state;
+        },
+        subscribe: function (listener) {
+          listeners.add(listener);
+          return function () {
+            listeners.delete(listener);
+          };
+        },
+        setSame: function (nextSame) {
+          if (state.same === nextSame) return;
+          if (nextSame) {
+            // Adopt the style currently in effect so checking the box does not jump.
+            const picked = currentScheme() === 'dark' ? state.dark : state.light;
+            commit({ same: true, light: picked, dark: picked, font: state.font });
+            return;
+          }
+          commit({ same: false, light: state.light, dark: state.dark, font: state.font });
+        },
+        setLight: function (id) {
+          const next = normalizeStyleId(id);
+          if (next === state.light) return;
+          commit({ same: state.same, light: next, dark: state.same ? next : state.dark, font: state.font });
+        },
+        setDark: function (id) {
+          const next = normalizeStyleId(id);
+          if (next === state.dark) return;
+          commit({ same: state.same, light: state.same ? next : state.light, dark: next, font: state.font });
+        },
+        selectBoth: function (id) {
+          const next = normalizeStyleId(id);
+          if (state.light === next && state.dark === next) return;
+          commit({ same: true, light: next, dark: next, font: state.font });
+        },
+        setFontOn: function (nextOn) {
+          const on = nextOn === true;
+          if (state.font.on === on) return;
+          commit({
+            same: state.same,
+            light: state.light,
+            dark: state.dark,
+            font: normalizeFont(Object.assign({}, state.font, { on: on })),
+          });
+        },
+        setFontRole: function (role, value) {
+          if (role !== 'text' && role !== 'code' && role !== 'terminal') return;
+          const next = fontValueOf(value);
+          if (state.font[role] === next) return;
+          const font = Object.assign({}, state.font);
+          font[role] = next;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(font) });
+        },
+        reset: function () {
+          if (state.same && state.light === 'default' && state.dark === 'default' && state.font.on === false) return;
+          commit({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
+        },
+      };
+    }
+
+    function selectBoth(id) {
+      if (store === null) return;
+      store.selectBoth(id);
+      applyActive();
+    }
+
+    function selectLight(id) {
+      if (store === null) return;
+      store.setLight(id);
+      applyActive();
+    }
+
+    function selectDark(id) {
+      if (store === null) return;
+      store.setDark(id);
+      applyActive();
+    }
+
+    function toggleSame(nextSame) {
+      if (store === null) return;
+      store.setSame(nextSame);
+      applyActive();
+    }
+
+    function resetStyles() {
+      if (store === null) return;
+      store.reset();
+      applyActive();
+    }
+
+    function toggleFonts(nextOn) {
+      if (store === null) return;
+      store.setFontOn(nextOn);
+      applyActive();
+    }
+
+    function pickFont(role, value) {
+      if (store === null) return;
+      store.setFontRole(role, value);
+      applyActive();
+    }
+
+    function useSelection() {
+      const [value, setValue] = React.useState(function () {
+        return store === null ? DEFAULT_SELECTION : store.getSnapshot();
+      });
+      React.useEffect(function () {
+        if (store === null) return undefined;
+        return store.subscribe(function () {
+          setValue(store.getSnapshot());
+        });
+      }, []);
+      return value;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Components.                                                          *
+     * ------------------------------------------------------------------ */
+
+    function StyleGlyph(props) {
+      const size = props && typeof props.size === 'number' ? props.size : 16;
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        h('rect', {
+          x: 3.2,
+          y: 3.2,
+          width: 17.6,
+          height: 17.6,
+          rx: 4.4,
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+        }),
+        h('circle', { cx: 9.1, cy: 9.4, r: 1.9, fill: 'currentColor' }),
+        h('circle', { cx: 15.1, cy: 9.4, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 9.1, cy: 15, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 15.1, cy: 15, r: 1.9, fill: 'currentColor' })
+      );
+    }
+
+    function StyleCard(props) {
+      const style = props.style;
+      const active = props.active;
+      const t = props.t;
+      const preview = style.preview;
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': active,
+          'data-active': active ? 'true' : 'false',
+          className: 'dshss-card',
+          onClick: function () {
+            if (typeof props.onPick === 'function') props.onPick(style.id);
+          },
+        },
+        h(
+          'span',
+          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.bg } },
+          h(
+            'span',
+            { className: 'dshss-previewRail', style: { background: preview.surface } },
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.9, width: '82%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.45, width: '58%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.accent, width: '36%' } })
+          ),
+          h(
+            'span',
+            { className: 'dshss-previewMain' },
+            h(
+              'span',
+              { style: { display: 'flex', gap: '6px' } },
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent2 || preview.ink } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.ink } })
+            ),
+            h(
+              'span',
+              { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.78, width: '70%' } }),
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.34, width: '46%' } })
+            )
+          )
+        ),
+        h(
+          'span',
+          { className: 'dshss-cardBody' },
+          h(
+            'span',
+            { className: 'dshss-cardName' },
+            t('style.' + style.id + '.name'),
+            active && h('span', { className: 'dshss-active' }, t('panel.active'))
+          ),
+          h('span', { className: 'dshss-cardDesc' }, t('style.' + style.id + '.desc'))
+        )
+      );
+    }
+
+    function StyleChip(props) {
+      const style = props.style;
+      const selected = props.selected;
+      const t = props.t;
+      const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : style.preview.accent;
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': selected,
+          className: 'dshss-chip',
+          'data-on': selected ? 'true' : 'false',
+          onClick: function () {
+            props.onPick();
+          },
+        },
+        h('span', { className: 'dshss-chipDot', style: { background: dot } }),
+        h('span', null, label),
+        selected && h('span', { className: 'dshss-chipMark', 'aria-hidden': 'true' }, '\u2713')
+      );
+    }
+
+    function ComboDots(props) {
+      const style = props.style;
+      const colors =
+        style === null
+          ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
+          : [style.preview.bg, style.preview.surface, style.preview.accent];
+      return h(
+        'span',
+        { className: 'dshss-combo', 'aria-hidden': 'true' },
+        colors.map(function (color, index) {
+          return h('span', { key: index, className: 'dshss-comboDot', style: { background: color } });
+        })
+      );
+    }
+
+    function SplitPicker(props) {
+      const t = props.t;
+      const options = [null].concat(STYLES);
+      const chips = options.map(function (style) {
+        const id = style === null ? 'default' : style.id;
+        return h(StyleChip, {
+          key: id,
+          style: style,
+          selected: props.selectedId === id,
+          t: t,
+          onPick: function () {
+            props.onPick(id);
+          },
+        });
+      });
+      return h(
+        'section',
+        { className: 'dshss-splitRow' },
+        h(
+          'div',
+          { className: 'dshss-splitHead' },
+          h('span', { className: 'dshss-splitTitle' }, props.title),
+          h(ComboDots, { style: findStyle(props.selectedId) })
+        ),
+        h('div', { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.title }, chips)
+      );
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Custom-font section. Bundled families are listed as chips, while the  *
+     * input plus datalist exposes the fonts the Host found on this machine  *
+     * and still accepts a typed family name.                               *
+     * ------------------------------------------------------------------ */
+
+    const FONT_LABELS_ZH = {
+      'fusion-pixel': '缝合像素 12px',
+      'noto-sans-sc': '思源黑体',
+      'noto-serif-sc': '思源宋体',
+      'atkinson-hyperlegible': 'Atkinson 易读体',
+    };
+
+    let systemFontCache = null;
+    let systemFontRequest = null;
+
+    function fontLabel(font) {
+      const lang = typeof document !== 'undefined' && document.documentElement !== null
+        ? String(document.documentElement.lang || '').toLowerCase()
+        : '';
+      if (lang.indexOf('zh') === 0 && FONT_LABELS_ZH[font.id] !== undefined) return FONT_LABELS_ZH[font.id];
+      return font.family;
+    }
+
+    function useSystemFonts(enabled) {
+      const [families, setFamilies] = React.useState(function () {
+        return systemFontCache === null ? [] : systemFontCache;
+      });
+      React.useEffect(function () {
+        if (!enabled) return undefined;
+        if (systemFontCache !== null) {
+          setFamilies(systemFontCache);
+          return undefined;
+        }
+        let alive = true;
+        if (systemFontRequest === null) {
+          systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
+            .then(function (response) {
+              return response.ok ? response.json() : { families: [] };
+            })
+            .then(function (data) {
+              systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
+                ? data.families
+                : [];
+              return systemFontCache;
+            })
+            .catch(function () {
+              systemFontCache = [];
+              return systemFontCache;
+            });
+        }
+        systemFontRequest.then(function (list) {
+          if (alive) setFamilies(list);
+        });
+        return function () {
+          alive = false;
+        };
+      }, [enabled]);
+      return families;
+    }
+
+    function FontRoleRow(props) {
+      const t = props.t;
+      const role = props.role;
+      const value = props.value;
+      const options = fontOptions(role, props.systemFonts);
+      const listId = 'dshss-fontlist-' + role;
+      const systemValue = value.indexOf('system:') === 0 ? value.slice('system:'.length) : '';
+      const [draft, setDraft] = React.useState(systemValue);
+      React.useEffect(function () {
+        setDraft(systemValue);
+      }, [systemValue]);
+
+      const commit = function () {
+        const family = sanitizeFamily(draft);
+        props.onPick(family === '' ? 'default' : 'system:' + family);
+      };
+
+      const chips = [{ value: 'default', label: t('panel.defaultOption'), family: null }].concat(
+        options.builtin.map(function (option) {
+          return { value: option.value, label: fontLabel({ id: option.id, family: option.family }), family: option.family };
+        })
+      );
+
+      return h(
+        'div',
+        { className: 'dshss-fontRow' },
+        h(
+          'div',
+          { className: 'dshss-fontHead' },
+          h('span', { className: 'dshss-fontLabel' }, props.label),
+          h('input', {
+            type: 'text',
+            className: 'dshss-fontInput',
+            list: listId,
+            value: draft,
+            placeholder: t('panel.fontInputPlaceholder'),
+            spellCheck: false,
+            autoComplete: 'off',
+            maxLength: FAMILY_MAX_LENGTH,
+            'aria-label': props.label,
+            onChange: function (event) {
+              setDraft(event.currentTarget.value);
+            },
+            onBlur: commit,
+            onKeyDown: function (event) {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            },
+          })
+        ),
+        h(
+          'div',
+          { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.label },
+          chips.map(function (chip) {
+            const on = value === chip.value;
+            return h(
+              'button',
+              {
+                key: chip.value,
+                type: 'button',
+                role: 'radio',
+                'aria-checked': on,
+                className: 'dshss-chip',
+                'data-on': on ? 'true' : 'false',
+                style: chip.family === null ? undefined : { fontFamily: '"' + chip.family + '"' },
+                onClick: function () {
+                  props.onPick(chip.value);
+                },
+              },
+              h('span', null, chip.label),
+              on ? h('span', { className: 'dshss-chipMark', 'aria-hidden': 'true' }, '\u2713') : null
+            );
+          })
+        ),
+        h(
+          'datalist',
+          { id: listId },
+          h(
+            'optgroup',
+            { label: t('panel.fontBuiltinGroup') },
+            options.builtin.map(function (option) {
+              return h('option', { key: option.value, value: option.family }, fontLabel({ id: option.id, family: option.family }));
+            })
+          ),
+          options.system.length > 0
+            ? h(
+                'optgroup',
+                { label: t('panel.fontSystemGroup') },
+                options.system.map(function (option) {
+                  return h('option', { key: option.value, value: option.family });
+                })
+              )
+            : null
+        )
+      );
+    }
+
+    function FontSection(props) {
+      const t = props.t;
+      const font = props.font;
+      const systemFonts = useSystemFonts(font.on);
+      const rows = font.on
+        ? [
+            h(FontRoleRow, { key: 'text', t: t, role: 'text', label: t('panel.fontRoleText'), value: font.text, systemFonts: systemFonts, onPick: function (value) { pickFont('text', value); } }),
+            h(FontRoleRow, { key: 'code', t: t, role: 'code', label: t('panel.fontRoleCode'), value: font.code, systemFonts: systemFonts, onPick: function (value) { pickFont('code', value); } }),
+            h(FontRoleRow, { key: 'terminal', t: t, role: 'terminal', label: t('panel.fontRoleTerminal'), value: font.terminal, systemFonts: systemFonts, onPick: function (value) { pickFont('terminal', value); } }),
+            h(
+              'div',
+              {
+                key: 'preview',
+                className: 'dshss-fontPreview',
+                style: { fontFamily: fontStack('text', font.text) || undefined },
+              },
+              t('panel.fontPreview') + '：汉字渲染 Aa 0123 => () {} \u00a5 \u00a5'
+            ),
+            h('span', { key: 'note', className: 'dshss-fontNote' }, t('panel.fontsNote')),
+            systemFonts.length === 0
+              ? h('span', { key: 'failed', className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
+              : null,
+          ]
+        : [];
+      return h(
+        'section',
+        { className: 'dshss-fontSection' },
+        h(
+          'label',
+          { className: 'dshss-sameRow' },
+          h('input', {
+            type: 'checkbox',
+            className: 'dshss-check',
+            checked: font.on,
+            onChange: function (event) {
+              toggleFonts(event.currentTarget.checked);
+            },
+          }),
+          h(
+            'span',
+            { className: 'dshss-checkText' },
+            h('span', { className: 'dshss-checkTitle' }, t('panel.fonts')),
+            h('span', { className: 'dshss-checkHint' }, t('panel.fontsHint'))
+          )
+        ),
+        font.on ? h('div', { className: 'dshss-fontRows' }, rows) : null
+      );
+    }
+
+    function StylePanel(props) {
+      const t = props.t;
+      const closePanel = props.closePanel;
+      const selection = useSelection();
+      const isDefault = selection.light === 'default' && selection.dark === 'default' && selection.font.on === false;
+      const grid = STYLES.map(function (style) {
+        return h(StyleCard, {
+          key: style.id,
+          style: style,
+          active: selection.light === style.id,
+          t: t,
+          onPick: selectBoth,
+        });
+      });
+      const sameRow = h(
+        'label',
+        { className: 'dshss-sameRow' },
+        h('input', {
+          type: 'checkbox',
+          className: 'dshss-check',
+          checked: selection.same,
+          onChange: function (event) {
+            toggleSame(event.currentTarget.checked);
+          },
+        }),
+        h(
+          'span',
+          { className: 'dshss-checkText' },
+          h('span', { className: 'dshss-checkTitle' }, t('panel.same')),
+          h('span', { className: 'dshss-checkHint' }, t('panel.sameHint'))
+        )
+      );
+      const body = selection.same
+        ? h('div', { className: 'dshss-grid', role: 'radiogroup', 'aria-label': t('panel.title') }, grid)
+        : h(
+            'div',
+            { className: 'dshss-split' },
+            h(SplitPicker, { t: t, title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
+            h(SplitPicker, { t: t, title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
+          );
+      return h(
+        'div',
+        { className: 'dshss-page' },
+        h(
+          'div',
+          { className: 'dshss-inner' },
+          h(
+            'div',
+            { className: 'dshss-headerRow' },
+            h(
+              'div',
+              null,
+              h('h1', { className: 'dshss-title' }, t('panel.title')),
+              h('p', { className: 'dshss-subtitle' }, t('panel.subtitle'))
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dshss-close',
+                'aria-label': t('panel.close'),
+                title: t('panel.close'),
+                onClick: function () {
+                  if (typeof closePanel === 'function') closePanel();
+                },
+              },
+              h(
+                'svg',
+                { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                h('path', {
+                  d: 'M3.6 3.6 12.4 12.4M12.4 3.6 3.6 12.4',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.5,
+                  strokeLinecap: 'round',
+                })
+              )
+            )
+          ),
+          sameRow,
+          body,
+          h(FontSection, { key: 'fonts', t: t, font: selection.font }),
+          h(
+            'div',
+            { className: 'dshss-footer' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dshss-reset',
+                disabled: selection.same && isDefault,
+                onClick: function () {
+                  resetStyles();
+                },
+              },
+              t('panel.reset')
+            ),
+            h('span', { className: 'dshss-note' }, t('panel.note'))
+          )
+        )
+      );
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Plugin body.                                                         *
+     * ------------------------------------------------------------------ */
+
+    const inject = ['slots', 'theme', 'locale', 'layout'];
+
+    function apply(ctx) {
+      ctx.effect(function () {
+        return ctx.locale.register(NS, DICTS_V12);
+      }, 'style-switcher: panel dictionaries');
+
+      const t = ctx.locale.bind(NS);
+
+      ctx.effect(function () {
+        const element = document.createElement('style');
+        element.dataset.plugin = SOURCE;
+        element.dataset.pluginCss = SOURCE + '/style-switcher.css';
+        element.textContent = STYLESHEET + '\n' + FONT_CSS;
+        document.head.appendChild(element);
+        return function () {
+          element.remove();
+        };
+      }, 'style-switcher: stylesheet');
+
+      store = createStore(readStoredSelection());
+      let disposeLayer = null;
+
+      const syncAttribute = function () {
+        const selection = store.getSnapshot();
+        const activeId = selection.same
+          ? selection.light
+          : currentScheme() === 'dark'
+            ? selection.dark
+            : selection.light;
+        if (activeId === 'default') document.documentElement.removeAttribute(STYLE_ATTR);
+        else document.documentElement.setAttribute(STYLE_ATTR, activeId);
+      };
+
+      const syncLayer = function () {
+        const selection = store.getSnapshot();
+        const lightStyle = findStyle(selection.light);
+        const darkStyle = selection.same ? lightStyle : findStyle(selection.dark);
+        if (lightStyle === null && darkStyle === null) {
+          // Host default look: only the custom fonts (if any) still apply.
+          const fontTokens = fontOnlyLayer(selection.font);
+          if (Object.keys(fontTokens).length > 0) {
+            disposeLayer = ctx.theme.overrideTokens(SOURCE, fontTokens);
+            return;
+          }
+          if (disposeLayer !== null) {
+            disposeLayer();
+            disposeLayer = null;
+          }
+          return;
+        }
+        // Re-registering the same source replaces its layer (no flash from
+        // dropping the old layer first) and returns the new disposer.
+        disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle, selection.font));
+      };
+
+      const sync = function () {
+        syncAttribute();
+        syncLayer();
+      };
+
+      applyActive = sync;
+
+      ctx.effect(function () {
+        sync();
+        // The attribute names the look of the scheme currently in effect; the
+        // layer is scheme-agnostic, so a scheme flip only moves the attribute.
+        const off = ctx.on('theme/change', syncAttribute);
+        return function () {
+          off();
+          if (disposeLayer !== null) {
+            disposeLayer();
+            disposeLayer = null;
+          }
+          document.documentElement.removeAttribute(STYLE_ATTR);
+        };
+      }, 'style-switcher: active style layer');
+
+      ctx.slots.inject('sidebar.panellist', function () {
+        return ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: PANEL_KEY,
+            order: 60,
+            label: function () {
+              return t('panel.label');
+            },
+          },
+          StyleGlyph
+        );
+      });
+
+      ctx.slots.inject('main', function () {
+        return ctx.slots.register(
+          {
+            name: 'main',
+            key: PANEL_KEY,
+            locale: NS,
+            inject: function () {
+              return {
+                closePanel: function () {
+                  ctx.layout.selectPanel(null);
+                },
+              };
+            },
+          },
+          StylePanel
+        );
+      });
+    }
+
+    return {
+      inject: inject,
+      apply: apply,
+    };
+  },
+});
+
