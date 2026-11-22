@@ -2,7 +2,7 @@
 title: 粘贴大段文字自动转成文件附件
 status: done
 created: 2026-11-15
-last_reviewed: 2026-11-17
+last_reviewed: 2026-11-21
 owner: 我
 related:
   - plugins/dsh-large-text-paste/
@@ -95,6 +95,17 @@ Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 
   `/dsh-large-text-paste/attachment` 路由取回已落盘字节，在 `shell.overlay`
   里显示只读预览。路由是内容寻址能力（sha256 id + 字节数，存储侧复核），只服务
   `pasted-context-N.txt`、8 MiB 以内，并要求同源请求头；不是通用附件浏览器。
+- **未发送附件的保留**：DSH 的草稿附件 id 存在每会话的输入 shell 里，切走时
+  mainView 释放会话引用 → 会话 scope 销毁 → shell dispose 并释放全部附件；文字
+  因为持久化草稿还在，附件是 runtime-only 所以回不来（图片同理）。插件在
+  `InputState.attachmentIds` 非空期间用公开的 `ctx.sessions.retain(sessionId,
+  { source: 'largeTextPasteDraft' })` 多持有一个会话引用，使 shell 与附件跨导航
+  存活；附件清空（发送/手动移除）、会话被删、插件卸载时释放，模块级 watcher 保证
+  切走后发送完成也能释放。整个过程不碰 Host。
+- **通用设置开关与 Info**：新增「保留未发送的附件」一行（order 31，默认开），
+  关闭后不再持有、当前会话立即释放；已保留的后台会话在下次打开时释放，避免拨开关
+  就静默丢草稿。Info 按钮悬停/聚焦/点击弹出 `position: fixed` 气泡，说明内存
+  代价、关闭行为与「刷新/重启仍会丢」；Esc/点外部/滚动关闭。
 
 ## 未交付：inline-double-paste
 
@@ -118,3 +129,12 @@ Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 
 - 2026-11-17 —— 补充「发送后点击附件预览」：`0.2.0` 增加 Host 预览路由与
   `shell.overlay` 只读预览对话框；点击用户消息里的 `pasted-context-N.txt`
   卡片即可看到已落盘的原始文本。Host 半边发生变化，升级后需重启 DSH。
+- 2026-11-21 —— `0.3.0` 修复「切换对话后未发送的粘贴附件（及图片）丢失」：
+  根因是草稿附件 id 由每会话 input shell 持有，导航释放 last reference 后 shell
+  dispose，附件被 release；文字走持久化草稿所以还在。做法是在附件非空期间
+  `ctx.sessions.retain` 持有会话，附件清空/会话删除/插件卸载时释放；新增
+  General「保留未发送的附件」开关（默认开）与 Info 气泡说明内存代价、关闭语义和
+  「刷新/重启仍会丢」。已在隔离 web profile 实测：文本附件与图片都能跨对话往返
+  保留、关闭开关后按 DSH 默认丢失、移除后不复活、开关与文案持久化、Info 悬停/
+  点击/Esc/移出行为正常；整页刷新仍会丢，属已知限制。Client-only 变更，升级后
+  重载页面/重启 DSH 生效。

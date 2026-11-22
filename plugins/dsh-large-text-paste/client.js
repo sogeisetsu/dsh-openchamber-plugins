@@ -58,6 +58,14 @@ window.__ModuleLoader__.load({
 				"settings.ask": "Ask every time",
 				"settings.attach": "Always attach as file",
 				"settings.inline": "Always paste inline",
+				"settings.keep.title": "Keep unsent attachments",
+				"settings.keep.description": "Pasted files and images stay in a conversation you leave before sending, so they are still there when you come back.",
+				"settings.keep.aria": "Keep unsent attachments",
+				"settings.keep.infoAria": "About keeping unsent attachments",
+				"settings.keep.info.p1": "On: a conversation with unsent attachments stays loaded in the background. Switching away and back keeps its file and image drafts, and a send started before you leave can finish.",
+				"settings.keep.info.p2": "Cost: each kept conversation uses some memory until you send the attachments or remove them.",
+				"settings.keep.info.p3": "Off: DSH's default. Leaving a conversation discards its unsent attachments; the typed text is kept either way. Conversations already kept are released the next time you open them.",
+				"settings.keep.info.p4": "A full page reload or app restart clears unsent attachments in both modes.",
 				"notice.attachUnavailable": "The file attachment could not be added; the text was pasted inline instead.",
 				"notice.insertFailed": "The pasted text could not be inserted. Paste it again.",
 				"notice.unsupported": "This DSH build does not expose the draft-attachment API; the text was pasted inline.",
@@ -80,6 +88,14 @@ window.__ModuleLoader__.load({
 				"settings.ask": "每次询问",
 				"settings.attach": "总是附加为文件",
 				"settings.inline": "总是直接粘贴",
+				"settings.keep.title": "保留未发送的附件",
+				"settings.keep.description": "离开对话前还没发送的粘贴文件和图片会保留下来，回来后仍可继续发送。",
+				"settings.keep.aria": "保留未发送的附件",
+				"settings.keep.infoAria": "关于「保留未发送的附件」",
+				"settings.keep.info.p1": "开启：有未发送附件的对话会在后台保持加载。切走再回来，文件与图片附件都还在；离开前已开始的发送也能继续完成。",
+				"settings.keep.info.p2": "代价：每个被保留的对话会占用一些内存，直到你发送附件或手动移除。",
+				"settings.keep.info.p3": "关闭：DSH 的默认行为。离开对话会丢弃未发送的附件（输入框里的文字两种模式下都会保留）。已经保留的对话会在下次打开时按新设置释放。",
+				"settings.keep.info.p4": "整页刷新或重启 DSH 时，两种模式下的未发送附件都会消失。",
 				"notice.attachUnavailable": "附件添加失败，已改为直接粘贴。",
 				"notice.insertFailed": "粘贴的文本没能插入，请重新粘贴。",
 				"notice.unsupported": "当前 DSH 版本没有暴露草稿附件接口，已改为直接粘贴。",
@@ -122,34 +138,42 @@ window.__ModuleLoader__.load({
 		};
 
 		// ---------------------------------------------------------------------------
-		// Preference store (browser-local, one small subscription list)
+		// Preference store (browser-local; one settings record, one subscription list)
 		// ---------------------------------------------------------------------------
+		const DEFAULT_SETTINGS = Object.freeze({
+			behavior: DEFAULT_BEHAVIOR,
+			keepDraftAttachments: true,
+		});
+
 		function normalizeBehavior(value) {
 			return BEHAVIORS.includes(value) ? value : DEFAULT_BEHAVIOR;
 		}
 
-		function readStoredBehavior() {
-			if (typeof localStorage === "undefined") return DEFAULT_BEHAVIOR;
+		function readStoredSettings() {
+			if (typeof localStorage === "undefined") return { ...DEFAULT_SETTINGS };
 			try {
 				const raw = localStorage.getItem(STORAGE_KEY);
-				if (raw === null) return DEFAULT_BEHAVIOR;
+				if (raw === null) return { ...DEFAULT_SETTINGS };
 				const parsed = JSON.parse(raw);
-				if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return DEFAULT_BEHAVIOR;
-				return normalizeBehavior(parsed.behavior);
+				if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { ...DEFAULT_SETTINGS };
+				return {
+					behavior: normalizeBehavior(parsed.behavior),
+					keepDraftAttachments: parsed.keepDraftAttachments !== false,
+				};
 			} catch {
-				return DEFAULT_BEHAVIOR;
+				return { ...DEFAULT_SETTINGS };
 			}
 		}
 
-		let currentBehavior = readStoredBehavior();
-		const behaviorListeners = new Set();
+		let currentSettings = readStoredSettings();
+		const settingsListeners = new Set();
 
-		function getBehavior() {
-			return currentBehavior;
+		function getSettings() {
+			return currentSettings;
 		}
 
-		function emitBehavior() {
-			for (const listener of [...behaviorListeners]) {
+		function emitSettings() {
+			for (const listener of [...settingsListeners]) {
 				try {
 					listener();
 				} catch {
@@ -158,30 +182,213 @@ window.__ModuleLoader__.load({
 			}
 		}
 
-		function setBehavior(next) {
-			const normalized = normalizeBehavior(next);
-			if (normalized === currentBehavior) return;
-			currentBehavior = normalized;
+		function writeSettings(next) {
+			currentSettings = next;
 			try {
-				localStorage.setItem(STORAGE_KEY, JSON.stringify({ behavior: normalized }));
+				localStorage.setItem(STORAGE_KEY, JSON.stringify({
+					behavior: next.behavior,
+					keepDraftAttachments: next.keepDraftAttachments,
+				}));
 			} catch {
 				// storage can be unavailable (private mode); the in-memory choice still applies
 			}
-			emitBehavior();
+			emitSettings();
 		}
 
-		function syncBehaviorFromStorage() {
-			const next = readStoredBehavior();
-			if (next === currentBehavior) return;
-			currentBehavior = next;
-			emitBehavior();
+		function setBehavior(next) {
+			const normalized = normalizeBehavior(next);
+			if (normalized === currentSettings.behavior) return;
+			writeSettings({ ...currentSettings, behavior: normalized });
 		}
 
-		function subscribeBehavior(listener) {
-			behaviorListeners.add(listener);
+		function setKeepDraftAttachments(next) {
+			const value = next === true;
+			if (value === currentSettings.keepDraftAttachments) return;
+			writeSettings({ ...currentSettings, keepDraftAttachments: value });
+		}
+
+		function syncSettingsFromStorage() {
+			const next = readStoredSettings();
+			if (next.behavior === currentSettings.behavior
+				&& next.keepDraftAttachments === currentSettings.keepDraftAttachments) return;
+			currentSettings = next;
+			emitSettings();
+		}
+
+		function subscribeSettings(listener) {
+			settingsListeners.add(listener);
 			return () => {
-				behaviorListeners.delete(listener);
+				settingsListeners.delete(listener);
 			};
+		}
+
+		/** Subscribe a component to the settings record (locale changes are separate). */
+		function useSettings() {
+			const [settings, setSettingsState] = React.useState(getSettings);
+			React.useEffect(() => {
+				setSettingsState(getSettings());
+				return subscribeSettings(() => {
+					setSettingsState(getSettings());
+				});
+			}, []);
+			return settings;
+		}
+
+		// ---------------------------------------------------------------------------
+		// Unsent-draft keep-alive
+		//
+		// DSH keeps draft ATTACHMENT ids in the per-Session input shell
+		// (`InputState.attachmentIds`), not in the persisted draft. Navigating
+		// away releases the Session's mainView reference; when the last reference
+		// drops, the Session scope is retired, the shell is disposed, and every
+		// attachment id is released (`conversation.input: session shell` in
+		// dsh-client-ui-conversation's hub). Draft text survives because it is
+		// persisted, but the attached File/Image objects cannot be reconstructed.
+		//
+		// Holding one temporary Session reference while the composer has unsent
+		// attachments keeps the scope (and therefore the shell) alive across
+		// navigation, so returning shows the same drafts. The hold is released as
+		// soon as the attachment list empties (sent or removed), when the Session
+		// is removed, or when this plugin unloads.
+		// ---------------------------------------------------------------------------
+		// A consumer label for the reference; DSH counts it in `retainedBy`, and
+		// only `mainView` drives UI decisions (verified across the packaged UI).
+		const KEEPALIVE_SOURCE = "largeTextPasteDraft";
+		/** sessionId -> { reference, teardown } while a Session is held open by unsent attachments. */
+		const keptDraftSessions = new Map();
+
+		/** Resolve the Client sessions service lazily (never hold a replaced service stale). */
+		function sessionsService() {
+			try {
+				const ctx = services.ctx;
+				if (!ctx) return undefined;
+				if (ctx.sessions !== undefined) return ctx.sessions;
+				if (typeof ctx.get === "function") return ctx.get("sessions");
+				return undefined;
+			} catch {
+				return undefined;
+			}
+		}
+
+		function releaseDraftKeepAlive(sessionId) {
+			const entry = keptDraftSessions.get(sessionId);
+			if (entry === undefined) return;
+			keptDraftSessions.delete(sessionId);
+			if (Array.isArray(entry.teardown)) {
+				for (const off of entry.teardown) {
+					try {
+						off();
+					} catch {
+						// a subscription that already died must not block the release
+					}
+				}
+			}
+			try {
+				if (entry.reference && typeof entry.reference.release === "function") entry.reference.release();
+			} catch {
+				// the Session may already be gone; nothing left to hold
+			}
+		}
+
+		function releaseAllDraftKeepAlive() {
+			for (const sessionId of [...keptDraftSessions.keys()]) releaseDraftKeepAlive(sessionId);
+		}
+
+		/**
+		 * Watch a held Session from the module, not from React: a send that finishes
+		 * after the user navigated away must still release the hold.
+		 */
+		function watchKeptDraftSession(sessions, sessionId) {
+			const teardown = [];
+			let checkAttachments = () => {};
+			let checkRemoved = () => {};
+			try {
+				const scope = typeof sessions.scope === "function" ? sessions.scope(sessionId) : undefined;
+				const conversation = scope && typeof scope.get === "function" ? scope.get("conversation") : undefined;
+				const input = conversation && conversation.input && typeof conversation.input.for === "function"
+					? conversation.input.for(scope)
+					: undefined;
+				const state = input && input.state;
+				if (state && typeof state.subscribe === "function" && typeof state.getSnapshot === "function") {
+					checkAttachments = () => {
+						let snapshot;
+						try {
+							snapshot = state.getSnapshot();
+						} catch {
+							return;
+						}
+						if (snapshot && Array.isArray(snapshot.attachmentIds) && snapshot.attachmentIds.length === 0) {
+							releaseDraftKeepAlive(sessionId);
+						}
+					};
+					teardown.push(state.subscribe(checkAttachments));
+				}
+			} catch {
+				// the shell face may differ on another DSH build; the overlay still syncs
+			}
+			try {
+				const binding = typeof sessions.binding === "function" ? sessions.binding(sessionId) : undefined;
+				const session = binding && binding.session;
+				if (session && typeof session.subscribe === "function" && typeof session.getSnapshot === "function") {
+					checkRemoved = () => {
+						let snapshot;
+						try {
+							snapshot = session.getSnapshot();
+						} catch {
+							return;
+						}
+						if (snapshot && snapshot.removed === true) releaseDraftKeepAlive(sessionId);
+					};
+					teardown.push(session.subscribe(checkRemoved));
+				}
+			} catch {
+				// removal cleanup is best effort
+			}
+			return {
+				teardown,
+				check: () => {
+					checkAttachments();
+					checkRemoved();
+				},
+			};
+		}
+
+		function ensureDraftKeepAlive(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			if (!getSettings().keepDraftAttachments) return;
+			if (keptDraftSessions.has(sessionId)) return;
+			const sessions = sessionsService();
+			if (!sessions || typeof sessions.retain !== "function") return;
+			if (typeof sessions.binding === "function" && sessions.binding(sessionId) === undefined) return;
+			let reference;
+			try {
+				reference = sessions.retain(sessionId, { source: KEEPALIVE_SOURCE });
+			} catch {
+				return;
+			}
+			const entry = { reference, teardown: [] };
+			keptDraftSessions.set(sessionId, entry);
+			try {
+				const watcher = watchKeptDraftSession(sessions, sessionId);
+				entry.teardown = watcher.teardown;
+				watcher.check();
+			} catch {
+				// watchers are optional; the overlay effect still releases on return
+			}
+			try {
+				if (reference && reference.ready && typeof reference.ready.then === "function") {
+					reference.ready.then(undefined, () => releaseDraftKeepAlive(sessionId));
+				}
+			} catch {
+				// a non-promise ready face is simply ignored
+			}
+		}
+
+		/** Hold or release one Session according to the live attachment count and preference. */
+		function syncDraftKeepAlive(sessionId, count) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			if (count > 0 && getSettings().keepDraftAttachments) ensureDraftKeepAlive(sessionId);
+			else releaseDraftKeepAlive(sessionId);
 		}
 
 		// ---------------------------------------------------------------------------
@@ -334,6 +541,43 @@ window.__ModuleLoader__.load({
 			"font:inherit;font-size:14px;line-height:22px;cursor:pointer;",
 			"}",
 			`.${STYLE_SCOPE}-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-rowControls{flex:none;display:flex;align-items:center;gap:8px;}`,
+			// Same geometry, tokens, and rhythm as the host Switch primitive.
+			`.${STYLE_SCOPE}-switch{`,
+			"box-sizing:border-box;position:relative;flex:none;width:36px;height:20px;padding:2px;",
+			"border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;",
+			"transition:background-color .12s ease;",
+			"}",
+			`.${STYLE_SCOPE}-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary);}`,
+			`.${STYLE_SCOPE}-switch:focus-visible{`,
+			"outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));",
+			"outline-offset:2px;",
+			"}",
+			`.${STYLE_SCOPE}-switchKnob{`,
+			"display:block;width:16px;height:16px;border-radius:50%;",
+			"background:var(--dsw-alias-switch-thumb);",
+			"transition:transform .12s ease,background-color .12s ease;",
+			"}",
+			`.${STYLE_SCOPE}-switch[aria-checked='true'] .${STYLE_SCOPE}-switchKnob{`,
+			"background:var(--dsw-alias-label-primary-foreground);transform:translateX(16px);",
+			"}",
+			`.${STYLE_SCOPE}-info{`,
+			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
+			"width:22px;height:22px;padding:0;border:0;border-radius:50%;",
+			"background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-info:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			"}",
+			`.${STYLE_SCOPE}-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-infoTip{`,
+			"position:fixed;z-index:9500;box-sizing:border-box;",
+			"padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;",
+			"}",
+			`.${STYLE_SCOPE}-infoTip p{margin:0;}`,
+			`.${STYLE_SCOPE}-infoTip p + p{margin-top:8px;}`,
 			`.${STYLE_SCOPE}-previewBackdrop{`,
 			"position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;",
 			"padding:24px;background:rgb(0 0 0 / 42%);",
@@ -422,11 +666,16 @@ window.__ModuleLoader__.load({
 			const pendingRef = React.useRef(null);
 			const [active, setActive] = React.useState("attach");
 			const activeRef = React.useRef("attach");
-			const [behavior, setBehaviorState] = React.useState(getBehavior);
+			const settings = useSettings();
+			const behavior = settings.behavior;
+			const keepDraftAttachments = settings.keepDraftAttachments;
 			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
 
 			const useInputHook = props.useInput;
 			const phase = useInputHook ? useInputHook((state) => state.phase) : "plain";
+			// The draft's runtime attachment ids: while this Session owns any, the
+			// keep-alive below must survive navigation.
+			const attachmentIds = useInputHook ? useInputHook((state) => state.attachmentIds) : undefined;
 			// Sent-message clicks resolve their attachment reference from the Chat
 			// projection; the projection is live, so the latest value lives in a ref.
 			const useConversationHook = props.useConversation;
@@ -439,13 +688,13 @@ window.__ModuleLoader__.load({
 			const latest = React.useRef({ props, behavior, phase });
 			latest.current = { props, behavior, phase };
 
-			// Follow the preference store and another window's edits.
+			// Hold the Session open while its composer owns unsent attachments.
+			// `keepDraftAttachments` is a dependency so flipping the preference
+			// releases the current hold immediately.
 			React.useEffect(() => {
-				setBehaviorState(getBehavior());
-				return subscribeBehavior(() => {
-					setBehaviorState(getBehavior());
-				});
-			}, []);
+				if (!Array.isArray(attachmentIds)) return;
+				syncDraftKeepAlive(props.sessionId, attachmentIds.length);
+			}, [props.sessionId, attachmentIds, keepDraftAttachments]);
 
 			// Re-render localized copy when the reader switches language.
 			React.useEffect(() => {
@@ -533,7 +782,12 @@ window.__ModuleLoader__.load({
 				} catch {
 					accepted = false;
 				}
-				if (accepted) return;
+				if (accepted) {
+					// Hold the Session right away: a click on another conversation
+					// can follow this paste before the next React render runs.
+					ensureDraftKeepAlive(sessionId);
+					return;
+				}
 				try {
 					if (typeof conversation.releaseDraftAttachments === "function") {
 						conversation.releaseDraftAttachments(drafts);
@@ -928,15 +1182,8 @@ window.__ModuleLoader__.load({
 		// General-settings preference row
 		// ---------------------------------------------------------------------------
 		function PasteBehaviorRow() {
-			const [behavior, setBehaviorState] = React.useState(getBehavior);
+			const settings = useSettings();
 			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
-
-			React.useEffect(() => {
-				setBehaviorState(getBehavior());
-				return subscribeBehavior(() => {
-					setBehaviorState(getBehavior());
-				});
-			}, []);
 
 			React.useEffect(() => {
 				const locale = services.locale;
@@ -963,11 +1210,9 @@ window.__ModuleLoader__.load({
 						{
 							className: `${STYLE_SCOPE}-select`,
 							"aria-label": t("settings.ariaLabel"),
-							value: behavior,
+							value: settings.behavior,
 							onChange: (event) => {
-								const next = event.target.value;
-								setBehavior(next);
-								setBehaviorState(getBehavior());
+								setBehavior(event.target.value);
 							}
 						},
 						BEHAVIORS.map((value) => h(
@@ -975,6 +1220,210 @@ window.__ModuleLoader__.load({
 							{ key: value, value },
 							t("settings." + value)
 						))
+					)
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Keep-unsent-attachments row with the cost disclosure
+		// ---------------------------------------------------------------------------
+		function InfoGlyph() {
+			return h(
+				"svg",
+				{ width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false", fill: "none" },
+				h("circle", { cx: 8, cy: 8, r: 6.4, stroke: "currentColor", strokeWidth: 1.3 }),
+				h("path", { d: "M8 7.2v3.4", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
+				h("circle", { cx: 8, cy: 5, r: 0.8, fill: "currentColor" })
+			);
+		}
+
+		/**
+		 * Info button with a fixed-position disclosure bubble.
+		 * Hover or focus opens it, a click pins it, Escape / outside / scrolling
+		 * closes it. Fixed positioning keeps the settings column's scrollport from
+		 * clipping the bubble.
+		 */
+		function InfoTip({ paragraphs }) {
+			const [open, setOpen] = React.useState(false);
+			const [pinned, setPinned] = React.useState(false);
+			const [placement, setPlacement] = React.useState(null);
+			const buttonRef = React.useRef(null);
+			const tipRef = React.useRef(null);
+			const closeTimer = React.useRef(0);
+			const t = services.translate;
+
+			const cancelClose = () => {
+				if (closeTimer.current === 0) return;
+				clearTimeout(closeTimer.current);
+				closeTimer.current = 0;
+			};
+
+			const measure = () => {
+				const button = buttonRef.current;
+				if (button === null || typeof window === "undefined") return;
+				const box = button.getBoundingClientRect();
+				const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+				const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+				// Enough room above? Grow upward; otherwise drop below the button.
+				if (box.top > 200) setPlacement({ left, width, bottom: window.innerHeight - box.top + 8 });
+				else setPlacement({ left, width, top: box.bottom + 8 });
+			};
+
+			const showTip = () => {
+				cancelClose();
+				measure();
+				setOpen(true);
+			};
+
+			const scheduleClose = () => {
+				if (pinned) return;
+				cancelClose();
+				closeTimer.current = setTimeout(() => {
+					closeTimer.current = 0;
+					setOpen(false);
+				}, 160);
+			};
+
+			const closeTip = () => {
+				setPinned(false);
+				setOpen(false);
+			};
+
+			React.useEffect(() => {
+				if (!open) return undefined;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					event.stopPropagation();
+					closeTip();
+				};
+				const onPointerDown = (event) => {
+					const target = event.target;
+					if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+					if (tipRef.current !== null && tipRef.current.contains(target)) return;
+					closeTip();
+				};
+				const onViewportChange = () => {
+					closeTip();
+				};
+				document.addEventListener("keydown", onKeyDown, true);
+				document.addEventListener("pointerdown", onPointerDown, true);
+				window.addEventListener("scroll", onViewportChange, true);
+				window.addEventListener("resize", onViewportChange);
+				return () => {
+					document.removeEventListener("keydown", onKeyDown, true);
+					document.removeEventListener("pointerdown", onPointerDown, true);
+					window.removeEventListener("scroll", onViewportChange, true);
+					window.removeEventListener("resize", onViewportChange);
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, [open]);
+
+			React.useEffect(() => () => {
+				if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+			}, []);
+
+			const enabledLabel = t("settings.keep.infoAria");
+			return h(
+				React.Fragment,
+				null,
+				h(
+					"button",
+					{
+						ref: buttonRef,
+						type: "button",
+						className: `${STYLE_SCOPE}-info`,
+						"aria-label": enabledLabel,
+						"aria-expanded": open ? "true" : "false",
+						"aria-describedby": open ? "dsh-large-text-paste-info" : undefined,
+						"data-large-text-paste-info": "",
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose,
+						onFocus: showTip,
+						onBlur: scheduleClose,
+						onClick: (event) => {
+							event.preventDefault();
+							if (open && pinned) {
+								closeTip();
+								return;
+							}
+							setPinned(true);
+							showTip();
+						}
+					},
+					h(InfoGlyph)
+				),
+				open && placement !== null && h(
+					"div",
+					{
+						ref: tipRef,
+						id: "dsh-large-text-paste-info",
+						role: "tooltip",
+						className: `${STYLE_SCOPE}-infoTip`,
+						"data-large-text-paste-tip": "",
+						style: {
+							left: placement.left + "px",
+							width: placement.width + "px",
+							...(placement.top === undefined ? { bottom: placement.bottom + "px" } : { top: placement.top + "px" }),
+						},
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose
+					},
+					paragraphs.map((paragraph, index) => h("p", { key: index }, paragraph))
+				)
+			);
+		}
+
+		function KeepAttachmentsRow() {
+			const settings = useSettings();
+			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
+
+			React.useEffect(() => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceLocaleRender);
+			}, []);
+
+			const t = services.translate;
+			const enabled = settings.keepDraftAttachments;
+			const paragraphs = [
+				t("settings.keep.info.p1"),
+				t("settings.keep.info.p2"),
+				t("settings.keep.info.p3"),
+				t("settings.keep.info.p4"),
+			];
+			return h(
+				React.Fragment,
+				null,
+				h("style", null, STYLES),
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-row` },
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-rowText` },
+						h("div", { className: `${STYLE_SCOPE}-title` }, t("settings.keep.title")),
+						h("div", { className: `${STYLE_SCOPE}-desc` }, t("settings.keep.description"))
+					),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-rowControls` },
+						h(
+							"button",
+							{
+								type: "button",
+								role: "switch",
+								"aria-checked": enabled ? "true" : "false",
+								"aria-label": t("settings.keep.aria"),
+								className: `${STYLE_SCOPE}-switch`,
+								onClick: () => {
+									setKeepDraftAttachments(!enabled);
+								}
+							},
+							h("span", { className: `${STYLE_SCOPE}-switchKnob` })
+						),
+						h(InfoTip, { paragraphs })
 					)
 				)
 			);
@@ -1017,12 +1466,17 @@ window.__ModuleLoader__.load({
 					}
 					const onStorage = (event) => {
 						if (event.key !== null && event.key !== STORAGE_KEY) return;
-						syncBehaviorFromStorage();
+						syncSettingsFromStorage();
 					};
 					window.addEventListener("storage", onStorage);
 					return () => {
 						window.removeEventListener("storage", onStorage);
 					};
+				});
+
+				// A disabled or removed bundle must not keep Sessions warm.
+				ctx.effect(() => () => {
+					releaseAllDraftKeepAlive();
 				});
 
 				ctx.slots.inject("conversation.input.overlay", () => ctx.slots.register({
@@ -1043,6 +1497,13 @@ window.__ModuleLoader__.load({
 					id: "large-text-paste",
 					order: 30,
 				}, PasteBehaviorRow));
+
+				// Keep-unsent-attachments toggle sits right under the paste preference.
+				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+					name: "settings.general.item",
+					id: "large-text-paste-keep",
+					order: 31,
+				}, KeepAttachmentsRow));
 			}
 		};
 	}
