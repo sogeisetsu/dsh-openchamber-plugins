@@ -18,6 +18,7 @@ is not committed.
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a `/summary [topic]` slash command that asks the current session for a non-destructive, hand-off-ready summary. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — dev-linked install; packed install pending |
+| [`@local/dsh-style-switcher`](plugins/dsh-style-switcher) | Adds a Visual styles panel to the left Sidebar with twenty curated looks, independent light and dark picks, twelve bundled SIL OFL 1.1 webfont files, and an optional custom-font override (bundled or installed on this machine) for interface, code, and terminal. | in progress — dev-linked install |
 
 ## Paused work
 
@@ -78,6 +79,7 @@ Two behaviours worth knowing:
 todo/                   # idea backlog; see todo/README.md
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-summary-command/  # /summary human command (host half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

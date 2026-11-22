@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 增加 `/summary [topic]` 斜杠命令，让当前会话产出一份非破坏性、可直接交接的摘要；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 开发期 link 安装；打包安装待补 |
+| [`@local/dsh-style-switcher`](../plugins/dsh-style-switcher) | 在左侧栏提供「视觉风格」面板：20 套精调外观、浅色与深色可分别选择、内置 12 个 SIL OFL 1.1 字体文件，并支持用内置或本机已安装字体覆盖界面、代码与终端。 | 开发中 —— 开发期 link 安装 |
 
 ## 暂停的工作
 
@@ -73,6 +74,7 @@ tarball。
 todo/                   # idea backlog; see todo/README.md
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-summary-command/  # /summary human command (host half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

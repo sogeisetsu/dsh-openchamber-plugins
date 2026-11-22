@@ -22,6 +22,7 @@ into a plugin.
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-summary-command/  # /summary human command (host half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

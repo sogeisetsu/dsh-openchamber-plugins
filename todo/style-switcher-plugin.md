@@ -1,0 +1,63 @@
+---
+title: 视觉风格切换面板（@local/dsh-style-switcher）
+status: in-progress
+created: 2026-11-21
+last_reviewed: 2026-11-21
+owner: 我
+related:
+  - plugins/dsh-style-switcher/
+---
+
+# 视觉风格切换面板（@local/dsh-style-switcher）
+
+## 想法
+
+在左侧栏提供「视觉风格」全局面板，允许用户为整个 DSH 界面挑选一套精调外观：
+- 内置 **20 套视觉风格**（像素风、极简、霓虹、森系、暮霞、像素·硬核、GitHub、VS Code、Blue、护眼、蘑菇王国、洛圣都、樱花、深海、报纸、Claude、Open Code、济南、巴黎、终端），每套都含浅色与深色两套调色板；
+- 支持「浅色和深色使用同一种风格」或**浅色/深色分别挑选风格**（含一侧保持宿主默认、另一侧套用风格）；
+- 自带 **12 个 SIL OFL 1.1 字体文件**（11 个字体族，含思源黑体/宋体、缝合像素 12px、Inter、IBM Plex Sans/Mono、Lexend、Atkinson 易读体、JetBrains Mono、Fira Code、Source Code Pro），并可通过 Host 路由枚举**本机已安装字体**，分别覆盖「界面与对话」「代码」「终端」三个字体角色；
+- 部分风格在对话区带有低透明度**白线稿/简笔画水印**（济南趵突泉与超然楼/观澜亭、巴黎铁塔与塞纳河桥、深海水波与气泡、像素金币与水管工）或实心低透樱花花瓣平铺，侧栏、标题栏与输入框保持干净。
+
+## 为什么重要
+
+- DSH 原生只提供浅色 / 深色 / 跟随系统三档基础外观，缺少像 OpenChamber 那样丰富的多主题与配色个性化能力；
+- 长时间阅读与编码对对比度、色温、圆角、阴影以及中英文/代码等宽字体有强烈个人偏好（例如豆沙绿护眼、Claude 暖白纸面、OpenCode 工具灰、CRT 磷光终端）；
+- 把配色 token 派生、WebFont 托管、本机字体枚举和对话区轻量线稿水印整合在一个独立 bundle 中，即开即用且停用后零残留。
+
+## 当前进度与关键技术决策（1.2.1 → 1.2.17）
+
+- **已迁入本仓库**：源码位于 `plugins/dsh-style-switcher/`（包名 `@local/dsh-style-switcher`，当前版本 `1.2.17`），本机 desktop profile 已切换为指向本仓库 `plugins/dsh-style-switcher` 的开发期 `link:` 安装。
+- **插画与水印**：
+  - 统一采用**白线稿 / 简笔画**语言（樱花为实心低透花瓣），大幅下调不透明度，确保不影响正文阅读；
+  - 装饰画挂在对话根 `[data-phase]:not([data-phase="plain"])` 的 `background-image`，位于正文之下，不污染侧栏、顶栏；
+  - 排除了宿主输入区自带的 `[data-phase="plain"]`，并为 `[data-composer-card]` 填充不透明中性底色（浅色 `#ffffff`、深色 `#2c2c2e`），彻底解决输入框被插画渲染或透底的问题；
+  - 废弃了早期会让平铺图案“只剩上半截”的 `--dshss-veil` 底部遮罩。
+- **Claude / Open Code 配色**：
+  - `claude` 对齐 Desktop 应用配色（深色 `#151515` 对话 / `#111111` 侧栏 / `#f0efec` 正文 / `#d97757` 强调；浅色暖白纸面 `#faf9f5` / `#c96442`），字体栈改无衬线（Anthropic Sans → Inter → Noto Sans SC）；
+  - `opencode` 对齐官方 `oc-2.json`（`desktop-theme.json`）token（深色 `#1c1c1c` / `#232323` / `#ededed` / `#fab283`）。
+- **品牌标记**：
+  - 回退了会导致尺寸失控的 CSS `::after` + mask 替换方案，改为仅通过 `--dshss-brand-tint` 给官方鲸鱼与字标染色，几何尺寸保持宿主原生；
+  - `assets/whale-line.svg` 与 `assets/whale-pixel.svg` 已备好，待后续通过注册 `sidebar.brand.mark` / `conversation.hero.brand.mark` 插槽组件并消费宿主 `size` prop 的正规方式接线。
+- **排版与字号边界**：
+  - 插件不触碰任何 `font-size`、`size-adjust` 或行高指标，只管颜色、圆角、阴影、字体族与装饰层；
+  - 之前本机代码/终端字号偏大已查明是 `~/.dsh/profiles/desktop/cordis.patch.yml` 中写死了 `codeFontSize: 14` 与 `terminalFontSize: 18`，已从 profile 补丁清理。
+
+## 待解决问题与后续演进方向
+
+1. **宿主 `DEFAULT_ALIAS_ROWS` 漂移与新增 token 覆盖**：
+   - `client.js` 中快照注明针对 `0.2.2-rc.1`，而当前宿主 `0.2.2-rc.3` 的 `design-platform.css` 新增了 `--dsw-specific-input-major`、`--dsw-specific-selector`、`--dsw-specific-menu`、`--dsw-alias-card-fill`、`--dsw-alias-label-on-color` 等 token，且 `shiki.css` 提供了 `--shiki-token-*` 代码高亮变量；
+   - 补齐这些 token 后，既能消灭 `[data-composer-card]` 上的 `!important` 硬编码，又能让代码块语法高亮随风格联动。
+2. **自定义字体与宿主原生设置联动 / 跨端兼容**：
+   - DSH `0.2.2-rc.3` 的 `ctx.theme` 已原生支持 `setFontFamily(role, value)` 与持久化设置；目前插件用 `localStorage` + `overrideTokens` 独立维护；
+   - Host 侧 `index.js` 目前仅在 `win32` 下通过 `reg query` 读取本机字体，macOS / Linux 返回空数组（且前端将空数组误判为“读取本机字体失败”）。
+3. **面板易用性与视觉体验增强（参考 OpenChamber 主题系统）**：
+   - 20 张卡片平铺较长，可增加分类筛选（极简/编辑器/护眼阅读/复古像素/城市与自然）或搜索；
+   - 分开选择浅色/深色时，当前 `StyleCard` 的 `active` 高亮只看 `selection.light`，深色模式下不够直观；
+   - 可选支持导入 OpenChamber / VS Code 主题 JSON 或自定义微调强调色。
+4. **品牌标记插槽化与版权细节**：
+   - 按 `sidebar.brand.mark` 插槽契约（接收 `{ size }`）接入像素鲸鱼/线稿鲸鱼；
+   - 将 `plumber.svg` 进一步做原创像素变体，最后改名为无 `@local/` 前缀的正式包名并完成 `pnpm pack` 真正安装。
+
+## 实现记录
+
+- 2026-11-21 —— 从默认工作区迁入本仓库 `plugins/dsh-style-switcher/`（版本 `1.2.17`），把本机 desktop profile 的开发期 `link:` 指向切至本仓库目录，并完成全面评测与优先级路线图。

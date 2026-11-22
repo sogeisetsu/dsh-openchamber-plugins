@@ -74,6 +74,7 @@ front matter 和表格中使用以下状态：
 | [`grilling-skill.md`](grilling-skill.md) | Matt Pocock 的 grilling 技能：设计树式追问评审，逐字移植归档。 | `done` | 否 | 已交付 |
 | [`install-review-skill.md`](install-review-skill.md) | 合并 skill-vetter 与自建插件审查的安装前审查技能（PASS/WARN/BLOCK，含离线扫描脚本）。 | `done` | 否 | 已交付 |
 | [`summary-command-plugin.md`](summary-command-plugin.md) | OpenChamber `/summary` 移植为 DSH 原生斜杠命令插件（`dsh-summary-command`）。 | `done` | 否 | 已交付（link 安装，打包安装待补） |
+| [`style-switcher-plugin.md`](style-switcher-plugin.md) | 左侧栏「视觉风格」面板插件（`@local/dsh-style-switcher`）：20 套精调外观、浅/深色独立选择、12 款内置 OFL 字体与本机字体覆盖。 | `in-progress` | 否 | 是（[`plugins/dsh-style-switcher/`](../plugins/dsh-style-switcher/)，link 安装迭代中） |
 
 新增想法时：
 
