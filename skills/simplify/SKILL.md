@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: "Simplify code for clarity without changing behavior: preserve outputs, errors, side effects, and edge cases; follow the repo's conventions; change one place at a time; verify with the repo's own checks. Use only when the user asks to 简化 / 去掉重复代码 / 收拾代码 / simplify. Never refactor unprompted or change public APIs without confirmation."
+description: "Simplify code for clarity without changing behavior: preserve outputs, errors, and edge cases; follow the repo's conventions; change one place at a time; verify with check-only repo checks. Use only when the user asks to 简化 / 去掉重复代码 / 收拾代码 / simplify. Never refactor unprompted."
 ---
 
 # Simplify — behavior-preserving cleanup

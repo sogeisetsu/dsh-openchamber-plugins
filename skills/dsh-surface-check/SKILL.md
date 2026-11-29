@@ -1,6 +1,6 @@
 ---
 name: dsh-surface-check
-description: Determine which surface this DSH session runs on — Desktop app, browser Web GUI, or a CLI/headless profile — before advising any UI action. Load this before telling the user to reload, refresh, restart, re-enable a plugin, apply a setting, clear cache, or update DSH. DSH Desktop embeds the same Web GUI, so DSH_WEB_URL does not prove browser Web; F5/Ctrl+R advice is wrong on Desktop. 触发词：重载、刷新、重启、清缓存、插件没生效、设置怎么生效、按 F5、桌面还是网页。
+description: Determine which DSH surface this session runs on — Desktop app, browser Web GUI, or a CLI/headless profile — before advising any UI action (reload, refresh, restart, plugin toggle, cache clear, update). Read DSH_PROFILE; when it is missing, say you cannot tell instead of guessing. 触发词：重载、刷新、重启、清缓存、插件没生效、设置怎么生效、按 F5、桌面还是网页。
 whenToUse: 当用户要重载/刷新/重启/清缓存/开关插件/更新，问「改了没生效」「怎么让插件生效」「我现在是桌面还是网页」，或你要给出任何需要用户操作界面的步骤时。
 ---
 

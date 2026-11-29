@@ -1,6 +1,6 @@
 ---
 name: catch-up
-description: "Orient the user in the current project after time away: inspect git state, recent work, and session history, then give a one-screen 'where you are and what to do next' answer. Use when the user says 我回来了 / 我们做到哪了 / 接着干什么 / 同步进度, asks where the project stands, or says catch me up. Read-only; never modifies files, commits, or runs builds."
+description: "Orient the user after time away: read git state and recent work, then give a one-screen 'where you are / what to do next' answer. Use when the user says 我回来了 / 我们做到哪了 / 接着干什么 / 同步进度, asks where the project stands, or says catch me up. Read-only."
 ---
 
 # Catch-up — where this project is now
