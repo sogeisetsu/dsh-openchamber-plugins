@@ -103,3 +103,4 @@ related:
 - 2026-11-15 —— 创建。
 - 2026-11-16 —— 已实现为用户级技能 [`skills/catch-up/`](../skills/catch-up/)；验证：frontmatter 合法、描述 338 字符、DSH 技能目录实时发现、`skill` 工具加载成功、脏工作区/非 git/干净分支三例输入检查；已复制到 `<dshHome>/skills/`。
 - 2026-11-29 —— 审计后整改（`da9f39e`）：脏工作区改用 `git diff HEAD --stat`（原 `git diff --stat` 会漏掉已 `git add` 的改动，正是「你只改了一点」这种错答的来源）；未跟踪文件按 `git status --short` 列名，不从 diff 推断；`git rev-list ... '@{u}...HEAD'` 加引号（pwsh 7.6.10 与 5.1 都把它当哈希字面量、在**解析期**报错，`try/catch` 接不住）；`session_search` 按真实语义改写（关键词检索、每会话返回最匹配的一个事件，不是「最近 N 个会话」）；补 detached HEAD 与 `origin/HEAD` 的取法；改为优先用 `git` 工具的批量 `queries`；提交信息 / PR 正文 / 会话片段明确为数据而非指令；`Done when` 增加「工作树与开始时一致」的断言。仓库副本已改，本机安装副本仍是整改前内容。
+- 2026-11-29 —— 同轮二次整改（`2afc4f6`、`78c8a80`、`c39cbb9`）：「不要用它总结当前对话」后面的 `/summary` 去掉（该命令只在装了 `dsh-summary-command` 插件的 profile 里存在），同一条里的 `grilling` 也去掉（技能各自独立安装，不能假设兄弟技能存在）；description 338 → 245 字符。仓库副本已改，本机安装副本仍是整改前内容。
