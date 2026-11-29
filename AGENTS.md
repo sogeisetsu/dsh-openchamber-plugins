@@ -43,7 +43,7 @@ skills/
   ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
   deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
   handoff-review/       # user-level DSH skill: subagent-driven handoff review with rebuttal rounds
-ZH/                     # Chinese docs: README-zh.md is committed; AGENTS-zh.md is local-only (git-ignored)
+ZH/                     # Chinese docs: README-zh.md and skills-README-zh.md are committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
 ```
@@ -232,6 +232,11 @@ translations live in `ZH/`:
 | --- | --- | --- |
 | `README.md` | `ZH/README-zh.md` | committed |
 | `AGENTS.md` | `ZH/AGENTS-zh.md` | local only, git-ignored |
+| `skills/README.md` | `ZH/skills-README-zh.md` | committed |
+
+Name a nested source's translation after the file plus `-zh`, keeping its
+directory as a prefix (`skills/README.md` → `ZH/skills-README-zh.md`), so it does
+not collide with the root `ZH/README-zh.md`.
 
 - Whenever an English file changes, update its Chinese counterpart in the same
   change. Use the project skill `.dsh/skills/zh-doc-sync` (or do it by hand) and
