@@ -56,14 +56,21 @@ pass/lane/gate protocol on top.
 | **Workflow** | Pure parallel, no-interaction batch lanes inside one pass. | Put approval or cross-pass decisions into a workflow script. |
 | **Verification** | Design the evidence path before each pass when a `verification-planning` skill is installed; otherwise state the decisive evidence inline before the pass. | Treat "the existing tests pass" as proof of the pass goal. |
 
+## Assets
+
+`templates/lane-prompt.md` and `templates/gate-prompt.md` are fill-in skeletons
+for dispatching a lane and opening a gate. Fill them every time instead of
+reinventing the fields; the missing field is usually the one that mattered.
+
 ## Pass shape
 
 ```
 Pass N — <one-line goal>
 - Create or update the goal (cross-round) or the plan section (needs approval).
 - Write a todo per lane, each with a disjoint write scope and acceptance criteria.
-- Dispatch each lane to a subagent (or an Agent Team only when the user asked).
-  Each lane reports: changed files, exact commands + exit codes, what remains unverified.
+- Dispatch each lane to a subagent (or an Agent Team only when the user asked),
+  filling `templates/lane-prompt.md`: write scope, acceptance artifact, report
+  format, out-of-scope line.
 - Accept each lane by checking one decisive artifact, not by trusting the report.
   A lane's exit codes are self-reported: re-run the one decisive command yourself
   before accepting it.
@@ -108,8 +115,8 @@ Pass N — <one-line goal>
    what the lanes left. Findings that belong to
    a later pass go to the known-issues list, not into a fix loop. Fix blockers in
    one bounded pass; allow at most two re-reviews, each only for materially
-   changed risks. State the attempt in every gate prompt, for example
-   `Pass 2 gate — attempt 2 of 3`.
+   changed risks. Build every gate prompt from `templates/gate-prompt.md`; the
+   attempt line (`Pass 2 gate — attempt 2 of 3`) is mandatory.
 3. Commit the pass only if the project's rules or the user allow it. Never commit
    automatically.
 4. End the pass at a checkpoint the user can inspect: report the pass goal, the
