@@ -29,10 +29,10 @@
 故障以及安全重启的规则。想法记录见
 [`todo/sidebar-search.md`](../todo/sidebar-search.md)。
 
-[`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) 也于 2026 年 11 月暂停，
+[`dsh-plugin-ui-preview`](../archive/dsh-plugin-ui-preview) 也于 2026 年 11 月暂停，
 并且是**刻意不安装**的：它的隔离与收尾路径没有在真实插件上端到端验证过，而且它依赖
 `bsk`——而 `bsk` 需要完整权限而不是工作区权限，用得越顺就意味着把沙箱开得越大。源码
-保留在 `skills/` 下作参考；想法记录见
+已移入 [`archive/`](../archive/)，因此不再是发布的技能集合的一部分；想法记录见
 [`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md)。
 
 ## 技能
@@ -58,7 +58,6 @@ DSH 会自动发现变化，无需重启。
 | [`simplify`](../skills/simplify) | 行为等价地简化代码：五条原则、一次改一处、跟随项目约定、用可复现证据验证。 | OMO Slim 的 `simplify`，已做 DSH 适配 |
 | [`deepwork`](../skills/deepwork) | 把大型高风险工作拆成多个 pass，用 lane、独立评审 gate 和 step-back 推进，并映射到 DSH 的 Goal / Plan / Todo / Subagent。 | OMO Slim 的 `deepwork` 原则，已做 DSH 适配 |
 | [`dsh-surface-check`](../skills/dsh-surface-check) | 在给用户任何界面操作建议前，判定当前会话是 Desktop、浏览器 Web 还是 CLI/headless，避免让桌面端用户按 F5。 | 自写，DSH 原生 |
-| [`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) | DSH 插件 UI 的视觉验证闭环：隔离临时 `DSH_HOME`、起 `dsh web`、用 `bsk` 截图、按清单判断，改完再截。**已暂停** —— 见[暂停的工作](#暂停的工作)。 | 自写，DSH 原生 |
 | [`external-submission`](../skills/external-submission) | 对外提 issue / PR / 安全报告前的清单：读目标仓库政策、选私密渠道、搜重复、脱敏、如实说明 AI 参与，并在发布前取得用户同意。 | 自写，DSH 原生（最初在使用 OpenCode 时起草） |
 | [`ai-estimates`](../skills/ai-estimates) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度，决策与审批按人的速度，给区间并指出主导项。 | OMO Slim 的 `ai-estimates`，已做 DSH 适配 |
 | [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
@@ -109,6 +108,7 @@ plugins/
   dsh-model-favorites/  # model-row stars + favorites group (client half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
+  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
 skills/
   reflect/              # review repeated work → smallest reusable asset
   grilling/             # design-tree interview for plans and decisions
@@ -119,7 +119,6 @@ skills/
   simplify/             # behavior-preserving code cleanup
   deepwork/             # multi-pass workflow for large, high-risk work
   dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
-  dsh-plugin-ui-preview/ # isolated visual verification for DSH plugin UI
   external-submission/  # external issue / PR / security submission rules
   ai-estimates/         # human + AI collaboration estimates
   deanchor/             # examples as intent evidence, not copy targets

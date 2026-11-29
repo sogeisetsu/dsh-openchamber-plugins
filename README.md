@@ -29,12 +29,13 @@ together with a [postmortem](archive/dsh-sidebar-search/POSTMORTEM.md) of the
 Host service outage that stopped it and the rules for resuming safely. The
 backlog entry is [`todo/sidebar-search.md`](todo/sidebar-search.md).
 
-[`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) is paused as of November
+[`dsh-plugin-ui-preview`](archive/dsh-plugin-ui-preview) is paused as of November
 2026 and is deliberately not installed. Its isolation and cleanup path has not
 been verified end to end on a real plugin, and it depends on `bsk`, which needs
 full permissions rather than workspace-only ones — using it smoothly would widen
-the sandbox. The source stays under `skills/` as a reference; the backlog entry
-is [`todo/dsh-plugin-ui-preview-skill.md`](todo/dsh-plugin-ui-preview-skill.md).
+the sandbox. The source moved to [`archive/`](archive/) so it is no longer part of
+the shipped skill set; the backlog entry is
+[`todo/dsh-plugin-ui-preview-skill.md`](todo/dsh-plugin-ui-preview-skill.md).
 
 ## Skills
 
@@ -62,7 +63,6 @@ so a new plugin does not ship under a name the community already owns.
 | [`simplify`](skills/simplify) | Behavior-preserving code cleanup: five principles, one change at a time, project conventions, and reproducible verification. | OMO Slim `simplify`, DSH-adapted |
 | [`deepwork`](skills/deepwork) | Runs large, high-risk work in passes with lanes, an independent review gate, and a step-back, mapped to DSH Goal / Plan / Todo / Subagent. | OMO Slim `deepwork` principles, DSH-adapted |
 | [`dsh-surface-check`](skills/dsh-surface-check) | Determines whether the session is Desktop, browser Web, or CLI/headless before advising UI actions, so desktop users are not told to press F5. | Self-written, DSH-native |
-| [`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) | Visual verification for DSH plugin UI work: isolated temporary `DSH_HOME`, `dsh web`, `bsk` screenshots, checklist judgment, re-capture. **Paused** — see [Paused work](#paused-work). | Self-written, DSH-native |
 | [`external-submission`](skills/external-submission) | Pre-submission checklist for external issues, PRs, and security reports: read the target's policies, pick a private channel, search duplicates, redact, disclose AI assistance, and get user approval before publishing. | Self-written, DSH-native (first drafted while using OpenCode) |
 | [`ai-estimates`](skills/ai-estimates) | Estimates in human + AI collaboration terms: AI generation at AI speed, decisions and approvals at human speed, range plus dominant term. | OMO Slim `ai-estimates`, DSH-adapted |
 | [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
@@ -117,6 +117,7 @@ plugins/
   dsh-model-favorites/  # model-row stars + favorites group (client half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
+  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
 skills/
   reflect/              # review repeated work → smallest reusable asset
   grilling/             # design-tree interview for plans and decisions
@@ -127,7 +128,6 @@ skills/
   simplify/             # behavior-preserving code cleanup
   deepwork/             # multi-pass workflow for large, high-risk work
   dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
-  dsh-plugin-ui-preview/ # isolated visual verification for DSH plugin UI
   external-submission/  # external issue / PR / security submission rules
   ai-estimates/         # human + AI collaboration estimates
   deanchor/             # examples as intent evidence, not copy targets

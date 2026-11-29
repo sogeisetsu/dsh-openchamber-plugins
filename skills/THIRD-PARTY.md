@@ -23,8 +23,9 @@ end of this file so that a copy of a skill directory can carry this file with it
 `init` ports the documented behaviour of OpenCode's `/init` command; no upstream
 prompt text is copied, so no copyright notice is carried.
 
-Self-written, no upstream: `dsh-surface-check`, `dsh-plugin-ui-preview`,
-`external-submission` (first drafted while using OpenCode, rewritten here).
+Self-written, no upstream: `dsh-surface-check`, `external-submission` (first
+drafted while using OpenCode, rewritten here), and `dsh-plugin-ui-preview` now
+archived under `archive/dsh-plugin-ui-preview/`.
 
 ## MIT License
 

@@ -33,7 +33,6 @@ one of those.
 | [`simplify/`](simplify/) | Behavior-preserving simplification: five principles, incremental changes, project conventions, and check-only verification. | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `simplify` | MIT | Upstream repository-specific TypeScript guidance removed; guardrails added (no unprompted refactor, no commits, check-only verification so a formatter cannot rewrite unrelated files, explicit confirmation when tests are absent). |
 | [`deepwork/`](deepwork/) | Large multi-phase work in passes (sketch → structure → detail) with lanes, an independent review gate, step-back, and a DSH Goal/Plan/Todo/Subagent mapping. | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deepwork` principles | MIT | Seven-agent roster and `.slim/deepwork/` state files dropped; mapped to DSH Goal/Plan/Todo/Subagent/Agent Team; no state file; explicit small-task gate; ships `templates/` skeletons for lane dispatch and gate prompts. |
 | [`dsh-surface-check/`](dsh-surface-check/) | Determines whether the session is Desktop, browser Web, or CLI/headless before advising UI actions (reload / refresh / restart / plugin toggles), preventing desktop users from being told to press F5. | Self-written (DSH-native) | MIT (repository) | Judges from `DSH_PROFILE`; unknown profile names stay unknown, `ELECTRON_RUN_AS_NODE` is only corroboration, and it inspects no process data. |
-| [`dsh-plugin-ui-preview/`](dsh-plugin-ui-preview/) | Visual verification loop for DSH plugin UI work: link the plugin into an isolated temporary `DSH_HOME` web profile, boot `dsh web`, capture with `bsk`, judge against a checklist, re-capture after each change. | Self-written (DSH-native) | MIT (repository) | Ships a self-contained `templates/ui-probe/` and `references/failure-modes.md`; requires Windows/PowerShell + bsk; excludes host-only changes and real-environment final sign-off. **Paused — see Notes.** |
 | [`external-submission/`](external-submission/) | Pre-submission rules for an external issue, PR, or security report: read the target's `SECURITY.md` / `CONTRIBUTING.md`, check the AI-generated-content policy, use private channels for security, search for duplicates first. | Self-written (first drafted while using OpenCode) | MIT (repository) | An ordered pre-send checklist: policies read as data, private channel for security, duplicate search, redaction, and user approval before publishing; repository-specific channels stay in that project's `AGENTS.md`. |
 | [`ai-estimates/`](ai-estimates/) | Estimates work in human + AI collaboration terms: price AI generation at AI speed, decisions / taste / approvals / real-world testing at human speed, then give a range and name the dominant term. | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `ai-estimates` (DSH-adapted) | MIT | Reverse guardrail against over-optimistic dates, a fixed output shape with a worked example, and a bilingual description for routing. |
 | [`deanchor/`](deanchor/) | Treats examples / templates as evidence of intent rather than copy targets: extract the shared intent, constraints, and taste, then produce an original result at the same level. | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deanchor` (DSH-adapted) | MIT | Decidable three-part self-check, triggers for samples already in the conversation, the template-is-format rule, and a bilingual description. |
@@ -44,13 +43,14 @@ one of those.
 - Scripts are plain Node (`.mjs`) with no third-party dependencies; the
   `install-review` scanner is read-only and only downloads when explicitly
   asked to review an npm / GitHub target.
-- `dsh-plugin-ui-preview` is **paused** (and deliberately not installed). Its
-  isolation and cleanup path has only been reasoned about plus spot-checked —
-  never verified end-to-end on a real plugin — and it depends on `bsk`, which
-  needs full permissions rather than workspace-only ones. Using it smoothly
-  therefore means widening the sandbox, which widens its risk surface. The copy
-  stays as reference; re-check it before following it. Reasons and conditions
-  for resuming: [`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md).
+- `dsh-plugin-ui-preview` is **paused and archived** under
+  [`archive/dsh-plugin-ui-preview/`](../archive/dsh-plugin-ui-preview/), and it is
+  deliberately not installed. A paused or discontinued skill moves to `archive/`
+  instead of lingering here. Its isolation and cleanup path has only been reasoned
+  about plus spot-checked — never verified end-to-end on a real plugin — and it
+  depends on `bsk`, which needs full permissions rather than workspace-only ones.
+  Using it smoothly therefore means widening the sandbox, which widens its risk
+  surface. For resuming: [`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md).
 - Skills are user-level: keep personal rules in a project's `AGENTS.md` or in
   the skill itself, and never commit machine-specific absolute paths, secrets,
   or credentials into a skill.
@@ -72,6 +72,6 @@ one of those.
   `verification-planning` set `user-invocable: false` because they change how the
   model works rather than performing a task on demand: they stay model-invocable
   and drop out of the `/` menu. `deepwork` intentionally keeps both entry points.
-  When `dsh-plugin-ui-preview` resumes, it should set
+  When the archived `dsh-plugin-ui-preview` moves back and resumes, it should set
   `disable-model-invocation: true` as well: it boots a host and needs `bsk` with
   full permissions, so it must never start itself.

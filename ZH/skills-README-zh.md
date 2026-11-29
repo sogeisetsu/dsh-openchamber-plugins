@@ -31,7 +31,6 @@ frontmatter 关掉了其中之一。
 | [`simplify/`](../skills/simplify/) | 行为等价的简化：五条原则、增量改动、跟随项目约定、check-only 验证。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `simplify` | MIT | 移除上游的 TypeScript 专项指导；增加护栏（不主动重构、不提交、check-only 验证以免格式化工具改写无关文件、缺测试时显式向用户确认）。 |
 | [`deepwork/`](../skills/deepwork/) | 分 pass（sketch → structure → detail）推进大型多阶段工作：lane、独立评审 gate、step-back，并映射到 DSH 的 Goal/Plan/Todo/Subagent。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deepwork` 原则 | MIT | 去掉七 agent 名册与 `.slim/deepwork/` 状态文件；映射到 DSH Goal/Plan/Todo/Subagent/Agent Team；不落状态文件；显式的小任务门槛；附带 `templates/` 里的 lane 派发与 gate 提示词骨架。 |
 | [`dsh-surface-check/`](../skills/dsh-surface-check/) | 在给出任何界面操作建议（重载 / 刷新 / 重启 / 开关插件）前，判定当前会话是 Desktop、浏览器 Web 还是 CLI/headless，避免让桌面端用户按 F5。 | 自写（DSH 原生） | MIT（本仓库） | 只看 `DSH_PROFILE`；未知的 profile 名按未知处理，`ELECTRON_RUN_AS_NODE` 仅作旁证，不读取任何进程信息。 |
-| [`dsh-plugin-ui-preview/`](../skills/dsh-plugin-ui-preview/) | DSH 插件 UI 工作的视觉验证闭环：把插件 link 进隔离的临时 `DSH_HOME` web profile、起 `dsh web`、用 `bsk` 截图、按清单判断，改完再截。 | 自写（DSH 原生） | MIT（本仓库） | 自带 `templates/ui-probe/` 与 `references/failure-modes.md`；需要 Windows/PowerShell + bsk；不适用于纯 Host 改动，也不替代真实环境终验。**已暂停 —— 见「说明」。** |
 | [`external-submission/`](../skills/external-submission/) | 对外提 issue / PR / 安全报告前的规则：读目标仓库的 `SECURITY.md` / `CONTRIBUTING.md`、确认 AI 生成内容政策、安全问题走私密渠道、先搜重复项。 | 自写（最初在使用 OpenCode 时起草） | MIT（本仓库） | 一份按顺序过一遍的发送前清单：政策当数据读、安全问题走私密渠道、搜重复、脱敏，以及发布前取得用户同意；仓库特定的渠道留在该项目的 `AGENTS.md`。 |
 | [`ai-estimates/`](../skills/ai-estimates/) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度算，决策 / 品味 / 审批 / 现实测试按人的速度算，最后给区间并指出主导项。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `ai-estimates`（已做 DSH 适配） | MIT | 反向护栏防止过于乐观的日期承诺、固定的输出形状并带一个示例、双语描述用于路由。 |
 | [`deanchor/`](../skills/deanchor/) | 把示例 / 模板当作意图证据而不是抄写对象：提炼共有的意图、约束与品味，再产出同一层级但原创的结果。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deanchor`（已做 DSH 适配） | MIT | 可判定的三段式自检、覆盖「样例已在会话里」的触发条件、「模板是格式约束」规则，以及双语描述。 |
@@ -41,10 +40,11 @@ frontmatter 关掉了其中之一。
 
 - 脚本是普通 Node（`.mjs`），不依赖第三方库；`install-review` 的扫描器是只读的，
   只有在你明确要求审查某个 npm / GitHub 目标时才会下载。
-- `dsh-plugin-ui-preview` 处于**暂停**状态（且刻意不安装）。它的隔离与收尾路径只做过
+- `dsh-plugin-ui-preview` 处于**暂停并已归档**状态，位于
+  [`archive/dsh-plugin-ui-preview/`](../archive/dsh-plugin-ui-preview/)，且刻意不安装。
+  被暂停或不再继续的技能会移到 `archive/`，而不是留在这里。它的隔离与收尾路径只做过
   推理与零星实测——从未在真实插件上端到端验证过——而且它依赖 `bsk`，后者需要完整权限
-  而不是工作区权限。用得越顺就意味着把沙箱开得越大。副本只作参考；照它操作前先复核。
-  暂停原因与恢复条件见
+  而不是工作区权限。用得越顺就意味着把沙箱开得越大。恢复条件见
   [`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md)。
 - 技能是用户级的：个人规则放项目的 `AGENTS.md` 或技能自身；绝不把本机绝对路径、密钥
   或凭据提交进技能。
@@ -60,5 +60,5 @@ frontmatter 关掉了其中之一。
   子智能体：只保留 `/handoff-review`，其描述也不再出现在模型目录里。`ai-estimates`、
   `deanchor` 与 `verification-planning` 设 `user-invocable: false`，因为它们改变的是
   模型的工作方式而不是按需执行任务：它们仍可由模型调用，但从 `/` 菜单里消失。
-  `deepwork` 故意保留两个入口。当 `dsh-plugin-ui-preview` 恢复时，它也应设
+  `deepwork` 故意保留两个入口。当已归档的 `dsh-plugin-ui-preview` 移回并恢复时，它也应设
   `disable-model-invocation: true`：它会启动宿主且需要完整权限的 `bsk`，绝不能自己启动。
