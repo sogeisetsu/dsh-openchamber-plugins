@@ -320,6 +320,10 @@ Start from the DSH-generated docs and inspection, never from guesswork:
 - Keep patches and config small, and document each override with a comment.
 - Prefer theme tokens and host-native controls over hand-rolled visuals; match
   the surrounding DSH UI.
+- Skill frontmatter is YAML and is parsed strictly: a `description` containing
+  `: ` (colon followed by a space) must be quoted, or the whole file is invalid
+  YAML and DSH silently drops that skill from the catalog. Validate every
+  `SKILL.md` you edit, not just its prose.
 
 ## Safety
 

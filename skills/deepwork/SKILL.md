@@ -1,6 +1,6 @@
 ---
 name: deepwork
-description: Multi-pass workflow for a whole product or subsystem, cross-cutting architecture, or a migration unsafe to ship partially: sketch, structure, and detail passes with disjoint lanes, focused checks, and an independent review gate. Not for routine multi-file changes, bug fixes, or docs. 触发：大工程 / 分阶段 / 多 pass / 深度工作 / 跨模块重构.
+description: Multi-pass workflow for a whole product or subsystem, cross-cutting architecture, or a migration unsafe to ship partially — sketch, structure, and detail passes with disjoint lanes, focused checks, and an independent review gate. Not for routine multi-file changes, bug fixes, or docs. 触发：大工程 / 分阶段 / 多 pass / 深度工作 / 跨模块重构.
 ---
 
 # Deepwork — passes, lanes, gates (DSH)
