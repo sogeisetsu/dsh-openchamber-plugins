@@ -1,6 +1,7 @@
 ---
 name: ai-estimates
 description: "Estimate work in human + AI collaboration terms: price AI generation at AI speed, decisions / taste / approvals / real-world testing at human speed, then give a range and name the dominant term. Use when the user asks 估工期 / 这个要做多久 / 排期 / 估算 / 给个时间, or how long will this take. Never answer with a bare single number."
+user-invocable: false
 ---
 
 # AI-Era Estimates

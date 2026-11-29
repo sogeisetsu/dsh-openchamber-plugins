@@ -1,6 +1,7 @@
 ---
 name: deanchor
 description: "Treat examples, samples, templates, and prior outputs as evidence of intent rather than copy targets: name what they share (intent, constraints, taste), then produce an original result at the same level. Use when the user says 照这个样子写 / 参考这几个例子 / 按模板来 / 样例 / 别照抄 / 保持一致风格 / 接着上面那个写 / 改成同款, or when a sample is already sitting in the conversation. Never ship a light reword of one example."
+user-invocable: false
 ---
 
 # Deanchor
