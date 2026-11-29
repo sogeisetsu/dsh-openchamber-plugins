@@ -145,8 +145,12 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 - `external-submission` 是本仓库作者的原创：最初在使用 OpenCode 时起草，之后在本仓库
   重写为 DSH 技能，没有复制任何上游文本。
 - `ai-estimates`、`deanchor` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
-- `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
-  许可说明见 [`skills/README.md`](../skills/README.md)。
+- `install-review` 改编自
+  [UseAI-pro/openclaw-skills-security](https://github.com/UseAI-pro/openclaw-skills-security)
+  的 `skill-vetter`（`Copyright (c) 2026 UseAI.pro`，MIT），并与自建的插件审查流程
+  合并。
+- 每个改编技能的第三方版权行与 MIT 许可文本见
+  [`skills/THIRD-PARTY.md`](../skills/THIRD-PARTY.md)。
 - `init` 移植了 OpenCode `/init` 命令的行为（[Rules → Initialize](https://opencode.ai/docs/rules#initialize)），MIT 许可；未复制上游提示词文本。
 - 已归档的侧栏搜索，其行为与命令面板形态参考了 dsh-claude-style 的侧栏搜索和
   OpenChamber 的搜索界面。
