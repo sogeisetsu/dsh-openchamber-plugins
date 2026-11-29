@@ -120,7 +120,11 @@ Confirm:
   shared interfaces.
 - Never edit `~/.dsh` global configuration. Never commit or push.
 - Verification must be reproducible evidence: run the repository's own test,
-  lint, typecheck, and format commands, and show the command plus its result.
+  lint, typecheck, and format checks in **check-only** mode (`prettier --check`,
+  `eslint` without `--fix`, `cargo fmt --check`, `ruff format --check`,
+  `gofmt -l`, `black --check`), and show each command plus its result. Never run
+  a write-mode formatter during a simplification — it rewrites files outside the
+  change; if the repository has no check mode, ask before running one.
 - If the repository has no tests for the changed code, list the behavior-
   equivalence claims and ask the user to confirm them. Do not claim "I think it
   is equivalent."
@@ -156,4 +160,5 @@ Risks / not verified: <anything the evidence does not cover>
 ## Done when
 
 The diff is smaller in complexity, behavior is unchanged by the available
-evidence, the repository's checks pass, and no unrelated files were touched.
+evidence, the repository's checks pass, and `git diff --name-only` lists only the
+files the simplification meant to change.
