@@ -32,11 +32,13 @@ whenToUse: 当用户要重载/刷新/重启/清缓存/开关插件/更新，问�
 |---|---|
 | `DSH_PROFILE=desktop` | Desktop 应用（Electron 壳里内嵌 Web GUI） |
 | `DSH_PROFILE=web` | 浏览器 Web（`dsh --profile web` 起的服务） |
-| `DSH_PROFILE=headless` / `sdk` / `sdk-minimal` / `acp` / 其他自定义名 | 无 GUI 的 CLI 表面（不是桌面应用，也不是浏览器） |
+| `DSH_PROFILE=headless` | 无 GUI 的 CLI 表面（不是桌面应用，也不是浏览器） |
+| `DSH_PROFILE=sdk` / `acp` | 通常是无 GUI 的 SDK / CLI 宿主，但不要只凭名字断言「没有界面」，按「未知」处理更稳 |
+| 其它自定义 profile 名 | **未知**：profile 名可以是任意值，也可能是用 `--from-default-profile web` 建的自定义 profile。按「无法确定」处理（见下），不要判成 CLI |
 | profile 为空 | 看下一条 |
 
-- `ELECTRON_RUN_AS_NODE=1` 且 profile 缺失 → 基本是 Desktop 宿主拉起的进程（Electron 主进程以 Node 模式拉起宿主，工具 shell 继承该变量）。
-- 再看系统提示里的 implementation checkout：形如 `<install>\resources\app.asar\dsh` → 安装版 Desktop；普通源码目录 → 源码或其他部署。
+- `ELECTRON_RUN_AS_NODE=1` 且 profile 缺失 → 可能是 Desktop 宿主拉起的进程（Electron 主进程以 Node 模式拉起宿主，工具 shell 继承该变量；本机 Desktop 实测为 `1`）。这是实现细节，只当旁证，不能单独定论。
+- implementation checkout 只能说明**分布**（安装版还是源码版），不能说明「端」：同一套安装里以 web profile 起的会话，checkout 同样落在 `app.asar`。profile 缺失时不要用它反推桌面，直接按下面的「未知」处理。
 - 不要为了判定去跑 `Get-CimInstance Win32_Process` 或申请提权：workspace-write 下 CIM 会被拒（本机实测「拒绝访问」），而且不需要它。进程祖先链只在不受限环境里当补充，别靠进程名（macOS/Linux 主进程名不同）。
 - profile 在会话内固定：用户切换权限模式（workspace-write ↔ 完全访问）不改变判定。
 - 仍判不出来 → 明说「无法确定当前是桌面还是网页」，按两端各给一套步骤，或直接问用户；不要拿 `DSH_WEB_URL` 顶替判定。
@@ -48,7 +50,7 @@ whenToUse: 当用户要重载/刷新/重启/清缓存/开关插件/更新，问�
 | 目标 | Desktop | 浏览器 Web |
 |---|---|---|
 | 让客户端插件 / 主题改动生效 | 插件页禁用 → 启用；或重启应用 | 先刷新页面；改的是服务端插件时刷新不够，重启启动它的 `dsh` 进程 |
-| 让页面 / 界面「重载」 | 不要提 F5 / Ctrl+R / 刷新浏览器；用应用内重载入口或重启应用 | F5 / Ctrl+R 可以 |
+| 让页面 / 界面「重载」 | 不要提 F5 / Ctrl+R / 刷新浏览器；发行版没有 Reload Page 菜单（只有开发模式才有），按「退出应用后重开」说 | F5 / Ctrl+R 可以 |
 
 - 无论哪端：改动是否自动热更新，还取决于有没有前端构建在跑（如 `dev:web`）；「判定为 Desktop」不等于「必须重启」。
 - headless / 无 GUI：不要提刷新页面或重开应用，按「重跑 CLI 进程」说。
@@ -71,5 +73,5 @@ whenToUse: 当用户要重载/刷新/重启/清缓存/开关插件/更新，问�
 ## 边界
 
 - 从 Desktop 的 shell 里再启 `dsh --profile web`，`ELECTRON_RUN_AS_NODE` 也会在，但 profile 优先，按 `web` 判。
-- 其他部署形态（容器、远程托管、未来新增 profile）未核对；profile 不属于已知几个值时，按「无 GUI 的 CLI / 未知」处理，不要硬套浏览器话术。
+- 其他部署形态（容器、远程托管、未来新增 profile）未核对；profile 不是 `desktop` / `web` / `headless` 时按「未知」处理，不要硬套任何一端的话术。
 - 信号可能随 DSH nightly 漂移；变量缺失时按未知处理，不脑补。
