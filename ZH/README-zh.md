@@ -29,6 +29,12 @@
 故障以及安全重启的规则。想法记录见
 [`todo/sidebar-search.md`](../todo/sidebar-search.md)。
 
+[`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) 也于 2026 年 11 月暂停，
+并且是**刻意不安装**的：它的隔离与收尾路径没有在真实插件上端到端验证过，而且它依赖
+`bsk`——而 `bsk` 需要完整权限而不是工作区权限，用得越顺就意味着把沙箱开得越大。源码
+保留在 `skills/` 下作参考；想法记录见
+[`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md)。
+
 ## 技能
 
 用户级技能放在 [`skills/`](../skills/)：每个技能一个目录，目录里是 `SKILL.md`
@@ -52,8 +58,8 @@ DSH 会自动发现变化，无需重启。
 | [`simplify`](../skills/simplify) | 行为等价地简化代码：五条原则、一次改一处、跟随项目约定、用可复现证据验证。 | OMO Slim 的 `simplify`，已做 DSH 适配 |
 | [`deepwork`](../skills/deepwork) | 把大型高风险工作拆成多个 pass，用 lane、独立评审 gate 和 step-back 推进，并映射到 DSH 的 Goal / Plan / Todo / Subagent。 | OMO Slim 的 `deepwork` 原则，已做 DSH 适配 |
 | [`dsh-surface-check`](../skills/dsh-surface-check) | 在给用户任何界面操作建议前，判定当前会话是 Desktop、浏览器 Web 还是 CLI/headless，避免让桌面端用户按 F5。 | 自写，DSH 原生 |
-| [`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) | DSH 插件 UI 的视觉验证闭环：隔离临时 `DSH_HOME`、起 `dsh web`、用 `bsk` 截图、按清单判断，改完再截。 | 自写，DSH 原生 |
-| [`external-submission`](../skills/external-submission) | 对外提 issue / PR / 安全报告前的规则：上报渠道、AI 生成内容政策、重复项搜索。 | OpenCode 的 `external-submission`，移植 |
+| [`dsh-plugin-ui-preview`](../skills/dsh-plugin-ui-preview) | DSH 插件 UI 的视觉验证闭环：隔离临时 `DSH_HOME`、起 `dsh web`、用 `bsk` 截图、按清单判断，改完再截。**已暂停** —— 见[暂停的工作](#暂停的工作)。 | 自写，DSH 原生 |
+| [`external-submission`](../skills/external-submission) | 对外提 issue / PR / 安全报告前的清单：读目标仓库政策、选私密渠道、搜重复、脱敏、如实说明 AI 参与，并在发布前取得用户同意。 | 自写，DSH 原生（最初在使用 OpenCode 时起草） |
 | [`ai-estimates`](../skills/ai-estimates) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度，决策与审批按人的速度，给区间并指出主导项。 | OMO Slim 的 `ai-estimates`，已做 DSH 适配 |
 | [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
 | [`handoff-review`](../skills/handoff-review) | 主智能体在会话里写交接，只读评审子智能体分多轮辩驳，主智能体再做最小修复；改编自 OpenChamber 的 `/handoff-review` 提示词。 | OpenChamber `session.review*` magic prompts，DSH 子智能体驱动 |
@@ -129,12 +135,15 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   （`session.summary.*`），MIT 许可。
 - `handoff-review` 技能与 `dsh-ai-rename` 的标题提示词改编自 OpenChamber 的
   `session.review*` 和 `sessionTitle` 提示词，MIT 许可。
+- `dsh-model-favorites` 参考了 OpenChamber 模型选择器的布局，MIT 许可；没有复制
+  OpenChamber 的代码。
 - `grilling` 改编自 [Matt Pocock 的 skills](https://github.com/mattpocock/skills)，MIT 许可。
 - `reflect` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `catch-up` 改编自 OpenChamber 的 `/catch-up` magic prompt（`session.catchup.instructions`），MIT 许可。
 - `simplify`、`verification-planning`、`deepwork` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `dsh-surface-check` 与 `dsh-plugin-ui-preview` 是自写的 DSH 原生技能。
-- `external-submission` 移植自 OpenCode，MIT 许可。
+- `external-submission` 是本仓库作者的原创：最初在使用 OpenCode 时起草，之后在本仓库
+  重写为 DSH 技能，没有复制任何上游文本。
 - `ai-estimates`、`deanchor` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
   许可说明见 [`skills/README.md`](../skills/README.md)。

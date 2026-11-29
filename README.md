@@ -29,6 +29,13 @@ together with a [postmortem](archive/dsh-sidebar-search/POSTMORTEM.md) of the
 Host service outage that stopped it and the rules for resuming safely. The
 backlog entry is [`todo/sidebar-search.md`](todo/sidebar-search.md).
 
+[`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) is paused as of November
+2026 and is deliberately not installed. Its isolation and cleanup path has not
+been verified end to end on a real plugin, and it depends on `bsk`, which needs
+full permissions rather than workspace-only ones — using it smoothly would widen
+the sandbox. The source stays under `skills/` as a reference; the backlog entry
+is [`todo/dsh-plugin-ui-preview-skill.md`](todo/dsh-plugin-ui-preview-skill.md).
+
 ## Skills
 
 User-level skills live under [`skills/`](skills/): one directory per skill, each
@@ -55,8 +62,8 @@ so a new plugin does not ship under a name the community already owns.
 | [`simplify`](skills/simplify) | Behavior-preserving code cleanup: five principles, one change at a time, project conventions, and reproducible verification. | OMO Slim `simplify`, DSH-adapted |
 | [`deepwork`](skills/deepwork) | Runs large, high-risk work in passes with lanes, an independent review gate, and a step-back, mapped to DSH Goal / Plan / Todo / Subagent. | OMO Slim `deepwork` principles, DSH-adapted |
 | [`dsh-surface-check`](skills/dsh-surface-check) | Determines whether the session is Desktop, browser Web, or CLI/headless before advising UI actions, so desktop users are not told to press F5. | Self-written, DSH-native |
-| [`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) | Visual verification for DSH plugin UI work: isolated temporary `DSH_HOME`, `dsh web`, `bsk` screenshots, checklist judgment, re-capture. | Self-written, DSH-native |
-| [`external-submission`](skills/external-submission) | Pre-submission check for external issues, PRs, and security reports: channels, AI-content policy, duplicate search. | OpenCode `external-submission`, ported |
+| [`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) | Visual verification for DSH plugin UI work: isolated temporary `DSH_HOME`, `dsh web`, `bsk` screenshots, checklist judgment, re-capture. **Paused** — see [Paused work](#paused-work). | Self-written, DSH-native |
+| [`external-submission`](skills/external-submission) | Pre-submission checklist for external issues, PRs, and security reports: read the target's policies, pick a private channel, search duplicates, redact, disclose AI assistance, and get user approval before publishing. | Self-written, DSH-native (first drafted while using OpenCode) |
 | [`ai-estimates`](skills/ai-estimates) | Estimates in human + AI collaboration terms: AI generation at AI speed, decisions and approvals at human speed, range plus dominant term. | OMO Slim `ai-estimates`, DSH-adapted |
 | [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
 | [`handoff-review`](skills/handoff-review) | Main agent writes an in-chat handoff, a read-only reviewer subagent argues back over several rounds, and the main agent applies minimal fixes; adapted from OpenChamber's `/handoff-review` prompts. | OpenChamber `session.review*` magic prompts, DSH subagent-driven |
@@ -137,12 +144,16 @@ git-ignored and is not part of this repository.
   `packages/ui/src/lib/magicPrompts.ts` (`session.summary.*`), MIT licensed.
 - The `handoff-review` skill and `dsh-ai-rename` title prompt adapt OpenChamber's
   `session.review*` and `sessionTitle` prompts, MIT licensed.
+- `dsh-model-favorites` follows the layout of OpenChamber's model picker, MIT
+  licensed; no OpenChamber code is copied.
 - `grilling` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT licensed.
 - `reflect` is adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `catch-up` is adapted from OpenChamber's `/catch-up` magic prompt (`session.catchup.instructions`), MIT licensed.
 - `simplify`, `verification-planning`, and `deepwork` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `dsh-surface-check` and `dsh-plugin-ui-preview` are self-written DSH-native skills.
-- `external-submission` is ported from OpenCode, MIT licensed.
+- `external-submission` is original work by this repository's author: it was first
+  drafted while using OpenCode, then rewritten here as a DSH skill. No upstream
+  text is copied.
 - `ai-estimates` and `deanchor` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `install-review` merges the third-party `skill-vetter` skill with a DSH-built plugin review track; see [`skills/README.md`](skills/README.md) for provenance and license notes.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
