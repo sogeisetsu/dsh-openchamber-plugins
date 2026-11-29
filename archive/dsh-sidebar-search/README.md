@@ -59,7 +59,7 @@ registered a service or route.
        openAt: first-search
    ```
 
-4. Develop against an isolated `DSH_HOME` (for example with the
+4. Develop against an isolated `DSH_HOME` (for example with the archived
    `dsh-plugin-ui-preview` skill), not the daily profile, and turn HMR off while
    iterating.
 5. Install a packed tarball for validation, not a `link:` to a directory that
