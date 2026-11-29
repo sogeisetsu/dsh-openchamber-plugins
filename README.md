@@ -32,9 +32,9 @@ backlog entry is [`todo/sidebar-search.md`](todo/sidebar-search.md).
 ## Skills
 
 User-level skills live under [`skills/`](skills/): one directory per skill, each
-a `SKILL.md` bundle (plus zero-dependency node scripts where needed). Copy a
-directory into `<dshHome>/skills/` to install it; DSH discovers the change
-without a restart.
+a `SKILL.md` bundle (plus zero-dependency scripts, references, or templates
+where needed). Copy a directory into `<dshHome>/skills/` to install it; DSH
+discovers the change without a restart.
 
 Project-level skills live under [`.dsh/skills/`](.dsh/skills/): they are
 committed with the repository and discovered at rank 100, so they need no
@@ -50,6 +50,15 @@ so a new plugin does not ship under a name the community already owns.
 | [`grilling`](skills/grilling) | Stress-tests a plan or decision with a design-tree interview: frontier rounds, `❓ / ➡️` format, facts looked up by a subagent. | Matt Pocock's `grilling`, near-verbatim |
 | [`install-review`](skills/install-review) | Read-only pre-install review of a skill, DSH plugin, npm package, tarball or GitHub repo, ending in `PASS` / `WARN` / `BLOCK`. | `skill-vetter` (track A) merged with a DSH-built plugin review (track B) |
 | [`init`](skills/init) | Scans a repository and creates or improves its project-root `AGENTS.md` from verified commands, architecture and conventions; leaves global instructions untouched. | OpenCode `/init` behaviour, DSH-native |
+| [`catch-up`](skills/catch-up) | Orients you in the current project after time away: git state, recent work, optional session history, then a one-screen answer with one substantive next step. Read-only. | OpenChamber `/catch-up`, DSH-adapted |
+| [`verification-planning`](skills/verification-planning) | Designs a project-specific evidence path before a non-trivial change and reports what the evidence established, limited, or refuted. | OMO Slim `verification-planning`, DSH-adapted |
+| [`simplify`](skills/simplify) | Behavior-preserving code cleanup: five principles, one change at a time, project conventions, and reproducible verification. | OMO Slim `simplify`, DSH-adapted |
+| [`deepwork`](skills/deepwork) | Runs large, high-risk work in passes with lanes, an independent review gate, and a step-back, mapped to DSH Goal / Plan / Todo / Subagent. | OMO Slim `deepwork` principles, DSH-adapted |
+| [`dsh-surface-check`](skills/dsh-surface-check) | Determines whether the session is Desktop, browser Web, or CLI/headless before advising UI actions, so desktop users are not told to press F5. | Self-written, DSH-native |
+| [`dsh-plugin-ui-preview`](skills/dsh-plugin-ui-preview) | Visual verification for DSH plugin UI work: isolated temporary `DSH_HOME`, `dsh web`, `bsk` screenshots, checklist judgment, re-capture. | Self-written, DSH-native |
+| [`external-submission`](skills/external-submission) | Pre-submission check for external issues, PRs, and security reports: channels, AI-content policy, duplicate search. | OpenCode `external-submission`, ported |
+| [`ai-estimates`](skills/ai-estimates) | Estimates in human + AI collaboration terms: AI generation at AI speed, decisions and approvals at human speed, range plus dominant term. | OMO Slim `ai-estimates`, DSH-adapted |
+| [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
 | [`handoff-review`](skills/handoff-review) | Main agent writes an in-chat handoff, a read-only reviewer subagent argues back over several rounds, and the main agent applies minimal fixes; adapted from OpenChamber's `/handoff-review` prompts. | OpenChamber `session.review*` magic prompts, DSH subagent-driven |
 
 ## Reference notes
@@ -106,6 +115,15 @@ skills/
   grilling/             # design-tree interview for plans and decisions
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
+  catch-up/             # post-absence project orientation (read-only)
+  verification-planning/ # design the evidence path before a non-trivial change
+  simplify/             # behavior-preserving code cleanup
+  deepwork/             # multi-pass workflow for large, high-risk work
+  dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
+  dsh-plugin-ui-preview/ # isolated visual verification for DSH plugin UI
+  external-submission/  # external issue / PR / security submission rules
+  ai-estimates/         # human + AI collaboration estimates
+  deanchor/             # examples as intent evidence, not copy targets
   handoff-review/       # subagent-driven handoff review with rebuttal rounds
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
@@ -121,6 +139,11 @@ git-ignored and is not part of this repository.
   `session.review*` and `sessionTitle` prompts, MIT licensed.
 - `grilling` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT licensed.
 - `reflect` is adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
+- `catch-up` is adapted from OpenChamber's `/catch-up` magic prompt (`session.catchup.instructions`), MIT licensed.
+- `simplify`, `verification-planning`, and `deepwork` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
+- `dsh-surface-check` and `dsh-plugin-ui-preview` are self-written DSH-native skills.
+- `external-submission` is ported from OpenCode, MIT licensed.
+- `ai-estimates` and `deanchor` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `install-review` merges the third-party `skill-vetter` skill with a DSH-built plugin review track; see [`skills/README.md`](skills/README.md) for provenance and license notes.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
 - The archived sidebar search took its behaviour and palette shape from

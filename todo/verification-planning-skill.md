@@ -1,10 +1,11 @@
 ---
 title: verification-planning 技能（先设计证据路径，再动手实现）
-status: backlog
+status: done
 created: 2026-11-16
-last_reviewed: 2026-11-16
+last_reviewed: 2026-11-29
 owner: 我
-related: []
+related:
+  - skills/verification-planning/
 ---
 
 # verification-planning 技能（先设计证据路径，再动手实现）
@@ -83,3 +84,6 @@ related: []
 ## 实现记录
 
 - 2026-11-16 —— 创建（方案阶段，尚未实现）。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/verification-planning/`](../skills/verification-planning/)；验证：frontmatter 合法、描述 400 字符、DSH 技能目录实时发现、`skill` 工具加载成功；`@explorer` 替换为 subagent / fs / web，输出模板与「小改动跳过」门槛写入正文；已复制到 `<dshHome>/skills/`。
+- 2026-11-29 —— 审计后整改（`8d7619d`）：原文把「reset 到已知状态」写成取证优点却没有任何破坏性护栏，`## Guardrails` 补三条——不得靠销毁数据回到已知状态（改用临时副本：临时 `DSH_HOME`、`create_worktree`、一次性数据库或拷贝产物；一次性支撑物放 `%TEMP%` 或 git-ignored `.tmp/`）；`git reset --hard` / `git clean -fd` / `git checkout -- .` / 删表 / 删缓存与 profile 数据一律属体外操作，需要用户逐条确认路径后才可做；不得为了收尾删掉证据或用户未提交的改动。仓库副本已改，本机安装副本仍是整改前内容。
+- 2026-11-29 —— 同轮二次整改（`bb06062`、`c39cbb9`）：第 6 节与第 4 节重复（同一段「是否加 affordance、什么时候删」讲两遍，两个 Complete when 重叠），第 6 节改为指向第 4 节、只保留「让路径可跑」这一件事；description 400 → 315 字符。仓库副本已改，本机安装副本仍是整改前内容。

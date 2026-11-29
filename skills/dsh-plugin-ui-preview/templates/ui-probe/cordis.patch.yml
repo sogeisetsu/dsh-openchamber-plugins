@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-ui-probe
+      name: '@local/dsh-ui-probe'
