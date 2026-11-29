@@ -104,14 +104,9 @@ constraints rather than assumption.
 
 ## 6. Make the path runnable
 
-Prepare only the support needed to follow the evidence path reliably. Keep it
-narrow, repeatable, and safe to inspect.
-
-Decide whether that support has recurring value or exists only to resolve the
-current uncertainty. Retain durable value deliberately; remove temporary support
-when it has served its purpose. Ask before introducing dependencies, persistent
-diagnostic surfaces, or structural changes whose sole purpose is evidence
-gathering.
+Section 4 decides whether an affordance is needed at all; this section only makes
+the chosen path runnable. Prepare only the support needed to follow the evidence
+path reliably: narrow, repeatable, and safe to inspect.
 
 **Complete when:** the path can be followed without guessing about setup, state,
 or interpretation.
