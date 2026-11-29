@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: "Simplify code for clarity without changing behavior: preserve outputs, errors, side effects, and edge cases; follow the repo's conventions; change one place at a time; verify with the repo's own checks. Use when the user asks 简化 / 去重 / 收拾代码 / simplify, or after a feature works and the implementation is heavier than needed. Do not refactor unprompted or change public APIs without confirmation."
+description: "Simplify code for clarity without changing behavior: preserve outputs, errors, side effects, and edge cases; follow the repo's conventions; change one place at a time; verify with the repo's own checks. Use only when the user asks to 简化 / 去掉重复代码 / 收拾代码 / simplify. Never refactor unprompted or change public APIs without confirmation."
 ---
 
 # Simplify — behavior-preserving cleanup
@@ -21,6 +21,7 @@ understand this faster than the original?
 
 Do not use it:
 
+- to de-duplicate data rows or user-facing lists — this skill only rewrites code;
 - when the code is already clean — do not simplify for its own sake;
 - before you understand what the code does;
 - when the code is performance-critical and the simpler version would be
