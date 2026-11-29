@@ -9,10 +9,11 @@
 - 共用会话库与凭据（可读写真实数据）；
 - `web` 组合里挂着 `schedule`（`dsh-web-app/cordis.patch.yml`），任务库在 `<DSH_HOME>/storages/schedule.json`，两个调度器盯同一个库 → **可能重复投递用户的定时任务**。
 
-正确做法：每轮起一个临时 home，用完删掉。
+正确做法：每轮起一个临时 home，用完**只删 `%TEMP%\dsh-ui-preview` 这个目录**。`$env:DSH_HOME` 的默认值 `~/.dsh` 在任何情况下都不删、不改——它不是"临时 home"，它是用户的真实 home。
 
 ```powershell
-$env:DSH_HOME = Join-Path $env:TEMP "dsh-ui-preview"; dsh plugin --profile web add "link:<插件绝对路径>"
+$H = [IO.Path]::GetFullPath((Join-Path $env:TEMP 'dsh-ui-preview')); if ($H -notlike "$([IO.Path]::GetFullPath($env:TEMP).TrimEnd('\'))\*") { throw "guard: $H 不在 TEMP 下" }; $env:DSH_HOME = $H
+dsh plugin --profile web add "link:<插件绝对路径>"
 ```
 
 （`$env:DSH_HOME` 必须和 `dsh` 写在**同一条命令**里——理由见第 15 条。）
@@ -90,8 +91,11 @@ bsk screenshot --session <sid> --observation <observation_id> --out shot.png
 
 ## 8. 端口被占用 / 不想抢用户浏览器
 
+这一条最容易被单独复制，所以**不要**写成裸的 `dsh web`；只认下面这一种写法：
+
 ```powershell
-dsh web --no-open --port 0     # 系统挑空闲端口，且不打开默认浏览器
+$H = [IO.Path]::GetFullPath((Join-Path $env:TEMP 'dsh-ui-preview')); if ($H -notlike "$([IO.Path]::GetFullPath($env:TEMP).TrimEnd('\'))\*") { throw "guard: $H 不在 TEMP 下" }; $env:DSH_HOME = $H
+dsh web --no-open --port 0
 ```
 
 ## 9. 在新宿主里看不到任何历史会话
@@ -145,27 +149,42 @@ dsh web --no-open --port 0     # 系统挑空闲端口，且不打开默认浏�
 
 ## 15. 隔离"看起来设了"，其实落在真实 home
 
-**这是最容易踩且后果最重的坑。** DSH 的 shell 每次工具调用都是**新进程**，`$env:DSH_HOME` 设过不会保留到下一条命令。所以：
+**这是最容易踩且后果最重的坑。** DSH 的 shell 每次工具调用都是**新进程**，`$env:DSH_HOME` 设过不会保留到下一条命令；更关键的是，新进程里它**不是空值**，而是被预置成真实 home `<用户目录>\.dsh`。所以：
 
-- Step 1 里设了 `DSH_HOME`，Step 2 再敲 `dsh web` 时它已经没了 → 第二个宿主落在**用户真实 home**；
+- Step 1 里设了 `DSH_HOME`，Step 2 再敲 `dsh web` 时它已经**变回真实 home** → 第二个宿主落在**用户真实 home**；
 - 症状一：新宿主里能看到用户的历史会话（见第 9 条）；
 - 症状二：收尾 `Remove-Item` 的临时目录根本不存在（空操作），而真实 home 被写入了 link。
 
 **修**：每一条 `dsh` 命令都自己带前缀。
 
 ```powershell
-$env:DSH_HOME = Join-Path $env:TEMP "dsh-ui-preview"; dsh plugin --profile web add "link:<插件路径>"
-$env:DSH_HOME = Join-Path $env:TEMP "dsh-ui-preview"; dsh web --no-open --port 0
+$H = [IO.Path]::GetFullPath((Join-Path $env:TEMP 'dsh-ui-preview')); if ($H -notlike "$([IO.Path]::GetFullPath($env:TEMP).TrimEnd('\'))\*") { throw "guard: $H 不在 TEMP 下" }; $env:DSH_HOME = $H
+dsh plugin --profile web add "link:<插件路径>"
+if (-not (Test-Path -LiteralPath "$H\profiles\web\package.json")) { throw 'add 没落到临时 home' }
+$env:DSH_HOME = $H; dsh web --no-open --port 0
 ```
 
 **自查**：起宿主后看侧栏——**空的就是对的**；能看到用户的会话，说明隔离没生效。
 
 ## 收尾自查清单
 
-- [ ] **临时 `DSH_HOME` 已删除**（`Remove-Item (Join-Path $env:TEMP "dsh-ui-preview") -Recurse -Force`，用字面路径，别依赖环境变量）
+- [ ] **临时目录已删除，且删除路径只由 `%TEMP%` 派生**：`%TEMP%\dsh-ui-preview`，删前打印解析结果并断言末级目录名。**永远不要**写成 `Remove-Item $env:DSH_HOME ...`——那个变量在每个新 shell 里都指着真实 home，且永远不为空，所以 `Remove-Item $null` 那层抛错保险对它不生效。隔离没生效时的正确修法是 `dsh plugin --profile web remove "<包名>"` + 停宿主，**不是删任何目录**
 - [ ] `bsk close --session <sid>` 已执行（会话来自 `bsk open --json`）
 - [ ] 没有残留的 bsk 浏览器窗口（或已按句柄关闭）
 - [ ] **daemon 归属正确**：本轮自己起的已 `bsk daemon stop`；用户原本就在用的保持运行（`bsk status` 确认，不要为了"清干净"掐掉别人的会话）
 - [ ] `dsh web` 后台任务已停止，端口已释放
 - [ ] **用 `job_list` 核对所有后台任务**：跑过几轮就有几个宿主任务，只杀当前这个是最常见的漏项
-- [ ] 为造状态做的临时改动（数据源、样式、条件）已还原
+- [ ] 为造状态做的临时改动（数据源、样式、条件）已还原：`git -C <插件目录> diff` 与开工基线一致
+
+## 16. 收尾删除的安全边界（实测，别推翻）
+
+上面第 15 条讲的是"隔离没生效"，这一条讲"隔离生效了、删除时该怕什么、不该怕什么"。以下都在这台机器上实测过：
+
+| 事实 | 实测结论 | 意义 |
+|---|---|---|
+| `DSH_HOME` 的默认来源 | User / Machine 作用域为空，但**每个 shell 进程里都被 DSH 注入成 `<用户目录>\.dsh`** | "漏前缀"是默认行为，不是偶发；也意味着 `Remove-Item $env:DSH_HOME` 会直接命中真实 home |
+| `Remove-Item -LiteralPath <树> -Recurse -Force` 里含 junction（指向树外） | **不穿透**：junction 与树一起消失，**目标目录与文件完好**（PowerShell 7.6.10 与 5.1 均已验证） | 删临时 home **不会**删掉 `link:` 指向的真实插件源码；不需要"先断 junction"这类额外仪式 |
+| `cmd /c rmdir <junction>` | 只断链，目标完好 | 仅在需要手工清理残留链接时用 |
+| `Remove-Item $null` / `Join-Path $null ...` | 抛参数绑定错误 | 这是**唯一**在变量为空时才存在的保险；对本节的场景无效 |
+
+因此这条技能的风险排序是：**污染（漏 guard，会碰真实 home）> 误删（把删除路径换成 `$env:DSH_HOME`，会删掉整个 `~/.dsh`）> 删到插件源码（已排除）**。前两条都靠 guard 和"删除路径只由 TEMP 派生"这两道纪律拦住，别再往"断 junction"上花功夫。

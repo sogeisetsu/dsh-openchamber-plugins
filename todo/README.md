@@ -74,7 +74,7 @@ front matter 和表格中使用以下状态：
 | [`install-review-skill.md`](install-review-skill.md) | 合并 skill-vetter 与自建插件审查的安装前审查技能（PASS/WARN/BLOCK，含离线扫描脚本）。 | `done` | 否 | 已交付 |
 | [`summary-command-plugin.md`](summary-command-plugin.md) | OpenChamber `/summary` 移植为 DSH 原生斜杠命令插件（`dsh-summary-command`）。 | `done` | 否 | 已交付（link 安装，打包安装待补） |
 | [`dsh-surface-check-skill.md`](dsh-surface-check-skill.md) | 归档自写的 dsh-surface-check：先判定 Desktop / Web / CLI，再给界面操作建议。 | `done` | 否 | 已交付（[`skills/dsh-surface-check/`](../skills/dsh-surface-check)） |
-| [`dsh-plugin-ui-preview-skill.md`](dsh-plugin-ui-preview-skill.md) | 归档自写的 dsh-plugin-ui-preview：隔离 DSH_HOME + bsk 截图的插件 UI 视觉验证。 | `done` | 否 | 已交付（[`skills/dsh-plugin-ui-preview/`](../skills/dsh-plugin-ui-preview)） |
+| [`dsh-plugin-ui-preview-skill.md`](dsh-plugin-ui-preview-skill.md) | 归档自写的 dsh-plugin-ui-preview：隔离 DSH_HOME + bsk 截图的插件 UI 视觉验证。**开发暂停**：安全性未真实验证，且依赖需要完整权限的 `bsk`。 | `blocked` | 否 | 否 |
 | [`external-submission-skill.md`](external-submission-skill.md) | 归档 OpenCode 的 external-submission：对外 issue / PR / 安全报告的提交规则。 | `done` | 否 | 已交付（[`skills/external-submission/`](../skills/external-submission)） |
 | [`ai-estimates-skill.md`](ai-estimates-skill.md) | 归档 OMO Slim 的 ai-estimates：按「人 + AI 协作」估算工期。 | `done` | 否 | 已交付（[`skills/ai-estimates/`](../skills/ai-estimates)） |
 | [`deanchor-skill.md`](deanchor-skill.md) | 归档 OMO Slim 的 deanchor：把示例当意图证据，产出同层级原创结果。 | `done` | 否 | 已交付（[`skills/deanchor/`](../skills/deanchor)） |
