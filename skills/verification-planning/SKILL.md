@@ -1,6 +1,7 @@
 ---
 name: verification-planning
 description: "Plan a credible evidence path before a non-trivial change: name the claim, pick the minimum decisive evidence, and report established / limited / refuted afterwards. Use when success would otherwise rest on \"the existing tests pass\", or when the user asks 怎么证明 / 验收路径 / 这个改动怎么验证. Small mechanical changes skip it."
+user-invocable: false
 ---
 
 # Verification planning — design the evidence path before the change

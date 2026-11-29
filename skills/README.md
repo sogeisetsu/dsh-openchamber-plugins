@@ -58,3 +58,14 @@ one of those.
   what was borrowed, what changed for DSH, and how it was verified. Third-party
   copyright lines and the MIT text for every adapted skill are collected in
   [`THIRD-PARTY.md`](THIRD-PARTY.md).
+- Invocation policy: by default a skill is both model- and user-invocable. Three
+  exceptions are deliberate. `handoff-review` sets
+  `disable-model-invocation: true` because it spawns a reviewer subagent over
+  several rounds: it stays on `/handoff-review` only, and its description no
+  longer sits in the model catalog. `ai-estimates`, `deanchor` and
+  `verification-planning` set `user-invocable: false` because they change how the
+  model works rather than performing a task on demand: they stay model-invocable
+  and drop out of the `/` menu. `deepwork` intentionally keeps both entry points.
+  When `dsh-plugin-ui-preview` resumes, it should set
+  `disable-model-invocation: true` as well: it boots a host and needs `bsk` with
+  full permissions, so it must never start itself.
