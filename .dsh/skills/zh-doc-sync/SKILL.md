@@ -1,6 +1,6 @@
 ---
 name: zh-doc-sync
-description: Keep the Chinese docs in ZH/ in sync with their English sources (README.md → ZH/README-zh.md, AGENTS.md → ZH/AGENTS-zh.md). Use when English docs changed, when asked to 同步中文文档 / 更新中文版 / 中英文对不上 / 翻译过期 / check zh docs, or before committing a change that touches README.md or AGENTS.md.
+description: Keep the Chinese docs in ZH/ in sync with their English sources (README.md → ZH/README-zh.md, AGENTS.md → ZH/AGENTS-zh.md, skills/README.md → ZH/skills-README-zh.md). Use when English docs changed, when asked to 同步中文文档 / 更新中文版 / 中英文对不上 / 翻译过期 / check zh docs, or before committing a change that touches README.md, AGENTS.md, or skills/README.md.
 ---
 
 # zh-doc-sync
@@ -12,6 +12,10 @@ truth; `ZH/` holds translations that must track it:
 | --- | --- | --- |
 | `README.md` | `ZH/README-zh.md` | committed |
 | `AGENTS.md` | `ZH/AGENTS-zh.md` | local only, git-ignored |
+| `skills/README.md` | `ZH/skills-README-zh.md` | committed |
+
+A source file in a subdirectory gets a `ZH/<dir>-<name>-zh.md` name, so the
+skills README is `ZH/skills-README-zh.md` rather than a second `README-zh.md`.
 
 Structure parity is checkable; translation quality is not. This skill makes the
 structural drift visible and gives a repeatable update workflow, not an
@@ -19,10 +23,11 @@ automatic translator.
 
 ## When to use
 
-- `README.md` or `AGENTS.md` changed (or is about to be committed).
+- `README.md`, `AGENTS.md`, or `skills/README.md` changed (or is about to be
+  committed).
 - The user asks to sync/catch up the Chinese docs, or suspects the translations
   are stale.
-- Before merging a branch that touched either English file.
+- Before merging a branch that touched any of those English files.
 
 Do not use it to translate unrelated files, plugins, or todo entries.
 
@@ -46,8 +51,8 @@ Do not use it to translate unrelated files, plugins, or todo entries.
    git check-ignore -v ZH/AGENTS-zh.md
    ```
 
-   Never commit `ZH/AGENTS-zh.md`; `ZH/README-zh.md` is committed with the
-   English change.
+   Never commit `ZH/AGENTS-zh.md`; `ZH/README-zh.md` and
+   `ZH/skills-README-zh.md` are committed with the English change.
 
 3. Update the translation section by section, following the English source.
    Translate prose only. Keep verbatim: headings' level/order, every fenced code
@@ -58,8 +63,8 @@ Do not use it to translate unrelated files, plugins, or todo entries.
    real: fix them or explain why a known language-switch link differs.
 
 5. Report what changed: which sections were updated, what still needs human
-   review (wording, terminology), and whether the tracked `ZH/README-zh.md` was
-   staged in the same commit as the English change.
+   review (wording, terminology), and whether the tracked `ZH/README-zh.md` /
+   `ZH/skills-README-zh.md` were staged in the same commit as the English change.
 
 ## Rules
 
@@ -69,7 +74,9 @@ Do not use it to translate unrelated files, plugins, or todo entries.
   (`[English](../README.md) | 中文`). The checker treats the two README/AGENTS
   targets as the same language-pair target.
 - Name translations after the English file plus `-zh`
-  (`ZH/README-zh.md`, `ZH/AGENTS-zh.md`); do not reuse the English name as-is.
+  (`ZH/README-zh.md`, `ZH/AGENTS-zh.md`); a source in a subdirectory keeps its
+  directory as a prefix, so `skills/README.md` becomes `ZH/skills-README-zh.md`
+  and no two pairs collide. Do not reuse the English name as-is.
 - Prefer established DSH/OpenChamber terminology from the English docs; do not
   invent new translations for product names, commands, or file paths.
 - If the English docs intentionally differ (new section, removed table), update
@@ -84,8 +91,10 @@ Do not use it to translate unrelated files, plugins, or todo entries.
 
 - compares heading level sequences, fenced code blocks (language + content),
   Markdown tables (count and column counts) for each pair;
-- compares link targets after normalizing `../`, `./`, trailing `/`, and the
-  README/AGENTS language-pair aliases;
+- compares link targets after normalizing `../`, `./`, trailing `/`, the
+  README/AGENTS language-pair aliases, and the pair's own base directory: the
+  skills README writes `reflect/` while its ZH copy writes `../skills/reflect/`,
+  and both normalize to `skills/reflect`;
 - exits `1` on missing files or structural drift, `0` when only link warnings
   remain (or all clean); `--strict` turns link warnings into failures.
 
