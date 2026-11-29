@@ -22,6 +22,7 @@ into a plugin.
   plugin-name-audit/    # project-level skill: flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
 docs/                   # reference notes on DSH internals (slash menu, packaging traps)
+scripts/                # zero-dependency repository checks (skill frontmatter)
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
@@ -322,8 +323,15 @@ Start from the DSH-generated docs and inspection, never from guesswork:
   the surrounding DSH UI.
 - Skill frontmatter is YAML and is parsed strictly: a `description` containing
   `: ` (colon followed by a space) must be quoted, or the whole file is invalid
-  YAML and DSH silently drops that skill from the catalog. Validate every
-  `SKILL.md` you edit, not just its prose.
+  YAML and DSH silently drops that skill from the catalog. Run
+  `node scripts/check-skills.mjs` for every `SKILL.md` you touch: it also flags
+  unknown or mistyped keys, a `name` that does not match its directory, and
+  non-boolean invocation flags.
+- Editing an installed skill does not refresh the current session's `/` menu: DSH
+  caches the user-invocable catalog per session and reloads it only on an
+  agent-preset switch, a plugin-manager change, or a connection reset. The
+  model-side catalog refreshes on its own. Verify menu changes in a new session
+  instead of concluding the edit was ignored.
 
 ## Safety
 
