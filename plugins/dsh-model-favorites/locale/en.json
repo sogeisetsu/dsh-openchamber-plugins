@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Model picker with favorites",
+    "description": "Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group at the top, search, and reasoning effort. Existing inline labels (such as OpenCode Go quota multipliers) keep working.",
+    "detail": "docs/DETAIL.md"
+  }
+}
