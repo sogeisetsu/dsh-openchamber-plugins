@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session AI rename",
+    "description": "Adds AI rename to the sidebar session menu. It builds a title from the last three completed turns plus two randomly sampled older turns, then writes the title back without changing the conversation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

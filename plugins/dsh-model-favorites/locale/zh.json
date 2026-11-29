@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "模型选择器（收藏置顶）",
+    "description": "把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标，收藏分组置顶，支持搜索与推理等级；已有内联标签（如 OpenCode Go 的额度倍率）继续显示。",
+    "detail": "docs/DETAIL.md"
+  }
+}
