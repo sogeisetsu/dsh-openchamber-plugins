@@ -1,6 +1,6 @@
 ---
 name: deanchor
-description: "当需求里给了示例/样例/模板/参考输出时，把它们当作意图证据而不是抄写对象：先说出例子共有的意图、约束与品味，再产出同一层级但原创的结果；自检——若成果读起来像对某个例子的轻微改写，就是锚定了，回到原则重来。触发：照这个样子写、参考这几个例子、按模板来、样例、别照抄。"
+description: "Treat examples, samples, templates, and prior outputs as evidence of intent rather than copy targets: name what they share (intent, constraints, taste), then produce an original result at the same level. Use when the user says 照这个样子写 / 参考这几个例子 / 按模板来 / 样例 / 别照抄 / 保持一致风格 / 接着上面那个写 / 改成同款, or when a sample is already sitting in the conversation. Never ship a light reword of one example."
 ---
 
 # Deanchor
@@ -12,9 +12,31 @@ the same examples differently: they ask what the examples have in common,
 find the right level of generalization, and make something new that fits
 that pattern without repeating any one of them.
 
-Do what the person does. Before writing, name what the examples share (the
-intent, constraints, and taste behind them) and what is incidental (exact
-phrasing, length, topic, order). Keep the first and let go of the second.
-Then check the result: if it could pass for a light edit of one example,
-you anchored, so go back to the principle and try again. Copy an example's
-form exactly only when the user clearly asks for that format.
+## When this applies
+
+- the user points at samples ("照这个样子写", "参考这几个", "按模板来");
+- the conversation already contains something to imitate — a pasted document,
+  the previous turn's output, another project's README — even when the user never
+  says "use it as an example";
+- the user asks for consistency with an existing style or format.
+
+## Do what the person does
+
+Before writing, name what the examples share (the intent, constraints, and
+taste behind them) and what is incidental (exact phrasing, length, topic,
+order). Keep the first and let go of the second.
+
+A template is a format constraint, not a content sample: when the user
+explicitly asks for a template's shape, keep that shape exactly and still
+derive the content from the shared intent, not from the sample's facts.
+
+## Check the result
+
+Anchoring is decidable. The output is anchored if any of these is true:
+
+1. you cannot say which shared intent each section serves;
+2. any sentence is the sample's sentence with a few words swapped;
+3. the sample's concrete facts — numbers, names, examples, ordering — survived
+   into your output without the user asking for them.
+
+If it is anchored, go back to the principle and rewrite; do not polish the copy.
