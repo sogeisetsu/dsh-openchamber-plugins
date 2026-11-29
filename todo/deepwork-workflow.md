@@ -134,3 +134,8 @@ Pass N（目标一行）
   进入 plan mode；补「用户中断即停」（`update_goal pause`，自动续轮里被拒不要重试）与
   「pass 结束停在用户可检查的检查点」；删掉重复的宽验证一句；描述由 474 压到 322 字符；
   去掉正文里的「v1」措辞。仓库副本已改，本机安装副本仍是整改前内容。
+- 2026-11-29 —— 同轮二次整改：新增 `templates/lane-prompt.md` 与
+  `templates/gate-prompt.md`（派发 lane、开 gate 的填空骨架），`SKILL.md` 增加
+  `## Assets` 一节并在这两处引用。原先 gate 必填的 attempt、scope、验收标准、
+  输出格式全靠每次现编，容易漏项；这同时是下面「待解决问题」里「可选：references
+  放 pass 模板与 review gate 清单」的落地。仓库副本已改，随后同步安装。
