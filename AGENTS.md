@@ -28,6 +28,7 @@ plugins/
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
+  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
 skills/
   reflect/              # user-level DSH skill: review repeated work → smallest reusable asset
   grilling/             # user-level DSH skill: design-tree interview for plans/decisions
@@ -38,7 +39,6 @@ skills/
   simplify/             # user-level DSH skill: behavior-preserving code cleanup
   deepwork/             # user-level DSH skill: multi-pass workflow for large, high-risk work
   dsh-surface-check/    # user-level DSH skill: Desktop / Web / CLI surface check before UI advice
-  dsh-plugin-ui-preview/ # user-level DSH skill: isolated visual verification for plugin UI
   external-submission/  # user-level DSH skill: external issue / PR / security submission rules
   ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
   deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
@@ -108,11 +108,14 @@ DSH.
 
 ## archive/ — paused work
 
-`archive/` keeps paused or abandoned work that is worth resuming. Nothing there
-is installed, released, or part of the plugin set.
+`archive/` keeps paused or abandoned work that is worth resuming: a plugin bundle
+or a user-level skill we are not continuing right now. Nothing there is installed,
+released, or part of the shipped plugin or skill set. **A paused or discontinued
+skill or plugin moves here** instead of staying under `skills/` or `plugins/`.
 
-- Keep the bundle intact (`package.json`, implementation files, locales, icon)
-  so it can move back under `plugins/` when work resumes.
+- Keep the entry intact so it can move back when work resumes: a plugin keeps
+  `package.json`, implementation files, locales and icon; a skill keeps its
+  `SKILL.md` plus every `references/`, `templates/` and `scripts/` tree it ships.
 - Remove or neutralise the part that caused the pause before archiving, and say
   why in the entry's `README.md`.
 - Record the pause reason, the resume conditions, and anything unverified in the
