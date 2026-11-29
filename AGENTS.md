@@ -57,6 +57,12 @@ DSH's skill discovery); user-level skills are not packed, installed through
 `plugin_manager`, or linked like plugins. [`skills/README.md`](skills/README.md)
 lists provenance and DSH adaptations.
 
+Skills are installed independently, so a skill must not assume that a sibling
+skill or an optional plugin is installed. Name such capabilities conditionally
+(for example, use a `verification-planning` skill when the profile has one) or
+inline the fallback; never present an absent command, skill, or plugin as part of
+DSH.
+
 ## todo/ — idea backlog
 
 `todo/` records ideas and things we want to do. It is not implementation code.
