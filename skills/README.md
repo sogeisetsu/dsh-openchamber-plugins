@@ -58,6 +58,12 @@ one of those.
   what was borrowed, what changed for DSH, and how it was verified. Third-party
   copyright lines and the MIT text for every adapted skill are collected in
   [`THIRD-PARTY.md`](THIRD-PARTY.md).
+- Run `node scripts/check-skills.mjs` after editing any `SKILL.md`: it catches
+  the strict-YAML traps (an unquoted `: ` drops the whole skill), unknown or
+  mistyped invocation keys, a `name` that does not match its directory, and
+  non-boolean invocation flags. Editing an installed skill does not refresh the
+  current session's `/` menu — DSH caches the user-invocable catalog per session
+  — so verify menu changes in a new session.
 - Invocation policy: by default a skill is both model- and user-invocable. Three
   exceptions are deliberate. `handoff-review` sets
   `disable-model-invocation: true` because it spawns a reviewer subagent over
