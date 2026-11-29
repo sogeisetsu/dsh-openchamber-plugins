@@ -15,8 +15,8 @@ next step.
   project stands, or says catch me up.
 - They have not asked for a session summary, a plan review, or new work.
 
-Do not use this for summarizing the current conversation,
-stress-testing a plan (`grilling`), or starting a task.
+Do not use this for summarizing the current conversation, stress-testing a plan,
+or starting a task.
 
 ## Investigate silently
 
