@@ -1,0 +1,5 @@
+# Insert this bundle's single row: the Host half owns the two HTTP routes,
+# the Client half owns the shared Session context-menu contribution.
+- insert:
+    - id: ai-rename
+      name: 'dsh-ai-rename'

@@ -1,0 +1,114 @@
+# dsh-ai-rename
+
+Adds **AI rename** to the sidebar Session menu. One action, registered through
+the Client menu service, appears both on row right-click and on the row's ellipsis
+(`⋯`) button. It generates a short title from a fixed sample of completed turns
+and writes it back as a user rename; the conversation itself is never changed.
+
+## Sampling rule (hard requirement)
+
+`index.js` → `selectTitleTurns(turns, random)`:
+
+1. Keep the **last three** completed turns (`turns.slice(-3)`).
+2. From the **older** turns only (`turns.slice(0, length - 3)`), Fisher–Yates
+   shuffle and take **two** — fewer when fewer exist.
+3. Deduplicate by turn number and sort by log sequence.
+
+This is deliberately neither "last three only" nor "whole conversation".
+`readCompletedTurns()` folds the log into turns closed by `turn/end`, skips
+synthetic `user/message` context, and keeps the final assistant text per turn.
+The helper is a pure exported function so the sampling can be unit-tested with
+an injected `random()` source. The prompt receives exactly these five (or
+fewer) turns plus the current title.
+
+## Wording, budget, and cleanup
+
+The system prompt is an adaptation of OpenChamber `sessionTitle.ts`: one plain
+line, 2–4 words / ≤40 characters, the session's dominant language spelled out
+explicitly (`Output language: …` from up to the last three human messages), no
+leading verb or `-ing`, no paths, file names, commit hashes or issue numbers, and
+a closing request names the work it advances.
+
+**Token budget (measured, not guessed).** A probe against the real providers
+showed that reasoning models spend the entire output budget thinking before they
+emit any text: with `maxTokens: 64` every attempt ended `finish: max-tokens` and
+produced **no** text at all, which is why most renames failed. With 1024 tokens
+the same route finishes and returns a title. The plugin therefore uses a ladder
+of `[1024, 2048, 4096]`: it retries only when the finish reason is `max-tokens`
+or the cleaned result is empty, and it stops as soon as a title is produced.
+
+The stream loop accepts `text-delta` (plus a third-party adapter's typed text
+chunk), drops DSH's duplicate full-text `block-end`, and rejects every reasoning
+chunk. `cleanTitle()` strips `<think>` blocks, takes the first non-empty line,
+removes wrapping punctuation and Markdown fences, and truncates to 40 Unicode
+characters.
+
+Failures are reported by cause — `no-completed-turns`, `no-model`, `not-found`,
+`token-limit`, `provider-error`, `empty-output`, `timeout` — each with its own
+localized message, instead of one generic "temporarily unavailable". The last
+failure is recorded in `<dshHome>/plugin-data/dsh-ai-rename/last-error.json`
+(route, finish reason, chunk types, error message; never conversation text).
+
+## Runtime APIs used (all inspected/read from the installed DSH)
+
+| Need | API | Evidence |
+| --- | --- | --- |
+| Menu row on right-click **and** ellipsis | `ctx.contextMenus.register({ id, target: 'session', order, observe, resolve })` | `dsh-client-ui-context-menu/src/client/types.ts`, `.../registry.ts`, `.../src/client/context-menus.tsx` of `dsh-client-ui-workspace` |
+| Toast | `ctx.contextMenus.notify(text, success?)` | same package README / source |
+| Menu-open-only availability check | async `resolve(target, signal)` + `observe` stores; a lightweight GET route | menu registry calls `resolve` on each opening; this plugin probes only there |
+| Session history (live and cold) | Host `ctx.sessionQuery.readSession(sessionId)` | Host `Service.listService` catalog, `dsh-session-query` package |
+| Completed turns | `turn/end` closes a turn; `user/message`, `assistant/message`, `request/header` carry content and route | `dsh-session/src/known-event-types.ts`, `dsh-session/src/types.ts` |
+| LLM call | `ctx.llm.prepareCall({ provider, model, maxTokens }, signal)` → `call.stream({ ...config, messages, system, sessionId, purpose, signal })` | `dsh-session-title-llm/src/index.ts` (DSH's own title provider) |
+| Model route | latest assistant/request-header route, then `ctx.get('agentDefaultModel').currentSelection()` | `dsh-agent-default-model/src/index.ts` |
+| Durable rename | live: `ctx.sessionTitle.rename(session, title)`; cold: `ctx.sessionController.rename({ sessionId, title })` (Remote rename resumes the Agent) | Host `Service.listService` catalog, `dsh-api-session-controller/src/commands.ts` |
+| Client → Host | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` + same-origin `fetch('api/...')` | built-in `dsh-experimental-inspector` host/client sources |
+
+### Why not the other menu slots
+
+`contextMenu.content` is a **keyed React row slot** owned by the workspace
+adapter, and `sidebar.workspaces.session.menu.item` is the **legacy list slot**
+for external React rows (rendered before Archive). DSH's v0.2.1-rc.2 context-menu
+upgrade guide says new actions must use `ctx.contextMenus.register`; the legacy
+slots do not receive the shared right-click/ellipsis target contract. Using the
+data contribution is what makes one registration serve both gestures. This
+plugin still draws its own original glyph by registering a `contextMenu.icon`
+slot entry.
+
+## Behaviour and limits
+
+- **Model**: no separate "small model" configuration was verifiable. The plugin
+  follows the most recent assistant message's provider/model, then the session
+  `request/header` route, then DSH's configured default model
+  (`agentDefaultModel.currentSelection()`). If none resolves, the menu item is
+  disabled with a hint and no model call is made.
+- **Concurrency**: a monotonically increasing `runId` and a per-session
+  `AbortController` live in `index.js` (`generate`). A newer run aborts the older
+  one, and a stale result never reaches `applyTitle`. The Client also ignores a
+  response whose `runId` is no longer current.
+- **Failure**: the title is applied only after a non-empty cleaned title is
+  produced. Any earlier failure leaves the original title untouched and shows a
+  localized toast. Pending state is shown as a disabled "AI renaming…" row.
+- **Availability**: the status probe runs when the menu opens; if it is slow or
+  fails, the action stays enabled rather than disappearing.
+- **Scope**: Web/Desktop only (the feature needs a Client half). Only the title
+  is changed; sessions, contents and forks are untouched.
+
+### Unverified items
+
+- The cold-session rename path (`ctx.sessionController.rename`) has not been
+  exercised on a session that is not currently open; live sessions use
+  `ctx.sessionTitle.rename`.
+- Model behavior across providers is tested against the route a session actually
+  used; a route whose provider has since been removed will surface as
+  `provider-error`.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `index.js` | Host routes, turn sampling, title prompt/call/cleanup, rename. |
+| `client.js` | Session menu action, icon, status probe, pending and toasts. |
+| `cordis.patch.yml` | Single insert row. |
+| `locale/en.json`, `locale/zh.json` | Plugin Manager metadata. Visible UI strings live in `client.js` and go through `ctx.locale`. |
+| `icon.svg` | Original bundle artwork. |
+| `docs/DETAIL.md` | Detail-page copy. |
