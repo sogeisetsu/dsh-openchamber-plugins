@@ -17,8 +17,17 @@ is not committed.
 | Plugin | What it does | Status |
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
-| [`dsh-sidebar-search`](plugins/dsh-sidebar-search) | Adds a search button beside Settings at the sidebar foot. The palette searches session message content, session titles, and projects, and offers quick actions (new session, settings, plugins). | in development |
-| [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a `/summary [topic]` slash command that asks the current session for a non-destructive, hand-off-ready summary. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — dev-linked install; packed install pending |
+| [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a localized `/summary [topic]` row to the composer's slash menu (icon, `总结` / `Summary`, description) that asks the current session for a non-destructive, hand-off-ready summary without touching the draft. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — packed install |
+| [`dsh-ai-rename`](plugins/dsh-ai-rename) | Adds **AI rename** to the sidebar session menu (right-click and `⋯`): title from the last three completed turns plus two random older turns, with a measured token ladder so reasoning models actually produce text, and the output language matched to the session. An inline spinner / check / cross beside the sidebar title reports progress and failures. | delivered — packed install |
+| [`dsh-model-favorites`](plugins/dsh-model-favorites) | Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group on top, collapsible provider groups, search and reasoning effort, and the trigger caption showing the current provider group. The shipped label seat (OpenCode Go quota multipliers) and options seat (Agent Teams) are re-rendered so they keep working. | delivered — packed install |
+
+## Paused work
+
+[`dsh-sidebar-search`](archive/dsh-sidebar-search) is paused as of November 2026
+and is no longer installed. Its source is kept under [`archive/`](archive/),
+together with a [postmortem](archive/dsh-sidebar-search/POSTMORTEM.md) of the
+Host service outage that stopped it and the rules for resuming safely. The
+backlog entry is [`todo/sidebar-search.md`](todo/sidebar-search.md).
 
 ## Skills
 
@@ -30,7 +39,10 @@ discovers the change without a restart.
 Project-level skills live under [`.dsh/skills/`](.dsh/skills/): they are
 committed with the repository and discovered at rank 100, so they need no
 install step. [`zh-doc-sync`](.dsh/skills/zh-doc-sync) keeps the Chinese docs in
-`ZH/` aligned with their English sources.
+`ZH/` aligned with their English sources, and
+[`plugin-name-audit`](.dsh/skills/plugin-name-audit) checks the bundles under
+`plugins/` against the plugin bundles that are popular in the agent ecosystem,
+so a new plugin does not ship under a name the community already owns.
 
 | Skill | What it does | Origin |
 | --- | --- | --- |
@@ -47,6 +59,15 @@ install step. [`zh-doc-sync`](.dsh/skills/zh-doc-sync) keeps the Chinese docs in
 | [`external-submission`](skills/external-submission) | Pre-submission check for external issues, PRs, and security reports: channels, AI-content policy, duplicate search. | OpenCode `external-submission`, ported |
 | [`ai-estimates`](skills/ai-estimates) | Estimates in human + AI collaboration terms: AI generation at AI speed, decisions and approvals at human speed, range plus dominant term. | OMO Slim `ai-estimates`, DSH-adapted |
 | [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
+| [`handoff-review`](skills/handoff-review) | Main agent writes an in-chat handoff, a read-only reviewer subagent argues back over several rounds, and the main agent applies minimal fixes; adapted from OpenChamber's `/handoff-review` prompts. | OpenChamber `session.review*` magic prompts, DSH subagent-driven |
+
+## Reference notes
+
+[`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md) — how a
+third-party command gets a first-party-looking row in the composer's `/` menu:
+why a Host `CommandDefinition` cannot carry a label or icon, the difference
+between a `commandUi` contribution and an own `inputTriggers` source, how the
+group order and the titleless-group trick work, and what each route costs.
 
 ## Install
 
@@ -63,23 +84,32 @@ Each plugin is an independent DSH bundle. Install it through the Plugin Manager
 
 Two behaviours worth knowing:
 
-- A `client.js` change appears after a page/window reload; a Host change
-  (`index.js`) or a `cordis.patch.yml` change needs a DSH restart, because the
+- A `client.js` change appears after a page/window reload; on Desktop, disable →
+  enable is not always enough for a newly installed Client half — fully quit and
+  relaunch DSH if a new slot row or injected UI is missing. A Host change
+  (`index.js`) or a `cordis.patch.yml` change also needs a restart, because the
   bundle patch is composed at start-up.
-- `dsh-sidebar-search` overrides the `session-query-sqlite` row to
-  `openAt: first-search`. DSH ships that index closed for a quiet start-up, so
-  content search would otherwise be disabled.
+- A bundle patch is re-composed on every install, remove, enable and disable.
+  Never put a deployment-level override of another bundle's row in a plugin
+  patch — write it in the profile's own patch layer instead. The archived
+  [`dsh-sidebar-search`](archive/dsh-sidebar-search) shows what that coupling
+  can break.
 
 ## Layout
 
 ```
 .dsh/skills/
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
+  plugin-name-audit/    # flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; see todo/README.md
+docs/                   # reference notes on DSH internals
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
-  dsh-sidebar-search/   # search trigger + palette (client half, host stub)
-  dsh-summary-command/  # /summary human command (host half)
+  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
+  dsh-ai-rename/        # session menu AI rename (host routes + client action)
+  dsh-model-favorites/  # model-row stars + favorites group (client half)
+archive/
+  dsh-sidebar-search/   # paused sidebar search; source + postmortem
 skills/
   reflect/              # review repeated work → smallest reusable asset
   grilling/             # design-tree interview for plans and decisions
@@ -94,6 +124,7 @@ skills/
   external-submission/  # external issue / PR / security submission rules
   ai-estimates/         # human + AI collaboration estimates
   deanchor/             # examples as intent evidence, not copy targets
+  handoff-review/       # subagent-driven handoff review with rebuttal rounds
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -104,6 +135,8 @@ git-ignored and is not part of this repository.
 
 - The `/summary` prompt text is ported from OpenChamber's
   `packages/ui/src/lib/magicPrompts.ts` (`session.summary.*`), MIT licensed.
+- The `handoff-review` skill and `dsh-ai-rename` title prompt adapt OpenChamber's
+  `session.review*` and `sessionTitle` prompts, MIT licensed.
 - `grilling` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT licensed.
 - `reflect` is adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `catch-up` is adapted from OpenChamber's `/catch-up` magic prompt (`session.catchup.instructions`), MIT licensed.
@@ -113,9 +146,11 @@ git-ignored and is not part of this repository.
 - `ai-estimates` and `deanchor` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
 - `install-review` merges the third-party `skill-vetter` skill with a DSH-built plugin review track; see [`skills/README.md`](skills/README.md) for provenance and license notes.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
-- Search behaviour and palette shape are inspired by dsh-claude-style's sidebar
-  search and by OpenChamber's search surface.
+- The archived sidebar search took its behaviour and palette shape from
+  dsh-claude-style's sidebar search and from OpenChamber's search surface.
 
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

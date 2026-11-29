@@ -19,10 +19,14 @@ into a plugin.
 ```
 .dsh/skills/
   zh-doc-sync/          # project-level skill: keep ZH/ translations in sync with English docs
+  plugin-name-audit/    # project-level skill: flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
+docs/                   # reference notes on DSH internals (slash menu, packaging traps)
 plugins/
-  dsh-sidebar-search/   # sidebar search trigger + command palette (client half, host stub)
-  dsh-summary-command/  # /summary human command (host half)
+  dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
+archive/
+  dsh-sidebar-search/   # paused sidebar search; source + postmortem
 skills/
   reflect/              # user-level DSH skill: review repeated work → smallest reusable asset
   grilling/             # user-level DSH skill: design-tree interview for plans/decisions
@@ -37,6 +41,7 @@ skills/
   external-submission/  # user-level DSH skill: external issue / PR / security submission rules
   ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
   deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
+  handoff-review/       # user-level DSH skill: subagent-driven handoff review with rebuttal rounds
 ZH/                     # Chinese docs: README-zh.md is committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
@@ -99,6 +104,19 @@ DSH.
 - Keep the folder tracked by Git. Never add `todo/` to `.gitignore`.
 - Capture an idea in `todo/` only when asked. A recorded idea is not approval to
   implement it.
+
+## archive/ — paused work
+
+`archive/` keeps paused or abandoned work that is worth resuming. Nothing there
+is installed, released, or part of the plugin set.
+
+- Keep the bundle intact (`package.json`, implementation files, locales, icon)
+  so it can move back under `plugins/` when work resumes.
+- Remove or neutralise the part that caused the pause before archiving, and say
+  why in the entry's `README.md`.
+- Record the pause reason, the resume conditions, and anything unverified in the
+  entry's README or postmortem, and link the matching `todo/` entry.
+- Every archive entry has a row in [`archive/README.md`](archive/README.md).
 
 ## Install model — development vs release
 
@@ -171,6 +189,39 @@ Never work directly on `main`. Every task starts from a branch of the current
 6. Do not commit or push unless the task asked for it. Never run
    `git reset --hard`, `git clean -fd`, or force-push.
 
+### Git remote and authentication
+
+Work in this repository often happens inside the DSH agent sandbox, and two
+sandbox properties shape the Git setup:
+
+- SSH does not work there: no readable SSH key and no running SSH agent, so an
+  `ssh://` origin hangs on `git fetch` and `git push`, then fails with
+  `Permission denied (publickey)`.
+- No credential helper runs there either: a helper is a child process that talks
+  to Git over pipes, and the sandbox refuses to create them (`sh.exe: couldn't
+  create signal pipe`). Do not spend a run on `gh auth git-credential` or a GUI
+  helper — no token comes back.
+
+So keep `origin` on the HTTPS URL of the upstream repository, put the token into
+that URL for the single push, and run it through the DSH `git` tool:
+
+```sh
+# 1. credentials in the remote URL, for this push only
+git remote set-url origin "https://<token-user>:<token>@<host>/<owner>/<repo>.git"
+# 2. push through the git tool; add a local proxy only when direct access is blocked
+git -c http.proxy=<local-mixed-proxy> push origin main
+# 3. restore the clean URL
+git remote set-url origin "https://<host>/<owner>/<repo>.git"
+```
+
+In a normal terminal, outside the sandbox, helpers work and the URL stays clean;
+only use the embedded form when the helper route is unavailable. Never leave the
+token in `.git/config`, in a tracked file, in a log, or in the report. A
+temporary credential file may live in `.tmp/` (git-ignored) and is deleted as
+soon as the push ends. A shell `git` inside the sandbox additionally needs
+`http.sslBackend=openssl`, so prefer the `git` tool. If a push failed or was
+done through an explicit URL, say so in the report.
+
 ## Chinese documentation
 
 English `README.md` and `AGENTS.md` are the source of truth. Their Chinese
@@ -193,6 +244,18 @@ translations live in `ZH/`:
 
 ## Developing a plugin
 
+**Name it before you build it.** A bundle's `package.json` `name`, its
+`plugins/<dir>` directory, and the label users read in the Plugin Manager are
+how people find it, and the agent-plugin ecosystem already has popular bundles
+for most ideas. Before a bundle gets a name, run the project skill
+`.dsh/skills/plugin-name-audit` and check the candidates against what is popular
+right now (OpenChamber/OpenCode, OMO Slim, the Claude Code plugin markets, the
+`@deepseek-ai/dsh-*` npm scope, GitHub, npm). If a known bundle already owns the
+name — or users would confuse the two — pick another one: a scope prefix does
+not disambiguate a bare name people still type and search for. Prefer
+`dsh-<specific-feature>`, which matches the existing bundles and stays distinct
+from a community bundle that solves the same problem.
+
 Start from the DSH-generated docs and inspection, never from guesswork:
 
 - Query the live Harness before writing code: `cordis_inspect_query` for Client
@@ -209,12 +272,23 @@ Start from the DSH-generated docs and inspection, never from guesswork:
   `ctx.slots.inject(slotKey, () => ctx.slots.register(...))`, and keep factories
   free of side effects. Localize visible text through `ctx.locale` (ship `zh`
   and `en`).
+- A command that should look like a built-in `/` command cannot get its label
+  or icon from a Host `CommandDefinition`: register a Client `/` trigger source
+  (or a `commandUi` contribution) instead. Group order, the titleless-group
+  trick, the argument trade-off and the migration checklist are in
+  [`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md).
 - Host half: `export function apply(ctx)`; register resources with
   `ctx.effect`/`ctx.on` and return their cleanup.
-- A bundle patch may insert rows and override another bundle's row by id (for
-  example `session-query-sqlite` → `openAt: first-search`). A patch replaces the
-  targeted row's whole `config`, so restate the keys it owns and write a comment
-  explaining why the override exists.
+- A bundle patch may insert this bundle's own rows. Do **not** override another
+  bundle's row from a plugin patch: the patch is re-composed on every install,
+  remove, enable and disable, so a flip can rebuild a long-initializing Host
+  service and take the whole app down. Put deployment-level overrides in the
+  profile's user patch (`~/.dsh/profiles/<profile>/cordis.patch.yml`), which is
+  applied last and does not change when a plugin is installed or removed. The
+  archived [`archive/dsh-sidebar-search/POSTMORTEM.md`](archive/dsh-sidebar-search/POSTMORTEM.md)
+  documents what this mistake cost. If you must target a row by id, a patch
+  replaces that row's whole `config`, so restate the keys it owns and write a
+  comment explaining why the override exists.
 - Never hand-write the DSH profile's `package.json` or `cordis.patch.yml`; use
   `plugin_manager` for install/enable/disable/remove.
 - Never append a new Session event type, and never require a specific
@@ -229,9 +303,9 @@ Start from the DSH-generated docs and inspection, never from guesswork:
 4. Live registration: confirm the Client slot occupants and Host rows through
    `cordis_inspect_query`, not by trusting the install result alone.
 5. Behaviour: exercise the feature in the running app, including the failure
-   path (for example: what the UI shows when the search index is disabled), and
-   report anything that stayed unverified — for example when no browser control
-   is available.
+   path (for example: what the UI shows when a Host dependency is unavailable),
+   and report anything that stayed unverified — for example when no browser
+   control is available.
 
 ## Conventions
 

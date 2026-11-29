@@ -17,8 +17,17 @@
 | 插件 | 功能 | 状态 |
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
-| [`dsh-sidebar-search`](../plugins/dsh-sidebar-search) | 在侧边栏底部的 Settings 旁加一个搜索按钮；命令面板可搜会话消息内容、会话标题和项目，并提供快捷操作（新建会话、设置、插件）。 | 开发中 |
-| [`dsh-summary-command`](../plugins/dsh-summary-command) | 增加 `/summary [topic]` 斜杠命令，让当前会话产出一份非破坏性、可直接交接的摘要；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 开发期 link 安装；打包安装待补 |
+| [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
+| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁的内联转圈 / 绿勾 / 红叉汇报进度与失败。 | 已交付 —— 打包安装 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标、收藏分组置顶、provider 分组可折叠、支持搜索与推理等级，收起状态显示「分组 + 模型名」；并重新渲染官方的 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队），使它们继续工作。 | 已交付 —— 打包安装 |
+
+## 暂停的工作
+
+[`dsh-sidebar-search`](../archive/dsh-sidebar-search) 已于 2026 年 11 月暂停，不再
+安装。它的源码保留在 [`archive/`](../archive/) 下，同目录还有一份
+[复盘报告](../archive/dsh-sidebar-search/POSTMORTEM.md)，记录导致暂停的宿主服务
+故障以及安全重启的规则。想法记录见
+[`todo/sidebar-search.md`](../todo/sidebar-search.md)。
 
 ## 技能
 
@@ -28,7 +37,9 @@ DSH 会自动发现变化，无需重启。
 
 项目级技能放在 [`.dsh/skills/`](../.dsh/skills/)：随仓库一起提交，在 rank 100
 被发现，因此不需要安装步骤。[`zh-doc-sync`](../.dsh/skills/zh-doc-sync) 负责让
-`ZH/` 里的中文文档与英文源保持一致。
+`ZH/` 里的中文文档与英文源保持一致；
+[`plugin-name-audit`](../.dsh/skills/plugin-name-audit) 把 `plugins/` 下的 bundle
+名称对照社区里流行的插件核对一遍，避免新插件用上社区已经占用的名字。
 
 | 技能 | 功能 | 来源 |
 | --- | --- | --- |
@@ -45,6 +56,14 @@ DSH 会自动发现变化，无需重启。
 | [`external-submission`](../skills/external-submission) | 对外提 issue / PR / 安全报告前的规则：上报渠道、AI 生成内容政策、重复项搜索。 | OpenCode 的 `external-submission`，移植 |
 | [`ai-estimates`](../skills/ai-estimates) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度，决策与审批按人的速度，给区间并指出主导项。 | OMO Slim 的 `ai-estimates`，已做 DSH 适配 |
 | [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
+| [`handoff-review`](../skills/handoff-review) | 主智能体在会话里写交接，只读评审子智能体分多轮辩驳，主智能体再做最小修复；改编自 OpenChamber 的 `/handoff-review` 提示词。 | OpenChamber `session.review*` magic prompts，DSH 子智能体驱动 |
+
+## 参考笔记
+
+[`docs/dsh-slash-menu-rows.md`](../docs/dsh-slash-menu-rows.md)——第三方命令怎么
+在输入框的 `/` 菜单里拿到一行「看起来像官方」的呈现：为什么 Host 的
+`CommandDefinition` 带不了 label 和图标、`commandUi` 贡献行与自建
+`inputTriggers` 源的区别、分组顺序和无标题分组的手法，以及两种路线各自的代价。
 
 ## 安装
 
@@ -60,21 +79,30 @@ tarball。
 
 两个需要注意的行为：
 
-- `client.js` 的改动在页面/窗口重载后生效；Host 改动（`index.js`）或
-  `cordis.patch.yml` 改动需要重启 DSH，因为 bundle patch 在启动时组装。
-- `dsh-sidebar-search` 把 `session-query-sqlite` 行覆盖为 `openAt: first-search`。
-  DSH 默认关闭该索引以获得安静的启动，不覆盖的话内容搜索不可用。
+- `client.js` 的改动在页面/窗口重载后生效；在 Desktop 上，新安装的 Client 半区
+  有时禁用 → 启用还不够，若新槽位或注入的 UI 没出现，需要完全退出并重启 DSH。
+  Host 改动（`index.js`）或 `cordis.patch.yml` 改动也需要重启，因为 bundle patch
+  在启动时组装。
+- bundle patch 会在每次安装、移除、启用、停用时重新组装。不要把「覆盖别的
+  bundle 的行」这种部署级配置写进插件补丁 —— 写进 profile 自己的 patch 层。
+  已归档的 [`dsh-sidebar-search`](../archive/dsh-sidebar-search) 展示了这种耦合
+  能破坏什么。
 
 ## 目录结构
 
 ```
 .dsh/skills/
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
+  plugin-name-audit/    # flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; see todo/README.md
+docs/                   # reference notes on DSH internals
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
-  dsh-sidebar-search/   # search trigger + palette (client half, host stub)
-  dsh-summary-command/  # /summary human command (host half)
+  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
+  dsh-ai-rename/        # session menu AI rename (host routes + client action)
+  dsh-model-favorites/  # model-row stars + favorites group (client half)
+archive/
+  dsh-sidebar-search/   # paused sidebar search; source + postmortem
 skills/
   reflect/              # review repeated work → smallest reusable asset
   grilling/             # design-tree interview for plans and decisions
@@ -89,6 +117,7 @@ skills/
   external-submission/  # external issue / PR / security submission rules
   ai-estimates/         # human + AI collaboration estimates
   deanchor/             # examples as intent evidence, not copy targets
+  handoff-review/       # subagent-driven handoff review with rebuttal rounds
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -98,6 +127,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 
 - `/summary` 的提示词来自 OpenChamber 的 `packages/ui/src/lib/magicPrompts.ts`
   （`session.summary.*`），MIT 许可。
+- `handoff-review` 技能与 `dsh-ai-rename` 的标题提示词改编自 OpenChamber 的
+  `session.review*` 和 `sessionTitle` 提示词，MIT 许可。
 - `grilling` 改编自 [Matt Pocock 的 skills](https://github.com/mattpocock/skills)，MIT 许可。
 - `reflect` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `catch-up` 改编自 OpenChamber 的 `/catch-up` magic prompt（`session.catchup.instructions`），MIT 许可。
@@ -108,9 +139,11 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 - `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
   许可说明见 [`skills/README.md`](../skills/README.md)。
 - `init` 移植了 OpenCode `/init` 命令的行为（[Rules → Initialize](https://opencode.ai/docs/rules#initialize)），MIT 许可；未复制上游提示词文本。
-- 搜索行为与命令面板形态参考了 dsh-claude-style 的侧栏搜索和 OpenChamber 的搜索
-  界面。
+- 已归档的侧栏搜索，其行为与命令面板形态参考了 dsh-claude-style 的侧栏搜索和
+  OpenChamber 的搜索界面。
 
 ## 许可
 
 MIT —— 见 [LICENSE](../LICENSE)。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
