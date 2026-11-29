@@ -62,9 +62,9 @@ front matter 和表格中使用以下状态：
 | [`catch-up-skill.md`](catch-up-skill.md) | 移植 OpenChamber 的 `/catch-up`：查 git 状态 + 会话历史，快速说清「项目现在到哪了」。 | `backlog` | 否 | 否 |
 | [`in-conversation-find.md`](in-conversation-find.md) | Ctrl+F 搜索当前会话并跳转到命中消息，复刻 OpenChamber 的会话内搜索。 | `backlog` | 否 | 否 |
 | [`table-copy-button.md`](table-copy-button.md) | 给对话里的 Markdown 表格加复制按钮，只复制这张表格（默认 Markdown）。 | `backlog` | 否 | 否 |
-| [`handoff-review-shuttle.md`](handoff-review-shuttle.md) | 自动往返评审插件方案：`/handoff-review` 启动实现会话 ↔ 评审会话 shuttle，多轮直到通过/轮次上限。 | `backlog` | 否 | 否 |
+| [`handoff-review-shuttle.md`](handoff-review-shuttle.md) | 交接评审：已按用户改法交付用户级技能 `skills/handoff-review/`（子智能体多轮辩驳）；原自动往返插件方案保留为历史对照，未实现。 | `done` | 否 | 已交付（技能） |
 | [`init-command.md`](init-command.md) | 实现 OpenCode 的 `/init`：扫描仓库并创建/更新项目 AGENTS.md（已交付为用户级技能 `skills/init/`）。 | `done` | 否 | 已交付 |
-| [`ai-rename-session.md`](ai-rename-session.md) | 会话侧栏菜单「AI 重命名」：按最近几轮对话生成标题并重命名，带 pending/失败提示。 | `backlog` | 否 | 否 |
+| [`ai-rename-session.md`](ai-rename-session.md) | 会话侧栏菜单「AI 重命名」：最近 3 轮 + 随机 2 条更早轮次生成标题，已交付 `plugins/dsh-ai-rename/`。 | `done` | 否 | 已交付（打包安装） |
 | [`prompt-history.md`](prompt-history.md) | 输入框 ↑↓ 回溯历史 + 可搜索历史面板（参考 OpenChamber / dsh-agent-enhancer）。 | `backlog` | 否 | 否 |
 | [`mcp-management-page.md`](mcp-management-page.md) | 设置里的 MCP 服务器管理页：增删/启停/状态，含三条落地路线与安全边界。 | `backlog` | 否 | 否 |
 | [`verification-planning-skill.md`](verification-planning-skill.md) | OMO Slim 的 verification-planning 技能移植：先设计证据路径再实现（用户级 SKILL.md）。 | `backlog` | 否 | 否 |
@@ -74,6 +74,7 @@ front matter 和表格中使用以下状态：
 | [`grilling-skill.md`](grilling-skill.md) | Matt Pocock 的 grilling 技能：设计树式追问评审，逐字移植归档。 | `done` | 否 | 已交付 |
 | [`install-review-skill.md`](install-review-skill.md) | 合并 skill-vetter 与自建插件审查的安装前审查技能（PASS/WARN/BLOCK，含离线扫描脚本）。 | `done` | 否 | 已交付 |
 | [`summary-command-plugin.md`](summary-command-plugin.md) | OpenChamber `/summary` 移植为斜杠菜单里的客户端命令行（`dsh-summary-command`，图标 + 中文标签，保留 `<topic>` 参数）。 | `done` | 否 | 已交付（tarball 打包安装） |
+| [`model-favorites-picker.md`](model-favorites-picker.md) | 模型选择器收藏插件 `dsh-model-favorites`：接管 composer 模型席位，行级星标 + 收藏置顶 + 分组折叠，保留倍率与团队开关。 | `done` | 否 | 已交付（tarball 打包安装） |
 
 新增想法时：
 

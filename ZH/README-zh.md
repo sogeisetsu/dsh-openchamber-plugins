@@ -18,6 +18,8 @@
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
+| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁的内联转圈 / 绿勾 / 红叉汇报进度与失败。 | 已交付 —— 打包安装 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标、收藏分组置顶、provider 分组可折叠、支持搜索与推理等级，收起状态显示「分组 + 模型名」；并重新渲染官方的 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队），使它们继续工作。 | 已交付 —— 打包安装 |
 
 ## 暂停的工作
 
@@ -45,6 +47,7 @@ DSH 会自动发现变化，无需重启。
 | [`grilling`](../skills/grilling) | 用设计树式追问压力测试一个计划或决定：frontier 轮次、`❓ / ➡️` 格式，事实由子代理去查。 | Matt Pocock 的 `grilling`，近乎逐字移植 |
 | [`install-review`](../skills/install-review) | 安装前只读审查技能、DSH 插件、npm 包、tarball 或 GitHub 仓库，最终给出 `PASS` / `WARN` / `BLOCK`。 | `skill-vetter`（A 轨）与自建插件审查（B 轨）合并 |
 | [`init`](../skills/init) | 扫描仓库，用已核实的命令、架构与约定创建或改进项目根目录的 `AGENTS.md`；不碰全局指令文件。 | OpenCode `/init` 行为，DSH 原生实现 |
+| [`handoff-review`](../skills/handoff-review) | 主智能体在会话里写交接，只读评审子智能体分多轮辩驳，主智能体再做最小修复；改编自 OpenChamber 的 `/handoff-review` 提示词。 | OpenChamber `session.review*` magic prompts，DSH 子智能体驱动 |
 
 ## 参考笔记
 
@@ -67,8 +70,10 @@ tarball。
 
 两个需要注意的行为：
 
-- `client.js` 的改动在页面/窗口重载后生效；Host 改动（`index.js`）或
-  `cordis.patch.yml` 改动需要重启 DSH，因为 bundle patch 在启动时组装。
+- `client.js` 的改动在页面/窗口重载后生效；在 Desktop 上，新安装的 Client 半区
+  有时禁用 → 启用还不够，若新槽位或注入的 UI 没出现，需要完全退出并重启 DSH。
+  Host 改动（`index.js`）或 `cordis.patch.yml` 改动也需要重启，因为 bundle patch
+  在启动时组装。
 - bundle patch 会在每次安装、移除、启用、停用时重新组装。不要把「覆盖别的
   bundle 的行」这种部署级配置写进插件补丁 —— 写进 profile 自己的 patch 层。
   已归档的 [`dsh-sidebar-search`](../archive/dsh-sidebar-search) 展示了这种耦合
@@ -85,6 +90,8 @@ docs/                   # reference notes on DSH internals
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
+  dsh-ai-rename/        # session menu AI rename (host routes + client action)
+  dsh-model-favorites/  # model-row stars + favorites group (client half)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
 skills/
@@ -92,6 +99,7 @@ skills/
   grilling/             # design-tree interview for plans and decisions
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
+  handoff-review/       # subagent-driven handoff review with rebuttal rounds
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -101,6 +109,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 
 - `/summary` 的提示词来自 OpenChamber 的 `packages/ui/src/lib/magicPrompts.ts`
   （`session.summary.*`），MIT 许可。
+- `handoff-review` 技能与 `dsh-ai-rename` 的标题提示词改编自 OpenChamber 的
+  `session.review*` 和 `sessionTitle` 提示词，MIT 许可。
 - `grilling` 改编自 [Matt Pocock 的 skills](https://github.com/mattpocock/skills)，MIT 许可。
 - `reflect` 改编自 [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)，MIT 许可。
 - `install-review` 合并了第三方 `skill-vetter` 技能与自建的插件审查流程；来源与
