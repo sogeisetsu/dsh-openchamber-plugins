@@ -1,0 +1,73 @@
+# dsh-selection-reader
+
+划词速查：在 DSH 对话正文里选中文字，浮条上多出一颗「翻译」按钮；点开后，
+单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译与切换目标语言。
+超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
+
+设置页新增 **Selection reader / 划词速查** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
+目标语言、离线词典开关。设置只保存在当前浏览器配置的 `localStorage`，重启 DSH 后仍在；
+原文和译文不会写盘。
+
+## 安装
+
+```sh
+dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
+```
+
+在 DSH 里安装完后重启桌面版；Client 改动需要重新加载页面，Host 路由需要重启进程。
+开发期用 `link:` 最快；正式交付请按仓库 `AGENTS.md` 的流程改成 `pnpm pack` 后的 tarball 安装。
+
+## 为什么这样写
+
+- **插槽 key**：`conversation.chat.text-interaction` 是 Chat 拥有的 keyed 插槽，
+  owner props 是 `trigger / readText / dismiss / clearSelection`；内置引用按钮已经占用
+  `quote`，所以本插件用 `translate`，并在
+  `ctx.uiConversation.interactions.register({ id: 'translate' })` 里只接受
+  `trigger === 'selection'` 且 `readText()` 非空的请求。浮条的定位、视口翻转、Esc 和
+  外部点击关闭都由 Chat 的宿主 surface 负责，插件不读别人的 DOM，也不自己对齐坐标。
+- **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
+  `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用
+  `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
+  `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
+  付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
+- **发音**：有道音频端点 3 秒内没准备好就回落 `speechSynthesis`；音标和释义不依赖网络。
+
+## 许可与数据来源
+
+插件代码 MIT。词典数据由构建脚本从 ECDICT（MIT）与 ipa-dict 生成；其中英音 IPA
+源自 ipacards、按 GPL-3.0 分发，因此随包的数据文件整体按 GPL-3.0 提供。
+详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+## 已知限制
+
+- 离线词典只覆盖构建脚本选入的常用词；未收录的词会改走翻译服务。
+- 有道音频与匿名翻译端点都不是稳定公开 API，可能受网络环境限制；回落路线同样不保证可用。
+- 选区手势由宿主 Chat 提供；当前版本只对标记为 text-interaction source 的消息正文/推理区生效，
+  输入框内选字不会出现按钮。独立的文件预览面板是否可用取决于宿主是否把它标记为同一类 source。
+
+## 验证状态
+
+已验证（真实输出）：
+
+- `node --check` 通过：`index.js`、`client.js`、`client.ui.js`、`client.net.js`、
+  `client.dictionary.js`、`scripts/build-dict.mjs`、`scripts/build-chunk.mjs`；全部 JSON 可解析。
+- `plugin_manager install_bundle` → `application: applied`，无 warning；插件行
+  `include:selection-reader` 处于 `enabled: true / fiberPhase: active`。
+- 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
+  （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
+  `went→go`、`children→child`、`better→good` 均实际命中。
+- 单文件行数：Host 196 行、Client 163 行、UI 234 行、网络/音频 132 行，均低于 400 行。
+
+未验证（不冒充通过）：
+
+- 8 条界面验收中的 1–8 条**都未在真实界面逐条跑通**。本机 Desktop release 构建不会自动重载
+  Client bundle，插件页 disable→enable 也没有让实时页面出现 `translate` occupant；浏览器自动化
+  守护进程在本沙箱因命名管道权限不可用；因此卡片、发音、断网、分段进度、设置持久化、停用后无残留
+  均属未验证。
+- 同源路由 `selection-reader/limits` 在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
+  未做端到端翻译请求验证。
+- `cordis_inspect_query` 的带 `input` 调用在本会话统一报 `"input" must be an object`，
+  无法按原计划用 `Slots.listSubTree({root})` 单独确认 occupant；完整树中该插槽仍显示只有
+  `quote`，与「页面未重载」的判断一致。
+
+要完成剩余验收，需要在重载后的 DSH 页面里手动/通过可用浏览器控制逐条操作。

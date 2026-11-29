@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Selection reader",
+    "description": "Translate selected chat text, with an offline word card showing US/UK IPA, meanings and pronunciation.",
+    "detail": "docs/DETAIL.md"
+  }
+}
