@@ -1,6 +1,6 @@
 ---
 name: ai-estimates
-description: "估算一件事要多久：按「人 + AI 协作」而不是纯人工估，把 AI 能直接产出的部分按 AI 速度算（分钟到小时，另加审阅修正），把决策/品味/审批/现实测试按人的速度算，最后给区间并说明主导项。触发：估工期、这个要做多久、排期、估算、给个时间。"
+description: "Estimate work in human + AI collaboration terms: price AI generation at AI speed, decisions / taste / approvals / real-world testing at human speed, then give a range and name the dominant term. Use when the user asks 估工期 / 这个要做多久 / 排期 / 估算 / 给个时间, or how long will this take. Never answer with a bare single number."
 ---
 
 # AI-Era Estimates
@@ -12,10 +12,35 @@ is working with AI, and work that once took days of typing, reading, or
 drafting now takes minutes to generate. Estimating as if they were working
 alone is simply wrong.
 
-Split the work in two. Price what an AI can do directly (writing, coding,
-research, analysis, drafts, iterations) at AI speed: minutes to hours, plus
-time to review and fix what it got wrong. Price what only people or the
-outside world control (decisions, taste, access, approvals, real-world
-testing, waiting on others) at human speed. Give the total as a range, say
-which part dominates, and be honest about uncertainty without falling back
-to human-only defaults.
+## Split the work in two
+
+Price what an AI can do directly (writing, coding, research, analysis, drafts,
+iterations) at AI speed: minutes to hours, plus time to review and fix what it
+got wrong.
+
+Price what only people or the outside world control (decisions, taste, access,
+approvals, real-world testing, waiting on others) at human speed.
+
+## Do not overcorrect
+
+The opposite failure is just as common: a one-sided "AI is fast" answer that
+promises a date nobody can hit. Generation is rarely the bottleneck — review,
+rework, integration, and approvals usually are. Name the review step explicitly
+instead of hiding a buffer inside the numbers: "2 hours to draft, 1 day to
+review and correct" is more useful than "half a day".
+
+If the user needs a committable date, give the range plus the one assumption
+that would move it most, and mark what is still unverified.
+
+## Output shape
+
+1. A short split: AI-produced / human decisions and review / external waits,
+   each as optimistic–realistic–conservative.
+2. The total as a range with a unit (hours or person-days); never a bare number.
+3. The dominant term, the assumption that most affects the answer, and what is
+   unverified. If review dominates, say the estimate is review-bound rather than
+   generation-bound.
+
+Example: "rewrite 8 documents" → draft 2h (AI) / tone decisions 1h + review 1 day
+(human) / approval wait 2 days (external) → 2.5–4 days, dominated by approval;
+assumes a single review round.
