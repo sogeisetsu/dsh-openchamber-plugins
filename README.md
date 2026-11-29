@@ -155,7 +155,12 @@ git-ignored and is not part of this repository.
   drafted while using OpenCode, then rewritten here as a DSH skill. No upstream
   text is copied.
 - `ai-estimates` and `deanchor` are adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.
-- `install-review` merges the third-party `skill-vetter` skill with a DSH-built plugin review track; see [`skills/README.md`](skills/README.md) for provenance and license notes.
+- `install-review` adapts the `skill-vetter` skill from
+  [UseAI-pro/openclaw-skills-security](https://github.com/UseAI-pro/openclaw-skills-security)
+  (`Copyright (c) 2026 UseAI.pro`, MIT) and merges it with a DSH-built plugin
+  review track.
+- Third-party copyright lines and the MIT text for every adapted skill live in
+  [`skills/THIRD-PARTY.md`](skills/THIRD-PARTY.md).
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
 - The archived sidebar search took its behaviour and palette shape from
   dsh-claude-style's sidebar search and from OpenChamber's search surface.
