@@ -1,6 +1,7 @@
 ---
 name: handoff-review
 description: 交接评审——主智能体先总结本会话改了什么（handoff），再用 subagent 启动独立 reviewer 多轮辩驳，主智能体按反馈做最小修复并逐条回应，最后收尾报告。Use when the user says handoff review / 交接评审 / 交接给独立 reviewer / 让子智能体挑刺 / 多轮评审 / review this handoff / independent review, or asks for an adversarial review of the current worktree changes. Do not use for trivial one-line changes, or when the user has explicitly said no review / just merge it.
+disable-model-invocation: true
 ---
 
 # Handoff Review（DSH 技能版）
