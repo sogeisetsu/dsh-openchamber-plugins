@@ -2,7 +2,7 @@
 title: 移植 OMO Slim 的 simplify 技能（行为等价地简化代码）
 status: done
 created: 2026-11-15
-last_reviewed: 2026-11-16
+last_reviewed: 2026-11-29
 owner: 我
 related:
   - skills/simplify/
@@ -89,3 +89,4 @@ related:
 
 - 2026-11-15 —— 创建。
 - 2026-11-16 —— 已实现为用户级技能 [`skills/simplify/`](../skills/simplify/)；验证：frontmatter 合法、描述 395 字符、DSH 技能目录实时发现、`skill` 工具加载成功；行为等价验证与「无测试时必须确认」的边界写入技能正文；已复制到 `<dshHome>/skills/`。
+- 2026-11-29 —— 审计后整改（`cf41797`）：description 里「功能跑通且实现偏重」这个触发条件模型可以自行认定，与正文「未经要求不要重构」直接冲突，删掉；`去重` 收窄为「去掉重复代码」，避免被数据行去重误触发；`Do not use it` 增加「不用于数据行 / 用户可见列表去重」。仓库副本已改，本机安装副本仍是整改前内容。
