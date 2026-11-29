@@ -54,7 +54,7 @@ pass/lane/gate protocol on top.
 | **Subagent** | The default lane carrier: give each lane a declared write scope, acceptance criteria, and report format; the parent validates one decisive artifact. | Let lanes write the same files; let a lane review its own work; assume the write scope is enforced — it is not (see Lane rules). |
 | **Agent Team** | Only when the user explicitly wants long-running, messaging teammates; the Lead orchestrates, teammates own lanes, the shared task board is the pass/lane board. | Default every lane to a team; redefine the roster or messaging; simulate a team when no team tool is exposed (fall back to subagents and say so). |
 | **Workflow** | Pure parallel, no-interaction batch lanes inside one pass. | Put approval or cross-pass decisions into a workflow script. |
-| **verification-planning** | Design the evidence path before each pass; follow it at the end. | Treat "the existing tests pass" as proof of the pass goal. |
+| **Verification** | Design the evidence path before each pass when a `verification-planning` skill is installed; otherwise state the decisive evidence inline before the pass. | Treat "the existing tests pass" as proof of the pass goal. |
 
 ## Pass shape
 
