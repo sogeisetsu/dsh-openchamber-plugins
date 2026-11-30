@@ -75,12 +75,11 @@ window.__ModuleLoader__.load({
 				}, []);
 			}
 
-			/** Engine name of one route value: 'fallback:bing' → Bing. */
+			/** Localized engine name for a fallback route; service routes stay silent. */
 			function routeLabel(route) {
-				if (typeof route !== 'string' || !route.startsWith('fallback:')) return null;
-				const provider = route.slice('fallback:'.length);
-				if (provider === 'bing') return api.t('card.viaBing');
-				if (provider === 'google') return api.t('card.viaGoogle');
+				if (route === null || typeof route !== 'object' || route.kind !== 'fallback') return null;
+				if (route.provider === 'bing') return api.t('card.viaBing');
+				if (route.provider === 'google') return api.t('card.viaGoogle');
 				return null;
 			}
 
@@ -144,8 +143,7 @@ window.__ModuleLoader__.load({
 					(data.entry?.pos ?? []).map((line, index) =>
 						h('div', { key: index, style: meaningRow },
 							h('span', { style: meaningPos }, line[0]),
-							h('span', null, line[1]))),
-					!data.fromDict ? h('div', { style: { ...muted, marginTop: 8 } }, api.t('word.noDict')) : null);
+							h('span', null, line[1]))));
 			}
 
 			function SentenceCard({ payload }) {
@@ -160,14 +158,13 @@ window.__ModuleLoader__.load({
 
 				React.useEffect(() => () => { clearTimeout(copiedTimer.current); controller.current?.abort(); }, []);
 
-				/** Translate the stored segments from `fromIndex`; never re-split on retry. */
-				const runSegments = React.useCallback(async (list, language, fromIndex) => {
+				/** Translate the stored segments from `fromIndex`, reusing `done`. */
+				const runSegments = React.useCallback(async (list, language, fromIndex, done) => {
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
 					setError(null);
-					const done = fromIndex === 0 ? [] : results.slice(0, fromIndex);
-					if (fromIndex === 0) setResults([]);
+					setResults(done.slice());
 					for (let index = fromIndex; index < list.length; index++) {
 						if (abort.signal.aborted) return;
 						setStatus(api.t('card.progress').replace('{i}', String(index + 1)).replace('{n}', String(list.length)));
@@ -188,7 +185,7 @@ window.__ModuleLoader__.load({
 						setResults(done.slice());
 					}
 					setStatus('');
-				}, [results]);
+				}, []);
 
 				const run = React.useCallback(async (text, language) => {
 					controller.current?.abort();
@@ -201,7 +198,7 @@ window.__ModuleLoader__.load({
 						const list = api.net.splitText(text, limits.maxTextChars);
 						setSegments(list);
 						setResults([]);
-						await runSegments(list, language, 0);
+						await runSegments(list, language, 0, []);
 					} catch (failure) {
 						if (!abort.signal.aborted) setError({ index: 0, code: 'LIMITS_FAILED', message: failure.message });
 					}
@@ -210,8 +207,10 @@ window.__ModuleLoader__.load({
 				React.useEffect(() => { run(payload.text, payload.target ?? api.settings().targetLanguage); }, []);
 
 				const ordered = results.slice().sort((a, b) => a.index - b.index);
+				const mergedText = ordered.map((item) => item.text).join('\n');
 				const busy = status !== '';
 				const complete = segments.length > 0 && ordered.length === segments.length && error === null;
+				const sameAsSource = complete && mergedText.trim() === payload.text.trim();
 				const via = [...new Set(ordered.map((item) => routeLabel(item.route)).filter(Boolean))];
 
 				const changeTarget = (event) => {
@@ -221,9 +220,8 @@ window.__ModuleLoader__.load({
 					run(payload.text, next);
 				};
 				const copy = async () => {
-					const merged = ordered.map((item) => item.text).join('\n');
 					try {
-						await navigator.clipboard.writeText(merged);
+						await navigator.clipboard.writeText(mergedText);
 						setCopied(true);
 						clearTimeout(copiedTimer.current);
 						copiedTimer.current = setTimeout(() => setCopied(false), 1800);
@@ -249,7 +247,7 @@ window.__ModuleLoader__.load({
 								disabled: busy || ordered.length === 0,
 							}, copied ? api.t('card.copied') : api.t('card.copy'))),
 						h('div', { style: body }, ordered.map((item) => h('div', { key: item.index }, item.text))),
-						complete && ordered.map((item) => item.text).join('\n').trim() === payload.text.trim()
+						sameAsSource
 							? h('div', { style: { ...muted, marginTop: 6, userSelect: 'none' } }, api.t('card.sameAsSource'))
 							: null,
 						error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
@@ -257,7 +255,7 @@ window.__ModuleLoader__.load({
 							h('div', { style: { marginTop: 8 } },
 								h('button', {
 									type: 'button', className: 'sr-btn sr-btn-primary',
-									onClick: () => runSegments(segments, target, error.index),
+									onClick: () => runSegments(segments, target, error.index, ordered.slice(0, error.index)),
 								}, api.t('card.retry')))) : null),
 					h('div', { style: footer },
 						h('span', { style: muted }, status || (complete ? via.join(' · ') : '')),
@@ -299,7 +297,7 @@ window.__ModuleLoader__.load({
 					} catch { /* placement falls back to centre */ }
 					const lookup = api.settings().offlineDict ? api.lookup(value) : null;
 					cardStore.open(lookup
-						? { kind: 'word', word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa, fromDict: true, rect }
+						? { kind: 'word', word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa, rect }
 						: { kind: 'sentence', payload: { text: value, target: api.settings().targetLanguage }, rect });
 					dismiss();
 				};

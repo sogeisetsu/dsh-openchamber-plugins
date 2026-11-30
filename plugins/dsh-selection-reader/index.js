@@ -1,20 +1,22 @@
 /**
  * Host half of dsh-selection-reader.
  *
- * The browser half cannot call a Host service directly, so this half exposes
- * two same-origin routes on the composition's webServer: one for the current
- * input limit, one for one bounded translation fragment. The translate route
- * delegates to ctx.translator when it is mounted (no sessionId, so nothing is
- * written to a Session log or to disk) and falls back to the two anonymous
- * endpoints only when the service is absent or fails. Paid routes are never
- * selected. Every failure is returned with its route label so the card can
- * say "fallback" instead of pretending the host service answered.
+ * The browser half cannot call a Host service, so this half owns two
+ * same-origin routes: one reporting the current input limit, one translating
+ * one bounded fragment. Translation prefers the mounted `ctx.translator`
+ * service and only falls back to the anonymous Bing/Google endpoints when that
+ * service is absent or fails; the answer names its route so the card can say
+ * so. No session id is passed, so nothing reaches a Session log or the disk.
  */
 
 const LIMITS_PATH = '/selection-reader/limits'
 const TRANSLATE_PATH = '/selection-reader/translate'
 const MAX_BODY_BYTES = 64 * 1024
+const MAX_TEXT_CHARS = 8000
 const REQUEST_TIMEOUT_MS = 15_000
+const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
+const DEFAULT_MAX_TEXT_CHARS = 4000
+
 const ENDPOINTS = {
   bing: 'https://edge.microsoft.com/translate/translatetext',
   google: 'https://translate.googleapis.com/translate_a/single',
@@ -27,13 +29,16 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload))
 }
 
-/** Host/Origin fence and browser auth, identical to the other app routes. */
-function rejected(ctx, req, res) {
-  const connection = ctx.connection
-  const code = connection?.requestRejection?.(req)
-  if (code === undefined) return false
-  res.statusCode = code
+function sendStatus(res, status) {
+  res.statusCode = status
   res.end()
+}
+
+/** Host/Origin fence and browser authentication, as every app route does. */
+function rejected(ctx, req, res) {
+  const code = ctx.connection?.requestRejection?.(req)
+  if (code === undefined) return false
+  sendStatus(res, code)
   return true
 }
 
@@ -45,54 +50,12 @@ async function readJson(req) {
     if (bytes > MAX_BODY_BYTES) throw new Error('request body too large')
     chunks.push(chunk)
   }
-  const text = Buffer.concat(chunks).toString('utf8')
-  const value = JSON.parse(text)
+  const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('expected a JSON object')
   return value
 }
 
-function languageOf(tag, provider) {
-  const lower = String(tag).toLowerCase()
-  if (['zh', 'zh-cn', 'zh-sg', 'zh-hans'].includes(lower)) return provider === 'google' ? 'zh-CN' : 'zh-Hans'
-  if (['zh-tw', 'zh-hk', 'zh-mo', 'zh-hant'].includes(lower)) return provider === 'google' ? 'zh-TW' : 'zh-Hant'
-  return String(tag)
-}
-
-/** Minimal anonymous endpoint client, used only when ctx.translator cannot serve. */
-async function fallbackOnce(text, target, source, provider, signal) {
-  const targetTag = languageOf(target, provider)
-  const sourceTag = source === 'auto' ? 'auto' : languageOf(source, provider)
-  let url, init
-  if (provider === 'google') {
-    url = new URL(ENDPOINTS.google)
-    const form = new URLSearchParams({ client: 'gtx', sl: sourceTag, tl: targetTag, dt: 't', q: text })
-    for (const key of form.keys()) url.searchParams.delete(key)
-    init = { method: 'POST', body: form.toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } }
-  } else {
-    url = new URL(ENDPOINTS.bing)
-    if (sourceTag !== 'auto') url.searchParams.set('from', sourceTag)
-    else url.searchParams.delete('from')
-    url.searchParams.set('to', targetTag)
-    url.searchParams.set('isEnterpriseClient', 'false')
-    init = { method: 'POST', body: JSON.stringify([text]), headers: { 'content-type': 'application/json' } }
-  }
-  const response = await fetch(url, { ...init, redirect: 'error', credentials: 'omit', signal })
-  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'TRANSLATION_HTTP_ERROR' })
-  const payload = JSON.parse(await response.text())
-  if (!Array.isArray(payload)) throw Object.assign(new Error('invalid response'), { code: 'TRANSLATION_INVALID_RESPONSE' })
-  if (provider === 'google') {
-    const segments = payload[0]
-    if (!Array.isArray(segments)) throw new Error('invalid google response')
-    const value = segments.map((segment) => Array.isArray(segment) && typeof segment[0] === 'string' ? segment[0] : '').join('')
-    if (value === '') throw new Error('empty google response')
-    return value
-  }
-  const first = payload[0]
-  const value = first?.translations?.[0]?.text
-  if (typeof value !== 'string' || value === '') throw new Error('invalid bing response')
-  return value
-}
-
+/** One failure in the shape the client card renders. */
 function failureOf(error) {
   return {
     code: typeof error?.code === 'string' ? error.code : 'TRANSLATION_FAILED',
@@ -100,31 +63,114 @@ function failureOf(error) {
   }
 }
 
-/** One fragment: host service first, then the same anonymous endpoint, then the other one in auto mode. */
-async function runTranslation(ctx, body, signal) {
-  const text = body.text
-  const target = body.targetLanguage
-  const source = typeof body.sourceLanguage === 'string' ? body.sourceLanguage : 'auto'
-  const chosen = body.provider === 'bing' || body.provider === 'google' ? body.provider : null
-  const attempts = chosen === null ? ['bing', 'google'] : [chosen]
+/**
+ * Validate one translate request body.
+ * @returns the normalized request, or null when the body is not admissible.
+ */
+function parseRequest(body) {
+  const { text, targetLanguage, sourceLanguage, provider } = body
+  if (typeof text !== 'string' || text.length === 0 || text.length > MAX_TEXT_CHARS) return null
+  if (typeof targetLanguage !== 'string' || !LANGUAGE_TAG.test(targetLanguage)) return null
+  return {
+    text,
+    targetLanguage,
+    sourceLanguage: typeof sourceLanguage === 'string' ? sourceLanguage : 'auto',
+    provider: provider === 'bing' || provider === 'google' ? provider : null,
+  }
+}
+
+/** Providers to try, in order, for one request. */
+function providersFor(provider) {
+  return provider === null ? ['bing', 'google'] : [provider]
+}
+
+/** Provider-native language tag for the anonymous endpoints. */
+function endpointLanguage(tag, provider) {
+  const lower = String(tag).toLowerCase()
+  const simplified = ['zh', 'zh-cn', 'zh-sg', 'zh-hans'].includes(lower)
+  const traditional = ['zh-tw', 'zh-hk', 'zh-mo', 'zh-hant'].includes(lower)
+  if (simplified) return provider === 'google' ? 'zh-CN' : 'zh-Hans'
+  if (traditional) return provider === 'google' ? 'zh-TW' : 'zh-Hant'
+  return String(tag)
+}
+
+/** Anonymous endpoint request for one provider. */
+function endpointRequest(request, provider) {
+  const target = endpointLanguage(request.targetLanguage, provider)
+  const source = request.sourceLanguage === 'auto'
+    ? 'auto' : endpointLanguage(request.sourceLanguage, provider)
+  if (provider === 'google') {
+    const url = new URL(ENDPOINTS.google)
+    const form = new URLSearchParams({ client: 'gtx', sl: source, tl: target, dt: 't', q: request.text })
+    for (const key of form.keys()) url.searchParams.delete(key)
+    return { url, init: { method: 'POST', body: form.toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } } }
+  }
+  const url = new URL(ENDPOINTS.bing)
+  if (source === 'auto') url.searchParams.delete('from')
+  else url.searchParams.set('from', source)
+  url.searchParams.set('to', target)
+  url.searchParams.set('isEnterpriseClient', 'false')
+  return { url, init: { method: 'POST', body: JSON.stringify([request.text]), headers: { 'content-type': 'application/json' } } }
+}
+
+/** Translated text out of one provider's anonymous JSON body. */
+function endpointResult(payload, provider) {
+  if (!Array.isArray(payload)) throw Object.assign(new Error('invalid response'), { code: 'TRANSLATION_INVALID_RESPONSE' })
+  if (provider === 'google') {
+    const segments = payload[0]
+    if (!Array.isArray(segments)) throw new Error('invalid google response')
+    const value = segments
+      .map((segment) => Array.isArray(segment) && typeof segment[0] === 'string' ? segment[0] : '')
+      .join('')
+    if (value === '') throw new Error('empty google response')
+    return value
+  }
+  const value = payload[0]?.translations?.[0]?.text
+  if (typeof value !== 'string' || value === '') throw new Error('invalid bing response')
+  return value
+}
+
+/** Translate through the anonymous endpoint, used only as the fallback route. */
+async function translateWithEndpoint(request, provider, signal) {
+  const { url, init } = endpointRequest(request, provider)
+  const response = await fetch(url, { ...init, redirect: 'error', credentials: 'omit', signal })
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'TRANSLATION_HTTP_ERROR' })
+  return endpointResult(JSON.parse(await response.text()), provider)
+}
+
+/** Translate through the mounted Host service. */
+async function translateWithService(ctx, request, provider, signal) {
   const translator = ctx.get('translator')
+  if (translator === undefined) throw Object.assign(new Error('translator is not mounted'), { code: 'TRANSLATION_UNAVAILABLE' })
+  const spec = translator.resolve({
+    text: request.text,
+    targetLanguage: request.targetLanguage,
+    sourceLanguage: request.sourceLanguage,
+    provider,
+  })
+  const value = await translator.translate(spec, signal)
+  if (typeof value !== 'string') throw new Error('translator returned no string')
+  return value
+}
+
+/**
+ * Translate one fragment across the routes this plugin accepts.
+ * @returns `{ ok, text, route }` on success, otherwise every attempt's failure.
+ */
+async function runTranslation(ctx, request, signal) {
   const failures = []
-  for (const provider of attempts) {
-    if (translator !== undefined) {
-      try {
-        const spec = translator.resolve({ text, targetLanguage: target, sourceLanguage: source, provider })
-        const value = await translator.translate(spec, signal)
-        if (typeof value === 'string') return { ok: true, text: value, route: `translator:${provider}` }
-        throw new Error('translator returned no string')
-      } catch (error) {
-        failures.push({ route: `translator:${provider}`, ...failureOf(error) })
-      }
+  for (const provider of providersFor(request.provider)) {
+    try {
+      const text = await translateWithService(ctx, request, provider, signal)
+      return { ok: true, text, route: { kind: 'service', provider } }
+    } catch (error) {
+      failures.push({ route: { kind: 'service', provider }, ...failureOf(error) })
     }
     try {
-      const value = await fallbackOnce(text, target, source, provider, signal)
-      return { ok: true, text: value, route: `fallback:${provider}` }
+      const text = await translateWithEndpoint(request, provider, signal)
+      return { ok: true, text, route: { kind: 'fallback', provider } }
     } catch (error) {
-      failures.push({ route: `fallback:${provider}`, ...failureOf(error) })
+      failures.push({ route: { kind: 'fallback', provider }, ...failureOf(error) })
     }
   }
   return {
@@ -138,53 +184,39 @@ async function runTranslation(ctx, body, signal) {
 export const inject = ['webServer', 'connection']
 
 export function apply(ctx) {
-  const webServer = ctx.webServer
-  if (webServer === undefined) return
-
-  ctx.effect(() => webServer.register({
+  ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: LIMITS_PATH,
     handler(req, res) {
       if (rejected(ctx, req, res)) return
-      if (req.method !== 'GET') {
-        res.statusCode = 405
-        res.end()
-        return
-      }
+      if (req.method !== 'GET') return sendStatus(res, 405)
       const translator = ctx.get('translator')
       const limit = typeof translator?.maxTextChars === 'number' && translator.maxTextChars > 1
         ? translator.maxTextChars
-        : 4000
+        : DEFAULT_MAX_TEXT_CHARS
       sendJson(res, 200, { maxTextChars: limit, translatorAvailable: translator !== undefined })
     },
   }), 'selection-reader: GET /selection-reader/limits')
 
-  ctx.effect(() => webServer.register({
+  ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: TRANSLATE_PATH,
     handler: async (req, res) => {
       if (rejected(ctx, req, res)) return
-      if (req.method !== 'POST') {
-        res.statusCode = 405
-        res.end()
-        return
-      }
-      let body
+      if (req.method !== 'POST') return sendStatus(res, 405)
+      let request
       try {
-        body = await readJson(req)
+        request = parseRequest(await readJson(req))
       } catch (error) {
-        sendJson(res, 400, { ok: false, error: failureOf(error) })
-        return
+        return sendJson(res, 400, { ok: false, error: failureOf(error) })
       }
-      if (typeof body.text !== 'string' || body.text.length === 0 || body.text.length > 8000
-        || typeof body.targetLanguage !== 'string' || !/^[A-Za-z][A-Za-z-]{1,18}$/.test(body.targetLanguage)) {
-        sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
-        return
+      if (request === null) {
+        return sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
       }
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(new Error('translation timed out')), REQUEST_TIMEOUT_MS)
       try {
-        const result = await runTranslation(ctx, body, controller.signal)
+        const result = await runTranslation(ctx, request, controller.signal)
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })

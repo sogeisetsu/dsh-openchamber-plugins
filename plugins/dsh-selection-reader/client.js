@@ -1,10 +1,11 @@
 /**
  * Client half of dsh-selection-reader.
  *
- * Two contributions: a "Translate" action in the chat selection surface, and
- * a Settings page. The dictionary is a package-local chunk loaded on demand,
- * so the normal page load stays small. All preferences live in this browser
- * profile's localStorage (settings only — no source or translated text).
+ * Contributes a floating selection action, a result card and a Settings page.
+ * The dictionary is a package-local chunk loaded on demand, so a normal page
+ * load stays small, and its failure degrades the word card only — translation
+ * keeps working. Preferences are the only persisted state (this browser
+ * profile's localStorage); no selected or translated text is ever stored.
  */
 window.__ModuleLoader__.load({
 	id: 'dsh-selection-reader',
@@ -12,13 +13,14 @@ window.__ModuleLoader__.load({
 		const React = require('react');
 		const NS = 'selectionReader';
 		const STORAGE_KEY = 'dsh.selection-reader.settings.v1';
+		/** Same-origin Host routes; the Host half owns their paths. */
+		const ROUTES = { limits: 'selection-reader/limits', translate: 'selection-reader/translate' };
 		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true };
 
 		const DICTS = {
 			en: {
 				'translate.add': 'Translate',
 				'word.us': 'US', 'word.uk': 'UK', 'word.play': 'Pronounce', 'word.lemma': 'base form',
-				'word.noDict': 'No offline entry; translated online instead.',
 				'card.title': 'Selection reader',
 				'card.close': 'Close',
 				'card.translation': 'Translation',
@@ -37,7 +39,6 @@ window.__ModuleLoader__.load({
 			zh: {
 				'translate.add': '翻译',
 				'word.us': '美', 'word.uk': '英', 'word.play': '朗读', 'word.lemma': '原形',
-				'word.noDict': '离线词典未收录，已改用翻译服务。',
 				'card.title': '划词速查',
 				'card.close': '关闭',
 				'card.translation': '译文',
@@ -101,122 +102,128 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/** The package stylesheet, owned by the plugin's effect. */
+		function installStyles(ctx) {
+			try {
+				ctx.effect(() => {
+					const tag = document.createElement('style');
+					tag.dataset.selectionReader = '';
+					tag.textContent = CSS;
+					document.head.append(tag);
+					return () => { tag.remove() };
+				}, 'selection-reader: styles');
+			} catch {
+				// A blocked stylesheet leaves plain but usable controls.
+			}
+		}
+
+		/**
+		 * Translation plus a live-language subscription.
+		 *
+		 * The local dictionary is authoritative: a stale namespace registration
+		 * left by an earlier mount must never degrade a label to its raw key.
+		 */
+		function createI18n(ctx) {
+			try {
+				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-reader: dictionaries');
+			} catch {
+				// An already-owned namespace keeps the previous dictionaries usable.
+			}
+			const activeLocale = () => {
+				try {
+					const active = ctx.locale.getSnapshot()?.active;
+					return typeof active === 'string' ? active : 'en';
+				} catch {
+					return 'en';
+				}
+			};
+			const t = (key) => {
+				const active = activeLocale();
+				const dict = DICTS[active] ?? DICTS[active.split('-')[0]] ?? DICTS.en;
+				return dict[key] ?? DICTS.en[key] ?? key;
+			};
+			const onLocaleChange = (listener) => {
+				try {
+					return ctx.on('locale/change', listener);
+				} catch {
+					return () => {};
+				}
+			};
+			return { t, onLocaleChange };
+		}
+
+		/** Stored preferences plus their subscribers. */
+		function createSettingsStore() {
+			const current = readSettings();
+			const listeners = new Set();
+			return {
+				get: () => ({ ...current }),
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				update(patch) {
+					Object.assign(current, patch);
+					try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* private mode */ }
+					for (const listener of listeners) listener();
+				},
+			};
+		}
+
+		/** One English word or inflected form, resolved through the generated data. */
+		function createLookup(dictionary) {
+			return (word) => {
+				if (dictionary === null) return null;
+				const value = word.trim();
+				if (!/^[A-Za-z]+(?:[-'][A-Za-z]+)*$/.test(value)) return null;
+				const lower = value.toLowerCase();
+				const lemma = dictionary.entries[lower] !== undefined ? lower : (dictionary.inflections[lower] ?? null);
+				if (lemma === null || dictionary.entries[lemma] === undefined) return null;
+				return { word: value, lemma, entry: dictionary.entries[lemma], ipa: dictionary.ipa[lemma] ?? {} };
+			};
+		}
+
+		/** Load one package-local chunk, or null when it cannot be fetched. */
+		async function loadChunk(name) {
+			try {
+				return await require.async(name);
+			} catch {
+				return null;
+			}
+		}
+
+		/** Transport used when the network chunk is unavailable: no request leaves. */
+		function unavailableTransport() {
+			return {
+				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
+				splitText: (text) => [text],
+				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				speak: async () => 'unavailable',
+			};
+		}
+
 		return {
 			inject: ['slots', 'locale', 'uiConversation'],
 			async apply(ctx) {
-				const settings = readSettings();
-				const listeners = new Set();
-				// One package stylesheet for hover, focus ring and scrollbar states:
-				// inline style cannot express pseudo-classes.
-				try {
-					ctx.effect(() => {
-						const tag = document.createElement('style');
-						tag.dataset.selectionReader = '';
-						tag.textContent = CSS;
-						document.head.append(tag);
-						return () => { tag.remove() };
-					}, 'selection-reader: styles');
-				} catch {
-					// A blocked stylesheet leaves plain but usable controls.
-				}
-				// Register as an effect so a remount releases the dictionaries. A
-				// duplicate registration would otherwise throw on every later
-				// apply and silently leave this plugin on its English fallback.
-				try {
-					ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-reader: dictionaries');
-				} catch {
-					// An already-owned namespace keeps the previous dictionaries usable.
-				}
-				let bound = null;
-				try {
-					bound = ctx.locale.bind(NS);
-				} catch {
-					bound = null;
-				}
-				/** Active locale id, e.g. "zh" or "en". */
-				const activeLocale = () => {
-					try {
-						const active = ctx.locale.getSnapshot()?.active;
-						return typeof active === 'string' ? active : 'en';
-					} catch {
-						return 'en';
-					}
-				};
-				/**
-				 * Resolve one string. The local dictionary is authoritative for this
-				 * plugin: a stale namespace registration left over from an earlier
-				 * mount must never degrade a label to its raw key.
-				 */
-				const translate = (key) => {
-					const active = activeLocale();
-					const dict = DICTS[active] ?? DICTS[active.split('-')[0]] ?? DICTS.en;
-					const local = dict[key] ?? DICTS.en[key];
-					if (local !== undefined) return local;
-					if (bound !== null) {
-						try {
-							const value = bound(key);
-							if (typeof value === 'string' && value !== '' && value !== key) return value;
-						} catch {
-							// Fall through to the raw key.
-						}
-					}
-					return key;
-				};
+				installStyles(ctx);
+				const i18n = createI18n(ctx);
+				const settings = createSettingsStore();
+
+				const net = await loadChunk('./client.net.js');
+				const dictionary = await loadChunk('./client.dictionary.js');
+				const transport = net === null
+					? unavailableTransport()
+					: { ...net.createNet(ROUTES), speak: net.speak };
 
 				const api = {
-					React,
-					t: (key) => translate(key),
-					/** Re-render hook for a live language switch. */
-					onLocaleChange(listener) {
-						try {
-							return ctx.on('locale/change', listener);
-						} catch {
-							return () => {};
-						}
-					},
-					net: null,
-					settings: () => ({ ...settings }),
-					subscribe(listener) {
-						listeners.add(listener);
-						return () => listeners.delete(listener);
-					},
-					updateSettings(patch) {
-						Object.assign(settings, patch);
-						try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
-						for (const listener of listeners) listener();
-					},
-					lookup(word) {
-						if (dictionary === null) return null;
-						const value = word.trim();
-						if (!/^[A-Za-z]+(?:[-'][A-Za-z]+)*$/.test(value)) return null;
-						const lower = value.toLowerCase();
-						const lemma = dictionary.entries[lower] !== undefined
-							? lower : (dictionary.inflections[lower] ?? null);
-						if (lemma === null || dictionary.entries[lemma] === undefined) return null;
-						return {
-							word: value,
-							lemma,
-							entry: dictionary.entries[lemma],
-							ipa: dictionary.ipa[lemma] ?? {},
-							fromDict: true,
-						};
-					},
+					t: i18n.t,
+					onLocaleChange: i18n.onLocaleChange,
+					net: transport,
+					settings: settings.get,
+					subscribe: settings.subscribe,
+					updateSettings: settings.update,
+					lookup: createLookup(dictionary),
 				};
-
-				let dictionary = null;
-				try {
-					[api.net, dictionary] = await Promise.all([
-						require.async('./client.net.js'),
-						require.async('./client.dictionary.js'),
-					]);
-				} catch {
-					api.net = {
-						getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
-						splitText: (text) => [text],
-						translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
-						speak: async () => 'unavailable',
-					};
-				}
 
 				const { createUI } = await require.async('./client.ui.js');
 				const { SelectionAction, ResultOverlay, SettingsSection } = createUI(api);
@@ -231,16 +238,13 @@ window.__ModuleLoader__.load({
 					},
 				}), 'selection-reader: selection interaction');
 
-				// The floating bar renders only the keyed occupant chosen by the
-				// first interaction that calls open(). The built-in quote plugin
-				// registers before us and opens for every selection, so our own
-				// 'translate' key would never be shown. Occupy 'quote' as well and
-				// render both actions there; keep 'translate' as a fallback for
-				// profiles where message-quotes is absent. Unload restores the
-				// original quote occupant because slot registrations are effects.
-				// Bind the quote occupant to the built-in messageQuotes namespace so
-				// the Quote text button uses the host dictionary and follows the
-				// active UI language, exactly as the shipped button does.
+				// The floating bar renders only the keyed occupant of the FIRST
+				// interaction that calls open(); the built-in quote plugin registers
+				// before us and opens for every selection. So we occupy 'quote' at a
+				// lower priority and render both actions there, bound to the built-in
+				// messageQuotes namespace so the Quote button keeps host copy and
+				// language. 'translate' stays as the fallback for profiles without
+				// message-quotes, and slot effects restore the original on unload.
 				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
 					name: 'conversation.chat.text-interaction', key: 'quote', priority: -10, locale: 'messageQuotes',
 				}, SelectionAction));
@@ -248,16 +252,16 @@ window.__ModuleLoader__.load({
 					name: 'conversation.chat.text-interaction', key: 'translate', locale: NS,
 				}, SelectionAction));
 
-				// The result card lives in shell.overlay, outside the selection
-				// surface: the host dismisses that surface on every selectionchange,
-				// which otherwise makes card text unselectable and closes on click.
+				// The card lives in shell.overlay, outside the selection surface:
+				// the host dismisses that surface on every selectionchange, which
+				// would make card text unselectable and close it on any click.
 				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
 					name: 'shell.overlay', id: 'selection-reader.card', locale: NS,
 				}, ResultOverlay));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
 					name: 'settings.section', id: 'selection-reader', order: 100,
-					label: () => api.t('settings.title'),
+					label: () => i18n.t('settings.title'),
 				}, SettingsSection));
 			},
 		};

@@ -17,6 +17,26 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 在 DSH 里安装完后重启桌面版；Client 改动需要重新加载页面，Host 路由需要重启进程。
 开发期用 `link:` 最快；正式交付请按仓库 `AGENTS.md` 的流程改成 `pnpm pack` 后的 tarball 安装。
 
+## 模块划分
+
+四个文件各自只有一个职责，跨文件只靠三个窄接口通信：
+
+| 文件 | 职责 | 依赖 |
+| --- | --- | --- |
+| `index.js`（Host） | 两个同源路由；把「翻译协议」与「供应商选择」拆成独立函数 | `ctx.webServer`、`ctx.connection`、可选 `ctx.translator` |
+| `client.net.js` | 同源 HTTP 与音频播放 | 路由路径由调用方传入，**不写死**任何 URL |
+| `client.dictionary.js` | 生成的数据（词条/音标/变形），唯一的知识是数据结构 | 无 |
+| `client.js` | 组合：样式、i18n、设置、词典查询、slot 注册 | 上述三者 |
+| `client.ui.js` | React 组件与布局，只依赖 `api` 这个面 | `api`（t / settings / net / lookup） |
+
+解耦上的几个具体决定：
+
+- 路由路径只有 `client.js` 一处定义，经 `createNet(routes)` 注入；Host 半仍是路径语义的所有者。
+- 翻译结果携带结构化的 `route: { kind, provider }`，UI 直接读字段，不再解析 `'fallback:bing'` 这类字符串前缀。
+- 网络辅助与 5 MB 词典分别加载：词典失败只丢单词卡，翻译照常可用；两者互不牵连。
+- Host 半把 `parseRequest` / `providersFor` / `translateWithService` / `translateWithEndpoint` /
+  `endpointRequest` / `endpointResult` 拆开，路由处理器只剩「校验 → 调用 → 序列化」。
+
 ## 为什么这样写
 
 - **插槽 key**：`conversation.chat.text-interaction` 是 Chat 拥有的 keyed 插槽，
@@ -78,7 +98,11 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：Host 239 行、Client UI 390 行、网络/音频 132 行，均低于 400 行。
+- 单文件行数：`index.js` 228、`client.js` 269、`client.ui.js` 389、`client.net.js` 136，均低于 400 行。
+- `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
+  空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
+- 中英字典键完全对齐（各 33 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
+  `locale.bind()` 回退链、字符串前缀解析等死路径已删除。
 - 中英字典键完全对齐（各 33 项，无缺失、无未使用键），设置页与卡片文字跟随宿主界面语言。
 - `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
 - 界面文字不再依赖 `locale` 命名空间是否注册成功：`api.t()` 先按活动语言查本地字典，
