@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Selection reader",
-    "description": "Translate selected chat text, with an offline word card showing US/UK IPA, meanings and pronunciation.",
+    "description": "Translate selected chat text with an offline word card (US/UK IPA, pronunciation, meanings), chunked sentence translation, and optional AI translation through this conversation's own model.",
     "detail": "docs/DETAIL.md"
   }
 }

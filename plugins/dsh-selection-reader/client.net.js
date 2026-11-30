@@ -87,7 +87,24 @@ window.__ModuleLoader__.load({
 				return { text: value.text, route: value.route };
 			}
 
-			return { getLimits, splitText, translateFragment };
+			/** One fragment through the conversation's own model; slower, better on nuance. */
+			async function aiTranslate(request, signal) {
+				const response = await fetch(routes.aiTranslate, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(request),
+					signal,
+				});
+				const value = await response.json();
+				if (!response.ok || value?.ok !== true) {
+					const error = new Error(value?.error?.message ?? `AI translation HTTP ${response.status}`);
+					error.code = value?.error?.code ?? 'AI_FAILED';
+					throw error;
+				}
+				return { text: value.text, model: value.model };
+			}
+
+			return { getLimits, splitText, translateFragment, aiTranslate };
 		}
 
 		/**

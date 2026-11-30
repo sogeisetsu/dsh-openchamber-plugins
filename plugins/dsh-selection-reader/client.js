@@ -14,8 +14,12 @@ window.__ModuleLoader__.load({
 		const NS = 'selectionReader';
 		const STORAGE_KEY = 'dsh.selection-reader.settings.v1';
 		/** Same-origin Host routes; the Host half owns their paths. */
-		const ROUTES = { limits: 'selection-reader/limits', translate: 'selection-reader/translate' };
-		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true };
+		const ROUTES = {
+			limits: 'selection-reader/limits',
+			translate: 'selection-reader/translate',
+			aiTranslate: 'selection-reader/ai-translate',
+		};
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false };
 
 		const DICTS = {
 			en: {
@@ -30,10 +34,14 @@ window.__ModuleLoader__.load({
 				'card.sameAsSource': 'Translation is identical to the source text.',
 				'card.error': 'Translation failed', 'card.playing': 'Playing…',
 				'card.voiceSystem': 'System voice', 'card.voiceYoudao': 'Youdao voice', 'card.voiceNone': 'No voice available',
+				'card.ai': 'AI translation', 'card.aiRunning': 'Translating with AI…',
+				'card.aiFailed': 'AI translation failed', 'card.aiRetry': 'Retry AI',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
+				'settings.ai': 'AI translation',
+				'settings.aiNote': 'Uses the model selected in this conversation and sends the selected text to it.',
 				'settings.note': 'Preferences are kept in this browser profile and survive a restart.',
 			},
 			zh: {
@@ -48,10 +56,14 @@ window.__ModuleLoader__.load({
 				'card.sameAsSource': '译文与原文相同（这段文字可能不需要翻译）。',
 				'card.error': '翻译失败', 'card.playing': '播放中…',
 				'card.voiceSystem': '系统语音', 'card.voiceYoudao': '有道语音', 'card.voiceNone': '没有可用语音',
+				'card.ai': 'AI 翻译', 'card.aiRunning': 'AI 翻译中…',
+				'card.aiFailed': 'AI 翻译失败', 'card.aiRetry': '重试 AI',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
+				'settings.ai': 'AI 翻译',
+				'settings.aiNote': '使用当前对话选中的模型，会把选中的文字发送给该模型。',
 				'settings.note': '设置保存在当前浏览器配置中，重启后仍然有效。',
 			},
 		};
@@ -96,6 +108,7 @@ window.__ModuleLoader__.load({
 					targetLanguage: typeof parsed.targetLanguage === 'string' && /^[A-Za-z-]{2,20}$/.test(parsed.targetLanguage)
 						? parsed.targetLanguage : 'zh',
 					offlineDict: parsed.offlineDict !== false,
+					aiTranslate: parsed.aiTranslate === true,
 				};
 			} catch {
 				return { ...DEFAULTS };
@@ -153,8 +166,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Stored preferences plus their subscribers. */
-		function createSettingsStore() {
-			const current = readSettings();
+		function createSettingsStore() {			const current = readSettings();
 			const listeners = new Set();
 			return {
 				get: () => ({ ...current }),
@@ -180,6 +192,25 @@ window.__ModuleLoader__.load({
 				const lemma = dictionary.entries[lower] !== undefined ? lower : (dictionary.inflections[lower] ?? null);
 				if (lemma === null || dictionary.entries[lemma] === undefined) return null;
 				return { word: value, lemma, entry: dictionary.entries[lemma], ipa: dictionary.ipa[lemma] ?? {} };
+			};
+		}
+
+		/** Current result card; the bar opens it and the overlay renders it. */
+		function createCardStore() {
+			let current = null;
+			const listeners = new Set();
+			const publish = (value) => {
+				current = value;
+				for (const listener of listeners) listener();
+			};
+			return {
+				get: () => current,
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				open: (value) => publish(value),
+				close: () => publish(null),
 			};
 		}
 
@@ -215,6 +246,7 @@ window.__ModuleLoader__.load({
 					? unavailableTransport()
 					: { ...net.createNet(ROUTES), speak: net.speak };
 
+				const cardStore = createCardStore();
 				const api = {
 					t: i18n.t,
 					onLocaleChange: i18n.onLocaleChange,
@@ -223,10 +255,16 @@ window.__ModuleLoader__.load({
 					subscribe: settings.subscribe,
 					updateSettings: settings.update,
 					lookup: createLookup(dictionary),
+					openCard: cardStore.open,
 				};
 
-				const { createUI } = await require.async('./client.ui.js');
-				const { SelectionAction, ResultOverlay, SettingsSection } = createUI(api);
+				const ui = await require.async('./client.ui.js');
+				const cardModule = await require.async('./client.card.js');
+				const { SelectionAction, SettingsSection } = ui.createUI(api);
+				const { ResultOverlay } = cardModule.createCard(api, cardStore, {
+					...ui.SHARED,
+					TARGETS: ui.TARGETS,
+				});
 
 				ctx.effect(() => ctx.uiConversation.interactions.register({
 					id: 'translate',
