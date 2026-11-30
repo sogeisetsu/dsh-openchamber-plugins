@@ -11,6 +11,8 @@ and **Translate** side by side. Nothing is translated until you click Translate.
   language selector, copy, retranslate, and a `Translating i/n` progress line
   when the text exceeds one request's limit. Completed fragments stay visible
   if a later fragment fails; retry starts from the failed one.
+- The result card opens as a stand-alone overlay so its text stays selectable
+  and clicking inside it never closes it. Escape or an outside click closes it.
 - **Settings** → **Selection reader** holds the default accent, engine, target
   language and the offline-dictionary switch. It follows the host theme.
 

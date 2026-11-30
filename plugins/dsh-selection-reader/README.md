@@ -23,11 +23,16 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   owner props 是 `trigger / readText / dismiss / clearSelection`。浮条一次只渲染一个
   keyed occupant——第一个调用 `open()` 的 interaction 获胜。内置 `message-quotes`
   先注册且对任何选区都 open，所以单挂 `translate` key 永远不显示。本插件因此同时
-  占用 `quote`（`priority: -10`，低于内置 `message-quotes` 的 0 才能 shadow）与
-  `translate` 两个 key，在 `quote` 上渲染「引用文本 + 翻译」两颗按钮，并复现内置引用动作
-  （`inputActions.insertQuote`）。同 key 必须不同 priority，否则 Loader 报
-  "already has an entry for key"。卸载时槽位 effect 释放，内置引用按钮恢复。浮条的定位、视口翻转、Esc 和外部点击关闭都由 Chat 的宿主 surface 负责，
-  插件不读别人的 DOM，也不自己对齐坐标。
+  占用 `quote`（`priority: -10`，低于内置的 0 才能 shadow）与 `translate` 两个 key，
+  在 `quote` 上渲染「引用文本 + 翻译」两颗按钮。`quote` occupant 绑定内置
+  `messageQuotes` 命名空间，引用文案走宿主字典、跟随界面语言；引用动作复刻内置的
+  `inputActions.insertQuote`，样式用同一组 `--dsw-alias-button-floating-*` token。
+  同 key 必须不同 priority，否则 Loader 报 "already has an entry for key"。
+- **结果卡位置**：卡片注册在 `shell.overlay`，不在选区 surface 里。Chat 的选区 surface
+  是绝对定位的 `width: max-content`，宿主在每次 `selectionchange` 时 dismiss 它——卡片
+  放在里面会导致文字选不中、点非按钮处就消失。overlay 里的卡片自己管定位（按选区矩形、
+  视口翻转）与 Esc／点外部关闭，并设 `user-select: text`。卸载时两个槽位 effect 释放，
+  内置引用按钮恢复。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
   `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
