@@ -17,6 +17,7 @@
 | 插件 | 功能 | 状态 |
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
+| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
 | [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁的内联转圈 / 绿勾 / 红叉汇报进度与失败。 | 已交付 —— 打包安装 |
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标、收藏分组置顶、provider 分组可折叠、支持搜索与推理等级，收起状态显示「分组 + 模型名」；并重新渲染官方的 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队），使它们继续工作。 | 已交付 —— 打包安装 |
@@ -103,6 +104,7 @@ todo/                   # idea backlog; see todo/README.md
 docs/                   # reference notes on DSH internals
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model-row stars + favorites group (client half)

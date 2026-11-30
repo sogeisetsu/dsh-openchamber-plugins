@@ -1,0 +1,39 @@
+{
+  "name": "dsh-large-text-paste",
+  "description": "Turns a large pasted plain-text block into a pasted-context-N.txt attachment instead of filling the composer, with an ask / attach / inline preference in General settings.",
+  "version": "0.4.3",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "composer", "paste", "attachment"],
+  "license": "MIT",
+  "dsh": {
+    "engines": { "dsh": ">=0.2.2-rc.3" },
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}
