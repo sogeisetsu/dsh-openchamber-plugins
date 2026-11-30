@@ -175,11 +175,29 @@ window.__ModuleLoader__.load({
 			}
 
 			function SelectionAction(props) {
-				const [mode, setMode] = React.useState('button');
+				const [mode, setMode] = React.useState('actions');
 				const [text, setText] = React.useState('');
 				const [word, setWord] = React.useState(null);
 				const initialTarget = api.settings().targetLanguage;
-				const open = () => {
+
+				// The host's quote plugin opens first for every selection, so the
+				// surface we render is keyed 'quote'. Keep its original Quote text
+				// action working here, then add our Translate action beside it.
+				const useSession = props.useSession;
+				const enabled = typeof useSession === 'function'
+					? useSession(s => !s.removed && (s.subagent === null || s.subagent.address.mode === 'continuable'))
+					: true;
+				React.useEffect(() => { if (!enabled) props.dismiss(); }, [enabled, props.dismiss]);
+
+				const quote = () => {
+					const selected = props.readText();
+					if (typeof selected !== 'string' || selected === '') { props.dismiss(); return; }
+					if (typeof props.inputActions?.insertQuote !== 'function') return;
+					if (!props.inputActions.insertQuote(selected)) return;
+					props.clearSelection();
+					props.dismiss();
+				};
+				const openTranslate = () => {
 					const selected = props.readText();
 					if (typeof selected !== 'string' || selected.trim() === '') return;
 					const value = selected.trim();
@@ -192,8 +210,12 @@ window.__ModuleLoader__.load({
 						setMode('sentence');
 					}
 				};
-				if (mode === 'button') {
-					return h('button', { type: 'button', style: button, onClick: open }, api.t('translate.add'));
+
+				if (!enabled) return null;
+				if (mode === 'actions') {
+					return h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+						h('button', { type: 'button', style: button, onPointerDown: e => e.preventDefault(), onClick: quote }, api.t('quote.add')),
+						h('button', { type: 'button', style: button, onPointerDown: e => e.preventDefault(), onClick: openTranslate }, api.t('translate.add')));
 				}
 				if (mode === 'word') {
 					return h(WordCard, { data: word, onSentence: () => setMode('sentence') });

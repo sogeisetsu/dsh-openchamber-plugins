@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
 
 		const DICTS = {
 			en: {
+				'quote.add': 'Quote text',
 				'translate.add': 'Translate',
 				'word.us': 'US', 'word.uk': 'UK', 'word.play': 'Pronounce', 'word.lemma': 'base form',
 				'word.noDict': 'No offline entry; translated online instead.',
@@ -32,6 +33,7 @@ window.__ModuleLoader__.load({
 				'settings.note': 'Preferences are kept in this browser profile and survive a restart.',
 			},
 			zh: {
+				'quote.add': '引用文本',
 				'translate.add': '翻译',
 				'word.us': '美', 'word.uk': '英', 'word.play': '朗读', 'word.lemma': '原形',
 				'word.noDict': '离线词典未收录，已改用翻译服务。',
@@ -149,9 +151,18 @@ window.__ModuleLoader__.load({
 					},
 				}), 'selection-reader: selection interaction');
 
-				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
-					name: 'conversation.chat.text-interaction', key: 'translate', locale: NS,
-				}, SelectionAction));
+				// The floating bar renders only the keyed occupant chosen by the
+				// first interaction that calls open(). The built-in quote plugin
+				// registers before us and opens for every selection, so our own
+				// 'translate' key would never be shown. Occupy 'quote' as well and
+				// render both actions there; keep 'translate' as a fallback for
+				// profiles where message-quotes is absent. Unload restores the
+				// original quote occupant because slot registrations are effects.
+				for (const key of ['quote', 'translate']) {
+					ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
+						name: 'conversation.chat.text-interaction', key, locale: NS,
+					}, SelectionAction));
+				}
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
 					name: 'settings.section', id: 'selection-reader', order: 100,

@@ -1,7 +1,7 @@
 # Selection reader
 
-Select text in a settled chat message and press **Translate** on the floating
-bar. Nothing is translated until you click.
+Select text in a settled chat message: the floating bar shows **Quote text**
+and **Translate** side by side. Nothing is translated until you click Translate.
 
 - **One English word** opens a word card: US and UK IPA, the currently selected
   default accent marked, a 🔊 button, and Chinese senses grouped by part of

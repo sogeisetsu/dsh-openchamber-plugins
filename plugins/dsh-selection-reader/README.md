@@ -20,11 +20,13 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 ## 为什么这样写
 
 - **插槽 key**：`conversation.chat.text-interaction` 是 Chat 拥有的 keyed 插槽，
-  owner props 是 `trigger / readText / dismiss / clearSelection`；内置引用按钮已经占用
-  `quote`，所以本插件用 `translate`，并在
-  `ctx.uiConversation.interactions.register({ id: 'translate' })` 里只接受
-  `trigger === 'selection'` 且 `readText()` 非空的请求。浮条的定位、视口翻转、Esc 和
-  外部点击关闭都由 Chat 的宿主 surface 负责，插件不读别人的 DOM，也不自己对齐坐标。
+  owner props 是 `trigger / readText / dismiss / clearSelection`。浮条一次只渲染一个
+  keyed occupant——第一个调用 `open()` 的 interaction 获胜。内置 `message-quotes`
+  先注册且对任何选区都 open，所以单挂 `translate` key 永远不显示。本插件因此同时
+  占用 `quote` 与 `translate` 两个 key，在 `quote` 上渲染「引用文本 + 翻译」两颗按钮，
+  并复现内置引用动作（`inputActions.insertQuote`）。卸载时槽位 effect 释放，内置引用
+  按钮恢复。浮条的定位、视口翻转、Esc 和外部点击关闭都由 Chat 的宿主 surface 负责，
+  插件不读别人的 DOM，也不自己对齐坐标。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
   `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
@@ -60,10 +62,9 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 
 未验证（不冒充通过）：
 
-- 8 条界面验收中的 1–8 条**都未在真实界面逐条跑通**。本机 Desktop release 构建不会自动重载
-  Client bundle，插件页 disable→enable 也没有让实时页面出现 `translate` occupant；浏览器自动化
-  守护进程在本沙箱因命名管道权限不可用；因此卡片、发音、断网、分段进度、设置持久化、停用后无残留
-  均属未验证。
+- 8 条界面验收仍未在真实界面逐条跑通。已实测：设置页出现且选项正常（截图确认）；浮条按钮
+  此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮，
+  **该修复尚未经重启后的界面验证**。卡片、发音、断网、分段进度、停用后无残留均属未验证。
 - 同源路由 `selection-reader/limits` 在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
   未做端到端翻译请求验证。
 - `cordis_inspect_query` 的带 `input` 调用在本会话统一报 `"input" must be an object`，
