@@ -233,3 +233,24 @@ Client-only（Host 半边为空 `apply()`）。探索安装版 DSH `0.2.2-rc.3` 
     重载不抛错、重载后重新注册），共 39 项全 PASS；0.4.2 以 `file:` tarball
     重装、LinkType 空。**注意：当前进程里旧字典由旧代码注册、无 disposer，
     必须重启一次应用才能清掉**；之后 HMR 更新文案即可正常生效。
+- 2026-12-01 —— 0.4.3 按独立 subagent 审计做全面简化 + 健壮性修复（行为不变）：
+  - 简化：`updateSettings`/`sameSettings` 合并三个 setter 与两处比较；三个设置行
+    抽 `settingsRow` 渲染辅助；`notifyAll` 合并两处订阅广播；`inputFacade` 合并
+    两处「sessionId→scope→conversation→input」解析；`useForceRenderOn` 合并
+    useT 与预览组件的订阅重渲染；`latest` 只存监听器用到的字段并吸收 chatRef；
+    NAV 判定合成一个 `clickedNav`；`hasFile` 循环换 `some`；去掉 STYLES 别名；
+    `INFO_CLOSE_DELAY_MS` 命名 160ms；`warnDraftPathUnavailable`/
+    `infoAriaLabel`/`keepAttachments` 改名；删死字典键 `notice.unsupported`
+    与 index.js 的 `bytes < 0` 死判断。
+  - 健壮性修复（审计 D 类）：① `addAttachments([])` 在 DSH 里返回 true，空/
+    非法 ids 曾会被当成「附加成功」而静默丢文本 —— 现在要求 ids 非空且全为
+    字符串，否则走失败路径内联；② `reference.ready` 的 rejection 会误释放
+    「同一会话的新 hold」—— 释放前比较 entry 身份；③ overlay 的 keydown 开头
+    加 `event.defaultPrevented` 守卫，避免同一 Esc 被 preview/InfoTip 与自己
+    双重处理；④ Host `new URL(request.url)` 包 try/catch 回 404。
+  - 明确不改（审计 B/C 类）：style 标签复用分支、paste/click 共用一个 mount
+    effect、三处服务解析差异、rescue 最旧项选择、双写 state/ref、`=== true`
+    布尔契约、NAV 多锚点、rescue TTL/上限、nameCounters。
+  - 验证：mock 扩到 50 项（新增空 ids 回退、正常 id 不内联等）全 PASS；
+    `node --check` 通过；0.4.3 以 `file:` tarball 重装、LinkType 空。真机暂未
+    复测（本轮为等价重构，建议下次使用时顺手确认无回归）。
