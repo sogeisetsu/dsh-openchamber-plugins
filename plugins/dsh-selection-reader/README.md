@@ -38,7 +38,21 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
   `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
   付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
-- **发音**：有道音频端点 3 秒内没准备好就回落 `speechSynthesis`；音标和释义不依赖网络。
+- **发音**：有道音频端点 4 秒内没开始播放就回落 `speechSynthesis`；音标和释义不依赖网络。
+
+## 体积
+
+运行时只加载一个生成的词典 chunk：`client.dictionary.js` 约 5.1 MB（40,000 词中文释义 +
+36,181 词英美音标 + 680 条不规则反查）。`data/*.json` 是构建中间产物，已列入
+`.gitignore` 且不进入发布包，避免同一份数据在仓库与安装包里各存一遍。
+
+重新生成：
+
+```sh
+node plugins/dsh-selection-reader/scripts/build-dict.mjs    # 写 data/*.json（需原始语料）
+node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.dictionary.js
+```
+
 
 ## 许可与数据来源
 
@@ -64,13 +78,16 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：Host 196 行、Client 163 行、UI 234 行、网络/音频 132 行，均低于 400 行。
+- 单文件行数：Host 239 行、Client UI 390 行、网络/音频 132 行，均低于 400 行。
+- 中英字典键完全对齐（各 33 项，无缺失、无未使用键），设置页与卡片文字跟随宿主界面语言。
+- `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
 
 未验证（不冒充通过）：
 
 - 8 条界面验收仍未在真实界面逐条跑通。已实测：设置页出现且选项正常（截图确认）；浮条按钮
-  此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮，
-  **该修复尚未经重启后的界面验证**。卡片、发音、断网、分段进度、停用后无残留均属未验证。
+  此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮。
+- 发音：上一版在媒体 `canplaythrough` 后立刻 `pause()` 并清空 `src`，等于刚就绪就静音；
+  已改为「`play()` 成功即保留播放」。**该修复与整轮 UI 重排都尚未经重启后的界面验证。**
 - 同源路由 `selection-reader/limits` 在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
   未做端到端翻译请求验证。
 - `cordis_inspect_query` 的带 `input` 调用在本会话统一报 `"input" must be an object`，

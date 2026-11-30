@@ -2,8 +2,9 @@
  * React components for dsh-selection-reader.
  *
  * The selection bar only shows two actions; the result card lives in
- * shell.overlay so the host's selection gesture never dismisses it. All
- * colours, fonts and elevation come from --dsw-alias-* theme tokens.
+ * shell.overlay so the host's selection gesture never dismisses it. Layout is
+ * inline style on --dsw-alias-* tokens; interactive states live in the
+ * package stylesheet injected by client.js (.sr-* classes).
  */
 window.__ModuleLoader__.load({
 	id: 'dsh-selection-reader',
@@ -12,60 +13,51 @@ window.__ModuleLoader__.load({
 		const React = require('react');
 		const h = React.createElement;
 
+		/** Shared with the overlay placement math so width and clamp agree. */
+		const CARD_WIDTH = 420;
+		const CARD_MAX_HEIGHT = 340;
+
 		const TARGETS = [
 			['zh', '中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'],
 			['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
 		];
 
-		// Exact native floating-action style from message-quotes.
-		const floatingAction = {
-			background: 'var(--dsw-alias-button-floating-fill)',
-			border: 'none',
-			borderRadius: 999,
-			boxShadow: 'var(--dsw-elevation-panel)',
-			color: 'var(--dsw-alias-label-primary)',
-			cursor: 'pointer',
-			font: 'var(--dsw-font-xs-13)',
-			padding: '5px 10px',
-		};
 		const card = {
 			background: 'var(--dsw-alias-bg-overlay)',
 			border: '1px solid var(--dsw-alias-border-l1)',
 			borderRadius: 10,
 			boxShadow: 'var(--dsw-elevation-panel)',
+			boxSizing: 'border-box',
 			color: 'var(--dsw-alias-label-primary)',
 			font: 'var(--dsw-font-sm-14)',
-			maxWidth: 420,
-			maxHeight: 380,
-			overflow: 'auto',
-			padding: 14,
+			maxHeight: CARD_MAX_HEIGHT,
+			overflowX: 'hidden',
+			overflowY: 'auto',
+			padding: 12,
+			scrollbarGutter: 'stable',
 			userSelect: 'text',
+			width: CARD_WIDTH,
 		};
-		const button = {
-			background: 'var(--dsw-alias-button-floating-fill)',
-			border: '1px solid var(--dsw-alias-border-l1)',
-			borderRadius: 8,
-			color: 'var(--dsw-alias-label-primary)',
-			cursor: 'pointer',
-			font: 'var(--dsw-font-xs-13)',
-			padding: '5px 12px',
-		};
-		const muted = { color: 'var(--dsw-alias-label-secondary)', fontSize: 11 };
-		const row = { alignItems: 'center', display: 'flex', gap: 8, marginTop: 10 };
-		const select = {
-			background: 'var(--dsw-alias-bg-layer-1)',
-			border: '1px solid var(--dsw-alias-border-l1)',
-			borderRadius: 8,
-			color: 'var(--dsw-alias-label-primary)',
-			font: 'var(--dsw-font-xs-13)',
-			padding: '4px 8px',
-		};
-		const ipaBox = {
-			background: 'var(--dsw-alias-bg-layer-2)',
-			borderRadius: 8,
+		const muted = { color: 'var(--dsw-alias-label-secondary)', fontSize: 12, lineHeight: '18px' };
+		const section = {
+			borderTop: '1px solid var(--dsw-alias-border-l1)',
 			marginTop: 10,
-			padding: '10px 12px',
+			paddingTop: 10,
 		};
+		const footer = {
+			alignItems: 'center',
+			borderTop: '1px solid var(--dsw-alias-border-l1)',
+			display: 'flex',
+			gap: 8,
+			marginTop: 10,
+			paddingTop: 8,
+			userSelect: 'none',
+		};
+		const body = { lineHeight: '22px', marginTop: 6, whiteSpace: 'pre-wrap' };
+		const chipLine = { display: 'flex', flexWrap: 'wrap', gap: 14, padding: '8px 0' };
+		const lemmaLine = { alignItems: 'baseline', display: 'flex', gap: 8 };
+		const meaningRow = { display: 'flex', gap: 8, lineHeight: '22px', marginTop: 6 };
+		const meaningPos = { ...muted, flex: '0 0 26px' };
 
 		function createUI(api) {
 			const cardState = { value: null, listeners: new Set() };
@@ -75,8 +67,8 @@ window.__ModuleLoader__.load({
 					cardState.listeners.add(listener);
 					return () => cardState.listeners.delete(listener);
 				},
-				open(value, rect) {
-					cardState.value = { ...value, rect };
+				open(value) {
+					cardState.value = value;
 					for (const listener of cardState.listeners) listener();
 				},
 				close() {
@@ -91,138 +83,190 @@ window.__ModuleLoader__.load({
 				return value;
 			}
 
-			function RouteBadge({ route }) {
-				if (typeof route !== 'string' || route === '') return null;
-				const fallback = route.startsWith('fallback:');
-				return h('span', { style: { ...muted, color: fallback ? 'var(--dsw-alias-state-warn-primary)' : 'var(--dsw-alias-label-secondary)' } },
-					fallback ? api.t('card.routeFallback') + ' · ' + route.slice(9) : api.t('card.routeHost'));
+			/** Engine name of one route value: 'fallback:bing' → Bing. */
+			function routeLabel(route) {
+				if (typeof route !== 'string' || !route.startsWith('fallback:')) return null;
+				const provider = route.slice('fallback:'.length);
+				if (provider === 'bing') return api.t('card.viaBing');
+				if (provider === 'google') return api.t('card.viaGoogle');
+				return null;
 			}
 
 			function WordCard({ data }) {
 				const [accent, setAccent] = React.useState(api.settings().accent);
 				const [voice, setVoice] = React.useState('');
+				const timer = React.useRef(null);
 				React.useEffect(() => api.subscribe(() => setAccent(api.settings().accent)), []);
+				React.useEffect(() => () => clearTimeout(timer.current), []);
 				const ipa = data.ipa ?? {};
-				const play = async () => {
+
+				const play = async (which) => {
+					clearTimeout(timer.current);
 					setVoice(api.t('card.playing'));
-					const route = await api.net.speak(data.word, accent);
-					setVoice(route === 'system' ? api.t('card.voiceSystem') : route === 'youdao' ? api.t('card.voiceYoudao') : api.t('card.voiceNone'));
+					const route = await api.net.speak(data.word, which ?? accent);
+					const label = route === 'system' ? api.t('card.voiceSystem')
+						: route === 'youdao' ? api.t('card.voiceYoudao') : api.t('card.voiceNone');
+					setVoice(label);
+					timer.current = setTimeout(() => setVoice(''), 1600);
 				};
+
+				/** One accent chip: click pronounces in that accent. */
+				const chip = (key, label) => {
+					const value = key === 'us' ? ipa.us : ipa.uk;
+					const active = accent === key;
+					return h('button', {
+						type: 'button',
+						className: 'sr-btn sr-chip' + (active ? ' sr-chip-on' : ''),
+						onClick: () => play(key),
+						title: api.t('word.play'),
+					},
+					h('span', { style: { ...muted, marginRight: 6 } }, label),
+					h('span', null, value ? '/' + value + '/' : '—'));
+				};
+
 				return h('div', null,
-					h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 8 } },
-						h('strong', { style: { fontSize: 16 } }, data.word),
+					h('div', { style: lemmaLine },
+						h('strong', { style: { fontSize: 20, fontWeight: 600, lineHeight: '28px' } }, data.word),
 						data.lemma && data.lemma !== data.word
-							? h('span', { style: muted }, api.t('word.lemma') + ': ' + data.lemma)
-							: null),
-					h('div', { style: ipaBox },
-						h('div', { style: row },
-							h('span', { style: { ...muted, minWidth: 22 } }, api.t('word.us')),
-							h('span', { style: accent === 'us' ? { fontWeight: 700 } : undefined }, ipa.us ? '/' + ipa.us + '/' : '—'),
-							h('span', { style: { ...muted, minWidth: 22, marginLeft: 10 } }, api.t('word.uk')),
-							h('span', { style: accent === 'uk' ? { fontWeight: 700 } : undefined }, ipa.uk ? '/' + ipa.uk + '/' : '—'),
-							h('button', {
-								type: 'button', style: { ...button, marginLeft: 'auto', padding: '3px 9px' },
-								onClick: play, title: api.t('word.play'), 'aria-label': api.t('word.play'),
-							}, '🔊')),
-						voice ? h('div', { style: { ...muted, marginTop: 6 } }, voice) : null),
-					(data.entry?.pos ?? []).map((line, index) =>
-						h('div', { key: index, style: { marginTop: 8 } },
-							h('span', { style: { ...muted, marginRight: 8 } }, line[0]), line[1])),
-					!data.fromDict ? h('div', { style: { ...muted, marginTop: 8 } }, api.t('word.noDict')) : null,
-					h('div', { style: row },
+							? h('span', { style: muted }, api.t('word.lemma') + ' ' + data.lemma)
+							: null,
 						h('button', {
-							type: 'button', style: button,
-							onClick: () => cardStore.open({ kind: 'sentence', text: data.word }, data.rect),
-						}, api.t('card.toSentence'))));
+							type: 'button',
+							className: 'sr-btn sr-icon-btn',
+							style: { marginLeft: 'auto' },
+							onClick: () => play(),
+							title: api.t('word.play'),
+							'aria-label': api.t('word.play'),
+						}, '🔊')),
+					h('div', { style: { ...chipLine, borderBottom: '1px solid var(--dsw-alias-border-l1)', borderTop: '1px solid var(--dsw-alias-border-l1)', marginTop: 8 } },
+						chip('us', api.t('word.us')),
+						chip('uk', api.t('word.uk')),
+						voice ? h('span', { style: { ...muted, alignSelf: 'center' } }, voice) : null),
+					(data.entry?.pos ?? []).map((line, index) =>
+						h('div', { key: index, style: meaningRow },
+							h('span', { style: meaningPos }, line[0]),
+							h('span', null, line[1]))),
+					!data.fromDict ? h('div', { style: { ...muted, marginTop: 8 } }, api.t('word.noDict')) : null);
 			}
 
-			function SentenceCard({ initialText, initialTarget }) {
-				const [target, setTarget] = React.useState(initialTarget);
-				const [parts, setParts] = React.useState([]);
+			function SentenceCard({ payload }) {
+				const [target, setTarget] = React.useState(payload.target ?? api.settings().targetLanguage);
+				const [segments, setSegments] = React.useState([]);
 				const [results, setResults] = React.useState([]);
 				const [status, setStatus] = React.useState('');
 				const [error, setError] = React.useState(null);
 				const [copied, setCopied] = React.useState(false);
 				const controller = React.useRef(null);
+				const copiedTimer = React.useRef(null);
 
-				const run = React.useCallback(async (text, language, fromIndex = 0) => {
+				React.useEffect(() => () => { clearTimeout(copiedTimer.current); controller.current?.abort(); }, []);
+
+				/** Translate the stored segments from `fromIndex`; never re-split on retry. */
+				const runSegments = React.useCallback(async (list, language, fromIndex) => {
+					controller.current?.abort();
+					const abort = new AbortController();
+					controller.current = abort;
+					setError(null);
+					const done = fromIndex === 0 ? [] : results.slice(0, fromIndex);
+					if (fromIndex === 0) setResults([]);
+					for (let index = fromIndex; index < list.length; index++) {
+						if (abort.signal.aborted) return;
+						setStatus(api.t('card.progress').replace('{i}', String(index + 1)).replace('{n}', String(list.length)));
+						const engine = api.settings().engine;
+						try {
+							const value = await api.net.translateFragment({
+								text: list[index], targetLanguage: language, sourceLanguage: 'auto',
+								provider: engine === 'auto' ? undefined : engine,
+							}, abort.signal);
+							done.push({ ...value, index });
+						} catch (failure) {
+							if (abort.signal.aborted) return;
+							setResults(done.slice());
+							setStatus('');
+							setError({ index, code: failure.code ?? 'TRANSLATION_FAILED', message: failure.message });
+							return;
+						}
+						setResults(done.slice());
+					}
+					setStatus('');
+				}, [results]);
+
+				const run = React.useCallback(async (text, language) => {
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
 					setError(null);
 					try {
 						const limits = await api.net.getLimits(abort.signal);
-						const segments = api.net.splitText(text, limits.maxTextChars);
-						setParts(segments);
-						setStatus(api.t('card.progress').replace('{i}', String(fromIndex + 1)).replace('{n}', String(segments.length)));
-						const done = fromIndex === 0 ? [] : results.slice(0, fromIndex);
-						if (fromIndex === 0) setResults([]);
-						for (let index = fromIndex; index < segments.length; index++) {
-							if (abort.signal.aborted) return;
-							setStatus(api.t('card.progress').replace('{i}', String(index + 1)).replace('{n}', String(segments.length)));
-							const engine = api.settings().engine;
-							try {
-								const value = await api.net.translateFragment({
-									text: segments[index], targetLanguage: language, sourceLanguage: 'auto',
-									provider: engine === 'auto' ? undefined : engine,
-								}, abort.signal);
-								done.push({ ...value, index });
-							} catch (failure) {
-								setResults(done.slice());
-								setError({ index, code: failure.code ?? 'TRANSLATION_FAILED', message: failure.message });
-								return;
-							}
-							setResults(done.slice());
-						}
-						setStatus('');
+						if (abort.signal.aborted) return;
+						const list = api.net.splitText(text, limits.maxTextChars);
+						setSegments(list);
+						setResults([]);
+						await runSegments(list, language, 0);
 					} catch (failure) {
 						if (!abort.signal.aborted) setError({ index: 0, code: 'LIMITS_FAILED', message: failure.message });
 					}
-				}, [results]);
+				}, [runSegments]);
 
-				React.useEffect(() => {
-					run(initialText, initialTarget, 0);
-					return () => controller.current?.abort();
-				}, []);
+				React.useEffect(() => { run(payload.text, payload.target ?? api.settings().targetLanguage); }, []);
 
-				const changed = (event) => {
+				const ordered = results.slice().sort((a, b) => a.index - b.index);
+				const busy = status !== '';
+				const complete = segments.length > 0 && ordered.length === segments.length && error === null;
+				const via = [...new Set(ordered.map((item) => routeLabel(item.route)).filter(Boolean))];
+
+				const changeTarget = (event) => {
 					const next = event.target.value;
 					setTarget(next);
 					setCopied(false);
-					run(initialText, next, 0);
+					run(payload.text, next);
 				};
 				const copy = async () => {
-					const merged = results.slice().sort((a, b) => a.index - b.index).map((item) => item.text).join('\n');
+					const merged = ordered.map((item) => item.text).join('\n');
 					try {
 						await navigator.clipboard.writeText(merged);
 						setCopied(true);
+						clearTimeout(copiedTimer.current);
+						copiedTimer.current = setTimeout(() => setCopied(false), 1800);
 					} catch {
 						setCopied(false);
 					}
 				};
-				const ordered = results.slice().sort((a, b) => a.index - b.index);
+
 				return h('div', null,
-					h('div', { style: { ...muted, marginBottom: 8, maxWidth: 390, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-						initialText.length > 140 ? initialText.slice(0, 140) + '…' : initialText),
-					h('div', { style: row },
-						h('span', { style: muted }, api.t('card.target')),
-						h('select', { value: target, onChange: changed, style: select },
-							TARGETS.map(([value, label]) => h('option', { key: value, value }, label))),
-						h('span', { style: muted }, status),
-						ordered.length > 0 ? h('button', { type: 'button', style: button, onClick: copy }, copied ? api.t('card.copied') : api.t('card.copy')) : null),
-					h('div', { style: { marginTop: 10, whiteSpace: 'pre-wrap' } },
-						ordered.map((item) => h('div', { key: item.index, style: { marginBottom: 8 } },
-							item.text, h('span', { style: { ...muted, marginLeft: 8 } },
-								item.route.startsWith('fallback:') ? api.t('card.routeFallback') : api.t('card.routeHost'))))),
-					error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 8 } },
-						api.t('card.error') + ': ' + error.code + ' — ' + error.message,
-						h('button', { type: 'button', style: { ...button, marginLeft: 8 },
-							onClick: () => run(parts.join('\n'), target, error.index) }, api.t('card.retry'))) : null,
-					ordered.length > 0 && error === null ? h('div', { style: row },
-						h('button', { type: 'button', style: button, onClick: () => run(initialText, target, 0) }, api.t('card.retranslate'))) : null);
+					h('div', { style: { ...muted, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' } }, payload.text),
+					h('div', { style: section },
+						h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
+							h('span', { style: muted }, api.t('card.translation')),
+							h('span', { style: { flex: 1 } }),
+							h('select', {
+								className: 'sr-select', style: { height: 28 }, value: target, onChange: changeTarget,
+								'aria-label': api.t('card.target'), disabled: busy,
+							}, TARGETS.map(([value, label]) => h('option', { key: value, value }, label))),
+							h('button', {
+								type: 'button',
+								className: 'sr-btn sr-btn-primary',
+								onClick: copy,
+								disabled: busy || ordered.length === 0,
+							}, copied ? api.t('card.copied') : api.t('card.copy'))),
+						h('div', { style: body }, ordered.map((item) => h('div', { key: item.index }, item.text))),
+						error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
+							api.t('card.error') + ': ' + error.code + ' — ' + error.message,
+							h('div', { style: { marginTop: 8 } },
+								h('button', {
+									type: 'button', className: 'sr-btn sr-btn-primary',
+									onClick: () => runSegments(segments, target, error.index),
+								}, api.t('card.retry')))) : null),
+					h('div', { style: footer },
+						h('span', { style: muted }, status || (complete ? via.join(' · ') : '')),
+						h('span', { style: { flex: 1 } }),
+						h('button', {
+							type: 'button', className: 'sr-btn sr-text-btn',
+							onClick: () => run(payload.text, target), disabled: busy,
+						}, api.t('card.retranslate'))));
 			}
 
-			/** Two native-looking actions in the selection bar; own Quote text untouched. */
+			/** Two native-looking actions in the selection bar; the Quote action is kept intact. */
 			function SelectionAction({ readText, dismiss, clearSelection, inputActions, useSession, t }) {
 				const enabled = typeof useSession === 'function'
 					? useSession(s => !s.removed && (s.subagent === null || s.subagent.address.mode === 'continuable'))
@@ -251,19 +295,18 @@ window.__ModuleLoader__.load({
 						}
 					} catch { /* placement falls back to centre */ }
 					const lookup = api.settings().offlineDict ? api.lookup(value) : null;
-					const data = lookup
+					cardStore.open(lookup
 						? { kind: 'word', word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa, fromDict: true, rect }
-						: { kind: 'sentence', text: value, target: api.settings().targetLanguage, rect };
-					cardStore.open(data, rect);
+						: { kind: 'sentence', payload: { text: value, target: api.settings().targetLanguage }, rect });
 					dismiss();
 				};
 				return h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
 					h('button', {
-						type: 'button', style: floatingAction,
+						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: quote,
 					}, typeof t === 'function' ? t('quote.add') : 'Quote text'),
 					h('button', {
-						type: 'button', style: floatingAction,
+						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: translate,
 					}, api.t('translate.add')));
 			}
@@ -288,18 +331,25 @@ window.__ModuleLoader__.load({
 					};
 				}, [value]);
 				if (value === null) return null;
-				const anchor = value.rect ?? { left: window.innerWidth / 2 - 210, right: window.innerWidth / 2 + 210, top: 120, bottom: 120 };
-				const width = 424;
+				const anchor = value.rect ?? { left: window.innerWidth / 2, right: window.innerWidth / 2, top: 120, bottom: 120 };
 				const vw = window.innerWidth;
 				const vh = window.innerHeight;
-				const left = Math.max(8, Math.min((anchor.left + anchor.right - width) / 2, vw - width - 8));
+				const left = Math.max(8, Math.min((anchor.left + anchor.right - CARD_WIDTH) / 2, vw - CARD_WIDTH - 8));
 				const below = anchor.bottom + 10;
-				const top = below + 380 <= vh ? below : Math.max(8, anchor.top - 390);
-				return h('div', { ref, style: { left, pointerEvents: 'auto', position: 'fixed', top, zIndex: 2000 } },
-					h('div', { style: card },
-						value.kind === 'word'
-							? h(WordCard, { data: value })
-							: h(SentenceCard, { initialText: value.text, initialTarget: value.target ?? api.settings().targetLanguage })));
+				const top = below + CARD_MAX_HEIGHT <= vh ? below : Math.max(8, anchor.top - CARD_MAX_HEIGHT - 10);
+				return h('div', {
+					ref, role: 'dialog', 'aria-label': api.t('card.title'),
+					style: { left, pointerEvents: 'auto', position: 'fixed', top, zIndex: 100 },
+				},
+				h('div', { className: 'sr-card', style: card },
+					h('button', {
+						type: 'button', className: 'sr-btn sr-icon-btn sr-close',
+						onClick: () => cardStore.close(),
+						title: api.t('card.close'), 'aria-label': api.t('card.close'),
+					}, '×'),
+					value.kind === 'word'
+						? h(WordCard, { data: value })
+						: h(SentenceCard, { payload: value.payload })));
 			}
 
 			function SettingsSection() {
@@ -309,21 +359,25 @@ window.__ModuleLoader__.load({
 					const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
 					api.updateSettings({ [key]: value });
 				};
-				return h('div', { style: { ...card, maxWidth: 520, maxHeight: 'none' } },
-					h('div', { style: { fontSize: 15, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
-					h('div', { style: row }, h('span', { style: { minWidth: 110 } }, api.t('settings.accent')),
-						h('select', { style: select, value: settings.accent, onChange: change('accent') },
+				return h('div', { style: { ...card, height: 'auto', maxHeight: 'none', position: 'relative' } },
+					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
+						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.accent')),
+						h('select', { className: 'sr-select', value: settings.accent, onChange: change('accent') },
 							h('option', { value: 'us' }, api.t('settings.accentUs')),
 							h('option', { value: 'uk' }, api.t('settings.accentUk')))),
-					h('div', { style: row }, h('span', { style: { minWidth: 110 } }, api.t('settings.engine')),
-						h('select', { style: select, value: settings.engine, onChange: change('engine') },
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
+						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.engine')),
+						h('select', { className: 'sr-select', value: settings.engine, onChange: change('engine') },
 							h('option', { value: 'auto' }, api.t('settings.engineAuto')),
 							h('option', { value: 'bing' }, api.t('settings.engineBing')),
 							h('option', { value: 'google' }, api.t('settings.engineGoogle')))),
-					h('div', { style: row }, h('span', { style: { minWidth: 110 } }, api.t('settings.target')),
-						h('select', { style: select, value: settings.targetLanguage, onChange: change('targetLanguage') },
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
+						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.target')),
+						h('select', { className: 'sr-select', value: settings.targetLanguage, onChange: change('targetLanguage') },
 							TARGETS.map(([value, label]) => h('option', { key: value, value }, label)))),
-					h('div', { style: row }, h('span', { style: { minWidth: 110 } }, api.t('settings.dict')),
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
+						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.dict')),
 						h('input', { type: 'checkbox', checked: settings.offlineDict, onChange: change('offlineDict') })),
 					h('div', { style: { ...muted, marginTop: 10 } }, api.t('settings.note')));
 			}

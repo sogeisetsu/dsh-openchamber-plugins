@@ -1,0 +1,5 @@
+# Build intermediates. `scripts/build-dict.mjs` writes them from the raw
+# ECDICT / ipa-dict downloads; `scripts/build-chunk.mjs` folds them into the
+# shipped `client.dictionary.js`. Keeping both would duplicate ~5 MB in the
+# repository and in every packed install.
+data/*.json

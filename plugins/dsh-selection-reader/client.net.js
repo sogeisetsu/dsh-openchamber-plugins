@@ -79,36 +79,30 @@ window.__ModuleLoader__.load({
 			return { text: value.text, route: value.route };
 		}
 
-		/** Youdao voice first (3 s), then the browser's own speech synthesis. */
+		/**
+		 * Youdao voice first (4 s to start), then the browser's own speech
+		 * synthesis. Playback must be left running on success: pausing or
+		 * clearing `src` right after the media becomes ready silences it.
+		 */
 		async function speak(word, accent) {
 			const source = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(word)
 				+ '&type=' + (accent === 'uk' ? '1' : '2');
 			if (typeof Audio !== 'undefined') {
+				let audio = null;
 				try {
-					const route = await new Promise((resolve, reject) => {
-						const audio = new Audio(source);
-						let done = false;
-						const finish = (ok) => {
-							if (done) return;
-							done = true;
-							clearTimeout(timer);
-							audio.pause();
-							audio.src = '';
-							ok ? resolve('youdao') : reject(new Error('audio timeout'));
-						};
-						const timer = setTimeout(() => finish(false), 3000);
-						audio.addEventListener('canplaythrough', () => finish(true), { once: true });
-						audio.addEventListener('error', () => finish(false), { once: true });
-						try {
-							const playing = audio.play();
-							if (playing && typeof playing.catch === 'function') playing.catch(() => finish(false));
-						} catch {
-							finish(false);
-						}
-					});
-					return route;
+					audio = new Audio(source);
+					audio.preload = 'auto';
+					audio.volume = 1;
+					const playing = audio.play();
+					const started = await Promise.race([
+						playing.then(() => true).catch(() => false),
+						new Promise(resolve => setTimeout(() => resolve('timeout'), 4000)),
+					]);
+					if (started === true) return 'youdao';
+					audio.pause();
+					audio.src = '';
 				} catch {
-					// fall through to the system voice
+					try { audio?.pause(); } catch { /* already detached */ }
 				}
 			}
 			const synth = typeof window === 'undefined' ? null : window.speechSynthesis;

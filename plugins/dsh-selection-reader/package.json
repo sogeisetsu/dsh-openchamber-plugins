@@ -22,7 +22,6 @@
     "cordis.patch.yml",
     "README.md",
     "THIRD-PARTY-NOTICES.md",
-    "data/*.json",
     "scripts/*.mjs",
     "docs",
     "locale/*.json",
