@@ -1,0 +1,315 @@
+/**
+ * Client half of dsh-selection-reader.
+ *
+ * Contributes a floating selection action, a result card and a Settings page.
+ * The dictionary is a package-local chunk loaded on demand, so a normal page
+ * load stays small, and its failure degrades the word card only — translation
+ * keeps working. Preferences are the only persisted state (this browser
+ * profile's localStorage); no selected or translated text is ever stored.
+ */
+window.__ModuleLoader__.load({
+	id: 'dsh-selection-reader',
+	factory(require) {
+		const React = require('react');
+		const NS = 'selectionReader';
+		const STORAGE_KEY = 'dsh.selection-reader.settings.v1';
+		/** Same-origin Host routes; the Host half owns their paths. */
+		const ROUTES = {
+			limits: 'selection-reader/limits',
+			translate: 'selection-reader/translate',
+			aiTranslate: 'selection-reader/ai-translate',
+		};
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false };
+
+		const DICTS = {
+			en: {
+				'translate.add': 'Translate',
+				'word.us': 'US', 'word.uk': 'UK', 'word.play': 'Pronounce', 'word.lemma': 'base form',
+				'card.title': 'Selection reader',
+				'card.close': 'Close',
+				'card.translation': 'Translation',
+				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
+				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
+				'card.viaBing': 'via Bing', 'card.viaGoogle': 'via Google',
+				'card.sameAsSource': 'Translation is identical to the source text.',
+				'card.error': 'Translation failed', 'card.playing': 'Playing…',
+				'card.voiceSystem': 'System voice', 'card.voiceYoudao': 'Youdao voice', 'card.voiceNone': 'No voice available',
+				'card.ai': 'AI translation', 'card.aiRunning': 'Translating with AI…',
+				'card.aiFailed': 'AI translation failed', 'card.aiRetry': 'Retry AI',
+				'card.aiModel': 'Model',
+				'card.aiUsage': '{total} tokens · in {input} · out {output}',
+				'card.aiUsageNoTotal': 'in {input} · out {output} tokens',
+				'card.aiCached': '{count} cached',
+				'card.aiUsageTitle': 'Tokens billed for this AI translation; cached input is counted separately',
+				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
+				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
+				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
+				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
+				'settings.ai': 'AI translation',
+				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
+			},
+			zh: {
+				'translate.add': '翻译',
+				'word.us': '美', 'word.uk': '英', 'word.play': '朗读', 'word.lemma': '原形',
+				'card.title': '划词速查',
+				'card.close': '关闭',
+				'card.translation': '译文',
+				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
+				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
+				'card.viaBing': '经必应翻译', 'card.viaGoogle': '经谷歌翻译',
+				'card.sameAsSource': '译文与原文相同（这段文字可能不需要翻译）。',
+				'card.error': '翻译失败', 'card.playing': '播放中…',
+				'card.voiceSystem': '系统语音', 'card.voiceYoudao': '有道语音', 'card.voiceNone': '没有可用语音',
+				'card.ai': 'AI 翻译', 'card.aiRunning': 'AI 翻译中…',
+				'card.aiFailed': 'AI 翻译失败', 'card.aiRetry': '重试 AI',
+				'card.aiModel': '模型',
+				'card.aiUsage': '共 {total} tokens · 输入 {input} · 输出 {output}',
+				'card.aiUsageNoTotal': '输入 {input} · 输出 {output} tokens',
+				'card.aiCached': '缓存 {count}',
+				'card.aiUsageTitle': '本次 AI 翻译计费的 token；缓存命中的输入单独统计',
+				'settings.title': '划词速查', 'settings.accent': '默认口音',
+				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
+				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
+				'settings.target': '目标语言', 'settings.dict': '离线词典',
+				'settings.ai': 'AI 翻译',
+				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
+			},
+		};
+
+		/** Interactive states inline style cannot express: hover, focus ring, scrollbar. */
+		const CSS = `
+.sr-btn{box-sizing:border-box;height:28px;padding:0 10px;border:0;border-radius:6px;
+  background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;
+  line-height:1;cursor:pointer;transition:background 90ms ease}
+.sr-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.sr-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.sr-btn:disabled{opacity:.5;cursor:default}
+.sr-btn-primary{background:var(--dsw-alias-bg-layer-2)}
+.sr-text-btn{color:var(--dsw-alias-label-secondary)}
+.sr-text-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
+.sr-icon-btn{width:28px;padding:0;color:var(--dsw-alias-label-secondary);font-size:15px}
+.sr-floating{background:var(--dsw-alias-button-floating-fill);border-radius:999px;
+  box-shadow:var(--dsw-elevation-panel);font:var(--dsw-font-xs-13);padding:5px 10px;height:auto}
+.sr-floating:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}
+.sr-chip{display:inline-flex;align-items:center;height:26px;padding:0 8px;
+  border:1px solid transparent;color:var(--dsw-alias-label-secondary)}
+.sr-chip-on{border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
+.sr-select{box-sizing:border-box;height:28px;padding:0 6px;border-radius:6px;
+  border:1px solid var(--dsw-alias-border-l1);background:transparent;
+  color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.sr-card{position:relative}
+.sr-close{position:absolute;right:6px;top:6px;z-index:1}
+.sr-card::-webkit-scrollbar{width:10px}
+.sr-card::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:5px;
+  border:2px solid transparent;background-clip:content-box}
+`;
+
+		function readSettings() {
+			try {
+				const raw = localStorage.getItem(STORAGE_KEY);
+				if (raw === null) return { ...DEFAULTS };
+				const parsed = JSON.parse(raw);
+				if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULTS };
+				return {
+					accent: parsed.accent === 'uk' ? 'uk' : 'us',
+					engine: ['auto', 'bing', 'google'].includes(parsed.engine) ? parsed.engine : 'auto',
+					targetLanguage: typeof parsed.targetLanguage === 'string' && /^[A-Za-z-]{2,20}$/.test(parsed.targetLanguage)
+						? parsed.targetLanguage : 'zh',
+					offlineDict: parsed.offlineDict !== false,
+					aiTranslate: parsed.aiTranslate === true,
+				};
+			} catch {
+				return { ...DEFAULTS };
+			}
+		}
+
+		/** The package stylesheet, owned by the plugin's effect. */
+		function installStyles(ctx) {
+			try {
+				ctx.effect(() => {
+					const tag = document.createElement('style');
+					tag.dataset.selectionReader = '';
+					tag.textContent = CSS;
+					document.head.append(tag);
+					return () => { tag.remove() };
+				}, 'selection-reader: styles');
+			} catch {
+				// A blocked stylesheet leaves plain but usable controls.
+			}
+		}
+
+		/**
+		 * Translation plus a live-language subscription.
+		 *
+		 * The local dictionary is authoritative: a stale namespace registration
+		 * left by an earlier mount must never degrade a label to its raw key.
+		 */
+		function createI18n(ctx) {
+			try {
+				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-reader: dictionaries');
+			} catch {
+				// An already-owned namespace keeps the previous dictionaries usable.
+			}
+			const activeLocale = () => {
+				try {
+					const active = ctx.locale.getSnapshot()?.active;
+					return typeof active === 'string' ? active : 'en';
+				} catch {
+					return 'en';
+				}
+			};
+			const t = (key) => {
+				const active = activeLocale();
+				const dict = DICTS[active] ?? DICTS[active.split('-')[0]] ?? DICTS.en;
+				return dict[key] ?? DICTS.en[key] ?? key;
+			};
+			const onLocaleChange = (listener) => {
+				try {
+					return ctx.on('locale/change', listener);
+				} catch {
+					return () => {};
+				}
+			};
+			return { t, onLocaleChange };
+		}
+
+		/** Stored preferences plus their subscribers. */
+		function createSettingsStore() {			const current = readSettings();
+			const listeners = new Set();
+			return {
+				get: () => ({ ...current }),
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				update(patch) {
+					Object.assign(current, patch);
+					try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* private mode */ }
+					for (const listener of listeners) listener();
+				},
+			};
+		}
+
+		/** One English word or inflected form, resolved through the generated data. */
+		function createLookup(dictionary) {
+			return (word) => {
+				if (dictionary === null) return null;
+				const value = word.trim();
+				if (!/^[A-Za-z]+(?:[-'][A-Za-z]+)*$/.test(value)) return null;
+				const lower = value.toLowerCase();
+				const lemma = dictionary.entries[lower] !== undefined ? lower : (dictionary.inflections[lower] ?? null);
+				if (lemma === null || dictionary.entries[lemma] === undefined) return null;
+				return { word: value, lemma, entry: dictionary.entries[lemma], ipa: dictionary.ipa[lemma] ?? {} };
+			};
+		}
+
+		/** Current result card; the bar opens it and the overlay renders it. */
+		function createCardStore() {
+			let current = null;
+			const listeners = new Set();
+			const publish = (value) => {
+				current = value;
+				for (const listener of listeners) listener();
+			};
+			return {
+				get: () => current,
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				open: (value) => publish(value),
+				close: () => publish(null),
+			};
+		}
+
+		/** Load one package-local chunk, or null when it cannot be fetched. */
+		async function loadChunk(name) {
+			try {
+				return await require.async(name);
+			} catch {
+				return null;
+			}
+		}
+
+		/** Transport used when the network chunk is unavailable: no request leaves. */
+		function unavailableTransport() {
+			return {
+				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
+				splitText: (text) => [text],
+				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				speak: async () => 'unavailable',
+			};
+		}
+
+		return {
+			inject: ['slots', 'locale', 'uiConversation'],
+			async apply(ctx) {
+				installStyles(ctx);
+				const i18n = createI18n(ctx);
+				const settings = createSettingsStore();
+
+				const net = await loadChunk('./client.net.js');
+				const dictionary = await loadChunk('./client.dictionary.js');
+				const transport = net === null
+					? unavailableTransport()
+					: { ...net.createNet(ROUTES), speak: net.speak };
+
+				const cardStore = createCardStore();
+				const api = {
+					t: i18n.t,
+					onLocaleChange: i18n.onLocaleChange,
+					net: transport,
+					settings: settings.get,
+					subscribe: settings.subscribe,
+					updateSettings: settings.update,
+					lookup: createLookup(dictionary),
+					openCard: cardStore.open,
+				};
+
+				const ui = await require.async('./client.ui.js');
+				const cardModule = await require.async('./client.card.js');
+				const aiModule = await require.async('./client.ai.js');
+				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
+				const { SelectionAction, SettingsSection } = ui.createUI(api);
+				const ai = aiModule.createAi(api, ui.SHARED);
+				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
+
+				ctx.effect(() => ctx.uiConversation.interactions.register({
+					id: 'translate',
+					onInteraction(request) {
+						if (request.trigger !== 'selection') return;
+						const value = request.readText();
+						if (typeof value !== 'string' || value.trim() === '') return;
+						request.open();
+					},
+				}), 'selection-reader: selection interaction');
+
+				// The floating bar renders only the keyed occupant of the FIRST
+				// interaction that calls open(); the built-in quote plugin registers
+				// before us and opens for every selection. So we occupy 'quote' at a
+				// lower priority and render both actions there, bound to the built-in
+				// messageQuotes namespace so the Quote button keeps host copy and
+				// language. 'translate' stays as the fallback for profiles without
+				// message-quotes, and slot effects restore the original on unload.
+				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
+					name: 'conversation.chat.text-interaction', key: 'quote', priority: -10, locale: 'messageQuotes',
+				}, SelectionAction));
+				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
+					name: 'conversation.chat.text-interaction', key: 'translate', locale: NS,
+				}, SelectionAction));
+
+				// The card lives in shell.overlay, outside the selection surface:
+				// the host dismisses that surface on every selectionchange, which
+				// would make card text unselectable and close it on any click.
+				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+					name: 'shell.overlay', id: 'selection-reader.card', locale: NS,
+				}, ResultOverlay));
+
+				ctx.slots.inject('settings.section', () => ctx.slots.register({
+					name: 'settings.section', id: 'selection-reader', order: 100,
+					label: () => i18n.t('settings.title'),
+				}, SettingsSection));
+			},
+		};
+	},
+});

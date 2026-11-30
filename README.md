@@ -71,11 +71,23 @@ so a new plugin does not ship under a name the community already owns.
 
 ## Reference notes
 
-[`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md) — how a
-third-party command gets a first-party-looking row in the composer's `/` menu:
-why a Host `CommandDefinition` cannot carry a label or icon, the difference
-between a `commandUi` contribution and an own `inputTriggers` source, how the
-group order and the titleless-group trick work, and what each route costs.
+[`docs/`](docs/README.md) keeps what building a plugin taught us about DSH
+internals — behaviour the public docs do not spell out, each note naming the
+installed version it was verified against:
+
+- [`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md) — how a
+  third-party command gets a first-party-looking row in the composer's `/` menu:
+  why a Host `CommandDefinition` cannot carry a label or icon, the difference
+  between a `commandUi` contribution and an own `inputTriggers` source, how the
+  group order and the titleless-group trick work, and what each route costs.
+- [`docs/dsh-selection-text-interactions.md`](docs/dsh-selection-text-interactions.md)
+  — why a second button in the selected-text bar never renders, how to shadow the
+  shipped `quote` occupant at a lower slot priority, and why a result card must
+  live in `shell.overlay` rather than in the selection surface.
+- [`docs/dsh-calling-a-model-from-a-plugin.md`](docs/dsh-calling-a-model-from-a-plugin.md)
+  — streaming the conversation's own model through `ctx.llm` without an Agent
+  turn, resolving the current selection, and why a profile plugin cannot import
+  the Harness packages.
 
 ## Install
 
@@ -110,7 +122,7 @@ Two behaviours worth knowing:
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
   plugin-name-audit/    # flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; see todo/README.md
-docs/                   # reference notes on DSH internals
+docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)

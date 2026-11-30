@@ -1,0 +1,5 @@
+# One row for this bundle. The Host half owns two same-origin translation
+# routes; the Client half contributes the selection action and a Settings page.
+- insert:
+    - id: selection-reader
+      name: 'dsh-selection-reader'
