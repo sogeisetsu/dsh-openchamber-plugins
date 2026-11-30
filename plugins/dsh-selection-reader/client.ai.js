@@ -44,6 +44,28 @@ window.__ModuleLoader__.load({
 			}
 
 			/**
+			 * Strip the Markdown a model emits despite being asked for plain text.
+			 * The card renders raw text, so `**` would otherwise reach the reader.
+			 */
+			function plain(text) {
+				return String(text)
+					.replace(/```[a-zA-Z]*\n?/gu, '')
+					.replace(/`([^`]+)`/gu, '$1')
+					.replace(/\*\*([^*]+)\*\*/gu, '$1')
+					.replace(/__([^_]+)__/gu, '$1')
+					.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/gu, '$1$2')
+					.replace(/^#{1,6}\s+/gmu, '')
+					.replace(/^\s*[-*+]\s+/gmu, '')
+					.replace(/^\s*>\s?/gmu, '')
+					.trim();
+			}
+
+			/** Non-empty trimmed lines, Markdown already removed. */
+			function lines(text) {
+				return plain(text).split('\n').map(line => line.trim()).filter(line => line !== '');
+			}
+
+			/**
 			 * Usage line. The word "tokens" is always present: bare "in / out"
 			 * numbers read as anything but a token count.
 			 */
@@ -116,11 +138,13 @@ window.__ModuleLoader__.load({
 					} catch { setCopied(false); }
 				};
 				const usage = usageText(ai.usage);
-				const blocks = splitNote && ai.state === 'done'
-					? ai.text.split(/\n{2,}/u).filter(part => part.trim() !== '')
-					: [];
-				const primary = blocks.length > 0 ? blocks[0] : ai.text;
-				const note = blocks.length > 1 ? blocks.slice(1).join('\n\n') : '';
+				// The word prompt asks for exactly two lines, so the first line is the
+				// answer and the rest is the context note. Reading lines instead of
+				// blank-line blocks keeps the layout identical when the model omits a
+				// blank line, which it does regularly.
+				const answerLines = splitNote && ai.state === 'done' ? lines(ai.text) : [];
+				const primary = answerLines.length > 0 ? answerLines[0] : plain(ai.text);
+				const note = answerLines.length > 1 ? answerLines.slice(1).join(' ') : '';
 				return h('div', { style: section },
 					h('div', { style: header },
 						h('span', { style: { ...muted, fontWeight: 600 } }, api.t('card.ai')),
