@@ -23,9 +23,10 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   owner props 是 `trigger / readText / dismiss / clearSelection`。浮条一次只渲染一个
   keyed occupant——第一个调用 `open()` 的 interaction 获胜。内置 `message-quotes`
   先注册且对任何选区都 open，所以单挂 `translate` key 永远不显示。本插件因此同时
-  占用 `quote` 与 `translate` 两个 key，在 `quote` 上渲染「引用文本 + 翻译」两颗按钮，
-  并复现内置引用动作（`inputActions.insertQuote`）。卸载时槽位 effect 释放，内置引用
-  按钮恢复。浮条的定位、视口翻转、Esc 和外部点击关闭都由 Chat 的宿主 surface 负责，
+  占用 `quote`（`priority: -10`，低于内置 `message-quotes` 的 0 才能 shadow）与
+  `translate` 两个 key，在 `quote` 上渲染「引用文本 + 翻译」两颗按钮，并复现内置引用动作
+  （`inputActions.insertQuote`）。同 key 必须不同 priority，否则 Loader 报
+  "already has an entry for key"。卸载时槽位 effect 释放，内置引用按钮恢复。浮条的定位、视口翻转、Esc 和外部点击关闭都由 Chat 的宿主 surface 负责，
   插件不读别人的 DOM，也不自己对齐坐标。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
   `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用

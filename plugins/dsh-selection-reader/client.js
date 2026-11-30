@@ -158,11 +158,12 @@ window.__ModuleLoader__.load({
 				// render both actions there; keep 'translate' as a fallback for
 				// profiles where message-quotes is absent. Unload restores the
 				// original quote occupant because slot registrations are effects.
-				for (const key of ['quote', 'translate']) {
-					ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
-						name: 'conversation.chat.text-interaction', key, locale: NS,
-					}, SelectionAction));
-				}
+				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
+					name: 'conversation.chat.text-interaction', key: 'quote', priority: -10, locale: NS,
+				}, SelectionAction));
+				ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
+					name: 'conversation.chat.text-interaction', key: 'translate', locale: NS,
+				}, SelectionAction));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
 					name: 'settings.section', id: 'selection-reader', order: 100,
