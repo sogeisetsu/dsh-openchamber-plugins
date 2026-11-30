@@ -37,7 +37,8 @@ window.__ModuleLoader__.load({
 				'card.ai': 'AI translation', 'card.aiRunning': 'Translating with AI…',
 				'card.aiFailed': 'AI translation failed', 'card.aiRetry': 'Retry AI',
 				'card.aiModel': 'Model',
-				'card.aiUsage': 'in {input} · out {output}',
+				'card.aiUsage': '{total} tokens · in {input} · out {output}',
+				'card.aiUsageNoTotal': 'in {input} · out {output} tokens',
 				'card.aiCached': '{count} cached',
 				'card.aiUsageTitle': 'Tokens billed for this AI translation; cached input is counted separately',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
@@ -62,7 +63,8 @@ window.__ModuleLoader__.load({
 				'card.ai': 'AI 翻译', 'card.aiRunning': 'AI 翻译中…',
 				'card.aiFailed': 'AI 翻译失败', 'card.aiRetry': '重试 AI',
 				'card.aiModel': '模型',
-				'card.aiUsage': '输入 {input} · 输出 {output}',
+				'card.aiUsage': '共 {total} tokens · 输入 {input} · 输出 {output}',
+				'card.aiUsageNoTotal': '输入 {input} · 输出 {output} tokens',
 				'card.aiCached': '缓存 {count}',
 				'card.aiUsageTitle': '本次 AI 翻译计费的 token；缓存命中的输入单独统计',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
@@ -266,11 +268,11 @@ window.__ModuleLoader__.load({
 
 				const ui = await require.async('./client.ui.js');
 				const cardModule = await require.async('./client.card.js');
+				const aiModule = await require.async('./client.ai.js');
+				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
 				const { SelectionAction, SettingsSection } = ui.createUI(api);
-				const { ResultOverlay } = cardModule.createCard(api, cardStore, {
-					...ui.SHARED,
-					TARGETS: ui.TARGETS,
-				});
+				const ai = aiModule.createAi(api, ui.SHARED);
+				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
 
 				ctx.effect(() => ctx.uiConversation.interactions.register({
 					id: 'translate',

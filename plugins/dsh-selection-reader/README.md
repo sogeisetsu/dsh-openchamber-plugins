@@ -33,7 +33,8 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 | `client.dictionary.js` | 生成的数据（词条/音标/变形），唯一的知识是数据结构 | 无 |
 | `client.js` | 组合：样式、i18n、设置、词典查询、卡片状态、slot 注册 | 上述三者 |
 | `client.ui.js` | 选区浮条与设置页 | `api`（t / settings / openCard） |
-| `client.card.js` | 结果卡：单词卡、翻译卡、overlay 定位与关闭 | `api`、`cardStore`、`client.ui.js` 导出的样式值 |
+| `client.card.js` | 结果卡：单词卡、翻译卡、overlay 定位与关闭 | `api`、`cardStore`、共享样式、`client.ai.js` 的三个组件 |
+| `client.ai.js` | AI 翻译：请求状态、三条带的渲染、token 用量 | `api`、共享样式 |
 
 解耦上的几个具体决定：
 
@@ -79,8 +80,12 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   作为 `context` 一并发送，提示词里明确要求「用上下文判断意思，但只翻译选中的文字」。
 - **用量显示**：Host 半读取流里的 `usage` 分片，只保留数值字段（`inputTokens`、`outputTokens`、
   `totalTokens`、`cacheReadTokens`、`cacheWriteTokens`、`reasoningTokens`），原样返回，
-  不做任何估算或换算。卡片头部把模型路线和用量做成小徽标：`输入 812 · 输出 96`，
-  有缓存命中时追加 `缓存 N`；完整说明放在徽标的 `title` 里，不占版面。
+  不做任何估算或换算。AI 区块分三条带：标题行（标题 + 模型徽标 + 复制）、正文、用量行
+  （独占一行，始终带 `tokens` 字样，如 `共 306 tokens · 输入 127 · 输出 179`，有缓存时
+  追加 `缓存 N`）。复制按钮与用量分行，避免看起来像在复制用量。
+- **语境说明分级**：单词卡的提示词要求模型用**一个空行**把「译文」和「语境释义」分成两块；
+  卡片把第一块当正文、其余块渲染成 11px、`label-secondary`、85% 不透明度的次级段落，
+  并用虚线分隔。不用括号表达从属关系，样式本身就能看出「这不是正式译文」。
 - **路由未生效时的表现**：新增 Host 路由必须重启 DSH 才存在。客户端先按文本读响应体，
   空 body 直接报 `ROUTE_UNAVAILABLE` 并提示「restart DSH」，而不是把
   `Unexpected end of JSON input` 这种解析器消息丢给用户。
@@ -129,8 +134,8 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：`index.js` 341、`client.js` 305、`client.card.js` 357、`client.ui.js` 156、
-  `client.net.js` 160，均低于 400 行。
+- 单文件行数：`index.js` 361、`client.js` 315、`client.card.js` 299、`client.ai.js` 151、
+  `client.ui.js` 158、`client.net.js` 160，均低于 400 行。
 - `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
   空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
 - `postRoute` 用桩跑过四种响应：空 body 404 → `ROUTE_UNAVAILABLE` 且提示重启；

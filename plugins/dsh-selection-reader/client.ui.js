@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
 			['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
 		];
 
-		/** Values both the settings page and the card render with. */
+		/** Values the settings page, the card and the AI block render with. */
 		const SHARED = {
 			card: {
 				background: 'var(--dsw-alias-bg-overlay)', border: '1px solid var(--dsw-alias-border-l1)',
@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
 				overflowX: 'hidden', padding: 12, userSelect: 'text',
 			},
 			muted: { color: 'var(--dsw-alias-label-secondary)', fontSize: 12, lineHeight: '18px' },
+			divider: '1px solid var(--dsw-alias-border-l1)',
+			body: { lineHeight: '22px', marginTop: 6, whiteSpace: 'pre-wrap' },
 		};
 
 		function createUI(api) {

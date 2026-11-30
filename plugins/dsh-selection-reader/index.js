@@ -228,8 +228,11 @@ function aiSystemPrompt(request) {
   const context = request.context === null
     ? ''
     : ` The selected text appears in this context: """${request.context}"""`
-      + ' Use the context to resolve what the selection actually means, but translate only the selected text;'
-      + ' when the selection is a single word, add one short line naming its meaning in this context.'
+      + ' Use the context to resolve what the selection actually means, but translate only the selected text.'
+      + ' When the selection is a single word, answer in two blocks separated by exactly one blank line:'
+      + ' the first block is the translation of the word in this context,'
+      + ' the second is one short sentence explaining that meaning.'
+      + ' Write the second block as plain prose — no parentheses and no label prefix.'
   return base + context + ' Return only the answer. Preserve Markdown formatting.'
 }
 
