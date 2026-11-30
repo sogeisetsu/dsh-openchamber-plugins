@@ -53,18 +53,32 @@ async function preview(attachments, request) {
 	const url = new URL(request.url)
 	const id = url.searchParams.get('id') ?? ''
 	const name = url.searchParams.get('name') ?? ''
-	const bytes = Number(url.searchParams.get('bytes'))
-	if (!DIGEST.test(id) || !PASTED_NAME.test(name)) return textResponse('not found', 404)
+	// A missing `bytes` would make Number(null) === 0 and pass the range check,
+	// so require the parameter to be present and decimal before converting.
+	const rawBytes = url.searchParams.get('bytes')
+	if (!DIGEST.test(id) || !PASTED_NAME.test(name) || rawBytes === null || !/^\d+$/.test(rawBytes)) {
+		return textResponse('not found', 404)
+	}
+	const bytes = Number(rawBytes)
 	if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > MAX_PREVIEW_BYTES) {
 		return textResponse('preview unavailable', 413)
 	}
 	const chunks = []
+	let streamedBytes = 0
 	try {
 		// The store re-verifies digest and byte length before the stream settles.
+		// Count the bytes actually read too: the declared length is caller input,
+		// so the cap must not depend on it being honest.
 		for await (const chunk of attachments.readFileStream({ attachmentId: id, name, bytes }, request.signal)) {
-			chunks.push(Buffer.from(chunk))
+			const buffer = Buffer.from(chunk)
+			streamedBytes += buffer.length
+			if (streamedBytes > MAX_PREVIEW_BYTES) return textResponse('preview unavailable', 413)
+			chunks.push(buffer)
 		}
-	} catch {
+	} catch (error) {
+		// A missing attachment is a normal 404; log everything else so a broken
+		// store or a bad request is not silently reported as "not found".
+		console.error('[dsh-large-text-paste] preview read failed', error)
 		return textResponse('not found', 404)
 	}
 	return textResponse(Buffer.concat(chunks), 200)

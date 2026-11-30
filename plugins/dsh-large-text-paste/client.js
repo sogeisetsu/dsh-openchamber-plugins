@@ -36,10 +36,31 @@ window.__ModuleLoader__.load({
 		const STORAGE_KEY = "dsh.large-text-paste.settings.v1";
 		const DEFAULT_BEHAVIOR = "ask";
 		const BEHAVIORS = ["ask", "attach", "inline"];
-		const CHAR_THRESHOLD = 2000;
+		/** Selectable character thresholds, smallest first; 2000 keeps the upstream default. */
+		const CHAR_THRESHOLDS = [500, 1000, 2000, 5000];
+		const DEFAULT_CHAR_THRESHOLD = 2000;
 		const LINE_THRESHOLD = 25;
 		const CARD_SELECTOR = "[data-composer-card]";
 		const INPUT_SELECTOR = "[data-composer-input]";
+		// Navigation chrome whose activation switches the Session or leaves the
+		// composer. A pointerdown here is navigation, not "dismiss the offer by
+		// pasting inline", so the pending block must survive the unmount and be
+		// restored when this conversation is opened again. Anchors verified in
+		// the shipped DSH: sidebar scrollport/session rows (dsh-client-ui-workspace),
+		// sidebar toggle/drawer (dsh-client-ui-sidebar/ui-layout), and the right
+		// sidebar panels (dsh-client-ui-sidebar-right).
+		const NAV_SELECTOR = [
+			"[data-sidebar-scrollport]",
+			"[data-sidebar-list-area]",
+			"[data-row-key]",
+			"[data-sidebar-workspace-header]",
+			"[data-sidebar-toggle]",
+			"[data-sidebar-opener]",
+			"[data-sidebar-drawer]",
+			"[data-sidebar-mask]",
+			"[data-sidebar-right-panel]",
+			"[data-sidebar-right-session]",
+		].join(",");
 
 		// ---------------------------------------------------------------------------
 		// Locale
@@ -52,22 +73,27 @@ window.__ModuleLoader__.load({
 				"choice.attachHint": "Save as pasted-context-N.txt and add it to the draft",
 				"choice.inline": "Paste inline",
 				"choice.inlineHint": "Insert the text into the composer",
+				"choice.restored": "Restored the paste you left unhandled in this conversation.",
 				"settings.title": "Large paste",
 				"settings.description": "When pasted plain text is large, attach it as a .txt file instead of filling the composer.",
 				"settings.ariaLabel": "Large-text paste behavior",
 				"settings.ask": "Ask every time",
 				"settings.attach": "Always attach as file",
 				"settings.inline": "Always paste inline",
+				"settings.threshold.title": "Large-text threshold",
+				"settings.threshold.description": "How many pasted characters count as large (or more than 25 lines).",
+				"settings.threshold.aria": "Large-text character threshold",
+				"settings.threshold.option": "Over {n} characters",
 				"settings.keep.title": "Keep unsent attachments",
-				"settings.keep.description": "Pasted files and images stay in a conversation you leave before sending, so they are still there when you come back.",
+				"settings.keep.description": "Only affects pasted content (images and .txt files from large pastes): it is still there when you come back, ready to send.",
 				"settings.keep.aria": "Keep unsent attachments",
 				"settings.keep.infoAria": "About keeping unsent attachments",
-				"settings.keep.info.p1": "On: a conversation with unsent attachments stays loaded in the background. Switching away and back keeps its file and image drafts, and a send started before you leave can finish.",
-				"settings.keep.info.p2": "Cost: each kept conversation uses some memory until you send the attachments or remove them.",
-				"settings.keep.info.p3": "Off: DSH's default. Leaving a conversation discards its unsent attachments; the typed text is kept either way. Conversations already kept are released the next time you open them.",
-				"settings.keep.info.p4": "A full page reload or app restart clears unsent attachments in both modes.",
+				"settings.keep.info.p1": "On: a conversation with unsent pasted attachments stays loaded in the background. Switch away and back, and the pasted images and the .txt files from large pastes are still there. A send you started before leaving can also finish.",
+				"settings.keep.info.p2": "Cost: each kept conversation uses some memory until you send those attachments or remove them.",
+				"settings.keep.info.p3": "Off: DSH's default. Leaving a conversation discards unsent pasted attachments. Files you add with the attach button or by dragging them in are stored by DSH and are not affected. Text you already typed is unaffected too: it is still there when you come back, with the switch on or off.",
+				"settings.keep.info.p4": "A full page reload or app restart clears unsent attachments either way; this switch only covers switching between conversations.",
 				"notice.attachUnavailable": "The file attachment could not be added; the text was pasted inline instead.",
-				"notice.insertFailed": "The pasted text could not be inserted. Paste it again.",
+				"notice.insertFailed": "Could not insert the pasted text. Press Ctrl/Cmd+V once more to paste it directly.",
 				"notice.unsupported": "This DSH build does not expose the draft-attachment API; the text was pasted inline.",
 				"preview.ariaLabel": "Pasted text preview",
 				"preview.close": "Close",
@@ -82,22 +108,27 @@ window.__ModuleLoader__.load({
 				"choice.attachHint": "保存为 pasted-context-N.txt 并挂到草稿",
 				"choice.inline": "直接粘贴",
 				"choice.inlineHint": "把文本插入输入框",
+				"choice.restored": "已恢复上次在这段对话里未处理的粘贴文本。",
 				"settings.title": "大段粘贴",
 				"settings.description": "粘贴的纯文本较大时，转成 .txt 文件附件，而不是塞满输入框。",
 				"settings.ariaLabel": "大段文本粘贴行为",
 				"settings.ask": "每次询问",
 				"settings.attach": "总是附加为文件",
 				"settings.inline": "总是直接粘贴",
+				"settings.threshold.title": "大段文字阈值",
+				"settings.threshold.description": "粘贴多少字符算「大段」（或超过 25 行）。",
+				"settings.threshold.aria": "大段文字字符阈值",
+				"settings.threshold.option": "超过 {n} 字",
 				"settings.keep.title": "保留未发送的附件",
-				"settings.keep.description": "离开对话前还没发送的粘贴文件和图片会保留下来，回来后仍可继续发送。",
+				"settings.keep.description": "只影响粘贴进来的内容（图片、大段文字转成的 .txt）：切走再回来，它们还在，可以继续发送。",
 				"settings.keep.aria": "保留未发送的附件",
 				"settings.keep.infoAria": "关于「保留未发送的附件」",
-				"settings.keep.info.p1": "开启：有未发送附件的对话会在后台保持加载。切走再回来，文件与图片附件都还在；离开前已开始的发送也能继续完成。",
-				"settings.keep.info.p2": "代价：每个被保留的对话会占用一些内存，直到你发送附件或手动移除。",
-				"settings.keep.info.p3": "关闭：DSH 的默认行为。离开对话会丢弃未发送的附件（输入框里的文字两种模式下都会保留）。已经保留的对话会在下次打开时按新设置释放。",
-				"settings.keep.info.p4": "整页刷新或重启 DSH 时，两种模式下的未发送附件都会消失。",
+				"settings.keep.info.p1": "开启：有未发送粘贴附件的对话会在后台保持加载。切走再回来，粘贴的图片、大段文字转成的 .txt 都还在；离开前已开始的发送也能继续完成。",
+				"settings.keep.info.p2": "代价：每个被保留的对话会占用一些内存，直到你发送这些附件或手动移除。",
+				"settings.keep.info.p3": "关闭：DSH 的默认行为。离开对话会丢弃未发送的粘贴附件。用「+」选择或拖进来的文件由 DSH 保存，不受影响。输入框里已经打好的文字也不受影响：开关开着还是关着，离开再回来都还在。",
+				"settings.keep.info.p4": "整页刷新或重启 DSH 时，未发送的附件都会消失；这个开关只负责在对话之间切换时保留它们。",
 				"notice.attachUnavailable": "附件添加失败，已改为直接粘贴。",
-				"notice.insertFailed": "粘贴的文本没能插入，请重新粘贴。",
+				"notice.insertFailed": "粘贴的文本没能插入。请再按一次 Ctrl/Cmd+V，会直接粘贴。",
 				"notice.unsupported": "当前 DSH 版本没有暴露草稿附件接口，已改为直接粘贴。",
 				"preview.ariaLabel": "粘贴文本预览",
 				"preview.close": "关闭",
@@ -142,11 +173,17 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		const DEFAULT_SETTINGS = Object.freeze({
 			behavior: DEFAULT_BEHAVIOR,
+			charThreshold: DEFAULT_CHAR_THRESHOLD,
 			keepDraftAttachments: true,
 		});
 
 		function normalizeBehavior(value) {
 			return BEHAVIORS.includes(value) ? value : DEFAULT_BEHAVIOR;
+		}
+
+		function normalizeCharThreshold(value) {
+			const numeric = typeof value === "number" ? value : Number(value);
+			return CHAR_THRESHOLDS.includes(numeric) ? numeric : DEFAULT_CHAR_THRESHOLD;
 		}
 
 		function readStoredSettings() {
@@ -158,6 +195,7 @@ window.__ModuleLoader__.load({
 				if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { ...DEFAULT_SETTINGS };
 				return {
 					behavior: normalizeBehavior(parsed.behavior),
+					charThreshold: normalizeCharThreshold(parsed.charThreshold),
 					keepDraftAttachments: parsed.keepDraftAttachments !== false,
 				};
 			} catch {
@@ -187,6 +225,7 @@ window.__ModuleLoader__.load({
 			try {
 				localStorage.setItem(STORAGE_KEY, JSON.stringify({
 					behavior: next.behavior,
+					charThreshold: next.charThreshold,
 					keepDraftAttachments: next.keepDraftAttachments,
 				}));
 			} catch {
@@ -207,9 +246,16 @@ window.__ModuleLoader__.load({
 			writeSettings({ ...currentSettings, keepDraftAttachments: value });
 		}
 
+		function setCharThreshold(next) {
+			const normalized = normalizeCharThreshold(next);
+			if (normalized === currentSettings.charThreshold) return;
+			writeSettings({ ...currentSettings, charThreshold: normalized });
+		}
+
 		function syncSettingsFromStorage() {
 			const next = readStoredSettings();
 			if (next.behavior === currentSettings.behavior
+				&& next.charThreshold === currentSettings.charThreshold
 				&& next.keepDraftAttachments === currentSettings.keepDraftAttachments) return;
 			currentSettings = next;
 			emitSettings();
@@ -232,6 +278,17 @@ window.__ModuleLoader__.load({
 				});
 			}, []);
 			return settings;
+		}
+
+		/** Subscribe a component to locale changes and return the live translate fn. */
+		function useT() {
+			const [, forceRender] = React.useReducer((value) => value + 1, 0);
+			React.useEffect(() => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceRender);
+			}, []);
+			return services.translate;
 		}
 
 		// ---------------------------------------------------------------------------
@@ -398,10 +455,10 @@ window.__ModuleLoader__.load({
 			return text.split(/\r\n|\r|\n/).length;
 		}
 
-		/** Whether one pasted plain-text block crosses either OpenChamber threshold (OR). */
+		/** Whether one pasted plain-text block crosses the configured character or line threshold (OR). */
 		function isLargeText(text) {
 			if (typeof text !== "string" || text.trim() === "") return false;
-			if (text.length > CHAR_THRESHOLD) return true;
+			if (text.length > getSettings().charThreshold) return true;
 			return countLines(text) > LINE_THRESHOLD;
 		}
 
@@ -657,6 +714,69 @@ window.__ModuleLoader__.load({
 		}
 
 		// ---------------------------------------------------------------------------
+		// Pending-paste rescue
+		//
+		// The plugin intercepts a large paste before the editor sees it. That means
+		// any path that drops the pending entry loses the text as far as the user is
+		// concerned. Two guards keep it recoverable:
+		//   1. an unmounted composer hands its pending block to a module-level
+		//      buffer, which the same conversation's next composer picks back up;
+		//   2. a failed public insertion arms a one-shot bypass, so the reader's
+		//      next Ctrl/Cmd+V reaches the editor natively instead of being
+		//      intercepted again (the clipboard still holds the original text).
+		// ---------------------------------------------------------------------------
+		const RESCUED_TTL_MS = 10 * 60 * 1000;
+		const MAX_RESCUED_PASTES = 8;
+		const BYPASS_TTL_MS = 60 * 1000;
+		const rescuedPastes = new Map(); // sessionId -> { entry, at }
+		let nativePasteBypass = null; // { sessionId, at } | null
+
+		function pruneRescued(now) {
+			for (const [sessionId, record] of rescuedPastes) {
+				if (now - record.at > RESCUED_TTL_MS) rescuedPastes.delete(sessionId);
+			}
+		}
+
+		function stashPending(sessionId, entry) {
+			if (typeof sessionId !== "string" || sessionId === "" || entry === null) return;
+			const now = Date.now();
+			pruneRescued(now);
+			if (!rescuedPastes.has(sessionId) && rescuedPastes.size >= MAX_RESCUED_PASTES) {
+				let oldestKey = null;
+				let oldestAt = Infinity;
+				for (const [key, record] of rescuedPastes) {
+					if (record.at < oldestAt) {
+						oldestAt = record.at;
+						oldestKey = key;
+					}
+				}
+				if (oldestKey !== null) rescuedPastes.delete(oldestKey);
+			}
+			rescuedPastes.set(sessionId, { entry, at: now });
+		}
+
+		function takeRescuedPending(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return null;
+			const record = rescuedPastes.get(sessionId);
+			if (record === undefined) return null;
+			rescuedPastes.delete(sessionId);
+			if (Date.now() - record.at > RESCUED_TTL_MS) return null;
+			return record.entry;
+		}
+
+		function armNativePasteBypass(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			nativePasteBypass = { sessionId, at: Date.now() };
+		}
+
+		function consumeNativePasteBypass(sessionId) {
+			const bypass = nativePasteBypass;
+			if (bypass === null) return false;
+			nativePasteBypass = null;
+			return bypass.sessionId === sessionId && Date.now() - bypass.at <= BYPASS_TTL_MS;
+		}
+
+		// ---------------------------------------------------------------------------
 		// Composer overlay: paste interception plus the ask choice bar
 		// ---------------------------------------------------------------------------
 		function LargeTextPasteOverlay(props) {
@@ -669,7 +789,7 @@ window.__ModuleLoader__.load({
 			const settings = useSettings();
 			const behavior = settings.behavior;
 			const keepDraftAttachments = settings.keepDraftAttachments;
-			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
+			const t = useT();
 
 			const useInputHook = props.useInput;
 			const phase = useInputHook ? useInputHook((state) => state.phase) : "plain";
@@ -695,15 +815,6 @@ window.__ModuleLoader__.load({
 				if (!Array.isArray(attachmentIds)) return;
 				syncDraftKeepAlive(props.sessionId, attachmentIds.length);
 			}, [props.sessionId, attachmentIds, keepDraftAttachments]);
-
-			// Re-render localized copy when the reader switches language.
-			React.useEffect(() => {
-				const locale = services.locale;
-				if (!locale || typeof locale.subscribe !== "function") return undefined;
-				return locale.subscribe(forceLocaleRender);
-			}, []);
-
-			const t = services.translate;
 
 			const showPending = (entry) => {
 				pendingRef.current = entry;
@@ -747,7 +858,12 @@ window.__ModuleLoader__.load({
 						inserted = false;
 					}
 				}
-				if (!inserted) notifyError(t("notice.insertFailed"), entry.sessionId);
+				if (!inserted) {
+					// The clipboard still holds the text. Let the next paste reach the
+					// editor natively so a failed insertion cannot strand it here.
+					armNativePasteBypass(entry.sessionId);
+					notifyError(t("notice.insertFailed"), entry.sessionId);
+				}
 			};
 
 			/** Register the pasted block as a draft file attachment; fall back to inline text. */
@@ -819,6 +935,10 @@ window.__ModuleLoader__.load({
 			// The paste listener: one per mounted composer card, installed for the
 			// component's lifetime.
 			React.useEffect(() => {
+				// A composer that owns a pending block may have been unmounted by a
+				// conversation switch; take back what its cleanup stashed.
+				const restored = takeRescuedPending(latest.current.props.sessionId);
+				if (restored !== null) showPending({ ...restored, restored: true });
 				const anchor = anchorRef.current;
 				if (anchor === null) return undefined;
 				const card = anchor.closest(CARD_SELECTOR);
@@ -857,6 +977,8 @@ window.__ModuleLoader__.load({
 					}
 					if (!isLargeText(text)) return;
 					const current = latest.current;
+					// After a failed insertion, the retry must reach the editor untouched.
+					if (consumeNativePasteBypass(current.props.sessionId)) return;
 					if (current.behavior === "inline") return;
 					// The attachment path refuses while the input machine is busy, so leave
 					// those pastes to the composer instead of swallowing the text.
@@ -925,6 +1047,14 @@ window.__ModuleLoader__.load({
 				return () => {
 					card.removeEventListener("paste", onPaste, true);
 					document.removeEventListener("click", onDocumentClick, true);
+					// Navigation can unmount this composer while the choice bar is
+					// still open. Hand the block to the same conversation's next
+					// composer instead of dropping the swallowed text.
+					const entry = pendingRef.current;
+					if (entry !== null) {
+						stashPending(latest.current.props.sessionId, entry);
+						pendingRef.current = null;
+					}
 				};
 				// The handlers above read the latest cell, so the card binding is stable.
 				// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -936,13 +1066,15 @@ window.__ModuleLoader__.load({
 				if (pending === null) return undefined;
 				const onKeyDown = (event) => {
 					const entry = pendingRef.current;
-					if (entry === null || event.isComposing) return;
+					if (entry === null) return;
+					// Input-method composition — including voice input that drives the
+					// IME — owns its keystrokes. Never read them as an editing gesture:
+					// that is what made Alt-based voice input insert the pending block.
+					if (event.isComposing || event.keyCode === 229 || event.key === "Process") return;
 					const key = event.key;
-					if (event.ctrlKey || event.metaKey || event.altKey) {
-						// A modifier shortcut acts on the draft, so the text lands first.
-						if (key !== "Control" && key !== "Meta" && key !== "Alt" && key !== "Shift") settleInline(entry);
-						return;
-					}
+					// Only explicit bar gestures act on the offer. Ordinary typing,
+					// shortcuts, and IME/voice text go to the editor untouched and the
+					// bar stays open, so the reader can still choose afterwards.
 					if (key === "Enter") {
 						if (event.shiftKey) {
 							settleInline(entry);
@@ -965,12 +1097,6 @@ window.__ModuleLoader__.load({
 						toggleActive();
 						return;
 					}
-					const editKey = key.length === 1
-						|| key === "Backspace" || key === "Delete"
-						|| key === "ArrowUp" || key === "ArrowDown"
-						|| key === "Home" || key === "End"
-						|| key === "PageUp" || key === "PageDown";
-					if (editKey) settleInline(entry);
 				};
 				const onPointerDown = (event) => {
 					const entry = pendingRef.current;
@@ -978,7 +1104,17 @@ window.__ModuleLoader__.load({
 					const bar = barRef.current;
 					const path = typeof event.composedPath === "function" ? event.composedPath() : [];
 					if (bar !== null && (path.includes(bar) || bar.contains(event.target))) return;
-					settleInline(entry);
+					// A click on navigation chrome switches the Session or leaves the
+					// composer. Do not settle inline here: let the composer unmount so
+					// its cleanup stashes the pending block, and the restored bar greets
+					// the reader when they come back. Match against the composed path
+					// so portalled menus and nested rows still resolve to their anchor.
+					if (path.some((node) => node instanceof Element && typeof node.closest === "function" && node.closest(NAV_SELECTOR) !== null)) return;
+					if (event.target instanceof Element && typeof event.target.closest === "function" && event.target.closest(NAV_SELECTOR) !== null) return;
+					// A click elsewhere is a cancel, not "paste inline". Dropping the
+					// offer changes nothing in the composer; the clipboard still holds
+					// the original text, so the reader can paste it deliberately later.
+					hidePending(entry);
 				};
 				document.addEventListener("keydown", onKeyDown, true);
 				document.addEventListener("pointerdown", onPointerDown, true);
@@ -995,6 +1131,7 @@ window.__ModuleLoader__.load({
 				if (phase === "plain") return;
 				const entry = pendingRef.current;
 				hidePending(entry);
+				if (entry !== null) armNativePasteBypass(entry.sessionId);
 				notifyError(t("notice.insertFailed"), entry === null ? undefined : entry.sessionId);
 				// eslint-disable-next-line react-hooks/exhaustive-deps
 			}, [phase, pending]);
@@ -1002,7 +1139,6 @@ window.__ModuleLoader__.load({
 			return h(
 				React.Fragment,
 				null,
-				h("style", null, STYLES),
 				h("div", { ref: anchorRef, hidden: true, "data-large-text-paste-anchor": "" }),
 				pending !== null && h(
 					"div",
@@ -1014,6 +1150,7 @@ window.__ModuleLoader__.load({
 						"data-large-text-paste-bar": ""
 					},
 					h("div", { className: `${STYLE_SCOPE}-summary` }, t("choice.summary", { chars: pending.chars, lines: pending.lines })),
+					pending.restored === true && h("div", { className: `${STYLE_SCOPE}-summary` }, t("choice.restored")),
 					h(
 						"div",
 						{ className: `${STYLE_SCOPE}-options` },
@@ -1061,19 +1198,13 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		function PastedTextPreview() {
 			const [, forceRender] = React.useReducer((value) => value + 1, 0);
-			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
+			const t = useT();
 			const state = getPreviewState();
 			const closeRef = React.useRef(null);
 			const restoreRef = React.useRef(null);
 			const open = state !== null;
 
 			React.useEffect(() => subscribePreview(forceRender), []);
-
-			React.useEffect(() => {
-				const locale = services.locale;
-				if (!locale || typeof locale.subscribe !== "function") return undefined;
-				return locale.subscribe(forceLocaleRender);
-			}, []);
 
 			// Escape closes from anywhere; focus starts on Close and returns to the
 			// card that opened the preview.
@@ -1110,11 +1241,9 @@ window.__ModuleLoader__.load({
 			}, [open]);
 
 			if (state === null) return null;
-			const t = services.translate;
 			return h(
 				React.Fragment,
 				null,
-				h("style", null, STYLES),
 				h(
 					"div",
 					{
@@ -1183,19 +1312,10 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		function PasteBehaviorRow() {
 			const settings = useSettings();
-			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
-
-			React.useEffect(() => {
-				const locale = services.locale;
-				if (!locale || typeof locale.subscribe !== "function") return undefined;
-				return locale.subscribe(forceLocaleRender);
-			}, []);
-
-			const t = services.translate;
+			const t = useT();
 			return h(
 				React.Fragment,
 				null,
-				h("style", null, STYLES),
 				h(
 					"div",
 					{ className: `${STYLE_SCOPE}-row` },
@@ -1225,6 +1345,42 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+		/** Character-threshold row: same shape as the behavior row, one select. */
+		function PasteThresholdRow() {
+			const settings = useSettings();
+			const t = useT();
+			return h(
+				React.Fragment,
+				null,
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-row` },
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-rowText` },
+						h("div", { className: `${STYLE_SCOPE}-title` }, t("settings.threshold.title")),
+						h("div", { className: `${STYLE_SCOPE}-desc` }, t("settings.threshold.description"))
+					),
+					h(
+						"select",
+						{
+							className: `${STYLE_SCOPE}-select`,
+							"aria-label": t("settings.threshold.aria"),
+							value: String(settings.charThreshold),
+							onChange: (event) => {
+								setCharThreshold(event.target.value);
+							}
+						},
+						CHAR_THRESHOLDS.map((value) => h(
+							"option",
+							{ key: value, value: String(value) },
+							t("settings.threshold.option", { n: value })
+						))
+					)
+				)
+			);
+		}
+
 		// ---------------------------------------------------------------------------
 		// Keep-unsent-attachments row with the cost disclosure
 		// ---------------------------------------------------------------------------
@@ -1245,13 +1401,13 @@ window.__ModuleLoader__.load({
 		 * clipping the bubble.
 		 */
 		function InfoTip({ paragraphs }) {
+			const t = useT();
 			const [open, setOpen] = React.useState(false);
 			const [pinned, setPinned] = React.useState(false);
 			const [placement, setPlacement] = React.useState(null);
 			const buttonRef = React.useRef(null);
 			const tipRef = React.useRef(null);
 			const closeTimer = React.useRef(0);
-			const t = services.translate;
 
 			const cancelClose = () => {
 				if (closeTimer.current === 0) return;
@@ -1377,15 +1533,7 @@ window.__ModuleLoader__.load({
 
 		function KeepAttachmentsRow() {
 			const settings = useSettings();
-			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
-
-			React.useEffect(() => {
-				const locale = services.locale;
-				if (!locale || typeof locale.subscribe !== "function") return undefined;
-				return locale.subscribe(forceLocaleRender);
-			}, []);
-
-			const t = services.translate;
+			const t = useT();
 			const enabled = settings.keepDraftAttachments;
 			const paragraphs = [
 				t("settings.keep.info.p1"),
@@ -1396,7 +1544,6 @@ window.__ModuleLoader__.load({
 			return h(
 				React.Fragment,
 				null,
-				h("style", null, STYLES),
 				h(
 					"div",
 					{ className: `${STYLE_SCOPE}-row` },
@@ -1439,11 +1586,20 @@ window.__ModuleLoader__.load({
 			apply(ctx) {
 				services.ctx = ctx;
 				services.locale = ctx.locale ?? null;
-				try {
-					ctx.locale.register(NS, DICTS);
-				} catch {
-					// dictionary registration must never block activation
-				}
+				// Own the dictionary registration with ctx.effect: the locale service
+				// rejects a second registration for the same namespace+locale, so an
+				// HMR reload that leaves the old dictionary behind would silently keep
+				// stale copy. The effect disposes the old registration before the new
+				// activation registers the current strings.
+				ctx.effect(() => {
+					try {
+						const dispose = ctx.locale.register(NS, DICTS);
+						return typeof dispose === "function" ? dispose : () => {};
+					} catch {
+						// dictionary registration must never block activation
+						return () => {};
+					}
+				});
 				try {
 					const bound = ctx.locale.bind(NS);
 					services.translate = (key, params) => {
@@ -1458,6 +1614,29 @@ window.__ModuleLoader__.load({
 				} catch {
 					services.translate = fallbackTranslate;
 				}
+
+				// One style tag for the whole bundle, installed once instead of once per
+				// mounted component. The id keeps reloads idempotent; cleanup removes
+				// only the node this activation installed.
+				ctx.effect(() => {
+					if (typeof document === "undefined" || typeof document.createElement !== "function") return () => {};
+					const styleId = "dsh-large-text-paste-styles";
+					const css = STYLES;
+					let style = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
+					if (style === null) {
+						style = document.createElement("style");
+						style.id = styleId;
+						style.textContent = css;
+						const parent = document.head ?? document.documentElement;
+						if (parent === null || parent === undefined) return () => {};
+						parent.appendChild(style);
+					}
+					return () => {
+						if (style.parentNode !== null && style.parentNode !== undefined && style.textContent === css) {
+							style.parentNode.removeChild(style);
+						}
+					};
+				});
 
 				// Another window's preference change reaches this page through storage.
 				ctx.effect(() => {
@@ -1498,11 +1677,18 @@ window.__ModuleLoader__.load({
 					order: 30,
 				}, PasteBehaviorRow));
 
-				// Keep-unsent-attachments toggle sits right under the paste preference.
+				// Character threshold sits between the behavior row and the keep toggle.
+				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+					name: "settings.general.item",
+					id: "large-text-paste-threshold",
+					order: 31,
+				}, PasteThresholdRow));
+
+				// Keep-unsent-attachments toggle sits right under the threshold row.
 				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
 					name: "settings.general.item",
 					id: "large-text-paste-keep",
-					order: 31,
+					order: 32,
 				}, KeepAttachmentsRow));
 			}
 		};

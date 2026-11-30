@@ -19,7 +19,9 @@ how a long message is shown, this one changes what enters the conversation.
 
 Paste plain text into the composer as usual.
 
-- **Small text** (≤ 2000 characters and ≤ 25 lines): unchanged native paste.
+- **Small text** (≤ the configured character threshold and ≤ 25 lines):
+  unchanged native paste. The default threshold is 2000 characters and is
+  configurable in General settings (500 / 1000 / 2000 / 5000).
 - **Large text**: depends on the preference (below). With the default `Ask`,
   a small bar appears above the composer card:
 
@@ -28,7 +30,24 @@ Paste plain text into the composer as usual.
   | Click **Attach as file** / press `Enter` | The block becomes `pasted-context-N.txt` in the draft attachment rail |
   | Click **Paste inline** / press `Escape` | The block is inserted at the caret, as before |
   | Press `Tab`, `←`, `→` | Switch the highlighted choice |
-  | Start typing, move the caret, or click elsewhere | The block is pasted inline first, so nothing is lost |
+  | Type, use an input method, or use voice input | Your text goes to the editor normally and the bar stays open — the offer never swallows or auto-inserts the block |
+  | Click empty space in the conversation | The offer is cancelled — the composer is left exactly as it was |
+  | Click a sidebar session / navigation control | The bar is parked and restored when you return (see below) |
+
+A swallowed paste is never thrown away, and cancelling never changes the draft.
+If you switch conversations while the choice bar is open — including by clicking
+a session in the sidebar — the pending block is parked for that conversation and
+the bar comes back (with a short "restored" note) when you return. Clicks on
+navigation chrome (sidebar session rows, the sidebar toggle/drawer, and the
+right sidebar) are recognised as navigation rather than cancellation, so they
+keep the offer pending; a click anywhere else just dismisses the bar without
+inserting anything. Typing, IME composition, and voice input never resolve the
+offer (an earlier build pasted inline on any keystroke, which made Alt-based
+voice input trigger it); only the explicit Enter / Escape / Tab gestures act on
+it. If the composer refuses to insert the text, it shows an error and lets your
+next Ctrl/Cmd+V go straight to the editor instead of intercepting it again —
+just press it once more. The clipboard keeps the original text in every case,
+so a cancelled offer can always be pasted again.
 
 The attachment is uploaded through the composer's normal background upload, so
 the rail shows its own progress and failure states, and `Send` submits it like a
@@ -72,17 +91,23 @@ drafts are not persisted across reloads.
 
 The preference is browser-local, stored in
 `localStorage["dsh.large-text-paste.settings.v1"]` as
-`{"behavior": "...", "keepDraftAttachments": true}`. It persists across reloads
-and applies to the next paste immediately; no restart or reload is needed.
-Another window's change arrives through the `storage` event. The plugin writes
-no profile configuration and needs no Host round-trip.
+`{"behavior": "...", "charThreshold": 2000, "keepDraftAttachments": true}`. It
+persists across reloads and applies to the next paste immediately; no restart or
+reload is needed. Another window's change arrives through the `storage` event.
+The plugin writes no profile configuration and needs no Host round-trip.
 
-**Settings → General → Keep unsent attachments** (order 31, default on):
+**Settings → General → Large-text threshold** (order 31, default 2000):
 
 | Value | Behavior |
 | --- | --- |
-| On | A conversation with unsent file or image attachments stays loaded in the background, so switching away and back keeps them. |
-| Off | DSH's default: leaving a conversation discards its unsent attachments; the typed text is kept either way. |
+| Over 500 / 1000 / 2000 / 5000 characters | A pasted block longer than this opens the choice bar — **or** longer than 25 lines, whichever comes first. |
+
+**Settings → General → Keep unsent attachments** (order 32, default on):
+
+| Value | Behavior |
+| --- | --- |
+| On | A conversation with unsent paste-created temporary attachments (pasted images and pasted-text `.txt` files) stays loaded in the background, so switching away and back keeps them. |
+| Off | DSH's default: leaving a conversation discards those unsent temporary attachments; files added through the normal attach flow are unaffected, and the typed text is kept either way. |
 
 The **Info** button beside the switch explains the trade-off on hover, focus, or
 click: a kept conversation uses some memory until its attachments are sent or
@@ -99,9 +124,9 @@ dismisses the bubble.
   (`[data-composer-card]`) and editor (`[data-composer-input]`), so two mounted
   composers never address each other.
 - Listens for `paste` in the capture phase on that card. Clipboard payloads that
-  contain files or images are left alone; plain text is measured with the same
-  thresholds as OpenChamber (more than 2000 characters **or** more than 25
-  lines, an OR; whitespace-only text never counts).
+  contain files or images are left alone; plain text is measured with the
+  configured character threshold **or** more than 25 lines (an OR; whitespace-only
+  text never counts). The default 2000 characters matches OpenChamber.
 - For a large block it calls `preventDefault()` and `stopPropagation()`, so
   Lexical's own paste handler never receives the event, and remembers the exact
   caret span through the public `inputActions.captureInsertion()`.
@@ -115,17 +140,20 @@ dismisses the bubble.
 - While the bar is open it captures `keydown`/`pointerdown` ahead of the editor;
   the handlers are removed as soon as the offer resolves or the component
   unmounts.
-- The sent-message preview keeps one capture-phase `click` listener: a card
-  inside `[data-message-attachments]` whose text names a `pasted-context-N.txt`
-  is matched to its Chat node's `FileAttachmentRef` (the row's
-  `data-chat-node-key` is resolved through the live Chat projection), and the
-  reference is fetched from the Host preview route.
+- Each mounted composer overlay installs its own capture-phase `click` listener
+  for the sent-message preview (removed on unmount): a card inside
+  `[data-message-attachments]` whose text names a `pasted-context-N.txt` is
+  matched to its Chat node's `FileAttachmentRef` (the row's `data-chat-node-key`
+  is resolved through the live Chat projection), and the reference is fetched
+  from the Host preview route.
 - The Host half registers one `webServer` resource at
   `/dsh-large-text-paste/attachment`. It is a content-addressed capability: the
   caller supplies the sha256 attachment id and byte length, the attachment store
   re-verifies both while reading, and only `pasted-context-N.txt` names within an
-  8 MiB preview cap are served. A same-origin request header is required, and no
-  CORS headers are returned, so a cross-site page cannot read the body.
+  8 MiB preview cap are served. The `bytes` query parameter must be present and
+  decimal, and the cap is enforced on the bytes actually streamed as well as the
+  declared length. A same-origin request header is required, and no CORS headers
+  are returned, so a cross-site page cannot read the body.
 - The unsent-draft keep-alive watches the public `InputState.attachmentIds` and,
   while the list is non-empty, holds one temporary
   `ctx.sessions.retain(sessionId, { source: "largeTextPasteDraft" })` reference.
@@ -145,10 +173,10 @@ dismisses the bubble.
   default navigation behavior.
 - Verified against DSH `0.2.2-rc.3`.
 
-The Host half changed with the preview feature (version `0.2.0`); version
-`0.3.0` is Client-only but still needs the new bundle loaded: after upgrading an
-installed copy, restart DSH (or reload the Web page) so the new route and Client
-bundle are served.
+The Host half changed with the preview feature (version `0.2.0`) and again with
+the stricter read cap in `0.3.2`; version `0.3.0`–`0.3.1` are Client-only. After
+upgrading an installed copy, restart DSH (or reload the Web page) so the new
+route and Client bundle are served.
 
 **Version coupling:** creating draft attachments is not part of the public
 `IConversation` interface; the composer itself uses
@@ -168,13 +196,17 @@ slot, the paste event, and the public input actions.
   no public "remove this draft range" action, so converting inserted text back
   into a file cannot be done without rewriting the whole draft and dropping
   reference chips. Only `ask`, `attach`, and `inline` are offered.
-- Thresholds are fixed, as upstream; there is no threshold UI.
+- The character threshold is configurable (500 / 1000 / 2000 / 5000); OpenChamber
+  fixes it at 2000. The 25-line threshold stays fixed.
 
 ## Known limitations
 
-- Both preferences are per browser, not part of the DSH profile.
+- All three preferences are per browser, not part of the DSH profile.
 - A full page reload or app restart still clears unsent attachments in both
   modes; only navigation between conversations is covered.
+- The keep-alive covers paste-created temporary attachments (browser-owned
+  objects); files added through the normal attach flow are persisted by DSH and
+  are unaffected either way.
 - Keeping a conversation with unsent attachments alive uses some memory until
   those attachments are sent or removed. Turning the switch off does not
   retroactively release conversations kept in the background; they follow the
@@ -186,8 +218,9 @@ slot, the paste event, and the public input actions.
   an attachment cannot fail after the text was swallowed.
 - While a choice bar is open, a second large paste pastes the first block
   inline and then offers the second one; two pastes never stack into one bar.
-- Switching sessions while the bar is open drops the offer without inserting the
-  text; the composer that owned it is gone.
+- Switching sessions while the bar is open parks the offer for that conversation
+  (up to 8 parked blocks, 10-minute expiry); the bar returns with a "restored"
+  note when you come back. A full reload still clears it.
 - Pasting with the Desktop application's native menu still arrives as a normal
   `paste` event and is handled; middle-click paste on X11 does not raise a
   `paste` event in every browser and is not covered.

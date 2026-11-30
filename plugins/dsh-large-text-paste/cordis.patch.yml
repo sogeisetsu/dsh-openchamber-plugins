@@ -1,7 +1,7 @@
-# Insert this bundle's single row. The plugin is Client-only; the row exists so
-# the package enters the Web boot graph, and its Host half (`index.js`) is a
-# no-op. The behavior preference lives in browser storage, so the row owns no
-# configuration.
+# Insert this bundle's single row so the package enters the Web boot graph.
+# The Client half intercepts large pastes; the Host half (`index.js`) registers
+# a bounded, read-only route for the sent-attachment preview. The behavior
+# preference lives in browser storage, so the row owns no configuration.
 - insert:
     - id: large-text-paste
       name: 'dsh-large-text-paste'
