@@ -50,7 +50,13 @@ function textResponse(body, status, headers = {}) {
 async function preview(attachments, request) {
 	if (request.method !== 'GET') return textResponse('method not allowed', 405, { allow: 'GET' })
 	if (request.headers.get(REQUEST_HEADER) !== '1') return textResponse('forbidden', 403)
-	const url = new URL(request.url)
+	let url
+	try {
+		url = new URL(request.url)
+	} catch {
+		// A malformed request URL is a bad request, not a server error.
+		return textResponse('not found', 404)
+	}
 	const id = url.searchParams.get('id') ?? ''
 	const name = url.searchParams.get('name') ?? ''
 	// A missing `bytes` would make Number(null) === 0 and pass the range check,
@@ -59,8 +65,9 @@ async function preview(attachments, request) {
 	if (!DIGEST.test(id) || !PASTED_NAME.test(name) || rawBytes === null || !/^\d+$/.test(rawBytes)) {
 		return textResponse('not found', 404)
 	}
+	// `^\d+$` above already rules out negatives; this rejects overflow and the cap.
 	const bytes = Number(rawBytes)
-	if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > MAX_PREVIEW_BYTES) {
+	if (!Number.isSafeInteger(bytes) || bytes > MAX_PREVIEW_BYTES) {
 		return textResponse('preview unavailable', 413)
 	}
 	const chunks = []

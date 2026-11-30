@@ -94,7 +94,6 @@ window.__ModuleLoader__.load({
 				"settings.keep.info.p4": "A full page reload or app restart clears unsent attachments either way; this switch only covers switching between conversations.",
 				"notice.attachUnavailable": "The file attachment could not be added; the text was pasted inline instead.",
 				"notice.insertFailed": "Could not insert the pasted text. Press Ctrl/Cmd+V once more to paste it directly.",
-				"notice.unsupported": "This DSH build does not expose the draft-attachment API; the text was pasted inline.",
 				"preview.ariaLabel": "Pasted text preview",
 				"preview.close": "Close",
 				"preview.loading": "Loading preview…",
@@ -129,7 +128,6 @@ window.__ModuleLoader__.load({
 				"settings.keep.info.p4": "整页刷新或重启 DSH 时，未发送的附件都会消失；这个开关只负责在对话之间切换时保留它们。",
 				"notice.attachUnavailable": "附件添加失败，已改为直接粘贴。",
 				"notice.insertFailed": "粘贴的文本没能插入。请再按一次 Ctrl/Cmd+V，会直接粘贴。",
-				"notice.unsupported": "当前 DSH 版本没有暴露草稿附件接口，已改为直接粘贴。",
 				"preview.ariaLabel": "粘贴文本预览",
 				"preview.close": "关闭",
 				"preview.loading": "正在加载预览…",
@@ -168,6 +166,17 @@ window.__ModuleLoader__.load({
 			translate: fallbackTranslate,
 		};
 
+		/** Run every subscriber; one failure must not strand the others. */
+		function notifyAll(listeners) {
+			for (const listener of [...listeners]) {
+				try {
+					listener();
+				} catch {
+					// a broken subscriber must not block the rest
+				}
+			}
+		}
+
 		// ---------------------------------------------------------------------------
 		// Preference store (browser-local; one settings record, one subscription list)
 		// ---------------------------------------------------------------------------
@@ -182,7 +191,7 @@ window.__ModuleLoader__.load({
 		}
 
 		function normalizeCharThreshold(value) {
-			const numeric = typeof value === "number" ? value : Number(value);
+			const numeric = Number(value);
 			return CHAR_THRESHOLDS.includes(numeric) ? numeric : DEFAULT_CHAR_THRESHOLD;
 		}
 
@@ -211,13 +220,7 @@ window.__ModuleLoader__.load({
 		}
 
 		function emitSettings() {
-			for (const listener of [...settingsListeners]) {
-				try {
-					listener();
-				} catch {
-					// one listener's failure must not strand the others
-				}
-			}
+			notifyAll(settingsListeners);
 		}
 
 		function writeSettings(next) {
@@ -234,29 +237,35 @@ window.__ModuleLoader__.load({
 			emitSettings();
 		}
 
+		/** Whether two setting records carry the same typed values. */
+		function sameSettings(left, right) {
+			return left.behavior === right.behavior
+				&& left.charThreshold === right.charThreshold
+				&& left.keepDraftAttachments === right.keepDraftAttachments;
+		}
+
+		/** Merge one patch into the record and publish only when a value actually changed. */
+		function updateSettings(patch) {
+			const next = { ...currentSettings, ...patch };
+			if (sameSettings(next, currentSettings)) return;
+			writeSettings(next);
+		}
+
 		function setBehavior(next) {
-			const normalized = normalizeBehavior(next);
-			if (normalized === currentSettings.behavior) return;
-			writeSettings({ ...currentSettings, behavior: normalized });
+			updateSettings({ behavior: normalizeBehavior(next) });
 		}
 
 		function setKeepDraftAttachments(next) {
-			const value = next === true;
-			if (value === currentSettings.keepDraftAttachments) return;
-			writeSettings({ ...currentSettings, keepDraftAttachments: value });
+			updateSettings({ keepDraftAttachments: next === true });
 		}
 
 		function setCharThreshold(next) {
-			const normalized = normalizeCharThreshold(next);
-			if (normalized === currentSettings.charThreshold) return;
-			writeSettings({ ...currentSettings, charThreshold: normalized });
+			updateSettings({ charThreshold: normalizeCharThreshold(next) });
 		}
 
 		function syncSettingsFromStorage() {
 			const next = readStoredSettings();
-			if (next.behavior === currentSettings.behavior
-				&& next.charThreshold === currentSettings.charThreshold
-				&& next.keepDraftAttachments === currentSettings.keepDraftAttachments) return;
+			if (sameSettings(next, currentSettings)) return;
 			currentSettings = next;
 			emitSettings();
 		}
@@ -280,14 +289,22 @@ window.__ModuleLoader__.load({
 			return settings;
 		}
 
+		/**
+		 * Re-render this component whenever `subscribe` fires.
+		 * @param subscribe - installs one subscription and returns its cleanup.
+		 */
+		function useForceRenderOn(subscribe) {
+			const [, forceRender] = React.useReducer((value) => value + 1, 0);
+			React.useEffect(() => subscribe(forceRender), []);
+		}
+
 		/** Subscribe a component to locale changes and return the live translate fn. */
 		function useT() {
-			const [, forceRender] = React.useReducer((value) => value + 1, 0);
-			React.useEffect(() => {
+			useForceRenderOn((forceRender) => {
 				const locale = services.locale;
 				if (!locale || typeof locale.subscribe !== "function") return undefined;
 				return locale.subscribe(forceRender);
-			}, []);
+			});
 			return services.translate;
 		}
 
@@ -352,6 +369,24 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * Resolve one Session's input face through the scope chain
+		 * (sessions.scope → conversation → input.for). Every step is optional:
+		 * older or nonstandard builds omit parts of the chain.
+		 * @returns the resolved pieces; callers use only what they need.
+		 */
+		function inputFacade(sessions, sessionId) {
+			try {
+				const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : undefined;
+				const conversation = scope && typeof scope.get === "function" ? scope.get("conversation") : undefined;
+				const input = conversation && conversation.input;
+				const facade = input && typeof input.for === "function" ? input.for(scope) : undefined;
+				return { conversation, input, facade };
+			} catch {
+				return { conversation: undefined, input: undefined, facade: undefined };
+			}
+		}
+
+		/**
 		 * Watch a held Session from the module, not from React: a send that finishes
 		 * after the user navigated away must still release the hold.
 		 */
@@ -360,11 +395,7 @@ window.__ModuleLoader__.load({
 			let checkAttachments = () => {};
 			let checkRemoved = () => {};
 			try {
-				const scope = typeof sessions.scope === "function" ? sessions.scope(sessionId) : undefined;
-				const conversation = scope && typeof scope.get === "function" ? scope.get("conversation") : undefined;
-				const input = conversation && conversation.input && typeof conversation.input.for === "function"
-					? conversation.input.for(scope)
-					: undefined;
+				const { input } = inputFacade(sessions, sessionId);
 				const state = input && input.state;
 				if (state && typeof state.subscribe === "function" && typeof state.getSnapshot === "function") {
 					checkAttachments = () => {
@@ -434,7 +465,11 @@ window.__ModuleLoader__.load({
 			}
 			try {
 				if (reference && reference.ready && typeof reference.ready.then === "function") {
-					reference.ready.then(undefined, () => releaseDraftKeepAlive(sessionId));
+					// release() rejects readiness, so a normal release lands here too.
+					// Only drop the hold this call created, never a newer one.
+					reference.ready.then(undefined, () => {
+						if (keptDraftSessions.get(sessionId) === entry) releaseDraftKeepAlive(sessionId);
+					});
 				}
 			} catch {
 				// a non-promise ready face is simply ignored
@@ -489,13 +524,7 @@ window.__ModuleLoader__.load({
 
 		function setPreviewState(next) {
 			previewState = next;
-			for (const listener of [...previewListeners]) {
-				try {
-					listener();
-				} catch {
-					// one listener's failure must not strand the others
-				}
-			}
+			notifyAll(previewListeners);
 		}
 
 		function subscribePreview(listener) {
@@ -517,9 +546,13 @@ window.__ModuleLoader__.load({
 			return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 		}
 
-		/** Whether this preview still owns the store slot (a newer request may have replaced it). */
-		function previewIsCurrent(id) {
-			return previewState !== null && previewState.id === id;
+		/**
+		 * Whether this preview still owns the store slot for the same reference.
+		 * The name participates too: two different `pasted-context-N.txt` names can
+		 * share one content digest, and the header must follow the card clicked.
+		 */
+		function previewIsCurrent(id, name) {
+			return previewState !== null && previewState.id === id && previewState.name === name;
 		}
 
 		/**
@@ -528,7 +561,10 @@ window.__ModuleLoader__.load({
 		 */
 		async function openPreview(ref) {
 			if (ref === undefined || ref === null) return;
-			if (previewState !== null && previewState.id === ref.attachmentId && previewState.status !== "unavailable") return;
+			if (previewState !== null
+				&& previewState.id === ref.attachmentId
+				&& previewState.name === ref.name
+				&& previewState.status !== "unavailable") return;
 			setPreviewState({ id: ref.attachmentId, name: ref.name, bytes: ref.bytes, status: "loading" });
 			let text;
 			try {
@@ -541,17 +577,17 @@ window.__ModuleLoader__.load({
 					headers: PREVIEW_HEADERS,
 					cache: "no-store",
 				});
-				if (!previewIsCurrent(ref.attachmentId)) return;
+				if (!previewIsCurrent(ref.attachmentId, ref.name)) return;
 				if (!response.ok) {
 					setPreviewState({ ...previewState, status: "unavailable" });
 					return;
 				}
 				text = await response.text();
 			} catch {
-				if (previewIsCurrent(ref.attachmentId)) setPreviewState({ ...previewState, status: "unavailable" });
+				if (previewIsCurrent(ref.attachmentId, ref.name)) setPreviewState({ ...previewState, status: "unavailable" });
 				return;
 			}
-			if (!previewIsCurrent(ref.attachmentId)) return;
+			if (!previewIsCurrent(ref.attachmentId, ref.name)) return;
 			setPreviewState({ ...previewState, status: "ready", text });
 		}
 
@@ -677,10 +713,10 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		let warnedUnsupported = false;
 
-		function warnUnsupported() {
+		function warnDraftPathUnavailable() {
 			if (warnedUnsupported) return;
 			warnedUnsupported = true;
-			console.warn("[dsh-large-text-paste] ctx.conversation.createDrafts is unavailable in this DSH build; large pastes stay inline.");
+			console.warn("[dsh-large-text-paste] the draft-attachment path is unavailable in this DSH build; large pastes stay inline.");
 		}
 
 		/** Resolve the live conversation service lazily, so a replaced service is never held stale. */
@@ -698,10 +734,8 @@ window.__ModuleLoader__.load({
 		function notifyError(text, sessionId) {
 			try {
 				const ctx = services.ctx;
-				if (ctx && sessionId !== undefined && ctx.sessions && typeof ctx.sessions.scope === "function") {
-					const scope = ctx.sessions.scope(sessionId);
-					const conversation = scope && typeof scope.get === "function" ? scope.get("conversation") : undefined;
-					const facade = conversation && conversation.input ? conversation.input.for(scope) : undefined;
+				if (ctx && sessionId !== undefined) {
+					const { facade } = inputFacade(ctx.sessions, sessionId);
 					if (facade && typeof facade.notify === "function") {
 						facade.notify("error", text);
 						return;
@@ -796,17 +830,21 @@ window.__ModuleLoader__.load({
 			// The draft's runtime attachment ids: while this Session owns any, the
 			// keep-alive below must survive navigation.
 			const attachmentIds = useInputHook ? useInputHook((state) => state.attachmentIds) : undefined;
-			// Sent-message clicks resolve their attachment reference from the Chat
-			// projection; the projection is live, so the latest value lives in a ref.
+			// Sent-message clicks resolve their attachment reference from the live
+			// Chat projection.
 			const useConversationHook = props.useConversation;
 			const chat = useConversationHook ? useConversationHook((snapshot) => snapshot.views.get("chat")) : undefined;
-			const chatRef = React.useRef(chat);
-			chatRef.current = chat;
 
 			// One latest-value cell keeps the long-lived native listeners free of
-			// stale React closures.
-			const latest = React.useRef({ props, behavior, phase });
-			latest.current = { props, behavior, phase };
+			// stale React closures. Only the fields those listeners read live here.
+			const latest = React.useRef(null);
+			latest.current = {
+				inputActions: props.inputActions,
+				sessionId: props.sessionId,
+				chat,
+				behavior,
+				phase,
+			};
 
 			// Hold the Session open while its composer owns unsent attachments.
 			// `keepDraftAttachments` is a dependency so flipping the preference
@@ -839,7 +877,7 @@ window.__ModuleLoader__.load({
 
 			/** Insert one pasted block through the public input actions, retrying at a fresh caret. */
 			const insertInline = (entry) => {
-				const actions = latest.current.props.inputActions;
+				const actions = latest.current.inputActions;
 				if (!actions || typeof actions.insertText !== "function") {
 					notifyError(t("notice.insertFailed"), entry.sessionId);
 					return;
@@ -871,7 +909,7 @@ window.__ModuleLoader__.load({
 				const sessionId = entry.sessionId;
 				const conversation = conversationService();
 				if (sessionId === undefined || !conversation || typeof conversation.createDrafts !== "function") {
-					warnUnsupported();
+					warnDraftPathUnavailable();
 					insertInline(entry);
 					return;
 				}
@@ -884,19 +922,28 @@ window.__ModuleLoader__.load({
 				}
 				let drafts;
 				try {
+					// The trailing flag gates image drafts only; a text file always uploads.
 					drafts = conversation.createDrafts(sessionId, [file], true);
 				} catch {
-					warnUnsupported();
+					warnDraftPathUnavailable();
 					insertInline(entry);
 					return;
 				}
-				const ids = Array.isArray(drafts) ? drafts.map((draft) => draft.id) : [];
+				// The public addAttachments() treats an empty list as success, so a
+				// malformed createDrafts result must not be read as "attached": an
+				// accepted-but-empty outcome would drop the pasted text silently.
+				const ids = Array.isArray(drafts)
+					? drafts.map((draft) => (draft !== null && typeof draft === "object" ? draft.id : undefined))
+					: [];
+				const usableIds = ids.length > 0 && ids.every((id) => typeof id === "string");
 				let accepted = false;
-				try {
-					const actions = latest.current.props.inputActions;
-					accepted = actions !== undefined && actions.addAttachments(ids) === true;
-				} catch {
-					accepted = false;
+				if (usableIds) {
+					try {
+						const actions = latest.current.inputActions;
+						accepted = actions !== undefined && actions.addAttachments(ids) === true;
+					} catch {
+						accepted = false;
+					}
 				}
 				if (accepted) {
 					// Hold the Session right away: a click on another conversation
@@ -937,7 +984,7 @@ window.__ModuleLoader__.load({
 			React.useEffect(() => {
 				// A composer that owns a pending block may have been unmounted by a
 				// conversation switch; take back what its cleanup stashed.
-				const restored = takeRescuedPending(latest.current.props.sessionId);
+				const restored = takeRescuedPending(latest.current.sessionId);
 				if (restored !== null) showPending({ ...restored, restored: true });
 				const anchor = anchorRef.current;
 				if (anchor === null) return undefined;
@@ -959,12 +1006,7 @@ window.__ModuleLoader__.load({
 					// File and image pastes keep the composer's own intake path.
 					let hasFile = false;
 					try {
-						for (const item of data.items ?? []) {
-							if (item.kind === "file") {
-								hasFile = true;
-								break;
-							}
-						}
+						hasFile = Array.from(data.items ?? []).some((item) => item.kind === "file");
 					} catch {
 						hasFile = false;
 					}
@@ -978,15 +1020,15 @@ window.__ModuleLoader__.load({
 					if (!isLargeText(text)) return;
 					const current = latest.current;
 					// After a failed insertion, the retry must reach the editor untouched.
-					if (consumeNativePasteBypass(current.props.sessionId)) return;
+					if (consumeNativePasteBypass(current.sessionId)) return;
 					if (current.behavior === "inline") return;
 					// The attachment path refuses while the input machine is busy, so leave
 					// those pastes to the composer instead of swallowing the text.
 					if (current.phase !== "plain") return;
-					if (!current.props.inputActions || typeof current.props.inputActions.captureInsertion !== "function") return;
+					if (!current.inputActions || typeof current.inputActions.captureInsertion !== "function") return;
 					let span;
 					try {
-						span = current.props.inputActions.captureInsertion();
+						span = current.inputActions.captureInsertion();
 					} catch {
 						return;
 					}
@@ -998,7 +1040,7 @@ window.__ModuleLoader__.load({
 						span,
 						chars: text.length,
 						lines: countLines(text),
-						sessionId: current.props.sessionId,
+						sessionId: current.sessionId,
 					};
 					if (current.behavior === "attach") {
 						attachText(entry);
@@ -1029,7 +1071,7 @@ window.__ModuleLoader__.load({
 					const selection = window.getSelection();
 					if (selection !== null && !selection.isCollapsed) return;
 					const key = row.getAttribute("data-chat-node-key");
-					const chatSnapshot = chatRef.current;
+					const chatSnapshot = latest.current.chat;
 					const node = key === null || chatSnapshot === undefined ? undefined : chatSnapshot.nodes.get(key);
 					if (node === undefined || (node.kind !== "user" && node.kind !== "steering")) return;
 					const content = node.data && Array.isArray(node.data.content) ? node.data.content : [];
@@ -1052,7 +1094,7 @@ window.__ModuleLoader__.load({
 					// composer instead of dropping the swallowed text.
 					const entry = pendingRef.current;
 					if (entry !== null) {
-						stashPending(latest.current.props.sessionId, entry);
+						stashPending(latest.current.sessionId, entry);
 						pendingRef.current = null;
 					}
 				};
@@ -1065,6 +1107,9 @@ window.__ModuleLoader__.load({
 			React.useEffect(() => {
 				if (pending === null) return undefined;
 				const onKeyDown = (event) => {
+					// Another capture listener may already have acted (e.g. the preview
+					// dialog closing); never resolve the offer on the same keystroke.
+					if (event.defaultPrevented) return;
 					const entry = pendingRef.current;
 					if (entry === null) return;
 					// Input-method composition — including voice input that drives the
@@ -1108,9 +1153,12 @@ window.__ModuleLoader__.load({
 					// composer. Do not settle inline here: let the composer unmount so
 					// its cleanup stashes the pending block, and the restored bar greets
 					// the reader when they come back. Match against the composed path
-					// so portalled menus and nested rows still resolve to their anchor.
-					if (path.some((node) => node instanceof Element && typeof node.closest === "function" && node.closest(NAV_SELECTOR) !== null)) return;
-					if (event.target instanceof Element && typeof event.target.closest === "function" && event.target.closest(NAV_SELECTOR) !== null) return;
+					// so portalled menus and nested rows still resolve to their anchor;
+					// the target check covers a runtime without composedPath().
+					const clickedNav = path.length > 0
+						? path.some((node) => node instanceof Element && node.closest(NAV_SELECTOR) !== null)
+						: event.target instanceof Element && event.target.closest(NAV_SELECTOR) !== null;
+					if (clickedNav) return;
 					// A click elsewhere is a cancel, not "paste inline". Dropping the
 					// offer changes nothing in the composer; the clipboard still holds
 					// the original text, so the reader can paste it deliberately later.
@@ -1197,14 +1245,12 @@ window.__ModuleLoader__.load({
 		// Sent-attachment preview dialog
 		// ---------------------------------------------------------------------------
 		function PastedTextPreview() {
-			const [, forceRender] = React.useReducer((value) => value + 1, 0);
 			const t = useT();
+			useForceRenderOn(subscribePreview);
 			const state = getPreviewState();
 			const closeRef = React.useRef(null);
 			const restoreRef = React.useRef(null);
 			const open = state !== null;
-
-			React.useEffect(() => subscribePreview(forceRender), []);
 
 			// Escape closes from anywhere; focus starts on Close and returns to the
 			// card that opened the preview.
@@ -1242,65 +1288,61 @@ window.__ModuleLoader__.load({
 
 			if (state === null) return null;
 			return h(
-				React.Fragment,
-				null,
+				"div",
+				{
+					className: `${STYLE_SCOPE}-previewBackdrop`,
+					"data-large-text-paste-preview": "",
+					onPointerDown: () => {
+						closePreview();
+					}
+				},
 				h(
 					"div",
 					{
-						className: `${STYLE_SCOPE}-previewBackdrop`,
-						"data-large-text-paste-preview": "",
-						onPointerDown: () => {
-							closePreview();
+						className: `${STYLE_SCOPE}-previewPanel`,
+						role: "dialog",
+						"aria-modal": "true",
+						"aria-label": t("preview.ariaLabel"),
+						onPointerDown: (event) => {
+							event.stopPropagation();
 						}
 					},
 					h(
 						"div",
-						{
-							className: `${STYLE_SCOPE}-previewPanel`,
-							role: "dialog",
-							"aria-modal": "true",
-							"aria-label": t("preview.ariaLabel"),
-							onPointerDown: (event) => {
-								event.stopPropagation();
-							}
-						},
+						{ className: `${STYLE_SCOPE}-previewHead` },
+						h("div", { className: `${STYLE_SCOPE}-previewTitle` }, state.name),
 						h(
+							"button",
+							{
+								ref: closeRef,
+								type: "button",
+								className: `${STYLE_SCOPE}-previewClose`,
+								"aria-label": t("preview.close"),
+								title: t("preview.close"),
+								onClick: closePreview
+							},
+							"×"
+						)
+					),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-previewMeta` },
+						t("preview.meta", { name: state.name, size: formatBytes(state.bytes) })
+					),
+					state.status === "ready"
+						? h("pre", { className: `${STYLE_SCOPE}-previewBody` }, state.text)
+						: h(
 							"div",
-							{ className: `${STYLE_SCOPE}-previewHead` },
-							h("div", { className: `${STYLE_SCOPE}-previewTitle` }, state.name),
-							h(
-								"button",
-								{
-									ref: closeRef,
-									type: "button",
-									className: `${STYLE_SCOPE}-previewClose`,
-									"aria-label": t("preview.close"),
-									title: t("preview.close"),
-									onClick: closePreview
-								},
-								"×"
-							)
+							{ className: `${STYLE_SCOPE}-previewEmpty` },
+							t(state.status === "loading" ? "preview.loading" : "preview.unavailable")
 						),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-previewFoot` },
 						h(
-							"div",
-							{ className: `${STYLE_SCOPE}-previewMeta` },
-							t("preview.meta", { name: state.name, size: formatBytes(state.bytes) })
-						),
-						state.status === "ready"
-							? h("pre", { className: `${STYLE_SCOPE}-previewBody` }, state.text)
-							: h(
-								"div",
-								{ className: `${STYLE_SCOPE}-previewEmpty` },
-								t(state.status === "loading" ? "preview.loading" : "preview.unavailable")
-							),
-						h(
-							"div",
-							{ className: `${STYLE_SCOPE}-previewFoot` },
-							h(
-								"button",
-								{ type: "button", className: `${STYLE_SCOPE}-option`, onClick: closePreview },
-								t("preview.close")
-							)
+							"button",
+							{ type: "button", className: `${STYLE_SCOPE}-option`, onClick: closePreview },
+							t("preview.close")
 						)
 					)
 				)
@@ -1308,75 +1350,72 @@ window.__ModuleLoader__.load({
 		}
 
 		// ---------------------------------------------------------------------------
-		// General-settings preference row
+		// General-settings preference rows
 		// ---------------------------------------------------------------------------
+		/**
+		 * Shared row chrome: title and description on the left, one control on the
+		 * right. A plain render helper (not a component) keeps the element tree flat.
+		 */
+		function settingsRow(title, description, control) {
+			return h(
+				"div",
+				{ className: `${STYLE_SCOPE}-row` },
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-rowText` },
+					h("div", { className: `${STYLE_SCOPE}-title` }, title),
+					h("div", { className: `${STYLE_SCOPE}-desc` }, description)
+				),
+				control
+			);
+		}
+
 		function PasteBehaviorRow() {
 			const settings = useSettings();
 			const t = useT();
-			return h(
-				React.Fragment,
-				null,
+			return settingsRow(
+				t("settings.title"),
+				t("settings.description"),
 				h(
-					"div",
-					{ className: `${STYLE_SCOPE}-row` },
-					h(
-						"div",
-						{ className: `${STYLE_SCOPE}-rowText` },
-						h("div", { className: `${STYLE_SCOPE}-title` }, t("settings.title")),
-						h("div", { className: `${STYLE_SCOPE}-desc` }, t("settings.description"))
-					),
-					h(
-						"select",
-						{
-							className: `${STYLE_SCOPE}-select`,
-							"aria-label": t("settings.ariaLabel"),
-							value: settings.behavior,
-							onChange: (event) => {
-								setBehavior(event.target.value);
-							}
-						},
-						BEHAVIORS.map((value) => h(
-							"option",
-							{ key: value, value },
-							t("settings." + value)
-						))
-					)
+					"select",
+					{
+						className: `${STYLE_SCOPE}-select`,
+						"aria-label": t("settings.ariaLabel"),
+						value: settings.behavior,
+						onChange: (event) => {
+							setBehavior(event.target.value);
+						}
+					},
+					BEHAVIORS.map((value) => h(
+						"option",
+						{ key: value, value },
+						t("settings." + value)
+					))
 				)
 			);
 		}
 
-		/** Character-threshold row: same shape as the behavior row, one select. */
 		function PasteThresholdRow() {
 			const settings = useSettings();
 			const t = useT();
-			return h(
-				React.Fragment,
-				null,
+			return settingsRow(
+				t("settings.threshold.title"),
+				t("settings.threshold.description"),
 				h(
-					"div",
-					{ className: `${STYLE_SCOPE}-row` },
-					h(
-						"div",
-						{ className: `${STYLE_SCOPE}-rowText` },
-						h("div", { className: `${STYLE_SCOPE}-title` }, t("settings.threshold.title")),
-						h("div", { className: `${STYLE_SCOPE}-desc` }, t("settings.threshold.description"))
-					),
-					h(
-						"select",
-						{
-							className: `${STYLE_SCOPE}-select`,
-							"aria-label": t("settings.threshold.aria"),
-							value: String(settings.charThreshold),
-							onChange: (event) => {
-								setCharThreshold(event.target.value);
-							}
-						},
-						CHAR_THRESHOLDS.map((value) => h(
-							"option",
-							{ key: value, value: String(value) },
-							t("settings.threshold.option", { n: value })
-						))
-					)
+					"select",
+					{
+						className: `${STYLE_SCOPE}-select`,
+						"aria-label": t("settings.threshold.aria"),
+						value: String(settings.charThreshold),
+						onChange: (event) => {
+							setCharThreshold(event.target.value);
+						}
+					},
+					CHAR_THRESHOLDS.map((value) => h(
+						"option",
+						{ key: value, value: String(value) },
+						t("settings.threshold.option", { n: value })
+					))
 				)
 			);
 		}
@@ -1393,6 +1432,9 @@ window.__ModuleLoader__.load({
 				h("circle", { cx: 8, cy: 5, r: 0.8, fill: "currentColor" })
 			);
 		}
+
+		/** Grace period so a pointer crossing the gap between button and bubble does not close it. */
+		const INFO_CLOSE_DELAY_MS = 160;
 
 		/**
 		 * Info button with a fixed-position disclosure bubble.
@@ -1438,7 +1480,7 @@ window.__ModuleLoader__.load({
 				closeTimer.current = setTimeout(() => {
 					closeTimer.current = 0;
 					setOpen(false);
-				}, 160);
+				}, INFO_CLOSE_DELAY_MS);
 			};
 
 			const closeTip = () => {
@@ -1480,7 +1522,7 @@ window.__ModuleLoader__.load({
 				if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
 			}, []);
 
-			const enabledLabel = t("settings.keep.infoAria");
+			const infoAriaLabel = t("settings.keep.infoAria");
 			return h(
 				React.Fragment,
 				null,
@@ -1490,7 +1532,7 @@ window.__ModuleLoader__.load({
 						ref: buttonRef,
 						type: "button",
 						className: `${STYLE_SCOPE}-info`,
-						"aria-label": enabledLabel,
+						"aria-label": infoAriaLabel,
 						"aria-expanded": open ? "true" : "false",
 						"aria-describedby": open ? "dsh-large-text-paste-info" : undefined,
 						"data-large-text-paste-info": "",
@@ -1534,44 +1576,34 @@ window.__ModuleLoader__.load({
 		function KeepAttachmentsRow() {
 			const settings = useSettings();
 			const t = useT();
-			const enabled = settings.keepDraftAttachments;
+			const keepAttachments = settings.keepDraftAttachments;
 			const paragraphs = [
 				t("settings.keep.info.p1"),
 				t("settings.keep.info.p2"),
 				t("settings.keep.info.p3"),
 				t("settings.keep.info.p4"),
 			];
-			return h(
-				React.Fragment,
-				null,
+			return settingsRow(
+				t("settings.keep.title"),
+				t("settings.keep.description"),
 				h(
 					"div",
-					{ className: `${STYLE_SCOPE}-row` },
+					{ className: `${STYLE_SCOPE}-rowControls` },
 					h(
-						"div",
-						{ className: `${STYLE_SCOPE}-rowText` },
-						h("div", { className: `${STYLE_SCOPE}-title` }, t("settings.keep.title")),
-						h("div", { className: `${STYLE_SCOPE}-desc` }, t("settings.keep.description"))
+						"button",
+						{
+							type: "button",
+							role: "switch",
+							"aria-checked": keepAttachments ? "true" : "false",
+							"aria-label": t("settings.keep.aria"),
+							className: `${STYLE_SCOPE}-switch`,
+							onClick: () => {
+								setKeepDraftAttachments(!keepAttachments);
+							}
+						},
+						h("span", { className: `${STYLE_SCOPE}-switchKnob` })
 					),
-					h(
-						"div",
-						{ className: `${STYLE_SCOPE}-rowControls` },
-						h(
-							"button",
-							{
-								type: "button",
-								role: "switch",
-								"aria-checked": enabled ? "true" : "false",
-								"aria-label": t("settings.keep.aria"),
-								className: `${STYLE_SCOPE}-switch`,
-								onClick: () => {
-									setKeepDraftAttachments(!enabled);
-								}
-							},
-							h("span", { className: `${STYLE_SCOPE}-switchKnob` })
-						),
-						h(InfoTip, { paragraphs })
-					)
+					h(InfoTip, { paragraphs })
 				)
 			);
 		}
@@ -1621,18 +1653,17 @@ window.__ModuleLoader__.load({
 				ctx.effect(() => {
 					if (typeof document === "undefined" || typeof document.createElement !== "function") return () => {};
 					const styleId = "dsh-large-text-paste-styles";
-					const css = STYLES;
 					let style = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
 					if (style === null) {
 						style = document.createElement("style");
 						style.id = styleId;
-						style.textContent = css;
+						style.textContent = STYLES;
 						const parent = document.head ?? document.documentElement;
 						if (parent === null || parent === undefined) return () => {};
 						parent.appendChild(style);
 					}
 					return () => {
-						if (style.parentNode !== null && style.parentNode !== undefined && style.textContent === css) {
+						if (style.parentNode !== null && style.parentNode !== undefined && style.textContent === STYLES) {
 							style.parentNode.removeChild(style);
 						}
 					};
