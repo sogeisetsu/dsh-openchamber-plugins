@@ -23,35 +23,18 @@ window.__ModuleLoader__.load({
 		];
 
 		const card = {
-			background: 'var(--dsw-alias-bg-overlay)',
-			border: '1px solid var(--dsw-alias-border-l1)',
-			borderRadius: 10,
-			boxShadow: 'var(--dsw-elevation-panel)',
-			boxSizing: 'border-box',
-			color: 'var(--dsw-alias-label-primary)',
-			font: 'var(--dsw-font-sm-14)',
-			maxHeight: CARD_MAX_HEIGHT,
-			overflowX: 'hidden',
-			overflowY: 'auto',
-			padding: 12,
-			scrollbarGutter: 'stable',
-			userSelect: 'text',
-			width: CARD_WIDTH,
+			background: 'var(--dsw-alias-bg-overlay)', border: '1px solid var(--dsw-alias-border-l1)',
+			borderRadius: 10, boxShadow: 'var(--dsw-elevation-panel)', boxSizing: 'border-box',
+			color: 'var(--dsw-alias-label-primary)', font: 'var(--dsw-font-sm-14)',
+			maxHeight: CARD_MAX_HEIGHT, overflowX: 'hidden', overflowY: 'auto',
+			padding: 12, scrollbarGutter: 'stable', userSelect: 'text', width: CARD_WIDTH,
 		};
 		const muted = { color: 'var(--dsw-alias-label-secondary)', fontSize: 12, lineHeight: '18px' };
-		const section = {
-			borderTop: '1px solid var(--dsw-alias-border-l1)',
-			marginTop: 10,
-			paddingTop: 10,
-		};
+		const divider = '1px solid var(--dsw-alias-border-l1)';
+		const section = { borderTop: divider, marginTop: 10, paddingTop: 10 };
 		const footer = {
-			alignItems: 'center',
-			borderTop: '1px solid var(--dsw-alias-border-l1)',
-			display: 'flex',
-			gap: 8,
-			marginTop: 10,
-			paddingTop: 8,
-			userSelect: 'none',
+			alignItems: 'center', borderTop: divider, display: 'flex',
+			gap: 8, marginTop: 10, paddingTop: 8, userSelect: 'none',
 		};
 		const body = { lineHeight: '22px', marginTop: 6, whiteSpace: 'pre-wrap' };
 		const chipLine = { display: 'flex', flexWrap: 'wrap', gap: 14, padding: '8px 0' };
@@ -81,6 +64,15 @@ window.__ModuleLoader__.load({
 				const [value, setValue] = React.useState(cardStore.get());
 				React.useEffect(() => cardStore.subscribe(() => setValue(cardStore.get())), []);
 				return value;
+			}
+
+			/** Force a re-render when the host language changes. */
+			function useLocaleTick() {
+				const [, bump] = React.useState(0);
+				React.useEffect(() => {
+					if (typeof api.onLocaleChange !== 'function') return undefined;
+					return api.onLocaleChange(() => bump(n => n + 1));
+				}, []);
 			}
 
 			/** Engine name of one route value: 'fallback:bing' → Bing. */
@@ -125,23 +117,30 @@ window.__ModuleLoader__.load({
 				};
 
 				return h('div', null,
-					h('div', { style: lemmaLine },
+					h('div', { style: { ...lemmaLine, paddingRight: 26 } },
 						h('strong', { style: { fontSize: 20, fontWeight: 600, lineHeight: '28px' } }, data.word),
 						data.lemma && data.lemma !== data.word
 							? h('span', { style: muted }, api.t('word.lemma') + ' ' + data.lemma)
-							: null,
-						h('button', {
-							type: 'button',
-							className: 'sr-btn sr-icon-btn',
-							style: { marginLeft: 'auto' },
-							onClick: () => play(),
-							title: api.t('word.play'),
-							'aria-label': api.t('word.play'),
-						}, '🔊')),
-					h('div', { style: { ...chipLine, borderBottom: '1px solid var(--dsw-alias-border-l1)', borderTop: '1px solid var(--dsw-alias-border-l1)', marginTop: 8 } },
-						chip('us', api.t('word.us')),
-						chip('uk', api.t('word.uk')),
-						voice ? h('span', { style: { ...muted, alignSelf: 'center' } }, voice) : null),
+							: null),
+					h('div', {
+						style: {
+							...chipLine,
+							borderBottom: divider,
+							borderTop: divider,
+							marginTop: 8,
+						},
+					},
+					chip('us', api.t('word.us')),
+					chip('uk', api.t('word.uk')),
+					h('button', {
+						type: 'button',
+						className: 'sr-btn sr-icon-btn',
+						style: { marginLeft: 'auto', alignSelf: 'center' },
+						onClick: () => play(),
+						title: api.t('word.play'),
+						'aria-label': api.t('word.play'),
+					}, '🔊'),
+					voice ? h('span', { style: { ...muted, alignSelf: 'center' } }, voice) : null),
 					(data.entry?.pos ?? []).map((line, index) =>
 						h('div', { key: index, style: meaningRow },
 							h('span', { style: meaningPos }, line[0]),
@@ -234,7 +233,7 @@ window.__ModuleLoader__.load({
 				};
 
 				return h('div', null,
-					h('div', { style: { ...muted, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' } }, payload.text),
+					h('div', { style: { ...muted, display: '-webkit-box', paddingRight: 26, WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' } }, payload.text),
 					h('div', { style: section },
 						h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
 							h('span', { style: muted }, api.t('card.translation')),
@@ -250,6 +249,9 @@ window.__ModuleLoader__.load({
 								disabled: busy || ordered.length === 0,
 							}, copied ? api.t('card.copied') : api.t('card.copy'))),
 						h('div', { style: body }, ordered.map((item) => h('div', { key: item.index }, item.text))),
+						complete && ordered.map((item) => item.text).join('\n').trim() === payload.text.trim()
+							? h('div', { style: { ...muted, marginTop: 6, userSelect: 'none' } }, api.t('card.sameAsSource'))
+							: null,
 						error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
 							api.t('card.error') + ': ' + error.code + ' — ' + error.message,
 							h('div', { style: { marginTop: 8 } },
@@ -268,6 +270,7 @@ window.__ModuleLoader__.load({
 
 			/** Two native-looking actions in the selection bar; the Quote action is kept intact. */
 			function SelectionAction({ readText, dismiss, clearSelection, inputActions, useSession, t }) {
+				useLocaleTick();
 				const enabled = typeof useSession === 'function'
 					? useSession(s => !s.removed && (s.subagent === null || s.subagent.address.mode === 'continuable'))
 					: true;
@@ -314,6 +317,7 @@ window.__ModuleLoader__.load({
 			/** Result card in shell.overlay: outside the selection surface, so it stays put. */
 			function ResultOverlay() {
 				const value = useCard();
+				useLocaleTick();
 				const ref = React.useRef(null);
 				React.useEffect(() => {
 					if (value === null) return undefined;
@@ -354,29 +358,27 @@ window.__ModuleLoader__.load({
 
 			function SettingsSection() {
 				const [settings, setSettings] = React.useState(api.settings());
+				useLocaleTick();
 				React.useEffect(() => api.subscribe(() => setSettings({ ...api.settings() })), []);
 				const change = (key) => (event) => {
 					const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
 					api.updateSettings({ [key]: value });
 				};
+				const rows = [
+					['settings.accent', 'accent', [['us', api.t('settings.accentUs')], ['uk', api.t('settings.accentUk')]]],
+					['settings.engine', 'engine', [
+						['auto', api.t('settings.engineAuto')], ['bing', api.t('settings.engineBing')], ['google', api.t('settings.engineGoogle')],
+					]],
+					['settings.target', 'targetLanguage', TARGETS],
+				];
+				const rowStyle = { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 };
 				return h('div', { style: { ...card, height: 'auto', maxHeight: 'none', position: 'relative' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
-					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
-						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.accent')),
-						h('select', { className: 'sr-select', value: settings.accent, onChange: change('accent') },
-							h('option', { value: 'us' }, api.t('settings.accentUs')),
-							h('option', { value: 'uk' }, api.t('settings.accentUk')))),
-					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
-						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.engine')),
-						h('select', { className: 'sr-select', value: settings.engine, onChange: change('engine') },
-							h('option', { value: 'auto' }, api.t('settings.engineAuto')),
-							h('option', { value: 'bing' }, api.t('settings.engineBing')),
-							h('option', { value: 'google' }, api.t('settings.engineGoogle')))),
-					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
-						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.target')),
-						h('select', { className: 'sr-select', value: settings.targetLanguage, onChange: change('targetLanguage') },
-							TARGETS.map(([value, label]) => h('option', { key: value, value }, label)))),
-					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8 } },
+					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
+						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t(labelKey)),
+						h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
+							options.map(([value, label]) => h('option', { key: value, value }, label))))),
+					h('div', { style: rowStyle },
 						h('span', { style: { ...muted, flex: '0 0 110px' } }, api.t('settings.dict')),
 						h('input', { type: 'checkbox', checked: settings.offlineDict, onChange: change('offlineDict') })),
 					h('div', { style: { ...muted, marginTop: 10 } }, api.t('settings.note')));

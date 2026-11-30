@@ -81,6 +81,9 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 单文件行数：Host 239 行、Client UI 390 行、网络/音频 132 行，均低于 400 行。
 - 中英字典键完全对齐（各 33 项，无缺失、无未使用键），设置页与卡片文字跟随宿主界面语言。
 - `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
+- 界面文字不再依赖 `locale` 命名空间是否注册成功：`api.t()` 先按活动语言查本地字典，
+  只有本地缺键时才问 `ctx.locale`，避免陈旧注册把标签退化成原始 key（如 `card.translation`）。
+- 发音按钮已从卡片标题栏移到音标行右侧，不再与右上角关闭按钮重叠。
 
 未验证（不冒充通过）：
 

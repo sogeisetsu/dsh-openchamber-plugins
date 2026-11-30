@@ -25,6 +25,7 @@ window.__ModuleLoader__.load({
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
 				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
 				'card.viaBing': 'via Bing', 'card.viaGoogle': 'via Google',
+				'card.sameAsSource': 'Translation is identical to the source text.',
 				'card.error': 'Translation failed', 'card.playing': 'Playing…',
 				'card.voiceSystem': 'System voice', 'card.voiceYoudao': 'Youdao voice', 'card.voiceNone': 'No voice available',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
@@ -43,6 +44,7 @@ window.__ModuleLoader__.load({
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
 				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
 				'card.viaBing': '经必应翻译', 'card.viaGoogle': '经谷歌翻译',
+				'card.sameAsSource': '译文与原文相同（这段文字可能不需要翻译）。',
 				'card.error': '翻译失败', 'card.playing': '播放中…',
 				'card.voiceSystem': '系统语音', 'card.voiceYoudao': '有道语音', 'card.voiceNone': '没有可用语音',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
@@ -117,7 +119,6 @@ window.__ModuleLoader__.load({
 				} catch {
 					// A blocked stylesheet leaves plain but usable controls.
 				}
-				const fallbackTranslate = (key) => DICTS.en[key] ?? key;
 				// Register as an effect so a remount releases the dictionaries. A
 				// duplicate registration would otherwise throw on every later
 				// apply and silently leave this plugin on its English fallback.
@@ -132,21 +133,47 @@ window.__ModuleLoader__.load({
 				} catch {
 					bound = null;
 				}
+				/** Active locale id, e.g. "zh" or "en". */
+				const activeLocale = () => {
+					try {
+						const active = ctx.locale.getSnapshot()?.active;
+						return typeof active === 'string' ? active : 'en';
+					} catch {
+						return 'en';
+					}
+				};
+				/**
+				 * Resolve one string. The local dictionary is authoritative for this
+				 * plugin: a stale namespace registration left over from an earlier
+				 * mount must never degrade a label to its raw key.
+				 */
 				const translate = (key) => {
+					const active = activeLocale();
+					const dict = DICTS[active] ?? DICTS[active.split('-')[0]] ?? DICTS.en;
+					const local = dict[key] ?? DICTS.en[key];
+					if (local !== undefined) return local;
 					if (bound !== null) {
 						try {
 							const value = bound(key);
-							if (typeof value === 'string' && value !== '') return value;
+							if (typeof value === 'string' && value !== '' && value !== key) return value;
 						} catch {
-							// Fall through to the English dictionary.
+							// Fall through to the raw key.
 						}
 					}
-					return fallbackTranslate(key);
+					return key;
 				};
 
 				const api = {
 					React,
 					t: (key) => translate(key),
+					/** Re-render hook for a live language switch. */
+					onLocaleChange(listener) {
+						try {
+							return ctx.on('locale/change', listener);
+						} catch {
+							return () => {};
+						}
+					},
 					net: null,
 					settings: () => ({ ...settings }),
 					subscribe(listener) {
