@@ -1,7 +1,7 @@
 {
   "name": "dsh-selection-reader",
   "description": "Translate selected text in DSH chat with an offline word card (US/UK IPA, pronunciation) and chunked sentence translation.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "index.js",
