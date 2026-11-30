@@ -77,6 +77,10 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `ctx.llm` 不在该 profile 里时返回 `AI_UNAVAILABLE`，没有选中模型时返回 `AI_NO_MODEL`。
   单词卡把选中词**所在段落**（`closest('p, li, blockquote, …')` 的 `innerText`，截断 2000 字符）
   作为 `context` 一并发送，提示词里明确要求「用上下文判断意思，但只翻译选中的文字」。
+- **用量显示**：Host 半读取流里的 `usage` 分片，只保留数值字段（`inputTokens`、`outputTokens`、
+  `totalTokens`、`cacheReadTokens`、`cacheWriteTokens`、`reasoningTokens`），原样返回，
+  不做任何估算或换算。卡片头部把模型路线和用量做成小徽标：`输入 812 · 输出 96`，
+  有缓存命中时追加 `缓存 N`；完整说明放在徽标的 `title` 里，不占版面。
 - **路由未生效时的表现**：新增 Host 路由必须重启 DSH 才存在。客户端先按文本读响应体，
   空 body 直接报 `ROUTE_UNAVAILABLE` 并提示「restart DSH」，而不是把
   `Unexpected end of JSON input` 这种解析器消息丢给用户。
@@ -132,8 +136,10 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - `postRoute` 用桩跑过四种响应：空 body 404 → `ROUTE_UNAVAILABLE` 且提示重启；
   JSON 错误体 → 透传 `AI_NO_MODEL`；正常 JSON → 返回 `{ text, model }`；
   非 JSON 200 → `AI_FAILED`。请求体确认携带 `text/targetLanguage/sessionId/context`。
-- 中英字典键完全对齐（各 38 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
+- 中英字典键完全对齐（各 42 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
   `settings.note`、`locale.bind()` 回退链、字符串前缀解析等死路径已删除。
+- 用量透传用桩验证过：`{inputTokens:812, outputTokens:96, cacheReadTokens:700}`
+  经 `aiTranslate` 原样返回，渲染为「输入 812 · 输出 96 · 缓存 700」。
 - 设置页与卡片文字跟随宿主界面语言。
 - `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
 - 界面文字不再依赖 `locale` 命名空间是否注册成功：`api.t()` 先按活动语言查本地字典，

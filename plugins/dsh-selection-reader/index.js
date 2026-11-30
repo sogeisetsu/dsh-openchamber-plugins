@@ -234,6 +234,21 @@ function aiSystemPrompt(request) {
 }
 
 /**
+ * Token counts safe to hand to the browser: numbers only, unknown fields dropped.
+ * `inputTokens` is uncached input, so cached input is counted separately.
+ */
+function usageOf(usage) {
+  if (usage === undefined || usage === null || typeof usage !== 'object') return null
+  const counts = {}
+  for (const key of ['inputTokens', 'outputTokens', 'totalTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens']) {
+    const value = usage[key]
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) counts[key] = value
+  }
+  if (counts.inputTokens === undefined && counts.outputTokens === undefined) return null
+  return counts
+}
+
+/**
  * Translate through the conversation's own model, without an Agent turn: the
  * request carries one system instruction and one user fragment, so nothing is
  * appended to the Session log.
@@ -257,8 +272,10 @@ async function runAiTranslation(ctx, request, signal) {
   }
   let text = ''
   let finish
+  let usage = null
   for await (const chunk of llm.stream(options)) {
     if (chunk.type === 'text-delta') text += chunk.text
+    else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
     else if (chunk.type === 'finish') finish = chunk.reason
   }
   const model = `${selection.provider}/${selection.model}`
@@ -266,7 +283,7 @@ async function runAiTranslation(ctx, request, signal) {
   if (finish?.kind !== 'stop') return { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } }
   const translated = text.trim()
   if (translated === '') return { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } }
-  return { ok: true, text: translated, model }
+  return { ok: true, text: translated, model, usage }
 }
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({

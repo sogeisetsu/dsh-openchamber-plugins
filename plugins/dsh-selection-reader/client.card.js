@@ -23,12 +23,14 @@ window.__ModuleLoader__.load({
 			const { TARGETS } = shared;
 			const divider = '1px solid var(--dsw-alias-border-l1)';
 			const section = { borderTop: divider, marginTop: 10, paddingTop: 10 };
-			const footer = {
-				alignItems: 'center', borderTop: divider, display: 'flex',
-				gap: 8, marginTop: 10, paddingTop: 8, userSelect: 'none',
-			};
+			const footer = { alignItems: 'center', borderTop: divider, display: 'flex', gap: 8, marginTop: 10, paddingTop: 8, userSelect: 'none' };
 			const body = { lineHeight: '22px', marginTop: 6, whiteSpace: 'pre-wrap' };
-			const aiSection = { background: 'var(--dsw-alias-bg-layer-1)', borderRadius: 8, marginTop: 10, padding: '8px 10px' };
+			const aiSection = { background: 'var(--dsw-alias-bg-layer-1)', border: divider, borderRadius: 8, marginTop: 10, padding: '8px 10px' };
+			const aiHeader = { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 };
+			const pill = {
+				background: 'var(--dsw-alias-bg-layer-2)', borderRadius: 999, color: 'var(--dsw-alias-label-secondary)',
+				fontSize: 11, lineHeight: '18px', padding: '0 8px', whiteSpace: 'nowrap',
+			};
 			const chipLine = { display: 'flex', flexWrap: 'wrap', gap: 14, padding: '8px 0' };
 			const lemmaLine = { alignItems: 'baseline', display: 'flex', gap: 8 };
 			const meaningRow = { display: 'flex', gap: 8, lineHeight: '22px', marginTop: 6 };
@@ -62,7 +64,7 @@ window.__ModuleLoader__.load({
 			 * caller renders a button and invokes `run` from its click handler.
 			 */
 			function useAiTranslation(request) {
-				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', error: null });
+				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', usage: null, error: null });
 				const controller = React.useRef(null);
 				React.useEffect(() => () => controller.current?.abort(), []);
 				const enabled = api.settings().aiTranslate;
@@ -70,27 +72,70 @@ window.__ModuleLoader__.load({
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
-					setAi({ state: 'running', text: '', model: '', error: null });
+					setAi({ state: 'running', text: '', model: '', usage: null, error: null });
 					try {
 						const value = await api.net.aiTranslate({ ...request, targetLanguage: language }, abort.signal);
 						if (abort.signal.aborted) return;
-						setAi({ state: 'done', text: value.text, model: value.model, error: null });
+						setAi({ state: 'done', text: value.text, model: value.model, usage: value.usage, error: null });
 					} catch (failure) {
 						if (abort.signal.aborted) return;
-						setAi({ state: 'failed', text: '', model: '', error: failure });
+						setAi({ state: 'failed', text: '', model: '', usage: null, error: failure });
 					}
 				};
-				const reset = () => setAi({ state: 'idle', text: '', model: '', error: null });
+				const reset = () => setAi({ state: 'idle', text: '', model: '', usage: null, error: null });
 				return { ai, enabled, run, reset };
+			}
+
+			/** Thousands-separated count; token numbers are read, never estimated. */
+			function count(value) {
+				try {
+					return Number(value).toLocaleString();
+				} catch {
+					return String(value);
+				}
+			}
+
+			/** Compact usage line: the two counts every provider reports. */
+			function usageText(usage) {
+				if (usage === null || usage === undefined) return '';
+				const text = api.t('card.aiUsage')
+					.replace('{input}', count(usage.inputTokens ?? 0)).replace('{output}', count(usage.outputTokens ?? 0));
+				const cached = (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+				return cached === 0 ? text : text + ' · ' + api.t('card.aiCached').replace('{count}', count(cached));
+			}
+
+			/** Small pill used for the model route and the token counts. */
+			function Pill({ children, title }) {
+				return h('span', { style: pill, title }, children);
 			}
 
 			/** The AI answer block, shared by the word card and the sentence card. */
 			function AiSection({ ai }) {
+				const [copied, setCopied] = React.useState(false);
+				const timer = React.useRef(null);
+				React.useEffect(() => () => clearTimeout(timer.current), []);
 				if (ai.state !== 'done' && ai.state !== 'failed') return null;
+				const copy = async () => {
+					try {
+						await navigator.clipboard.writeText(ai.text);
+						setCopied(true);
+						clearTimeout(timer.current);
+						timer.current = setTimeout(() => setCopied(false), 1800);
+					} catch { setCopied(false); }
+				};
+				const usage = usageText(ai.usage);
 				return h('div', { style: aiSection },
-					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
-						h('span', { style: muted }, api.t('card.ai')),
-						h('span', { style: { ...muted, opacity: 0.8 } }, ai.model || api.t('card.aiRunning'))),
+					h('div', { style: aiHeader },
+						h('span', { style: { ...muted, fontWeight: 600 } }, api.t('card.ai')),
+						ai.model ? h(Pill, { title: api.t('card.aiModel') }, ai.model) : null,
+						h('span', { style: { flex: 1 } }),
+						usage ? h(Pill, { title: api.t('card.aiUsageTitle') }, usage) : null,
+						ai.state === 'done'
+							? h('button', {
+								type: 'button', className: 'sr-btn sr-text-btn', style: { height: 22, padding: '0 6px' },
+								onClick: copy,
+							}, copied ? api.t('card.copied') : api.t('card.copy'))
+							: null),
 					ai.state === 'done'
 						? h('div', { style: body }, ai.text)
 						: h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } },
@@ -99,11 +144,11 @@ window.__ModuleLoader__.load({
 
 			/** The AI trigger, labelled by its own state. */
 			function AiButton({ ai, onClick }) {
+				const label = ai.state === 'running' ? api.t('card.aiRunning')
+					: ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai');
 				return h('button', {
-					type: 'button', className: 'sr-btn sr-text-btn',
-					onClick, disabled: ai.state === 'running',
-				}, ai.state === 'running' ? api.t('card.aiRunning')
-					: ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai'));
+					type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: ai.state === 'running',
+				}, label);
 			}
 
 			function WordCard({ data }) {
@@ -165,11 +210,8 @@ window.__ModuleLoader__.load({
 						h('div', { key: index, style: meaningRow },
 							h('span', { style: meaningPos }, line[0]),
 							h('span', null, line[1]))),
-					aiEnabled
-						? h('div', { style: footer },
-							h('span', { style: { flex: 1 } }),
-							h(AiButton, { ai, onClick: () => runAi(api.settings().targetLanguage) }))
-						: null,
+					aiEnabled ? h('div', { style: footer }, h('span', { style: { flex: 1 } }),
+						h(AiButton, { ai, onClick: () => runAi(api.settings().targetLanguage) })) : null,
 					h(AiSection, { ai }));
 			}
 

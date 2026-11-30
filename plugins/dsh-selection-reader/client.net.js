@@ -108,7 +108,7 @@ window.__ModuleLoader__.load({
 			/** One fragment through the conversation's own model; slower, better on nuance. */
 			async function aiTranslate(request, signal) {
 				const value = await postRoute(routes.aiTranslate, request, signal, 'AI_FAILED')
-				return { text: value.text, model: value.model }
+				return { text: value.text, model: value.model, usage: value.usage ?? null }
 			}
 
 			return { getLimits, splitText, translateFragment, aiTranslate };
