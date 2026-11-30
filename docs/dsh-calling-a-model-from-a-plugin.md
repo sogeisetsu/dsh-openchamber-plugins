@@ -90,7 +90,36 @@ and are **not** reachable by bare specifier from `plugins/<name>/`. So:
   `undefined` as "this profile does not have it", returning a named error code
   the UI can display.
 
+## A new Host route does not exist until DSH restarts
+
+Registering a Host route is a Host-half change. Reloading the page loads the new
+Client code but leaves the running Host instance — and therefore its route
+table — untouched, and the client then calls a path the server never registered.
+
+The shipped web server answers such a path with **status 404 and an empty
+body**, so a client that does `await response.json()` reports the parser's
+complaint (`Unexpected end of JSON input`) instead of "the route is missing".
+Read the body as text first and turn an empty one into an explicit, actionable
+code:
+
+```js
+const body = await response.text()
+let payload = null
+if (body !== '') { try { payload = JSON.parse(body) } catch { payload = null } }
+if (payload?.ok !== true || !response.ok) {
+  const error = new Error(body === ''
+    ? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
+    : `route ${path} answered ${response.status}`)
+  error.code = payload?.error?.code ?? (body === '' ? 'ROUTE_UNAVAILABLE' : 'ROUTE_FAILED')
+  throw error
+}
+```
+
+Verify a Host-side change by restarting DSH, not by reloading the page: a page
+reload is only sufficient for Client-half edits.
+
 ## Related
+
 
 - [`dsh-selection-text-interactions.md`](dsh-selection-text-interactions.md) — the
   Client-side surface that typically triggers such a route.

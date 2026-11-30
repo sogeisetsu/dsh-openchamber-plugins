@@ -4,13 +4,14 @@
 单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译与切换目标语言。
 超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
 
-设置里打开 **AI 翻译** 后，翻译卡片底部会多一颗「AI 翻译」按钮：只有你**再次点击**它，
+设置里打开 **AI 翻译** 后，**单词卡和翻译卡**底部都会多一颗「AI 翻译」按钮：只有你**再次点击**它，
 才会把选中的文字交给**当前对话正在使用的那个模型**再翻一遍，用于对比机器翻译的措辞。
-默认关闭，不会自动产生模型调用。
+选中的是单个单词时，会把该词**所在的整段（截断到 2000 字符）一并作为上下文**发给模型，
+让它据此判断这个词在当前语境里的准确意思。默认关闭，不会自动产生模型调用。
 
 设置页新增 **Selection reader / 划词速查** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
-目标语言、离线词典开关、AI 翻译开关。设置只保存在当前浏览器配置的 `localStorage`，
-重启 DSH 后仍在；原文和译文不会写盘。
+目标语言、离线词典开关、AI 翻译开关。设置通过 `localStorage` 保存，重启 DSH 后仍在；
+原文和译文不会写盘。
 
 ## 安装
 
@@ -74,6 +75,11 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `finish.kind === 'stop'`。请求只带一句系统指令和一段用户文字，**不经过 Agent 轮次**，
   因此不会向 Session 日志追加消息；返回的 `model` 字段会显示在卡片上，让你知道是哪条路线翻的。
   `ctx.llm` 不在该 profile 里时返回 `AI_UNAVAILABLE`，没有选中模型时返回 `AI_NO_MODEL`。
+  单词卡把选中词**所在段落**（`closest('p, li, blockquote, …')` 的 `innerText`，截断 2000 字符）
+  作为 `context` 一并发送，提示词里明确要求「用上下文判断意思，但只翻译选中的文字」。
+- **路由未生效时的表现**：新增 Host 路由必须重启 DSH 才存在。客户端先按文本读响应体，
+  空 body 直接报 `ROUTE_UNAVAILABLE` 并提示「restart DSH」，而不是把
+  `Unexpected end of JSON input` 这种解析器消息丢给用户。
 
 ## 体积
 
@@ -101,6 +107,10 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 有道音频与匿名翻译端点都不是稳定公开 API，可能受网络环境限制；回落路线同样不保证可用。
 - AI 翻译会消耗当前模型的 token，并受该模型的上下文/速率限制；长段落只发一次整段，
   不像机器翻译那样分段，所以超长文本可能被模型拒绝或截断。
+- 单词卡的上下文取自选区所在的 DOM 块（`p`/`li`/`blockquote` 等）。宿主若把消息渲染成
+  更碎片的结构，上下文可能只是半句；取不到时就不发上下文，AI 只按单词本身翻译。
+- **新增或修改 Host 路由后必须重启 DSH**；只重载页面只会加载新的 Client 代码，
+  旧 Host 实例仍没有该路由，此时会看到 `ROUTE_UNAVAILABLE`。
 - 选区手势由宿主 Chat 提供；当前版本只对标记为 text-interaction source 的消息正文/推理区生效，
   输入框内选字不会出现按钮。独立的文件预览面板是否可用取决于宿主是否把它标记为同一类 source。
 
@@ -115,12 +125,15 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：`index.js` 332、`client.js` 307、`client.card.js` 327、`client.ui.js` 131、
-  `client.net.js` 153，均低于 400 行。
+- 单文件行数：`index.js` 341、`client.js` 305、`client.card.js` 357、`client.ui.js` 156、
+  `client.net.js` 160，均低于 400 行。
 - `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
   空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
-- 中英字典键完全对齐（各 39 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
-  `locale.bind()` 回退链、字符串前缀解析等死路径已删除。
+- `postRoute` 用桩跑过四种响应：空 body 404 → `ROUTE_UNAVAILABLE` 且提示重启；
+  JSON 错误体 → 透传 `AI_NO_MODEL`；正常 JSON → 返回 `{ text, model }`；
+  非 JSON 200 → `AI_FAILED`。请求体确认携带 `text/targetLanguage/sessionId/context`。
+- 中英字典键完全对齐（各 38 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
+  `settings.note`、`locale.bind()` 回退链、字符串前缀解析等死路径已删除。
 - 设置页与卡片文字跟随宿主界面语言。
 - `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
 - 界面文字不再依赖 `locale` 命名空间是否注册成功：`api.t()` 先按活动语言查本地字典，
@@ -130,8 +143,10 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 未验证（不冒充通过）：
 
 - AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）
-  **尚未在真实界面跑通过任何一次**，`modelSelectionOf` 读到的模型与 `ctx.llm.stream`
-  的实参形状只有静态检查与源码对照支撑。
+  **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
+  `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后
+  客户端改为先读文本再解析，并把该情形报成 `ROUTE_UNAVAILABLE`。重启后的模型调用
+  本身仍未经实测。
 - 8 条界面验收仍未在真实界面逐条跑通。已实测：设置页出现且选项正常（截图确认）；浮条按钮
   此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮。
 - 发音：上一版在媒体 `canplaythrough` 后立刻 `pause()` 并清空 `src`，等于刚就绪就静音；

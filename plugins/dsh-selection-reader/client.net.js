@@ -69,39 +69,46 @@ window.__ModuleLoader__.load({
 				return parts.length > 0 ? parts : [String(text)];
 			}
 
-			/** One fragment through the Host half; failures keep their code. */
-			async function translateFragment(request, signal) {
-				const response = await fetch(routes.translate, {
+			/**
+			 * One POST to a Host route.
+			 *
+			 * A missing route answers with an empty body, so the payload is read as
+			 * text first: calling `json()` there would surface a parser message
+			 * instead of telling the user the Host half has not been reloaded.
+			 */
+			async function postRoute(path, request, signal, failureCode) {
+				const response = await fetch(path, {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
 					body: JSON.stringify(request),
 					signal,
-				});
-				const value = await response.json();
-				if (!response.ok || value?.ok !== true) {
-					const error = new Error(value?.error?.message ?? `translation HTTP ${response.status}`);
-					error.code = value?.error?.code ?? 'TRANSLATION_FAILED';
-					error.failures = value?.failures;
-					throw error;
+				})
+				const body = await response.text()
+				let payload = null
+				if (body !== '') {
+					try { payload = JSON.parse(body) } catch { payload = null }
 				}
-				return { text: value.text, route: value.route };
+				if (payload?.ok === true && response.ok) return payload
+				const error = new Error(payload?.error?.message
+					?? (body === ''
+						? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
+						: `route ${path} answered ${response.status}`))
+				error.code = payload?.error?.code
+					?? (body === '' ? 'ROUTE_UNAVAILABLE' : failureCode)
+				error.failures = payload?.failures
+				throw error
+			}
+
+			/** One fragment through the Host half; failures keep their code. */
+			async function translateFragment(request, signal) {
+				const value = await postRoute(routes.translate, request, signal, 'TRANSLATION_FAILED')
+				return { text: value.text, route: value.route }
 			}
 
 			/** One fragment through the conversation's own model; slower, better on nuance. */
 			async function aiTranslate(request, signal) {
-				const response = await fetch(routes.aiTranslate, {
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify(request),
-					signal,
-				});
-				const value = await response.json();
-				if (!response.ok || value?.ok !== true) {
-					const error = new Error(value?.error?.message ?? `AI translation HTTP ${response.status}`);
-					error.code = value?.error?.code ?? 'AI_FAILED';
-					throw error;
-				}
-				return { text: value.text, model: value.model };
+				const value = await postRoute(routes.aiTranslate, request, signal, 'AI_FAILED')
+				return { text: value.text, model: value.model }
 			}
 
 			return { getLimits, splitText, translateFragment, aiTranslate };

@@ -32,6 +32,26 @@ window.__ModuleLoader__.load({
 		function createUI(api) {
 			const { card, muted } = SHARED;
 
+			/**
+			 * Text around the current selection, for the AI path only: the host
+			 * hands us the selection, never the message, so the enclosing block is
+			 * read best-effort and capped. A missing context only costs nuance.
+			 */
+			function selectionContext() {
+				try {
+					const selection = window.getSelection();
+					if (selection === null || selection.rangeCount === 0) return null;
+					const start = selection.getRangeAt(0).startContainer;
+					const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
+					const block = element?.closest('p, li, blockquote, pre, td, th, h1, h2, h3, h4, h5, h6, figcaption')
+						?? element;
+					const text = (block?.innerText ?? '').replace(/\s+/gu, ' ').trim();
+					return text === '' ? null : text.slice(0, 2000);
+				} catch {
+					return null;
+				}
+			}
+
 			/** Force a re-render when the host language changes. */
 			function useLocaleTick() {
 				const [, bump] = React.useState(0);
@@ -72,7 +92,13 @@ window.__ModuleLoader__.load({
 					} catch { /* placement falls back to centre */ }
 					const lookup = api.settings().offlineDict ? api.lookup(value) : null;
 					api.openCard(lookup
-						? { kind: 'word', word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa, rect }
+						? {
+							kind: 'word',
+							word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa,
+							context: selectionContext(),
+							sessionId,
+							rect,
+						}
 						: {
 							kind: 'sentence',
 							payload: { text: value, target: api.settings().targetLanguage, sessionId },
@@ -119,8 +145,7 @@ window.__ModuleLoader__.load({
 							options.map(([value, text]) => h('option', { key: value, value }, text))))),
 					toggle('settings.dict', 'offlineDict'),
 					toggle('settings.ai', 'aiTranslate'),
-					h('div', { style: { ...muted, marginTop: 6 } }, api.t('settings.aiNote')),
-					h('div', { style: { ...muted, marginTop: 10 } }, api.t('settings.note')));
+					h('div', { style: { ...muted, marginTop: 6 } }, api.t('settings.aiNote')));
 			}
 
 			return { SelectionAction, SettingsSection };

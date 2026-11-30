@@ -57,10 +57,64 @@ window.__ModuleLoader__.load({
 				return null;
 			}
 
+			/**
+			 * One opt-in AI request for the open card. Never starts on its own: the
+			 * caller renders a button and invokes `run` from its click handler.
+			 */
+			function useAiTranslation(request) {
+				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', error: null });
+				const controller = React.useRef(null);
+				React.useEffect(() => () => controller.current?.abort(), []);
+				const enabled = api.settings().aiTranslate;
+				const run = async (language) => {
+					controller.current?.abort();
+					const abort = new AbortController();
+					controller.current = abort;
+					setAi({ state: 'running', text: '', model: '', error: null });
+					try {
+						const value = await api.net.aiTranslate({ ...request, targetLanguage: language }, abort.signal);
+						if (abort.signal.aborted) return;
+						setAi({ state: 'done', text: value.text, model: value.model, error: null });
+					} catch (failure) {
+						if (abort.signal.aborted) return;
+						setAi({ state: 'failed', text: '', model: '', error: failure });
+					}
+				};
+				const reset = () => setAi({ state: 'idle', text: '', model: '', error: null });
+				return { ai, enabled, run, reset };
+			}
+
+			/** The AI answer block, shared by the word card and the sentence card. */
+			function AiSection({ ai }) {
+				if (ai.state !== 'done' && ai.state !== 'failed') return null;
+				return h('div', { style: aiSection },
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
+						h('span', { style: muted }, api.t('card.ai')),
+						h('span', { style: { ...muted, opacity: 0.8 } }, ai.model || api.t('card.aiRunning'))),
+					ai.state === 'done'
+						? h('div', { style: body }, ai.text)
+						: h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } },
+							api.t('card.aiFailed') + ': ' + (ai.error?.code ?? 'AI_FAILED') + ' — ' + (ai.error?.message ?? '')));
+			}
+
+			/** The AI trigger, labelled by its own state. */
+			function AiButton({ ai, onClick }) {
+				return h('button', {
+					type: 'button', className: 'sr-btn sr-text-btn',
+					onClick, disabled: ai.state === 'running',
+				}, ai.state === 'running' ? api.t('card.aiRunning')
+					: ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai'));
+			}
+
 			function WordCard({ data }) {
 				const [accent, setAccent] = React.useState(api.settings().accent);
 				const [voice, setVoice] = React.useState('');
 				const timer = React.useRef(null);
+				const { ai, enabled: aiEnabled, run: runAi } = useAiTranslation({
+					text: data.word,
+					context: data.context ?? null,
+					sessionId: data.sessionId ?? null,
+				});
 				React.useEffect(() => api.subscribe(() => setAccent(api.settings().accent)), []);
 				React.useEffect(() => () => clearTimeout(timer.current), []);
 				const ipa = data.ipa ?? {};
@@ -110,7 +164,13 @@ window.__ModuleLoader__.load({
 					(data.entry?.pos ?? []).map((line, index) =>
 						h('div', { key: index, style: meaningRow },
 							h('span', { style: meaningPos }, line[0]),
-							h('span', null, line[1]))));
+							h('span', null, line[1]))),
+					aiEnabled
+						? h('div', { style: footer },
+							h('span', { style: { flex: 1 } }),
+							h(AiButton, { ai, onClick: () => runAi(api.settings().targetLanguage) }))
+						: null,
+					h(AiSection, { ai }));
 			}
 
 			function SentenceCard({ payload }) {
@@ -120,16 +180,17 @@ window.__ModuleLoader__.load({
 				const [status, setStatus] = React.useState('');
 				const [error, setError] = React.useState(null);
 				const [copied, setCopied] = React.useState(false);
-				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', error: null });
 				const controller = React.useRef(null);
-				const aiController = React.useRef(null);
 				const copiedTimer = React.useRef(null);
-				const aiEnabled = api.settings().aiTranslate;
+				const { ai, enabled: aiEnabled, run: runAi, reset: resetAi } = useAiTranslation({
+					text: payload.text,
+					context: null,
+					sessionId: payload.sessionId ?? null,
+				});
 
 				React.useEffect(() => () => {
 					clearTimeout(copiedTimer.current);
 					controller.current?.abort();
-					aiController.current?.abort();
 				}, []);
 
 				/** Translate the stored segments from `fromIndex`, reusing `done`. */
@@ -191,26 +252,8 @@ window.__ModuleLoader__.load({
 					const next = event.target.value;
 					setTarget(next);
 					setCopied(false);
-					setAi({ state: 'idle', text: '', model: '', error: null });
+					resetAi();
 					run(payload.text, next);
-				};
-
-				/** Ask the conversation's own model; opt-in per click, never automatic. */
-				const runAi = async (language = target) => {
-					aiController.current?.abort();
-					const abort = new AbortController();
-					aiController.current = abort;
-					setAi({ state: 'running', text: '', model: '', error: null });
-					try {
-						const value = await api.net.aiTranslate({
-							text: payload.text, targetLanguage: language, sessionId: payload.sessionId,
-						}, abort.signal);
-						if (abort.signal.aborted) return;
-						setAi({ state: 'done', text: value.text, model: value.model, error: null });
-					} catch (failure) {
-						if (abort.signal.aborted) return;
-						setAi({ state: 'failed', text: '', model: '', error: failure });
-					}
 				};
 
 				const copy = async () => {
@@ -255,26 +298,13 @@ window.__ModuleLoader__.load({
 						h('span', { style: muted }, status || (complete ? via.join(' · ') : '')),
 						h('span', { style: { flex: 1 } }),
 						aiEnabled && ai.state !== 'done'
-							? h('button', {
-								type: 'button', className: 'sr-btn sr-text-btn',
-								onClick: () => runAi(), disabled: ai.state === 'running',
-							}, ai.state === 'running' ? api.t('card.aiRunning')
-								: ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai'))
+							? h(AiButton, { ai, onClick: () => runAi(target) })
 							: null,
 						h('button', {
 							type: 'button', className: 'sr-btn sr-text-btn',
 							onClick: () => run(payload.text, target), disabled: busy,
 						}, api.t('card.retranslate'))),
-					ai.state === 'done' || ai.state === 'failed'
-						? h('div', { style: aiSection },
-							h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
-								h('span', { style: muted }, api.t('card.ai')),
-								h('span', { style: { ...muted, opacity: 0.8 } }, ai.model || api.t('card.aiRunning'))),
-							ai.state === 'done'
-								? h('div', { style: body }, ai.text)
-								: h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } },
-									api.t('card.aiFailed') + ': ' + (ai.error?.code ?? 'AI_FAILED') + ' — ' + (ai.error?.message ?? '')))
-						: null);
+					h(AiSection, { ai }));
 			}
 
 			/** Result card in shell.overlay: outside the selection surface, so it stays put. */

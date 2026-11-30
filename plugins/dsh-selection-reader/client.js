@@ -41,8 +41,7 @@ window.__ModuleLoader__.load({
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
-				'settings.aiNote': 'Uses the model selected in this conversation and sends the selected text to it.',
-				'settings.note': 'Preferences are kept in this browser profile and survive a restart.',
+				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
 			},
 			zh: {
 				'translate.add': '翻译',
@@ -63,8 +62,7 @@ window.__ModuleLoader__.load({
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
-				'settings.aiNote': '使用当前对话选中的模型，会把选中的文字发送给该模型。',
-				'settings.note': '设置保存在当前浏览器配置中，重启后仍然有效。',
+				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
 			},
 		};
 
