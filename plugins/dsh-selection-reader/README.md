@@ -83,9 +83,11 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   不做任何估算或换算。AI 区块分三条带：标题行（标题 + 模型徽标 + 复制）、正文、用量行
   （独占一行，始终带 `tokens` 字样，如 `共 306 tokens · 输入 127 · 输出 179`，有缓存时
   追加 `缓存 N`）。复制按钮与用量分行，避免看起来像在复制用量。
-- **语境说明分级**：单词卡的提示词要求模型**恰好两行**——第一行是在该语境下的译文，第二行是一句
-  简短说明（不带标签、不带 Markdown）。卡片按**行**切分而不是按空行切块，因为模型经常漏掉空行；
-  首行渲染成正文，其余渲染成 11px、`label-secondary`、85% 不透明度的次级段落，用虚线分隔。
+- **语境说明分级**：单词卡的提示词要求模型输出**带标签的两行**——`OUT:` 后跟该语境下的译文，
+  `NOTE:` 后跟一句简短说明（标签固定英文，避免受目标语言影响）。卡片先按 `NOTE:` 切分并剥掉标签，
+  找不到标签时才退回按行切分，因此模型把两句写在同一行也不会让说明混进译文。
+  渲染上，译文用 14px 正文，说明降一级到 12px、`label-secondary` 色、上方一条 `border-l1` 浅色实线
+  分隔——用户不必读内容就能看出哪句是译文、哪句是语境说明。
 - **Markdown 清洗**：AI 输出在渲染前统一去掉 `**`/`__`/`*`/反引号、标题与列表前缀。提示词已要求
   纯文本，但模型仍会加粗，卡片是纯文本渲染，不清洗就会把星号显示给用户。
 - **路由未生效时的表现**：新增 Host 路由必须重启 DSH 才存在。客户端先按文本读响应体，
@@ -136,7 +138,7 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：`index.js` 361、`client.js` 315、`client.card.js` 299、`client.ai.js` 175、
+- 单文件行数：`index.js` 362、`client.js` 315、`client.card.js` 299、`client.ai.js` 205、
   `client.ui.js` 158、`client.net.js` 160，均低于 400 行。
 - `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
   空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
@@ -145,8 +147,9 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
   非 JSON 200 → `AI_FAILED`。请求体确认携带 `text/targetLanguage/sessionId/context`。
 - 中英字典键完全对齐（各 42 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
   `settings.note`、`locale.bind()` 回退链、字符串前缀解析等死路径已删除。
-- 分块与清洗用桩验证过：`**选中内容**（选区）` + 空行说明、单换行的 `时髦的` 两行、仅一行、
-  Markdown 列表、行内反引号五种输入，都归一成「首行正文 + 其余次级说明」，星号与反引号不再出现。
+- 分块与清洗用桩验证过：`OUT:`/`NOTE:` 两行、标签同在一行、全角冒号标签、无标签两行、
+  无标签一行、标签叠加 Markdown 六种输入，前五种都归一成「译文 + 语境说明」，最后一种
+  （无标签且只有一行）无法区分，属预期的降级；星号与反引号在任何一种下都不再出现。
 - 用量透传用桩验证过：`{inputTokens:812, outputTokens:96, cacheReadTokens:700}`
   经 `aiTranslate` 原样返回，渲染为「输入 812 · 输出 96 · 缓存 700」。
 - 设置页与卡片文字跟随宿主界面语言。

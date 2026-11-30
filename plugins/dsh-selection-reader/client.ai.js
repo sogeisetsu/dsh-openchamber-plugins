@@ -20,10 +20,18 @@ window.__ModuleLoader__.load({
 				borderRadius: 8, marginTop: 10, padding: '8px 10px',
 			};
 			const header = { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 };
-			/** The context sentence is deliberately smaller and lighter than the answer. */
+			/**
+			 * The context note is deliberately a level below the answer: one smaller
+			 * step than the 14px body, the secondary label colour, and a light rule
+			 * above it, so no reader mistakes it for part of the translation.
+			 */
 			const noteStyle = {
-				borderTop: '1px dashed var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)',
-				fontSize: 11, lineHeight: '17px', marginTop: 8, opacity: 0.85, paddingTop: 6,
+				borderTop: '1px solid var(--dsw-alias-border-l1)',
+				color: 'var(--dsw-alias-label-secondary)',
+				fontSize: 12,
+				lineHeight: '18px',
+				marginTop: 8,
+				paddingTop: 8,
 			};
 			const usageStyle = {
 				...muted, borderTop: divider, fontSize: 11,
@@ -63,6 +71,30 @@ window.__ModuleLoader__.load({
 			/** Non-empty trimmed lines, Markdown already removed. */
 			function lines(text) {
 				return plain(text).split('\n').map(line => line.trim()).filter(line => line !== '');
+			}
+
+			/**
+			 * Split the word answer into its translation and its context note.
+			 *
+			 * The `OUT:`/`NOTE:` labels are what make this deterministic: models
+			 * frequently put both sentences on one line, and a line-based split then
+			 * renders the note exactly like the answer. Labels survive that; line
+			 * breaks are only the fallback when a model ignores the format.
+			 */
+			function splitAnswer(text) {
+				const clean = plain(text);
+				const noteIndex = clean.search(/(?:^|\s)NOTE\s*[:：]/iu);
+				if (noteIndex >= 0) {
+					const noteAt = clean.search(/NOTE\s*[:：]/iu);
+					const note = clean.slice(noteAt).replace(/^NOTE\s*[:：]\s*/iu, '').trim();
+					const primary = clean.slice(0, noteIndex).replace(/^OUT\s*[:：]\s*/iu, '').trim();
+					if (primary !== '' && note !== '') return { primary, note };
+				}
+				const parts = lines(clean);
+				return {
+					primary: (parts[0] ?? clean).replace(/^OUT\s*[:：]\s*/iu, '').trim(),
+					note: parts.length > 1 ? parts.slice(1).join(' ') : '',
+				};
 			}
 
 			/**
@@ -138,13 +170,11 @@ window.__ModuleLoader__.load({
 					} catch { setCopied(false); }
 				};
 				const usage = usageText(ai.usage);
-				// The word prompt asks for exactly two lines, so the first line is the
-				// answer and the rest is the context note. Reading lines instead of
-				// blank-line blocks keeps the layout identical when the model omits a
-				// blank line, which it does regularly.
-				const answerLines = splitNote && ai.state === 'done' ? lines(ai.text) : [];
-				const primary = answerLines.length > 0 ? answerLines[0] : plain(ai.text);
-				const note = answerLines.length > 1 ? answerLines.slice(1).join(' ') : '';
+				// The word prompt labels the two parts, so the split does not depend on
+				// where the model put its line breaks.
+				const answer = splitNote && ai.state === 'done' ? splitAnswer(ai.text) : null;
+				const primary = answer === null ? plain(ai.text) : answer.primary;
+				const note = answer === null ? '' : answer.note;
 				return h('div', { style: section },
 					h('div', { style: header },
 						h('span', { style: { ...muted, fontWeight: 600 } }, api.t('card.ai')),

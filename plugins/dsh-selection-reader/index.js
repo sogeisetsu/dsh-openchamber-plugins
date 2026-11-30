@@ -230,9 +230,10 @@ function aiSystemPrompt(request) {
     ? ''
     : ` The selected text appears in this context: """${request.context}"""`
       + ' Use the context to resolve what the selection actually means, but translate only the selected text.'
-      + ' When the selection is a single word, answer in exactly two lines:'
-      + ' the first line is the translation of the word in this context,'
-      + ' the second line is one short sentence explaining that meaning, with no label in front of it.'
+      + ' When the selection is a single word, answer with exactly these two labelled lines and nothing else:'
+      + ' "OUT:" followed by the translation of the word in this context, then'
+      + ' "NOTE:" followed by one short sentence explaining that meaning.'
+      + ' The labels stay in English whatever the target language is.'
   return base + context
 }
 
