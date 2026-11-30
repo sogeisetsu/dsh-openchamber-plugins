@@ -17,6 +17,7 @@ is not committed.
 | Plugin | What it does | Status |
 | --- | --- | --- |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
+| [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment instead of filling the composer; an Ask / Attach / Inline preference lives in General settings, a sent pasted-text attachment previews when clicked, and a General toggle keeps unsent pasted files and images across conversation switches. | delivered — packed install |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a localized `/summary [topic]` row to the composer's slash menu (icon, `总结` / `Summary`, description) that asks the current session for a non-destructive, hand-off-ready summary without touching the draft. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — packed install |
 | [`dsh-ai-rename`](plugins/dsh-ai-rename) | Adds **AI rename** to the sidebar session menu (right-click and `⋯`): title from the last three completed turns plus two random older turns, with a measured token ladder so reasoning models actually produce text, and the output language matched to the session. An inline spinner / check / cross beside the sidebar title reports progress and failures. | delivered — packed install |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group on top, collapsible provider groups, search and reasoning effort, and the trigger caption showing the current provider group. The shipped label seat (OpenCode Go quota multipliers) and options seat (Agent Teams) are re-rendered so they keep working. | delivered — packed install |
@@ -124,6 +125,7 @@ todo/                   # idea backlog; see todo/README.md
 docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model-row stars + favorites group (client half)
