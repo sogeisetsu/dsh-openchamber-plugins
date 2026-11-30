@@ -65,10 +65,19 @@ DSH 会自动发现变化，无需重启。
 
 ## 参考笔记
 
-[`docs/dsh-slash-menu-rows.md`](../docs/dsh-slash-menu-rows.md)——第三方命令怎么
-在输入框的 `/` 菜单里拿到一行「看起来像官方」的呈现：为什么 Host 的
-`CommandDefinition` 带不了 label 和图标、`commandUi` 贡献行与自建
-`inputTriggers` 源的区别、分组顺序和无标题分组的手法，以及两种路线各自的代价。
+[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的
+那些，每条笔记都写明它是对着哪个已安装版本核实的：
+
+- [`docs/dsh-slash-menu-rows.md`](../docs/dsh-slash-menu-rows.md)——第三方命令怎么
+  在输入框的 `/` 菜单里拿到一行「看起来像官方」的呈现：为什么 Host 的
+  `CommandDefinition` 带不了 label 和图标、`commandUi` 贡献行与自建
+  `inputTriggers` 源的区别、分组顺序和无标题分组的手法，以及两种路线各自的代价。
+- [`docs/dsh-selection-text-interactions.md`](../docs/dsh-selection-text-interactions.md)
+  ——为什么划词浮条里的第二颗按钮永远不显示、怎样用更低的插槽优先级遮蔽内置的
+  `quote` occupant，以及结果卡为什么必须放进 `shell.overlay` 而不是选区表面里。
+- [`docs/dsh-calling-a-model-from-a-plugin.md`](../docs/dsh-calling-a-model-from-a-plugin.md)
+  ——怎样通过 `ctx.llm` 用当前对话自己的模型做一次不经 Agent 轮次的调用、怎样读到
+  当前选择，以及为什么 profile 里的插件无法直接 import Harness 包。
 
 ## 安装
 
@@ -100,7 +109,7 @@ tarball。
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
   plugin-name-audit/    # flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; see todo/README.md
-docs/                   # reference notes on DSH internals
+docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)

@@ -21,7 +21,7 @@ into a plugin.
   zh-doc-sync/          # project-level skill: keep ZH/ translations in sync with English docs
   plugin-name-audit/    # project-level skill: flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
-docs/                   # reference notes on DSH internals (slash menu, packaging traps)
+docs/                   # durable knowledge notes on DSH internals; README.md is the index
 scripts/                # zero-dependency repository checks (skill frontmatter)
 plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
@@ -105,6 +105,31 @@ DSH.
 - Keep the folder tracked by Git. Never add `todo/` to `.gitignore`.
 - Capture an idea in `todo/` only when asked. A recorded idea is not approval to
   implement it.
+
+## docs/ — durable knowledge notes
+
+`docs/` holds what we learned about DSH internals while building a plugin: the
+behaviour that was not obvious from the public docs, cost real time to discover,
+and will be needed again by someone editing a neighbouring plugin.
+
+- **Capture it in the same change that discovers it.** A fact learned while
+  implementing belongs in `docs/`, not only in a commit message, a chat reply, or
+  a code comment nobody will grep. Write the note while the evidence is fresh;
+  the next agent starting from `main` has no access to the conversation.
+- Write only what the running installation proves. Name the DSH version and the
+  package or source file the claim comes from, and mark anything unverified.
+  A guess stated as a fact is worse than a missing note.
+- One topic per file, `docs/<kebab-case-topic>.md`, in English like the rest of
+  the repository. Prefer extending an existing note over adding a near-duplicate.
+- Record the *mechanism* and the *consequence*, not a diary: which API or
+  internal behaviour, why it behaves that way, what a plugin author must do
+  because of it, and what breaks when they get it wrong.
+- Keep it portable: repository-relative paths, `<dshHome>`/`<profile>`/`<DSH
+  install>` placeholders, never a machine-specific absolute path.
+- [`docs/README.md`](docs/README.md) is the index. Add the row for a new note and
+  update the row of a note whose content changed, in the same commit.
+- `docs/` is reference material, not a plan and not a backlog: proposed work
+  belongs in `todo/`, and paused work belongs in `archive/`.
 
 ## archive/ — paused work
 

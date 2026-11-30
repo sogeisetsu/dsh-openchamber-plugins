@@ -1,0 +1,96 @@
+# Calling a model from a plugin
+
+How a plugin outside the Harness packages reaches the user's own model — the one
+selected in the conversation — without starting an Agent turn. Verified by
+reading the installed DSH `0.2.2-rc.5` sources
+(`@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-agent`, `@deepseek-ai/dsh-experimental-translator`)
+in November 2026. The call paths below are **source-verified, not yet exercised
+in a running app** — say so if you rely on them before testing.
+
+## Where the browser half cannot go
+
+A Client plugin cannot read the model selection or stream a request. Its only
+route is its own same-origin Host endpoint, and every Host route must ask the
+composition's `connection` service for a rejection first, exactly like the
+shipped app routes:
+
+```js
+const code = ctx.connection?.requestRejection?.(req)
+if (code !== undefined) { res.statusCode = code; res.end(); return }
+```
+
+That fence supplies the Host/Origin check and the browser login cookie; skipping
+it leaves the route open to any local page.
+
+## Use `ctx.llm`, not a provider adapter
+
+`@deepseek-ai/dsh-llm` is "the only supported path into provider adapters". A
+minimal independent request is one `stream()` call that ends with a terminal
+`finish` chunk:
+
+```js
+const stream = ctx.llm.stream({
+  provider, model,                       // resolved route, see below
+  system: 'Translate to Chinese. Return only the translation.',
+  messages: [{ role: 'user', content: [{ type: 'text', text }] }],
+  signal,
+})
+for await (const chunk of stream) {
+  if (chunk.type === 'text-delta') text += chunk.text
+  else if (chunk.type === 'finish') finish = chunk.reason
+}
+```
+
+- Chunks are raw protocol, not text blocks: `block-start`, `text-delta`,
+  `reasoning-delta`, `tool-call-delta`, `block-end`, `usage`, `finish`.
+- Accept only `finish.reason.kind === 'stop'`; `'error'` means the attempt
+  failed even if some text arrived.
+- `prepareCall(config, signal)` is the alternative when you need the resolved
+  config up front (the built-in translator uses it so it can record the exact
+  request). It returns a single-use `stream()` that **rejects if the options
+  differ in any config field** from the prepared config, so spread
+  `prepared.config` rather than rebuilding the options.
+
+## Resolving "the model this user is using"
+
+The Session log owns the choice. Read it from the live Agent:
+
+```js
+const agent = ctx.agents.get(sessionId)     // SessionId from a Client standard prop
+const selection = agent?.model?.current()   // { provider, model, reasoningEffort? }
+```
+
+`AgentModel.current()` returns the recorded selection (pending, else last used)
+and falls back to the Agent's launch route. For a plugin with no Session in hand,
+`ctx.agentDefaultModel.currentSelection()` gives the profile default. Treat both
+as optional: a missing service or an unselected route is a normal state, not an
+exception to throw.
+
+## What "no Agent turn" actually means
+
+Passing plain `{ role, content }` request-only inputs means the request is not
+attached to the Session: nothing is appended to the log, the Agent does not wake,
+and no tools or conversation history are sent. That is why this pattern is right
+for a translation, a summary, or a title — and wrong for anything the user will
+expect to find in the transcript later.
+
+If the result must be durable, it belongs in the log through an ordinary Agent
+turn or the mechanics the owning feature already provides; do not invent a
+Session event type, and do not write request text to disk yourself.
+
+## Third-party plugins cannot import these packages
+
+A bundle installed into a profile resolves its own dependencies from
+`<profile>/node_modules`; the Harness packages resolve from the DSH installation
+and are **not** reachable by bare specifier from `plugins/<name>/`. So:
+
+- do not `import { BlockAssembler } from '@deepseek-ai/dsh-llm'` — assemble the
+  text from `text-delta` chunks yourself, as above;
+- reach every Host capability through `ctx.get('<service>')` and treat
+  `undefined` as "this profile does not have it", returning a named error code
+  the UI can display.
+
+## Related
+
+- [`dsh-selection-text-interactions.md`](dsh-selection-text-interactions.md) — the
+  Client-side surface that typically triggers such a route.
