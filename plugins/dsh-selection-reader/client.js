@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
 			limits: 'selection-reader/limits',
 			translate: 'selection-reader/translate',
 			aiTranslate: 'selection-reader/ai-translate',
+			aiTranslateStream: 'selection-reader/ai-translate/stream',
 		};
 		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false };
 
@@ -34,13 +35,18 @@ window.__ModuleLoader__.load({
 				'card.sameAsSource': 'Translation is identical to the source text.',
 				'card.error': 'Translation failed', 'card.playing': 'Playing…',
 				'card.voiceSystem': 'System voice', 'card.voiceYoudao': 'Youdao voice', 'card.voiceNone': 'No voice available',
-				'card.ai': 'AI translation', 'card.aiRunning': 'Translating with AI…',
+				'card.ai': 'AI translation',
+				'card.aiConnecting': 'Connecting…', 'card.aiThinking': 'Thinking…', 'card.aiOutputting': 'Writing…',
 				'card.aiFailed': 'AI translation failed', 'card.aiRetry': 'Retry AI',
 				'card.aiModel': 'Model',
 				'card.aiUsage': '{total} tokens · in {input} · out {output}',
 				'card.aiUsageNoTotal': 'in {input} · out {output} tokens',
 				'card.aiCached': '{count} cached',
-				'card.aiUsageTitle': 'Tokens billed for this AI translation; cached input is counted separately',
+				'card.aiReasoning': '{count} reasoning',
+				'card.aiReasoningUnreported': 'thinking included',
+				'card.aiEffortMin': 'lowest thinking level sent: {effort}',
+				'card.aiEffortNone': 'this model exposes no thinking level, so none was set',
+				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
@@ -60,13 +66,18 @@ window.__ModuleLoader__.load({
 				'card.sameAsSource': '译文与原文相同（这段文字可能不需要翻译）。',
 				'card.error': '翻译失败', 'card.playing': '播放中…',
 				'card.voiceSystem': '系统语音', 'card.voiceYoudao': '有道语音', 'card.voiceNone': '没有可用语音',
-				'card.ai': 'AI 翻译', 'card.aiRunning': 'AI 翻译中…',
+				'card.ai': 'AI 翻译',
+				'card.aiConnecting': '正在连接…', 'card.aiThinking': '正在思考…', 'card.aiOutputting': '正在输出…',
 				'card.aiFailed': 'AI 翻译失败', 'card.aiRetry': '重试 AI',
 				'card.aiModel': '模型',
 				'card.aiUsage': '共 {total} tokens · 输入 {input} · 输出 {output}',
 				'card.aiUsageNoTotal': '输入 {input} · 输出 {output} tokens',
 				'card.aiCached': '缓存 {count}',
-				'card.aiUsageTitle': '本次 AI 翻译计费的 token；缓存命中的输入单独统计',
+				'card.aiReasoning': '其中推理 {count}',
+				'card.aiReasoningUnreported': '含思考',
+				'card.aiEffortMin': '已下发最低思考档：{effort}',
+				'card.aiEffortNone': '该模型不提供可调思考档，未下发档位',
+				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
@@ -102,6 +113,23 @@ window.__ModuleLoader__.load({
 .sr-card::-webkit-scrollbar{width:10px}
 .sr-card::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:5px;
   border:2px solid transparent;background-clip:content-box}
+.sr-spin{display:inline-block;width:12px;height:12px;border-radius:50%;
+  border:2px solid var(--dsw-alias-border-l2);vertical-align:-2px;margin-right:6px;
+  animation:sr-spin 0.9s linear infinite}
+.sr-spin-connecting{border-top-color:var(--dsw-alias-state-warn-primary)}
+.sr-spin-thinking{border-top-color:var(--dsw-alias-state-business-primary)}
+.sr-spin-outputting{border-top-color:var(--dsw-alias-state-success-primary)}
+@keyframes sr-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.sr-spin{animation:none}}
+.sr-info{width:16px;height:16px;padding:0;border-radius:999px;
+  border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);
+  font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.sr-info-wrap{position:relative;display:inline-flex}
+.sr-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  z-index:50;width:max-content;max-width:240px;
+  background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
+  box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);
+  font-size:12px;line-height:18px;padding:8px 10px;user-select:text;white-space:normal}
 `;
 
 		function readSettings() {

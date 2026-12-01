@@ -108,10 +108,142 @@ window.__ModuleLoader__.load({
 			/** One fragment through the conversation's own model; slower, better on nuance. */
 			async function aiTranslate(request, signal) {
 				const value = await postRoute(routes.aiTranslate, request, signal, 'AI_FAILED')
-				return { text: value.text, model: value.model, usage: value.usage ?? null }
+				return { text: value.text, model: value.model, usage: value.usage ?? null, hadReasoning: value.hadReasoning ?? false, effort: value.effort, effortMode: value.effortMode }
 			}
 
-			return { getLimits, splitText, translateFragment, aiTranslate };
+			/**
+			 * Same request over the SSE stream route: 'connected' on open,
+			 * 'reasoning' once on the first reasoning chunk, 'text' once on the
+			 * first text chunk, then a terminal 'done' or 'error' event.
+			 * An empty-body reply means the updated Host half is not loaded, so
+			 * it throws ROUTE_UNAVAILABLE and the caller falls back to POST.
+			 */
+			async function aiTranslateStream(request, signal, onPhase) {
+				const path = routes.aiTranslateStream
+				const response = await fetch(path, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(request),
+					signal,
+				})
+				if (!response.ok) {
+					const body = await response.text()
+					let payload = null
+					if (body !== '') {
+						try { payload = JSON.parse(body) } catch { payload = null }
+					}
+					const error = new Error(payload?.error?.message
+						?? (body === ''
+							? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
+							: `route ${path} answered ${response.status}`))
+					error.code = payload?.error?.code
+						?? (body === '' ? 'ROUTE_UNAVAILABLE' : 'AI_FAILED')
+					throw error
+				}
+				const contentType = response.headers?.get?.('content-type') ?? ''
+				if (!contentType.includes('text/event-stream')) {
+					const body = await response.text()
+					let payload = null
+					if (body !== '') {
+						try { payload = JSON.parse(body) } catch { payload = null }
+					}
+					if (payload?.ok === true) {
+						return {
+							text: payload.text, model: payload.model, usage: payload.usage ?? null,
+							hadReasoning: payload.hadReasoning ?? false, effort: payload.effort, effortMode: payload.effortMode,
+						}
+					}
+					const error = new Error(payload?.error?.message
+						?? (body === ''
+							? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
+							: `route ${path} did not answer an event stream`))
+					error.code = payload?.error?.code
+						?? (body === '' ? 'ROUTE_UNAVAILABLE' : 'AI_FAILED')
+					throw error
+				}
+				if (!response.body || typeof response.body.getReader !== 'function') {
+					const error = new Error('streaming is not supported in this browser')
+					error.code = 'AI_FAILED'
+					throw error
+				}
+				const reader = response.body.getReader()
+				if (signal) {
+					signal.addEventListener('abort', () => {
+						try { reader.cancel() } catch { /* already settled */ }
+					}, { once: true })
+				}
+				const decoder = new TextDecoder()
+				let buffer = ''
+				let seenEvent = false
+				const processBlock = (block) => {
+					let name = ''
+					const dataLines = []
+					for (const line of block.split(/\r?\n/)) {
+						if (line.startsWith('event:')) name = line.slice(6).trim()
+						else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
+					}
+					if (name === '' || dataLines.length === 0) return null
+					seenEvent = true
+					let data = null
+					try { data = JSON.parse(dataLines.join('\n')) } catch { return { name, data: null } }
+					return { name, data }
+				}
+				try {
+					while (true) {
+						const { done, value } = await reader.read()
+						if (done) break
+						buffer += decoder.decode(value, { stream: true })
+						const blocks = buffer.split(/(?:\r?\n){2}/)
+						buffer = blocks.pop() ?? ''
+						for (const block of blocks) {
+							if (block.trim() === '') continue
+							const parsed = processBlock(block)
+							if (parsed === null) continue
+							const { name, data } = parsed
+							if (name === 'reasoning') {
+								try { onPhase?.('thinking') } catch { /* listener-only */ }
+							} else if (name === 'text') {
+								try { onPhase?.('outputting') } catch { /* listener-only */ }
+							} else if (name === 'done') {
+								return {
+									text: data?.text, model: data?.model, usage: data?.usage ?? null,
+									hadReasoning: data?.hadReasoning ?? false, effort: data?.effort, effortMode: data?.effortMode,
+								}
+							} else if (name === 'error') {
+								const error = new Error(data?.error?.message ?? `route ${path} reported a stream error`)
+								error.code = data?.error?.code ?? 'AI_FAILED'
+								throw error
+							}
+						}
+					}
+					buffer += decoder.decode()
+					if (buffer.trim() !== '') {
+						const parsed = processBlock(buffer)
+						if (parsed !== null) {
+							if (parsed.name === 'done') {
+								return {
+									text: parsed.data?.text, model: parsed.data?.model, usage: parsed.data?.usage ?? null,
+									hadReasoning: parsed.data?.hadReasoning ?? false, effort: parsed.data?.effort, effortMode: parsed.data?.effortMode,
+								}
+							}
+							if (parsed.name === 'error') {
+								const error = new Error(parsed.data?.error?.message ?? `route ${path} reported a stream error`)
+								error.code = parsed.data?.error?.code ?? 'AI_FAILED'
+								throw error
+							}
+						}
+					}
+				} finally {
+					try { reader.releaseLock() } catch { /* already released */ }
+				}
+				const error = new Error(seenEvent
+					? `route ${path} closed the stream without a result`
+					: `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`)
+				error.code = seenEvent ? 'AI_FAILED' : 'ROUTE_UNAVAILABLE'
+				throw error
+			}
+
+			return { getLimits, splitText, translateFragment, aiTranslate, aiTranslateStream };
 		}
 
 		/**

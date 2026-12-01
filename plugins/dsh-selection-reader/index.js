@@ -12,6 +12,7 @@
 const LIMITS_PATH = '/selection-reader/limits'
 const TRANSLATE_PATH = '/selection-reader/translate'
 const AI_PATH = '/selection-reader/ai-translate'
+const AI_STREAM_PATH = '/selection-reader/ai-translate/stream'
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TEXT_CHARS = 8000
 const MAX_CONTEXT_CHARS = 2000
@@ -234,7 +235,36 @@ function aiSystemPrompt(request) {
       + ' "OUT:" followed by the translation of the word in this context, then'
       + ' "NOTE:" followed by one short sentence explaining that meaning.'
       + ' The labels stay in English whatever the target language is.'
-  return base + context
+  const otherwise = ' Translate only the selected text.'
+    + ' Then, if and only if the translation is ambiguous, domain-specific, or the selection'
+    + ' is a code identifier or abbreviation whose meaning in this context is not obvious,'
+    + ' append exactly one final line starting with "NOTE:" followed by one short sentence'
+    + ' in the target language explaining the contextual meaning; otherwise output only the translation.'
+    + ' The "NOTE:" label stays in English whatever the target language is.'
+  return base + (context === '' ? otherwise : context)
+}
+
+/**
+ * Least reasoning effort for one model route. The llm service documents its
+ * `reasoning.efforts` array least-to-greatest, so efforts[0] is the minimum.
+ * Models without adjustable reasoning resolve to mode 'none'. Never throws:
+ * an unknown route or a failed lookup simply means no adjustable effort.
+ */
+async function resolveMinEffort(ctx, provider, model, signal) {
+  try {
+    const resolve = ctx.llm?.resolveModelInfo
+    if (typeof resolve !== 'function') return { effort: undefined, mode: 'none' }
+    const info = await resolve.call(ctx.llm, provider, model, signal)
+    const efforts = info?.reasoning?.efforts
+    if (Array.isArray(efforts) && efforts.length > 0
+      && efforts[0] !== null && typeof efforts[0] === 'object'
+      && typeof efforts[0].id === 'string') {
+      return { effort: efforts[0].id, mode: 'min' }
+    }
+    return { effort: undefined, mode: 'none' }
+  } catch {
+    return { effort: undefined, mode: 'none' }
+  }
 }
 
 /**
@@ -266,19 +296,22 @@ async function runAiTranslation(ctx, request, signal) {
   if (selection === null) {
     return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
+  const { effort, mode } = await resolveMinEffort(ctx, selection.provider, selection.model, signal)
   const options = {
     provider: selection.provider,
     model: selection.model,
     system: aiSystemPrompt(request),
     messages: [{ role: 'user', content: [{ type: 'text', text: request.text }] }],
     signal,
-    ...selection.reasoningEffort === undefined ? {} : { reasoningEffort: selection.reasoningEffort },
+    ...(effort === undefined ? {} : { reasoningEffort: effort }),
   }
   let text = ''
   let finish
   let usage = null
+  let hadReasoning = false
   for await (const chunk of llm.stream(options)) {
     if (chunk.type === 'text-delta') text += chunk.text
+    else if (chunk.type === 'reasoning-delta') hadReasoning = true
     else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
     else if (chunk.type === 'finish') finish = chunk.reason
   }
@@ -287,7 +320,12 @@ async function runAiTranslation(ctx, request, signal) {
   if (finish?.kind !== 'stop') return { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } }
   const translated = text.trim()
   if (translated === '') return { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } }
-  return { ok: true, text: translated, model, usage }
+  return { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode }
+}
+
+/** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
+function sendSse(res, event, data) {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
@@ -359,4 +397,107 @@ export function apply(ctx) {
       }
     },
   }), 'selection-reader: POST /selection-reader/ai-translate')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: AI_STREAM_PATH,
+    handler: async (req, res) => {
+      if (rejected(ctx, req, res)) return
+      if (req.method !== 'POST') return sendStatus(res, 405)
+      let request
+      try {
+        request = parseAiRequest(await readJson(req))
+      } catch (error) {
+        return sendJson(res, 400, { ok: false, error: failureOf(error) })
+      }
+      if (request === null) {
+        return sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
+      }
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store',
+        connection: 'keep-alive',
+      })
+      if (typeof res.flushHeaders === 'function') res.flushHeaders()
+      sendSse(res, 'connected', {})
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(new Error('ai translation timed out')), AI_TIMEOUT_MS)
+      let finished = false
+      const onClose = () => {
+        if (!finished) controller.abort(new Error('client closed the stream'))
+      }
+      // A hung-up client closes the RESPONSE: `req` emits 'close' only once the
+      // request itself settles, which for a consumed body is not the hang-up.
+      // Listening on both keeps the abort from depending on that distinction.
+      req.on('close', onClose)
+      res.on('close', onClose)
+      // Writing after the socket is gone must never surface as an unhandled
+      // 'error' on the response.
+      res.on('error', () => {})
+      try {
+        const llm = ctx.get('llm')
+        if (llm === undefined) {
+          sendSse(res, 'error', { ok: false, error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } })
+          return
+        }
+        const selection = modelSelectionOf(ctx, request.sessionId)
+        if (selection === null) {
+          sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
+          return
+        }
+        const { effort, mode } = await resolveMinEffort(ctx, selection.provider, selection.model, controller.signal)
+        const options = {
+          provider: selection.provider,
+          model: selection.model,
+          system: aiSystemPrompt(request),
+          messages: [{ role: 'user', content: [{ type: 'text', text: request.text }] }],
+          signal: controller.signal,
+          ...(effort === undefined ? {} : { reasoningEffort: effort }),
+        }
+        let text = ''
+        let finish
+        let usage = null
+        let hadReasoning = false
+        let sentReasoning = false
+        let sentText = false
+        for await (const chunk of llm.stream(options)) {
+          if (chunk.type === 'text-delta') {
+            text += chunk.text
+            if (!sentText) { sentText = true; sendSse(res, 'text', {}) }
+          } else if (chunk.type === 'reasoning-delta') {
+            hadReasoning = true
+            if (!sentReasoning) { sentReasoning = true; sendSse(res, 'reasoning', {}) }
+          } else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
+          else if (chunk.type === 'finish') finish = chunk.reason
+        }
+        const model = `${selection.provider}/${selection.model}`
+        if (finish?.kind === 'error') {
+          sendSse(res, 'error', { ok: false, error: { code: 'AI_REQUEST_FAILED', message: 'the model request failed' } })
+          return
+        }
+        if (finish?.kind !== 'stop') {
+          sendSse(res, 'error', { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } })
+          return
+        }
+        const translated = text.trim()
+        if (translated === '') {
+          sendSse(res, 'error', { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } })
+          return
+        }
+        sendSse(res, 'done', { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode })
+      } catch (error) {
+        try {
+          sendSse(res, 'error', { ok: false, error: failureOf(error) })
+        } catch { /* the client already went away */ }
+      } finally {
+        finished = true
+        try { req.removeListener('close', onClose) } catch { /* already detached */ }
+        try { res.removeListener('close', onClose) } catch { /* already detached */ }
+        clearTimeout(timer)
+        try {
+          if (!res.writableEnded) res.end()
+        } catch { /* the socket is already gone */ }
+      }
+    },
+  }), 'selection-reader: POST /selection-reader/ai-translate/stream')
 }

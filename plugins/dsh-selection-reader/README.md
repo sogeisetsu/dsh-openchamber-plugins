@@ -69,8 +69,15 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
   付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
 - **发音**：有道音频端点 4 秒内没开始播放就回落 `speechSynthesis`；音标和释义不依赖网络。
-- **AI 翻译**：开关打开后，卡片底部出现「AI 翻译」，点它才发出
-  `POST selection-reader/ai-translate`。Host 半用 `ctx.agents.get(sessionId).model.current()`
+- **AI 翻译**：开关打开后，卡片底部出现「AI 翻译」，点它才发出请求。Host 半先用
+  `ctx.llm.resolveModelInfo(provider, model)` 查该模型的推理档位，有可调档位时取最低档（`efforts[0]`，按文档从低到高排列）
+  随调用下发，把预算留给可见译文；无推理元数据、档位为空或查询失败时按原样调用（这类模型的思考过程无法降低），
+  该过程永不抛错。成功响应额外携带 `hadReasoning`（是否见过推理分片）与 `effort`（实际下发的最低档，无则为 `undefined`）。
+  传输默认走 `POST selection-reader/ai-translate/stream`（SSE：`connected` → 首个推理分片时 `reasoning` →
+  首个文本分片时 `text` → 终态 `done { text, model, usage, hadReasoning, effort }` / `error`），请求关闭即中止模型流；
+  旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-reader/ai-translate`。
+  按钮运行期显示转圈 + 阶段文案：「正在连接…」（建连等待）、「正在思考…」（模型在推理）、「正在输出…」（译文在生成），
+  `prefers-reduced-motion` 下不转。Host 半用 `ctx.agents.get(sessionId).model.current()`
   读当前对话选中的模型，读不到再退回 `ctx.agentDefaultModel.currentSelection()`，然后
   `ctx.llm.stream({ provider, model, system, messages })`，只收 `text-delta`、只认
   `finish.kind === 'stop'`。请求只带一句系统指令和一段用户文字，**不经过 Agent 轮次**，
@@ -82,12 +89,16 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `totalTokens`、`cacheReadTokens`、`cacheWriteTokens`、`reasoningTokens`），原样返回，
   不做任何估算或换算。AI 区块分三条带：标题行（标题 + 模型徽标 + 复制）、正文、用量行
   （独占一行，始终带 `tokens` 字样，如 `共 306 tokens · 输入 127 · 输出 179`，有缓存时
-  追加 `缓存 N`）。复制按钮与用量分行，避免看起来像在复制用量。
+  追加 `缓存 N`，`reasoningTokens > 0` 时再追加 `其中推理 N`；提供方未细分推理数但确有思考分片时显示 `含思考`，
+  不编造数字；悬停用量行可见「输出含其中推理」以及本次实际下发的最低思考档（模型无可调档位时说明原因）。
+  复制按钮与用量分行，避免看起来像在复制用量。
 - **语境说明分级**：单词卡的提示词要求模型输出**带标签的两行**——`OUT:` 后跟该语境下的译文，
   `NOTE:` 后跟一句简短说明（标签固定英文，避免受目标语言影响）。卡片先按 `NOTE:` 切分并剥掉标签，
   找不到标签时才退回按行切分，因此模型把两句写在同一行也不会让说明混进译文。
   渲染上，译文用 14px 正文，说明降一级到 12px、`label-secondary` 色、上方一条 `border-l1` 浅色实线
-  分隔——用户不必读内容就能看出哪句是译文、哪句是语境说明。
+  分隔——用户不必读内容就能看出哪句是译文、哪句是语境说明。句子/段落卡走宽松规则：提示词只在
+  「译文含糊、领域术语、代码标识符/缩写的含义不明显」时才追加唯一末行 `NOTE:`（标签固定英文，说明用目标语言写一句），
+  卡片仅当**最后一行非空行**以 `NOTE:` 开头且两边都有实质文字时才拆出说明，其余一律视为纯译文，行内的 `NOTE:` 永不拆分。
 - **Markdown 清洗**：AI 输出在渲染前统一去掉 `**`/`__`/`*`/反引号、标题与列表前缀。提示词已要求
   纯文本，但模型仍会加粗，卡片是纯文本渲染，不清洗就会把星号显示给用户。
 - **路由未生效时的表现**：新增 Host 路由必须重启 DSH 才存在。客户端先按文本读响应体，

@@ -246,7 +246,7 @@ window.__ModuleLoader__.load({
 							type: 'button', className: 'sr-btn sr-text-btn',
 							onClick: () => run(payload.text, target), disabled: busy,
 						}, api.t('card.retranslate'))),
-					h(AiSection, { ai: answer }));
+					h(AiSection, { ai: answer, splitNote: 'trailing' }));
 			}
 
 			/** Result card in shell.overlay: outside the selection surface, so it stays put. */

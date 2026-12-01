@@ -15,10 +15,7 @@ window.__ModuleLoader__.load({
 
 		function createAi(api, shared) {
 			const { muted, divider } = shared;
-			const section = {
-				background: 'var(--dsw-alias-bg-layer-1)', border: divider,
-				borderRadius: 8, marginTop: 10, padding: '8px 10px',
-			};
+			const section = { borderTop: divider, marginTop: 10, paddingTop: 10 };
 			const header = { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 };
 			/**
 			 * The context note is deliberately a level below the answer: one smaller
@@ -101,7 +98,22 @@ window.__ModuleLoader__.load({
 			 * Usage line. The word "tokens" is always present: bare "in / out"
 			 * numbers read as anything but a token count.
 			 */
-			function usageText(usage) {
+			function splitTrailingNote(text) {
+				const clean = plain(text);
+				const parts = clean.split('\n').map(line => line.trim()).filter(line => line !== '');
+				if (parts.length >= 2) {
+					const last = parts[parts.length - 1];
+					const match = last.match(/^NOTE\s*[:：]\s*(.+)$/iu);
+					if (match !== null && match[1].trim() !== '') {
+						const primary = parts.slice(0, -1).join('\n').trim();
+						const note = match[1].trim();
+						if (primary !== '' && note !== '') return { primary, note };
+					}
+				}
+				return { primary: clean, note: '' };
+			}
+
+			function usageText(usage, hadReasoning) {
 				if (usage === null || usage === undefined) return '';
 				const input = count(usage.inputTokens ?? 0);
 				const output = count(usage.outputTokens ?? 0);
@@ -109,7 +121,23 @@ window.__ModuleLoader__.load({
 				const text = api.t(total === null ? 'card.aiUsageNoTotal' : 'card.aiUsage')
 					.replace('{total}', total ?? '').replace('{input}', input).replace('{output}', output);
 				const cached = (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
-				return cached === 0 ? text : text + ' · ' + api.t('card.aiCached').replace('{count}', count(cached));
+				const base = cached === 0 ? text : text + ' · ' + api.t('card.aiCached').replace('{count}', count(cached));
+				const reasoning = usage.reasoningTokens;
+				if (typeof reasoning === 'number' && Number.isFinite(reasoning) && reasoning > 0) {
+					return base + ' · ' + api.t('card.aiReasoning').replace('{count}', count(reasoning));
+				}
+				// A provider may fold the thinking into `outputTokens` without
+				// reporting the split; say that thinking happened, never invent a count.
+				return hadReasoning === true ? base + ' · ' + api.t('card.aiReasoningUnreported') : base;
+			}
+
+			/** Why the reported output is larger than the answer: the effort actually sent. */
+			function effortNote(ai) {
+				if (typeof ai.effort === 'string' && ai.effort !== '') {
+					return api.t('card.aiEffortMin').replace('{effort}', ai.effort);
+				}
+				if (ai.effortMode === 'none') return api.t('card.aiEffortNone');
+				return '';
 			}
 
 			function Pill({ children, title }) {
@@ -117,7 +145,7 @@ window.__ModuleLoader__.load({
 			}
 
 			function useAiTranslation(request) {
-				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', usage: null, error: null });
+				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', usage: null, error: null, phase: 'connecting' });
 				const controller = React.useRef(null);
 				React.useEffect(() => () => controller.current?.abort(), []);
 				const enabled = api.settings().aiTranslate;
@@ -125,26 +153,52 @@ window.__ModuleLoader__.load({
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
-					setAi({ state: 'running', text: '', model: '', usage: null, error: null });
+					setAi({ state: 'running', text: '', model: '', usage: null, error: null, phase: 'connecting' });
+					const setPhase = (phase) => {
+						if (!abort.signal.aborted) setAi(prev => prev.state === 'running' ? { ...prev, phase } : prev);
+					};
 					try {
-						const value = await api.net.aiTranslate({ ...request, targetLanguage: language }, abort.signal);
+						let value;
+						try {
+							value = await api.net.aiTranslateStream(
+								{ ...request, targetLanguage: language }, abort.signal, setPhase);
+						} catch (streamFailure) {
+							if (abort.signal.aborted) return;
+							if (streamFailure?.code !== 'ROUTE_UNAVAILABLE') throw streamFailure;
+							value = await api.net.aiTranslate({ ...request, targetLanguage: language }, abort.signal);
+						}
 						if (abort.signal.aborted) return;
-						setAi({ state: 'done', text: value.text, model: value.model, usage: value.usage, error: null });
+						setAi({
+							state: 'done', text: value.text, model: value.model, usage: value.usage,
+							error: null, phase: 'connecting',
+							hadReasoning: value.hadReasoning === true,
+							effort: typeof value.effort === 'string' ? value.effort : undefined,
+							effortMode: value.effortMode === 'min' || value.effortMode === 'none' ? value.effortMode : undefined,
+						});
 					} catch (failure) {
 						if (abort.signal.aborted) return;
-						setAi({ state: 'failed', text: '', model: '', usage: null, error: failure });
+						setAi({ state: 'failed', text: '', model: '', usage: null, error: failure, phase: 'connecting' });
 					}
 				};
-				const reset = () => setAi({ state: 'idle', text: '', model: '', usage: null, error: null });
+				const reset = () => setAi({ state: 'idle', text: '', model: '', usage: null, error: null, phase: 'connecting' });
 				return { ai, enabled, run, reset };
 			}
 
 			/** The trigger, labelled by its own state. */
 			function AiButton({ ai, onClick }) {
-				const label = ai.state === 'running' ? api.t('card.aiRunning')
-					: ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai');
+				if (ai.state === 'running') {
+					const phase = ai.phase === 'thinking' ? 'thinking' : ai.phase === 'outputting' ? 'outputting' : 'connecting';
+					const label = phase === 'thinking' ? api.t('card.aiThinking')
+						: phase === 'outputting' ? api.t('card.aiOutputting') : api.t('card.aiConnecting');
+					return h('button', {
+						type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: true, 'aria-live': 'polite',
+					},
+					h('span', { className: 'sr-spin sr-spin-' + phase, 'aria-hidden': 'true' }),
+					' ' + label);
+				}
+				const label = ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai');
 				return h('button', {
-					type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: ai.state === 'running',
+					type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: false,
 				}, label);
 			}
 
@@ -153,8 +207,9 @@ window.__ModuleLoader__.load({
 			 * and the copy action, the answer, then the usage line on its own — never
 			 * beside the copy button, where it would look like the copied thing.
 			 *
-			 * `splitNote` separates the leading translation from the meaning note the
-			 * word prompt puts in a second, blank-line-separated block.
+			 * `splitNote` separates the leading translation from the meaning note:
+			 * `true` keeps the word path (label search via splitAnswer), while
+			 * `'trailing'` uses the phrase/sentence path (last-line NOTE only).
 			 */
 			function AiSection({ ai, splitNote = false }) {
 				const [copied, setCopied] = React.useState(false);
@@ -169,10 +224,14 @@ window.__ModuleLoader__.load({
 						timer.current = setTimeout(() => setCopied(false), 1800);
 					} catch { setCopied(false); }
 				};
-				const usage = usageText(ai.usage);
+				const usage = usageText(ai.usage, ai.hadReasoning);
+				const effort = effortNote(ai);
 				// The word prompt labels the two parts, so the split does not depend on
-				// where the model put its line breaks.
-				const answer = splitNote && ai.state === 'done' ? splitAnswer(ai.text) : null;
+				// where the model put its line breaks; the trailing path only honors
+				// a final NOTE: line.
+				const answer = splitNote === true && ai.state === 'done' ? splitAnswer(ai.text)
+					: splitNote === 'trailing' && ai.state === 'done' ? splitTrailingNote(ai.text)
+					: null;
 				const primary = answer === null ? plain(ai.text) : answer.primary;
 				const note = answer === null ? '' : answer.note;
 				return h('div', { style: section },
@@ -193,7 +252,10 @@ window.__ModuleLoader__.load({
 						: h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } },
 							api.t('card.aiFailed') + ': ' + (ai.error?.code ?? 'AI_FAILED') + ' — ' + (ai.error?.message ?? '')),
 					ai.state === 'done' && usage !== ''
-						? h('div', { style: usageStyle, title: api.t('card.aiUsageTitle') }, usage)
+						? h('div', {
+							style: usageStyle,
+							title: api.t('card.aiUsageTitle') + (effort === '' ? '' : ' ' + effort),
+						}, usage)
 						: null);
 			}
 

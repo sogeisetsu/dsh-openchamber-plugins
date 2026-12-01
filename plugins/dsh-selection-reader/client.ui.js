@@ -139,6 +139,45 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
+				function AiInfo() {
+					// Floating ⓘ bubble, not a native title: hover/focus previews it,
+					// click pins it for touch. No `title` so tooltips never double.
+					const [hover, setHover] = React.useState(false);
+					const [pinned, setPinned] = React.useState(false);
+					const wrap = React.useRef(null);
+					const visible = hover || pinned;
+					const tipId = 'sr-ai-note-tip';
+					React.useEffect(() => {
+						if (!visible) return undefined;
+						const onKey = (event) => {
+							if (event.key === 'Escape') { setHover(false); setPinned(false); }
+						};
+						const onDown = (event) => {
+							const node = wrap.current;
+							if (node !== null && node.contains(event.target)) return;
+							setHover(false); setPinned(false);
+						};
+						document.addEventListener('keydown', onKey, true);
+						document.addEventListener('pointerdown', onDown, true);
+						return () => {
+							document.removeEventListener('keydown', onKey, true);
+							document.removeEventListener('pointerdown', onDown, true);
+						};
+					}, [visible]);
+					return h('span', { className: 'sr-info-wrap', ref: wrap },
+						h('button', {
+							type: 'button', className: 'sr-btn sr-info',
+							'aria-label': api.t('settings.aiNote'),
+							'aria-expanded': visible ? 'true' : 'false',
+							'aria-describedby': visible ? tipId : undefined,
+							onMouseEnter: () => setHover(true),
+							onMouseLeave: () => setHover(false),
+							onFocus: () => setHover(true),
+							onBlur: () => setHover(false),
+							onClick: () => { setPinned(p => !p); setHover(true); },
+						}, 'i'),
+						visible ? h('div', { className: 'sr-tip', role: 'tooltip', id: tipId }, api.t('settings.aiNote')) : null);
+				}
 				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
 					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
@@ -146,8 +185,10 @@ window.__ModuleLoader__.load({
 						h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
 							options.map(([value, text]) => h('option', { key: value, value }, text))))),
 					toggle('settings.dict', 'offlineDict'),
-					toggle('settings.ai', 'aiTranslate'),
-					h('div', { style: { ...muted, marginTop: 6 } }, api.t('settings.aiNote')));
+					h('div', { key: 'aiTranslate', style: rowStyle },
+						label('settings.ai'),
+						h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
+						h(AiInfo, null)));
 			}
 
 			return { SelectionAction, SettingsSection };

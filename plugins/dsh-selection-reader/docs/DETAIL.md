@@ -14,13 +14,42 @@ and **Translate** side by side. Nothing is translated until you click Translate.
 - The result card opens as a stand-alone overlay so its text stays selectable
   and clicking inside it never closes it. Escape or an outside click closes it.
 - **Settings** → **Selection reader** holds the default accent, engine, target
-  language and the offline-dictionary switch. It follows the host theme.
+  language and the offline-dictionary switch. It follows the host theme. The
+  AI-translation row carries a small ⓘ button instead of a permanent note
+  line: hover or focus previews the explanation, a click pins it, and an
+  outside click or Escape closes it.
 
 Translation goes through this bundle's own same-origin Host route, which calls
 `ctx.translator` without a session id. If that service is missing or fails, the
 route uses the anonymous Bing endpoint, then Google, and the card labels the
 answer as a fallback route. No source text or translation is written to disk;
 only the four preferences are persisted in this browser profile.
+
+## AI translation
+
+With the switch on, the card offers **AI translation**, which sends the selection
+to the model this conversation already uses — one instruction and one fragment,
+never an Agent turn, so nothing lands in the session log.
+
+- **Thinking cost.** Before the request the Host asks the model route for its
+  reasoning levels and sends the **lowest** one. That is the only portable way to
+  spend less: `reasoningEffort` is an adapter-owned value, absent on some models,
+  and a model that cannot stop thinking still thinks — the request then goes out
+  without the field at all.
+- **Progress.** While it runs, the button shows a spinner and one of three
+  states: connecting (amber), thinking (blue, once the model starts reasoning),
+  writing (green, once the translation starts). Streaming is over
+  server-sent events; if the Host half predates that route the card falls back
+  to the plain request, which cannot show the thinking phase.
+- **Token line.** The answer block reports what the call cost. Output includes
+  reasoning, so the reasoning count is shown as "of which"; when the provider
+  does not split it out, the line says "thinking included" rather than inventing
+  a number, and hovering it names the thinking level actually sent. Closing the
+  card aborts the call.
+- **Context note.** A selected word always gets a short note explaining it in
+  context. A phrase or sentence gets one only when the model judges the meaning
+  ambiguous, domain-specific, or otherwise unclear from the translation alone;
+  the note is a final `NOTE:` line, and the card splits it out only there.
 
 Pronunciation uses the Youdao voice endpoint with a three-second deadline and
 falls back to `speechSynthesis`. Offline, the word card still shows IPA and
