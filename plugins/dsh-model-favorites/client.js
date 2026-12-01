@@ -328,17 +328,24 @@ window.__ModuleLoader__.load({
       const gap = 8;
       let left;
       let top = rect.top - 4;
+      let side = 'right';
       if (window.innerWidth - rect.right - margin >= width) {
         left = rect.right + gap;
       } else if (rect.left - margin >= width) {
         left = rect.left - width - gap;
+        side = 'left';
       } else {
         left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
         top = rect.bottom + 6;
-        if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 6);
+        side = 'below';
+        if (top + height > window.innerHeight - margin) {
+          top = Math.max(margin, rect.top - height - 6);
+          side = 'above';
+        }
       }
       return {
         left,
+        side,
         top: Math.max(margin, Math.min(top, window.innerHeight - height - margin))
       };
     }
@@ -446,15 +453,25 @@ window.__ModuleLoader__.load({
       return h('svg', common, h('path', { d: 'M3 4h10M8 4v8M5.5 12h5' }));
     }
 
-    // Small details card anchored to a hovered model row. It is deliberately
-    // text-only: the data comes from the Host route, never from the row.
-    function ModelInfoCard({ card, t, style }) {
+    // Small details card anchored to a hovered model row. It stays open while
+    // the pointer is on it (or in the bridge toward its row), so the modality
+    // glyphs can be hovered for their own tiny labels.
+    function ModelInfoCard({ card, t, style, side, onMouseEnter, onMouseLeave }) {
+      const [tip, setTip] = React.useState(null);
       const info = card.info;
       const context = formatContextWindow(info.contextWindow);
       const modalities = MODALITY_ORDER.filter(kind => info.inputModalities.includes(kind));
       for (const kind of info.inputModalities) {
         if (!MODALITY_ORDER.includes(kind)) modalities.push(kind);
       }
+      const showTip = (event, label) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setTip({
+          label,
+          left: Math.max(8, Math.min(window.innerWidth - 8, rect.left + rect.width / 2)),
+          top: rect.top - 6
+        });
+      };
       const rows = [];
       if (context !== '') {
         rows.push(h('div', { key: 'context', className: 'mfp-info-row' },
@@ -467,20 +484,35 @@ window.__ModuleLoader__.load({
           h('span', { className: 'mfp-info-modalities' }, modalities.map(kind => {
             const label = modalityLabel(kind, t);
             return h('span', {
-              key: kind, className: 'mfp-modality', role: 'img', 'aria-label': label, title: label
+              key: kind,
+              className: 'mfp-modality',
+              role: 'img',
+              'aria-label': label,
+              onMouseEnter: event => showTip(event, label),
+              onMouseLeave: () => setTip(null)
             }, h(ModalityIcon, { kind }));
           }))));
       }
       if (rows.length === 0) return null;
+      const tipNode = tip === null || createPortal === null
+        ? null
+        : createPortal(h('div', {
+          className: 'mfp-tip',
+          style: { left: tip.left, top: tip.top }
+        }, tip.label), document.body);
       return h('div', {
         className: 'mfp-info',
         role: 'tooltip',
         'data-menu-material': '',
-        style
+        'data-side': side,
+        style,
+        onMouseEnter,
+        onMouseLeave
       },
         h('div', { className: 'mfp-info-title', title: card.modelName }, card.modelName),
         h('div', { className: 'mfp-info-provider' }, card.providerName),
-        rows);
+        rows,
+        tipNode);
     }
 
     // -------------------------------------------------------------------------
@@ -567,13 +599,12 @@ window.__ModuleLoader__.load({
 /* DSH's global scrollbar skin (ui-theme styles/scrollbar.css) owns the bar;
    only the elevated-surface thumb pair is rebound here. */
 .mfp-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 4px}
-/* A group caption is a section label and must read differently from the model
-   rows without becoming a second title: one step smaller (12/18), heavier
-   (600) and in the primary ink, so the row's 13/20 regular text stays the
-   reading surface. */
+/* A group caption is a section heading: 15/20 medium over the 13/20 regular
+   rows. Provider names stay as written — no uppercase transform. The larger
+   x-height plus the medium weight is the size step, not a case change. */
 .mfp-section{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);
-  font:inherit;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0;text-transform:none;
+  font:inherit;font-size:15px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer;transition:background-color 100ms var(--ds-ease-in-out,ease)}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
@@ -587,11 +618,18 @@ window.__ModuleLoader__.load({
 .mfp-info{position:fixed;z-index:1101;width:220px;max-width:calc(100vw - 16px);
   padding:10px 12px;border:0;border-radius:var(--dsw-radius-md,12px);
   background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
-  color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;pointer-events:none;
+  color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;pointer-events:auto;
   -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
   box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
+/* Extend the card's hover area back to the row across the placement gap, so
+   the pointer can leave the row for the card without a dead zone. */
+.mfp-info::before{content:'';position:absolute;pointer-events:auto}
+.mfp-info[data-side="right"]::before{left:-10px;top:-4px;bottom:-4px;width:10px}
+.mfp-info[data-side="left"]::before{right:-10px;top:-4px;bottom:-4px;width:10px}
+.mfp-info[data-side="below"]::before{top:-10px;left:-4px;right:-4px;height:10px}
+.mfp-info[data-side="above"]::before{bottom:-10px;left:-4px;right:-4px;height:10px}
 .mfp-info-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:13px;line-height:18px;font-weight:500}
 .mfp-info-provider{margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -603,6 +641,11 @@ window.__ModuleLoader__.load({
 .mfp-info-modalities{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary)}
 .mfp-modality{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px}
 .mfp-modality svg{display:block;width:16px;height:16px}
+/* Tiny DSH-style tooltip for one modality glyph inside the details card. */
+.mfp-tip{position:fixed;z-index:1102;transform:translate(-50%,-100%);padding:4px 8px;
+  border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-tooltip-bg,#2c2c2e);
+  color:var(--dsw-alias-tooltip-label,#fff);font-size:11px;line-height:16px;white-space:nowrap;
+  pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .mfp-section:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-section:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-section-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -707,15 +750,32 @@ window.__ModuleLoader__.load({
       const searchRef = React.useRef(null);
       const [infoCard, setInfoCard] = React.useState(null);
       const infoTimer = React.useRef(null);
+      const infoHideTimer = React.useRef(null);
+
+      const cancelInfoCardHide = React.useCallback(() => {
+        if (infoHideTimer.current !== null) { clearTimeout(infoHideTimer.current); infoHideTimer.current = null; }
+      }, []);
 
       const clearInfoCard = React.useCallback(() => {
         if (infoTimer.current !== null) { clearTimeout(infoTimer.current); infoTimer.current = null; }
+        if (infoHideTimer.current !== null) { clearTimeout(infoHideTimer.current); infoHideTimer.current = null; }
         setInfoCard(null);
       }, []);
+
+      // Leaving the row does not close the card at once: the pointer needs a
+      // moment to cross the placement gap onto the card (and its bridge).
+      const hideInfoCardSoon = React.useCallback(() => {
+        cancelInfoCardHide();
+        infoHideTimer.current = setTimeout(() => {
+          infoHideTimer.current = null;
+          setInfoCard(null);
+        }, 220);
+      }, [cancelInfoCardHide]);
 
       // Hovering a row asks the cards data only after a short dwell. The timer is
       // keyed to the row element so a re-rendered list cannot show a stale card.
       const scheduleInfoCard = React.useCallback((entry, element) => {
+        cancelInfoCardHide();
         if (infoTimer.current !== null) { clearTimeout(infoTimer.current); infoTimer.current = null; }
         setInfoCard(null);
         if (typeof window.matchMedia === 'function' && !window.matchMedia('(hover: hover)').matches) return;
@@ -731,7 +791,7 @@ window.__ModuleLoader__.load({
             rect: element.getBoundingClientRect()
           });
         }, 450);
-      }, [modelInfo]);
+      }, [modelInfo, cancelInfoCardHide]);
 
       const groups = Array.isArray(state.groups) ? state.groups : [];
       const current = state.current ?? projectionSelection(projection);
@@ -822,6 +882,7 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => () => {
         if (infoTimer.current !== null) clearTimeout(infoTimer.current);
+        if (infoHideTimer.current !== null) clearTimeout(infoHideTimer.current);
       }, []);
 
       React.useEffect(() => {
@@ -1002,7 +1063,7 @@ window.__ModuleLoader__.load({
           onClick: () => { if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id }); },
           onMouseMove: () => setHighlight(index),
           onMouseEnter: event => scheduleInfoCard(entry, event.currentTarget),
-          onMouseLeave: clearInfoCard
+          onMouseLeave: hideInfoCardSoon
         },
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
           selected
@@ -1166,7 +1227,10 @@ window.__ModuleLoader__.load({
           const card = h(ModelInfoCard, {
             card: infoCard,
             t: translate,
-            style: { left: position.left, top: position.top }
+            side: position.side,
+            style: { left: position.left, top: position.top },
+            onMouseEnter: cancelInfoCardHide,
+            onMouseLeave: clearInfoCard
           });
           return card === null ? null : createPortal(card, document.body);
         })();

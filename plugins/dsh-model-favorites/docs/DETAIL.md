@@ -4,9 +4,9 @@ The composer's model selector, rebuilt in the spirit of OpenChamber's picker —
 
 Click the model button under the input box: a searchable list opens with a **★ Favorites** section on top. Every model row has a star at its right — click an empty star to favorite the model, click a filled one to remove it. Starred models stay at the top, so switching back to a favourite takes one click.
 
-The menu uses the same translucent surface, backdrop blur, elevation, 4px inset and 34px row rhythm as DSH's other dropdowns. Group labels are `12/18` semibold text in the primary ink, ruled off from the previous group by a light hairline and from their own rows by a lighter one; model names are `13/20`, and the current model is marked by a check rather than extra weight. The trigger follows the composer's width: on a narrow window it drops the provider first (≤ 640px row), then the reasoning effort (≤ 560px), then the model name (≤ 520px), ending as a model-catalog icon button whose tooltip and accessible name still carry the full selection. The stages are driven by the row width, so narrowing the window never brings the text back.
+The menu uses the same translucent surface, backdrop blur, elevation, 4px inset and 34px row rhythm as DSH's other dropdowns. Group labels are `15/20` medium text in the primary ink, in the provider's own casing — larger than the model rows and the footer controls — ruled off from the previous group by a light hairline and from their own rows by a lighter one; model names are `13/20`, and the current model is marked by a check rather than extra weight. The trigger follows the composer's width: on a narrow window it drops the provider first (≤ 640px row), then the reasoning effort (≤ 560px), then the model name (≤ 520px), ending as a model-catalog icon button whose tooltip and accessible name still carry the full selection. The stages are driven by the row width, so narrowing the window never brings the text back.
 
-Hover a model row for a moment and a small details card appears with the model's maximum context window and the input kinds it accepts — text, image, audio, video and PDF — drawn as icons. The data is read from DSH's resolved model info by the plugin's Host half; providers that do not disclose it show no card rather than an invented value.
+Hover a model row for a moment and a small details card appears with the model's maximum context window and the input kinds it accepts — text, image, audio, video and PDF — drawn as icons. The card stays open when the pointer moves onto it, and each icon shows its own tiny label tooltip. The data is read from DSH's resolved model info by the plugin's Host half; providers that do not disclose it show no card rather than an invented value.
 
 ## What to expect
 
@@ -15,7 +15,7 @@ Hover a model row for a moment and a small details card appears with the model's
 - Every section caption is a toggle: click it to fold or unfold the group. Collapsed sections are remembered, and a search always expands them.
 - At full width the model button shows the provider group next to the model name; the provider (then the effort, then the name) is dropped as the composer narrows, and hovering the compact icon still names the full selection. The collapse only moves in one direction as the window narrows.
 - The reasoning-effort list is reachable from the picker footer.
-- Hovering a model row shows its context window and supported input kinds; the card is read-only and never intercepts the pointer.
+- Hovering a model row shows its context window and supported input kinds; the card stays open while you move to it, and its input icons explain themselves on hover.
 - Other plugins that decorate model rows keep working: OpenCode Go's quota multiplier still appears inside each row, and the Agent Teams switch is still in the picker footer — with its info card readable above the menu.
 
 ## Limits
