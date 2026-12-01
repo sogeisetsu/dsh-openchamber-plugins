@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
 		/** Values the settings page, the card and the AI block render with. */
 		const SHARED = {
 			card: {
-				background: 'var(--dsw-alias-bg-overlay)', border: '1px solid var(--dsw-alias-border-l1)',
+				background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)',
 				borderRadius: 10, boxShadow: 'var(--dsw-elevation-panel)', boxSizing: 'border-box',
 				color: 'var(--dsw-alias-label-primary)', font: 'var(--dsw-font-sm-14)',
 				overflowX: 'hidden', padding: 12, userSelect: 'text',

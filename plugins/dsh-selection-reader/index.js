@@ -249,21 +249,30 @@ function aiSystemPrompt(request) {
  * `reasoning.efforts` array least-to-greatest, so efforts[0] is the minimum.
  * Models without adjustable reasoning resolve to mode 'none'. Never throws:
  * an unknown route or a failed lookup simply means no adjustable effort.
+ *
+ * `reason` is diagnostic only — the card shows it so a user can tell "this
+ * model exposes no level" apart from "the lookup itself failed".
  */
 async function resolveMinEffort(ctx, provider, model, signal) {
   try {
     const resolve = ctx.llm?.resolveModelInfo
-    if (typeof resolve !== 'function') return { effort: undefined, mode: 'none' }
+    if (typeof resolve !== 'function') return { effort: undefined, mode: 'none', reason: 'no-service' }
     const info = await resolve.call(ctx.llm, provider, model, signal)
     const efforts = info?.reasoning?.efforts
-    if (Array.isArray(efforts) && efforts.length > 0
-      && efforts[0] !== null && typeof efforts[0] === 'object'
-      && typeof efforts[0].id === 'string') {
-      return { effort: efforts[0].id, mode: 'min' }
+    if (!Array.isArray(efforts)) return { effort: undefined, mode: 'none', reason: 'no-metadata' }
+    if (efforts.length === 0) return { effort: undefined, mode: 'none', reason: 'empty-efforts' }
+    const first = efforts[0]
+    if (first !== null && typeof first === 'object' && typeof first.id === 'string') {
+      return { effort: first.id, mode: 'min', reason: 'lowest' }
     }
-    return { effort: undefined, mode: 'none' }
-  } catch {
-    return { effort: undefined, mode: 'none' }
+    return { effort: undefined, mode: 'none', reason: 'empty-efforts' }
+  } catch (error) {
+    return {
+      effort: undefined,
+      mode: 'none',
+      reason: 'error',
+      detail: typeof error?.message === 'string' ? error.message.slice(0, 140) : 'lookup failed',
+    }
   }
 }
 
@@ -296,7 +305,7 @@ async function runAiTranslation(ctx, request, signal) {
   if (selection === null) {
     return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode } = await resolveMinEffort(ctx, selection.provider, selection.model, signal)
+  const { effort, mode, reason, detail } = await resolveMinEffort(ctx, selection.provider, selection.model, signal)
   const options = {
     provider: selection.provider,
     model: selection.model,
@@ -320,7 +329,7 @@ async function runAiTranslation(ctx, request, signal) {
   if (finish?.kind !== 'stop') return { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } }
   const translated = text.trim()
   if (translated === '') return { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } }
-  return { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode }
+  return { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail }
 }
 
 /** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
@@ -445,7 +454,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
           return
         }
-        const { effort, mode } = await resolveMinEffort(ctx, selection.provider, selection.model, controller.signal)
+        const { effort, mode, reason, detail } = await resolveMinEffort(ctx, selection.provider, selection.model, controller.signal)
         const options = {
           provider: selection.provider,
           model: selection.model,
@@ -484,7 +493,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } })
           return
         }
-        sendSse(res, 'done', { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode })
+        sendSse(res, 'done', { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail })
       } catch (error) {
         try {
           sendSse(res, 'error', { ok: false, error: failureOf(error) })

@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
 				...muted, borderTop: divider, fontSize: 11,
 				marginTop: 8, paddingTop: 6, userSelect: 'none',
 			};
+			/** The thinking-level line sits under the usage line, quieter than it. */
+			const effortStyle = { ...muted, fontSize: 11, marginTop: 2, userSelect: 'none' };
 			const pill = {
 				background: 'var(--dsw-alias-bg-layer-2)', borderRadius: 999, color: 'var(--dsw-alias-label-secondary)',
 				fontSize: 11, lineHeight: '18px', padding: '0 8px', whiteSpace: 'nowrap',
@@ -131,11 +133,21 @@ window.__ModuleLoader__.load({
 				return hadReasoning === true ? base + ' · ' + api.t('card.aiReasoningUnreported') : base;
 			}
 
-			/** Why the reported output is larger than the answer: the effort actually sent. */
+			/**
+			 * The thinking level actually sent, and — when none was sent — why not.
+			 * A lookup failure and "this route exposes no level" are different
+			 * facts, so they get different lines instead of one vague "none".
+			 */
 			function effortNote(ai) {
-				if (typeof ai.effort === 'string' && ai.effort !== '') {
+				if (ai.effortMode === 'min' && typeof ai.effort === 'string' && ai.effort !== '') {
 					return api.t('card.aiEffortMin').replace('{effort}', ai.effort);
 				}
+				if (ai.effortReason === 'no-service') return api.t('card.aiEffortNoService');
+				if (ai.effortReason === 'error') {
+					return api.t('card.aiEffortFailed')
+						+ (typeof ai.effortDetail === 'string' && ai.effortDetail !== '' ? ' — ' + ai.effortDetail : '');
+				}
+				if (ai.effortReason === 'no-metadata' || ai.effortReason === 'empty-efforts') return api.t('card.aiEffortNone');
 				if (ai.effortMode === 'none') return api.t('card.aiEffortNone');
 				return '';
 			}
@@ -174,6 +186,8 @@ window.__ModuleLoader__.load({
 							hadReasoning: value.hadReasoning === true,
 							effort: typeof value.effort === 'string' ? value.effort : undefined,
 							effortMode: value.effortMode === 'min' || value.effortMode === 'none' ? value.effortMode : undefined,
+							effortReason: typeof value.effortReason === 'string' ? value.effortReason : undefined,
+							effortDetail: typeof value.effortDetail === 'string' ? value.effortDetail : undefined,
 						});
 					} catch (failure) {
 						if (abort.signal.aborted) return;
@@ -252,10 +266,14 @@ window.__ModuleLoader__.load({
 						: h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } },
 							api.t('card.aiFailed') + ': ' + (ai.error?.code ?? 'AI_FAILED') + ' — ' + (ai.error?.message ?? '')),
 					ai.state === 'done' && usage !== ''
-						? h('div', {
-							style: usageStyle,
-							title: api.t('card.aiUsageTitle') + (effort === '' ? '' : ' ' + effort),
-						}, usage)
+						? h('div', { style: usageStyle, title: api.t('card.aiUsageTitle') }, usage)
+						: null,
+					// Always state the thinking level that was sent, and when none
+					// was sent, which of the two reasons applies. This is the only
+					// way a reader can tell "no level was sent" from "the lookup
+					// failed" without opening DevTools.
+					ai.state === 'done' && effort !== ''
+						? h('div', { style: effortStyle }, effort)
 						: null);
 			}
 

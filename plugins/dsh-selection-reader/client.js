@@ -44,8 +44,10 @@ window.__ModuleLoader__.load({
 				'card.aiCached': '{count} cached',
 				'card.aiReasoning': '{count} reasoning',
 				'card.aiReasoningUnreported': 'thinking included',
-				'card.aiEffortMin': 'lowest thinking level sent: {effort}',
-				'card.aiEffortNone': 'this model exposes no thinking level, so none was set',
+				'card.aiEffortMin': 'thinking level sent: {effort}',
+				'card.aiEffortNone': 'this route exposes no thinking level, so none was sent',
+				'card.aiEffortNoService': 'the llm service is not mounted, so no level could be queried',
+				'card.aiEffortFailed': 'thinking-level lookup failed',
 				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
@@ -75,8 +77,10 @@ window.__ModuleLoader__.load({
 				'card.aiCached': '缓存 {count}',
 				'card.aiReasoning': '其中推理 {count}',
 				'card.aiReasoningUnreported': '含思考',
-				'card.aiEffortMin': '已下发最低思考档：{effort}',
-				'card.aiEffortNone': '该模型不提供可调思考档，未下发档位',
+				'card.aiEffortMin': '已下发思考档：{effort}',
+				'card.aiEffortNone': '该模型路由未提供可调思考档，未下发档位',
+				'card.aiEffortNoService': 'llm 服务未挂载，无法查询思考档',
+				'card.aiEffortFailed': '思考档查询失败',
 				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
@@ -106,8 +110,9 @@ window.__ModuleLoader__.load({
   border:1px solid transparent;color:var(--dsw-alias-label-secondary)}
 .sr-chip-on{border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
 .sr-select{box-sizing:border-box;height:28px;padding:0 6px;border-radius:6px;
-  border:1px solid var(--dsw-alias-border-l1);background:transparent;
+  border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);
   color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.sr-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .sr-card{position:relative}
 .sr-close{position:absolute;right:6px;top:6px;z-index:1}
 .sr-card::-webkit-scrollbar{width:10px}

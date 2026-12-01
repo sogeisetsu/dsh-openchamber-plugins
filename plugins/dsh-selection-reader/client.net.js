@@ -108,7 +108,7 @@ window.__ModuleLoader__.load({
 			/** One fragment through the conversation's own model; slower, better on nuance. */
 			async function aiTranslate(request, signal) {
 				const value = await postRoute(routes.aiTranslate, request, signal, 'AI_FAILED')
-				return { text: value.text, model: value.model, usage: value.usage ?? null, hadReasoning: value.hadReasoning ?? false, effort: value.effort, effortMode: value.effortMode }
+				return { text: value.text, model: value.model, usage: value.usage ?? null, hadReasoning: value.hadReasoning ?? false, effort: value.effort, effortMode: value.effortMode, effortReason: value.effortReason, effortDetail: value.effortDetail }
 			}
 
 			/**
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
 					if (payload?.ok === true) {
 						return {
 							text: payload.text, model: payload.model, usage: payload.usage ?? null,
-							hadReasoning: payload.hadReasoning ?? false, effort: payload.effort, effortMode: payload.effortMode,
+							hadReasoning: payload.hadReasoning ?? false, effort: payload.effort, effortMode: payload.effortMode, effortReason: payload.effortReason, effortDetail: payload.effortDetail,
 						}
 					}
 					const error = new Error(payload?.error?.message
@@ -207,7 +207,7 @@ window.__ModuleLoader__.load({
 							} else if (name === 'done') {
 								return {
 									text: data?.text, model: data?.model, usage: data?.usage ?? null,
-									hadReasoning: data?.hadReasoning ?? false, effort: data?.effort, effortMode: data?.effortMode,
+									hadReasoning: data?.hadReasoning ?? false, effort: data?.effort, effortMode: data?.effortMode, effortReason: data?.effortReason, effortDetail: data?.effortDetail,
 								}
 							} else if (name === 'error') {
 								const error = new Error(data?.error?.message ?? `route ${path} reported a stream error`)
@@ -223,7 +223,7 @@ window.__ModuleLoader__.load({
 							if (parsed.name === 'done') {
 								return {
 									text: parsed.data?.text, model: parsed.data?.model, usage: parsed.data?.usage ?? null,
-									hadReasoning: parsed.data?.hadReasoning ?? false, effort: parsed.data?.effort, effortMode: parsed.data?.effortMode,
+									hadReasoning: parsed.data?.hadReasoning ?? false, effort: parsed.data?.effort, effortMode: parsed.data?.effortMode, effortReason: parsed.data?.effortReason, effortDetail: parsed.data?.effortDetail,
 								}
 							}
 							if (parsed.name === 'error') {
