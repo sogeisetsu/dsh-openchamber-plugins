@@ -59,17 +59,18 @@ window.__ModuleLoader__.load({
 			}
 
 			/**
-			 * Which translator answered one fragment, always stated: the built-in
-			 * service is named as such, and a fallback names the vendor it fell
-			 * back to. A reader should never have to guess where a sentence came
-			 * from.
+			 * Which translator answered one fragment, always stated as a full
+			 * sentence so a reader never has to infer what the bare engine name
+			 * belongs to: the translation came from this service or vendor, and
+			 * a degraded route says so.
 			 */
 			function engineLabel(route) {
 				if (route === null || typeof route !== 'object') return null;
 				if (route.kind === 'fallback') {
-					const vendor = route.provider === 'bing' ? api.t('card.viaBing')
-						: route.provider === 'google' ? api.t('card.viaGoogle') : null;
-					return vendor === null ? null : vendor + api.t('card.engineFallback');
+					const vendor = route.provider === 'bing' ? api.t('card.engineBing')
+						: route.provider === 'google' ? api.t('card.engineGoogle') : null;
+					if (vendor === null) return null;
+					return api.t('card.engineFromFallback').replace('{engine}', vendor);
 				}
 				return api.t('card.engineService');
 			}
