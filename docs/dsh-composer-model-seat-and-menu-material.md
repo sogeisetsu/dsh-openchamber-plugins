@@ -92,7 +92,7 @@ wrapper use the same material.
 | Hover | `var(--dsw-alias-interactive-bg-hover)` — not `bg-layer-2`, which is opaque white in the light palette |
 | Scrollbar | DSH's global skin; rebind `--dsh-scrollbar-thumb{,-hover}` to the `l2` pair on the menu |
 | Rows | `min-height: 34px`, `padding: 6px 8px`, `border-radius: var(--dsw-radius-md)`, `13px/20px` |
-| Group labels | `15px/20px`, weight 500, `label-primary`, provider casing preserved — larger than the `13px/20px` rows and only slightly heavier, so the two read as different levels without a second title. A `0.5px --dsw-alias-border-l2` hairline separates groups; a lighter `0.5px --dsw-alias-border-l1` hairline separates a label from its own rows |
+| Group labels | `14px/20px`, weight 500, `label-primary`, provider casing preserved — a step larger than the `13px/20px` rows and only slightly heavier. The hierarchy is structural: the label is a **sticky band** painted with `--dsw-alias-menu-group-header-fill` (light `rgba(248,249,250,0.94)`, dark `rgba(48,49,54,0.94)`), the token the shipped MenuGroup pins headings with. A `0.5px --dsw-alias-border-l2` hairline separates groups; a lighter `0.5px --dsw-alias-border-l1` hairline separates a label from its own rows |
 
 `--dsw-elevation-prominent` is declared per element under `body *` in
 `@deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css` precisely
@@ -107,11 +107,15 @@ single ancestor or the rebind stops working.
 - Portal to `document.body`: the docked composer contains and clips fixed
   overlays, which is also why the shipped selector uses the Menu primitive's
   portal mode.
-- Keep the text scale: `13px/20px` rows, `34px` row height, and `15px/20px`
-  medium group labels in the primary ink, in the provider's own casing. A menu
-  that mixes 11px uppercase headings with 13px bold or black rows reads as a
-  different product even when the colours match; so does uppercase on provider
-  ids that the catalog spells lowercase. On the menu surface, DSH uses `--dsw-alias-border-l2` for
+- Keep the text scale: `13px/20px` rows, `34px` row height, and `14px/20px`
+  medium group labels in the primary ink, in the provider's own casing. Do not
+  try to win the group-vs-row hierarchy by font size alone: the shipped
+  MenuGroup and OpenChamber both separate sections with a **sticky header band**
+  (and, in OpenChamber, uppercase + wide tracking), while their model rows carry
+  the `500` weight. A flat menu that only enlarges the heading keeps looking
+  either too small or too heavy. A menu that mixes 11px uppercase headings with
+  13px bold or black rows reads as a different product even when the colours
+  match; so does uppercase on provider ids that the catalog spells lowercase. On the menu surface, DSH uses `--dsw-alias-border-l2` for
   separators because `l1` is near-invisible there; a label-to-rows rule can use
   `l1` because a group-to-group `l2` rule already carries the strong division.
 

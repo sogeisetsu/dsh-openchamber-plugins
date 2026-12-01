@@ -599,13 +599,20 @@ window.__ModuleLoader__.load({
 /* DSH's global scrollbar skin (ui-theme styles/scrollbar.css) owns the bar;
    only the elevated-surface thumb pair is rebound here. */
 .mfp-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 4px}
-/* A group caption is a section heading: 15/20 medium over the 13/20 regular
-   rows. Provider names stay as written — no uppercase transform. The larger
-   x-height plus the medium weight is the size step, not a case change. */
-.mfp-section{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;border:0;
-  border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);
-  font:inherit;font-size:15px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
+/* A group caption is a section heading: 14/20 medium over the 13/20 regular
+   rows, in the provider's own casing. The structural separation is the sticky
+   header band (DSH's --dsw-alias-menu-group-header-fill, the token the shipped
+   MenuGroup pins its headings with), not more font size or a case transform. */
+.mfp-section{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;width:100%;
+  padding:9px 8px 3px;border:0;border-radius:0;
+  background-color:var(--dsw-alias-menu-group-header-fill,var(--dsw-alias-bg-layer-1));
+  background-image:none;color:var(--dsw-alias-label-primary);
+  font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer;transition:background-color 100ms var(--ds-ease-in-out,ease)}
+/* Tint over the opaque band so a hovered sticky header does not become
+   see-through. */
+.mfp-section:hover,.mfp-section:focus-visible{outline:none;
+  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover))}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
 .mfp-group + .mfp-group{margin-top:2px;border-top:0.5px solid var(--dsw-alias-border-l2)}
