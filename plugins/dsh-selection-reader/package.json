@@ -1,0 +1,48 @@
+{
+  "name": "dsh-selection-reader",
+  "description": "Translate selected text in DSH chat with an offline word card (US/UK IPA, pronunciation), chunked sentence translation, and optional AI translation through the conversation's own model.",
+  "version": "0.2.5",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "client.ui.js",
+    "client.card.js",
+    "client.ai.js",
+    "client.net.js",
+    "client.dictionary.js",
+    "cordis.patch.yml",
+    "README.md",
+    "THIRD-PARTY-NOTICES.md",
+    "scripts/*.mjs",
+    "docs",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "translation", "dictionary", "ipa"],
+  "license": "MIT",
+  "dsh": {
+    "engines": { "dsh": ">=0.2.2-rc.5" },
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

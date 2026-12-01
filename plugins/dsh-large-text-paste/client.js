@@ -1,0 +1,1727 @@
+/**
+ * dsh-large-text-paste — turn a large pasted plain-text block into a file attachment.
+ *
+ * Pasting a log, an error dump, or a whole document into the composer floods
+ * the draft and then the conversation with one huge user bubble. This plugin
+ * watches the composer's paste event: when the pasted plain text is large
+ * (more than 2000 characters or more than 25 lines), it stops the native
+ * insertion and applies the reader's preference:
+ *
+ *   - ask    (default): offer "Attach as file" / "Paste inline" above the card;
+ *   - attach: build `pasted-context-N.txt` and add it to the draft attachments;
+ *   - inline: do nothing, so the browser/editor paste behaves as before.
+ *
+ * An attachment travels the composer's own pipeline: the draft raises a File,
+ * the existing background upload stores it, and the Host gives the model one
+ * read-only path it can read on demand. The draft keeps only the file card, so
+ * the input stays small.
+ *
+ * Feature originated in OpenChamber's composer (`largeTextPaste.ts`), adapted
+ * to DSH's slot and input-action contracts.
+ *
+ * Version coupling: creating draft attachments is not on the public
+ * `IConversation` face; this plugin feature-detects
+ * `ctx.conversation.createDrafts` and degrades to inline insertion when a DSH
+ * build does not expose it. Verified against DSH 0.2.2-rc.3.
+ */
+
+window.__ModuleLoader__.load({
+	id: "dsh-large-text-paste",
+	factory(require) {
+		const React = require("react");
+		const h = React.createElement;
+
+		const NS = "largeTextPaste";
+		const STYLE_SCOPE = "dsh-large-text-paste";
+		const STORAGE_KEY = "dsh.large-text-paste.settings.v1";
+		const DEFAULT_BEHAVIOR = "ask";
+		const BEHAVIORS = ["ask", "attach", "inline"];
+		/** Selectable character thresholds, smallest first; 2000 keeps the upstream default. */
+		const CHAR_THRESHOLDS = [500, 1000, 2000, 5000];
+		const DEFAULT_CHAR_THRESHOLD = 2000;
+		const LINE_THRESHOLD = 25;
+		const CARD_SELECTOR = "[data-composer-card]";
+		const INPUT_SELECTOR = "[data-composer-input]";
+		// Navigation chrome whose activation switches the Session or leaves the
+		// composer. A pointerdown here is navigation, not "dismiss the offer by
+		// pasting inline", so the pending block must survive the unmount and be
+		// restored when this conversation is opened again. Anchors verified in
+		// the shipped DSH: sidebar scrollport/session rows (dsh-client-ui-workspace),
+		// sidebar toggle/drawer (dsh-client-ui-sidebar/ui-layout), and the right
+		// sidebar panels (dsh-client-ui-sidebar-right).
+		const NAV_SELECTOR = [
+			"[data-sidebar-scrollport]",
+			"[data-sidebar-list-area]",
+			"[data-row-key]",
+			"[data-sidebar-workspace-header]",
+			"[data-sidebar-toggle]",
+			"[data-sidebar-opener]",
+			"[data-sidebar-drawer]",
+			"[data-sidebar-mask]",
+			"[data-sidebar-right-panel]",
+			"[data-sidebar-right-session]",
+		].join(",");
+
+		// ---------------------------------------------------------------------------
+		// Locale
+		// ---------------------------------------------------------------------------
+		const DICTS = {
+			en: {
+				"choice.summary": "{chars} characters · {lines} lines",
+				"choice.ariaLabel": "Large text pasted. Attach as a file or paste inline; Enter attaches, Escape pastes inline.",
+				"choice.attach": "Attach as file",
+				"choice.attachHint": "Save as pasted-context-N.txt and add it to the draft",
+				"choice.inline": "Paste inline",
+				"choice.inlineHint": "Insert the text into the composer",
+				"choice.restored": "Restored the paste you left unhandled in this conversation.",
+				"settings.title": "Large paste",
+				"settings.description": "When pasted plain text is large, attach it as a .txt file instead of filling the composer.",
+				"settings.ariaLabel": "Large-text paste behavior",
+				"settings.ask": "Ask every time",
+				"settings.attach": "Always attach as file",
+				"settings.inline": "Always paste inline",
+				"settings.threshold.title": "Large-text threshold",
+				"settings.threshold.description": "How many pasted characters count as large (or more than 25 lines).",
+				"settings.threshold.aria": "Large-text character threshold",
+				"settings.threshold.option": "Over {n} characters",
+				"settings.keep.title": "Keep unsent attachments",
+				"settings.keep.description": "Only affects pasted content (images and .txt files from large pastes): it is still there when you come back, ready to send.",
+				"settings.keep.aria": "Keep unsent attachments",
+				"settings.keep.infoAria": "About keeping unsent attachments",
+				"settings.keep.info.p1": "On: a conversation with unsent pasted attachments stays loaded in the background. Switch away and back, and the pasted images and the .txt files from large pastes are still there. A send you started before leaving can also finish.",
+				"settings.keep.info.p2": "Cost: each kept conversation uses some memory until you send those attachments or remove them.",
+				"settings.keep.info.p3": "Off: DSH's default. Leaving a conversation discards unsent pasted attachments. Files you add with the attach button or by dragging them in are stored by DSH and are not affected. Text you already typed is unaffected too: it is still there when you come back, with the switch on or off.",
+				"settings.keep.info.p4": "A full page reload or app restart clears unsent attachments either way; this switch only covers switching between conversations.",
+				"notice.attachUnavailable": "The file attachment could not be added; the text was pasted inline instead.",
+				"notice.insertFailed": "Could not insert the pasted text. Press Ctrl/Cmd+V once more to paste it directly.",
+				"preview.ariaLabel": "Pasted text preview",
+				"preview.close": "Close",
+				"preview.loading": "Loading preview…",
+				"preview.unavailable": "This attachment cannot be previewed in this DSH build.",
+				"preview.meta": "{name} · {size}",
+			},
+			zh: {
+				"choice.summary": "{chars} 字符 · {lines} 行",
+				"choice.ariaLabel": "已粘贴大段文本。附加为文件或直接粘贴；Enter 附加，Esc 直接粘贴。",
+				"choice.attach": "附加为文件",
+				"choice.attachHint": "保存为 pasted-context-N.txt 并挂到草稿",
+				"choice.inline": "直接粘贴",
+				"choice.inlineHint": "把文本插入输入框",
+				"choice.restored": "已恢复上次在这段对话里未处理的粘贴文本。",
+				"settings.title": "大段粘贴",
+				"settings.description": "粘贴的纯文本较大时，转成 .txt 文件附件，而不是塞满输入框。",
+				"settings.ariaLabel": "大段文本粘贴行为",
+				"settings.ask": "每次询问",
+				"settings.attach": "总是附加为文件",
+				"settings.inline": "总是直接粘贴",
+				"settings.threshold.title": "大段文字阈值",
+				"settings.threshold.description": "粘贴多少字符算「大段」（或超过 25 行）。",
+				"settings.threshold.aria": "大段文字字符阈值",
+				"settings.threshold.option": "超过 {n} 字",
+				"settings.keep.title": "保留未发送的附件",
+				"settings.keep.description": "只影响粘贴进来的内容（图片、大段文字转成的 .txt）：切走再回来，它们还在，可以继续发送。",
+				"settings.keep.aria": "保留未发送的附件",
+				"settings.keep.infoAria": "关于「保留未发送的附件」",
+				"settings.keep.info.p1": "开启：有未发送粘贴附件的对话会在后台保持加载。切走再回来，粘贴的图片、大段文字转成的 .txt 都还在；离开前已开始的发送也能继续完成。",
+				"settings.keep.info.p2": "代价：每个被保留的对话会占用一些内存，直到你发送这些附件或手动移除。",
+				"settings.keep.info.p3": "关闭：DSH 的默认行为。离开对话会丢弃未发送的粘贴附件。用「+」选择或拖进来的文件由 DSH 保存，不受影响。输入框里已经打好的文字也不受影响：开关开着还是关着，离开再回来都还在。",
+				"settings.keep.info.p4": "整页刷新或重启 DSH 时，未发送的附件都会消失；这个开关只负责在对话之间切换时保留它们。",
+				"notice.attachUnavailable": "附件添加失败，已改为直接粘贴。",
+				"notice.insertFailed": "粘贴的文本没能插入。请再按一次 Ctrl/Cmd+V，会直接粘贴。",
+				"preview.ariaLabel": "粘贴文本预览",
+				"preview.close": "关闭",
+				"preview.loading": "正在加载预览…",
+				"preview.unavailable": "当前 DSH 版本无法预览这个附件。",
+				"preview.meta": "{name} · {size}",
+			},
+		};
+
+		function fallbackDict() {
+			let active = "";
+			try {
+				const snapshot = services.locale && services.locale.getLocale ? services.locale.getLocale() : null;
+				active = typeof snapshot?.active === "string" ? snapshot.active : "";
+			} catch {
+				active = "";
+			}
+			return /^zh/i.test(active) ? DICTS.zh : DICTS.en;
+		}
+
+		function format(text, params) {
+			if (text === undefined || params === undefined || params === null) return text;
+			return text.replace(/\{(\w+)\}/g, (match, key) => (
+				Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : match
+			));
+		}
+
+		function fallbackTranslate(key, params) {
+			const dict = fallbackDict();
+			return format(dict[key] ?? DICTS.en[key] ?? key, params);
+		}
+
+		/** Services and live lookups captured at apply(); components close over this record. */
+		const services = {
+			ctx: null,
+			locale: null,
+			translate: fallbackTranslate,
+		};
+
+		/** Run every subscriber; one failure must not strand the others. */
+		function notifyAll(listeners) {
+			for (const listener of [...listeners]) {
+				try {
+					listener();
+				} catch {
+					// a broken subscriber must not block the rest
+				}
+			}
+		}
+
+		// ---------------------------------------------------------------------------
+		// Preference store (browser-local; one settings record, one subscription list)
+		// ---------------------------------------------------------------------------
+		const DEFAULT_SETTINGS = Object.freeze({
+			behavior: DEFAULT_BEHAVIOR,
+			charThreshold: DEFAULT_CHAR_THRESHOLD,
+			keepDraftAttachments: true,
+		});
+
+		function normalizeBehavior(value) {
+			return BEHAVIORS.includes(value) ? value : DEFAULT_BEHAVIOR;
+		}
+
+		function normalizeCharThreshold(value) {
+			const numeric = Number(value);
+			return CHAR_THRESHOLDS.includes(numeric) ? numeric : DEFAULT_CHAR_THRESHOLD;
+		}
+
+		function readStoredSettings() {
+			if (typeof localStorage === "undefined") return { ...DEFAULT_SETTINGS };
+			try {
+				const raw = localStorage.getItem(STORAGE_KEY);
+				if (raw === null) return { ...DEFAULT_SETTINGS };
+				const parsed = JSON.parse(raw);
+				if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { ...DEFAULT_SETTINGS };
+				return {
+					behavior: normalizeBehavior(parsed.behavior),
+					charThreshold: normalizeCharThreshold(parsed.charThreshold),
+					keepDraftAttachments: parsed.keepDraftAttachments !== false,
+				};
+			} catch {
+				return { ...DEFAULT_SETTINGS };
+			}
+		}
+
+		let currentSettings = readStoredSettings();
+		const settingsListeners = new Set();
+
+		function getSettings() {
+			return currentSettings;
+		}
+
+		function emitSettings() {
+			notifyAll(settingsListeners);
+		}
+
+		function writeSettings(next) {
+			currentSettings = next;
+			try {
+				localStorage.setItem(STORAGE_KEY, JSON.stringify({
+					behavior: next.behavior,
+					charThreshold: next.charThreshold,
+					keepDraftAttachments: next.keepDraftAttachments,
+				}));
+			} catch {
+				// storage can be unavailable (private mode); the in-memory choice still applies
+			}
+			emitSettings();
+		}
+
+		/** Whether two setting records carry the same typed values. */
+		function sameSettings(left, right) {
+			return left.behavior === right.behavior
+				&& left.charThreshold === right.charThreshold
+				&& left.keepDraftAttachments === right.keepDraftAttachments;
+		}
+
+		/** Merge one patch into the record and publish only when a value actually changed. */
+		function updateSettings(patch) {
+			const next = { ...currentSettings, ...patch };
+			if (sameSettings(next, currentSettings)) return;
+			writeSettings(next);
+		}
+
+		function setBehavior(next) {
+			updateSettings({ behavior: normalizeBehavior(next) });
+		}
+
+		function setKeepDraftAttachments(next) {
+			updateSettings({ keepDraftAttachments: next === true });
+		}
+
+		function setCharThreshold(next) {
+			updateSettings({ charThreshold: normalizeCharThreshold(next) });
+		}
+
+		function syncSettingsFromStorage() {
+			const next = readStoredSettings();
+			if (sameSettings(next, currentSettings)) return;
+			currentSettings = next;
+			emitSettings();
+		}
+
+		function subscribeSettings(listener) {
+			settingsListeners.add(listener);
+			return () => {
+				settingsListeners.delete(listener);
+			};
+		}
+
+		/** Subscribe a component to the settings record (locale changes are separate). */
+		function useSettings() {
+			const [settings, setSettingsState] = React.useState(getSettings);
+			React.useEffect(() => {
+				setSettingsState(getSettings());
+				return subscribeSettings(() => {
+					setSettingsState(getSettings());
+				});
+			}, []);
+			return settings;
+		}
+
+		/**
+		 * Re-render this component whenever `subscribe` fires.
+		 * @param subscribe - installs one subscription and returns its cleanup.
+		 */
+		function useForceRenderOn(subscribe) {
+			const [, forceRender] = React.useReducer((value) => value + 1, 0);
+			React.useEffect(() => subscribe(forceRender), []);
+		}
+
+		/** Subscribe a component to locale changes and return the live translate fn. */
+		function useT() {
+			useForceRenderOn((forceRender) => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceRender);
+			});
+			return services.translate;
+		}
+
+		// ---------------------------------------------------------------------------
+		// Unsent-draft keep-alive
+		//
+		// DSH keeps draft ATTACHMENT ids in the per-Session input shell
+		// (`InputState.attachmentIds`), not in the persisted draft. Navigating
+		// away releases the Session's mainView reference; when the last reference
+		// drops, the Session scope is retired, the shell is disposed, and every
+		// attachment id is released (`conversation.input: session shell` in
+		// dsh-client-ui-conversation's hub). Draft text survives because it is
+		// persisted, but the attached File/Image objects cannot be reconstructed.
+		//
+		// Holding one temporary Session reference while the composer has unsent
+		// attachments keeps the scope (and therefore the shell) alive across
+		// navigation, so returning shows the same drafts. The hold is released as
+		// soon as the attachment list empties (sent or removed), when the Session
+		// is removed, or when this plugin unloads.
+		// ---------------------------------------------------------------------------
+		// A consumer label for the reference; DSH counts it in `retainedBy`, and
+		// only `mainView` drives UI decisions (verified across the packaged UI).
+		const KEEPALIVE_SOURCE = "largeTextPasteDraft";
+		/** sessionId -> { reference, teardown } while a Session is held open by unsent attachments. */
+		const keptDraftSessions = new Map();
+
+		/** Resolve the Client sessions service lazily (never hold a replaced service stale). */
+		function sessionsService() {
+			try {
+				const ctx = services.ctx;
+				if (!ctx) return undefined;
+				if (ctx.sessions !== undefined) return ctx.sessions;
+				if (typeof ctx.get === "function") return ctx.get("sessions");
+				return undefined;
+			} catch {
+				return undefined;
+			}
+		}
+
+		function releaseDraftKeepAlive(sessionId) {
+			const entry = keptDraftSessions.get(sessionId);
+			if (entry === undefined) return;
+			keptDraftSessions.delete(sessionId);
+			if (Array.isArray(entry.teardown)) {
+				for (const off of entry.teardown) {
+					try {
+						off();
+					} catch {
+						// a subscription that already died must not block the release
+					}
+				}
+			}
+			try {
+				if (entry.reference && typeof entry.reference.release === "function") entry.reference.release();
+			} catch {
+				// the Session may already be gone; nothing left to hold
+			}
+		}
+
+		function releaseAllDraftKeepAlive() {
+			for (const sessionId of [...keptDraftSessions.keys()]) releaseDraftKeepAlive(sessionId);
+		}
+
+		/**
+		 * Resolve one Session's input face through the scope chain
+		 * (sessions.scope → conversation → input.for). Every step is optional:
+		 * older or nonstandard builds omit parts of the chain.
+		 * @returns the resolved pieces; callers use only what they need.
+		 */
+		function inputFacade(sessions, sessionId) {
+			try {
+				const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : undefined;
+				const conversation = scope && typeof scope.get === "function" ? scope.get("conversation") : undefined;
+				const input = conversation && conversation.input;
+				const facade = input && typeof input.for === "function" ? input.for(scope) : undefined;
+				return { conversation, input, facade };
+			} catch {
+				return { conversation: undefined, input: undefined, facade: undefined };
+			}
+		}
+
+		/**
+		 * Watch a held Session from the module, not from React: a send that finishes
+		 * after the user navigated away must still release the hold.
+		 */
+		function watchKeptDraftSession(sessions, sessionId) {
+			const teardown = [];
+			let checkAttachments = () => {};
+			let checkRemoved = () => {};
+			try {
+				const { input } = inputFacade(sessions, sessionId);
+				const state = input && input.state;
+				if (state && typeof state.subscribe === "function" && typeof state.getSnapshot === "function") {
+					checkAttachments = () => {
+						let snapshot;
+						try {
+							snapshot = state.getSnapshot();
+						} catch {
+							return;
+						}
+						if (snapshot && Array.isArray(snapshot.attachmentIds) && snapshot.attachmentIds.length === 0) {
+							releaseDraftKeepAlive(sessionId);
+						}
+					};
+					teardown.push(state.subscribe(checkAttachments));
+				}
+			} catch {
+				// the shell face may differ on another DSH build; the overlay still syncs
+			}
+			try {
+				const binding = typeof sessions.binding === "function" ? sessions.binding(sessionId) : undefined;
+				const session = binding && binding.session;
+				if (session && typeof session.subscribe === "function" && typeof session.getSnapshot === "function") {
+					checkRemoved = () => {
+						let snapshot;
+						try {
+							snapshot = session.getSnapshot();
+						} catch {
+							return;
+						}
+						if (snapshot && snapshot.removed === true) releaseDraftKeepAlive(sessionId);
+					};
+					teardown.push(session.subscribe(checkRemoved));
+				}
+			} catch {
+				// removal cleanup is best effort
+			}
+			return {
+				teardown,
+				check: () => {
+					checkAttachments();
+					checkRemoved();
+				},
+			};
+		}
+
+		function ensureDraftKeepAlive(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			if (!getSettings().keepDraftAttachments) return;
+			if (keptDraftSessions.has(sessionId)) return;
+			const sessions = sessionsService();
+			if (!sessions || typeof sessions.retain !== "function") return;
+			if (typeof sessions.binding === "function" && sessions.binding(sessionId) === undefined) return;
+			let reference;
+			try {
+				reference = sessions.retain(sessionId, { source: KEEPALIVE_SOURCE });
+			} catch {
+				return;
+			}
+			const entry = { reference, teardown: [] };
+			keptDraftSessions.set(sessionId, entry);
+			try {
+				const watcher = watchKeptDraftSession(sessions, sessionId);
+				entry.teardown = watcher.teardown;
+				watcher.check();
+			} catch {
+				// watchers are optional; the overlay effect still releases on return
+			}
+			try {
+				if (reference && reference.ready && typeof reference.ready.then === "function") {
+					// release() rejects readiness, so a normal release lands here too.
+					// Only drop the hold this call created, never a newer one.
+					reference.ready.then(undefined, () => {
+						if (keptDraftSessions.get(sessionId) === entry) releaseDraftKeepAlive(sessionId);
+					});
+				}
+			} catch {
+				// a non-promise ready face is simply ignored
+			}
+		}
+
+		/** Hold or release one Session according to the live attachment count and preference. */
+		function syncDraftKeepAlive(sessionId, count) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			if (count > 0 && getSettings().keepDraftAttachments) ensureDraftKeepAlive(sessionId);
+			else releaseDraftKeepAlive(sessionId);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Paste analysis and attachment naming
+		// ---------------------------------------------------------------------------
+		function countLines(text) {
+			return text.split(/\r\n|\r|\n/).length;
+		}
+
+		/** Whether one pasted plain-text block crosses the configured character or line threshold (OR). */
+		function isLargeText(text) {
+			if (typeof text !== "string" || text.trim() === "") return false;
+			if (text.length > getSettings().charThreshold) return true;
+			return countLines(text) > LINE_THRESHOLD;
+		}
+
+		const nameCounters = new Map();
+
+		/** Next display name in this session; attachments are stored by digest, so reuse is harmless. */
+		function nextAttachmentName(sessionId) {
+			const next = (nameCounters.get(sessionId) ?? 0) + 1;
+			nameCounters.set(sessionId, next);
+			return "pasted-context-" + String(next) + ".txt";
+		}
+
+		// ---------------------------------------------------------------------------
+		// Sent-attachment preview
+		// ---------------------------------------------------------------------------
+		/** Host route that serves one stored pasted-text attachment (see index.js). */
+		const PREVIEW_ROUTE = "/dsh-large-text-paste/attachment";
+		/** Same-origin request header the Host route requires. */
+		const PREVIEW_HEADERS = { "x-dsh-large-text-paste": "1" };
+
+		/** Current preview, or null when closed. */
+		let previewState = null;
+		const previewListeners = new Set();
+
+		function getPreviewState() {
+			return previewState;
+		}
+
+		function setPreviewState(next) {
+			previewState = next;
+			notifyAll(previewListeners);
+		}
+
+		function subscribePreview(listener) {
+			previewListeners.add(listener);
+			return () => {
+				previewListeners.delete(listener);
+			};
+		}
+
+		function closePreview() {
+			if (previewState !== null) setPreviewState(null);
+		}
+
+		/** Human-readable byte count for the preview header. */
+		function formatBytes(bytes) {
+			if (!Number.isFinite(bytes) || bytes < 0) return "";
+			if (bytes < 1024) return String(bytes) + " B";
+			if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+			return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+		}
+
+		/**
+		 * Whether this preview still owns the store slot for the same reference.
+		 * The name participates too: two different `pasted-context-N.txt` names can
+		 * share one content digest, and the header must follow the card clicked.
+		 */
+		function previewIsCurrent(id, name) {
+			return previewState !== null && previewState.id === id && previewState.name === name;
+		}
+
+		/**
+		 * Read one stored pasted-text attachment back through the Host route.
+		 * @param ref - durable file reference from the sent message.
+		 */
+		async function openPreview(ref) {
+			if (ref === undefined || ref === null) return;
+			if (previewState !== null
+				&& previewState.id === ref.attachmentId
+				&& previewState.name === ref.name
+				&& previewState.status !== "unavailable") return;
+			setPreviewState({ id: ref.attachmentId, name: ref.name, bytes: ref.bytes, status: "loading" });
+			let text;
+			try {
+				const query = new URLSearchParams({
+					id: ref.attachmentId,
+					bytes: String(ref.bytes),
+					name: ref.name,
+				});
+				const response = await fetch(PREVIEW_ROUTE + "?" + query.toString(), {
+					headers: PREVIEW_HEADERS,
+					cache: "no-store",
+				});
+				if (!previewIsCurrent(ref.attachmentId, ref.name)) return;
+				if (!response.ok) {
+					setPreviewState({ ...previewState, status: "unavailable" });
+					return;
+				}
+				text = await response.text();
+			} catch {
+				if (previewIsCurrent(ref.attachmentId, ref.name)) setPreviewState({ ...previewState, status: "unavailable" });
+				return;
+			}
+			if (!previewIsCurrent(ref.attachmentId, ref.name)) return;
+			setPreviewState({ ...previewState, status: "ready", text });
+		}
+
+		// ---------------------------------------------------------------------------
+		// Styles (theme tokens only; copied rhythm from the composer chrome)
+		// ---------------------------------------------------------------------------
+		const STYLES = [
+			`.${STYLE_SCOPE}-bar{`,
+			"position:absolute;left:12px;bottom:calc(100% + 8px);z-index:2;",
+			"display:flex;flex-direction:column;gap:8px;",
+			"max-width:min(420px,calc(100% - 24px));padding:10px 12px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;",
+			"pointer-events:auto;",
+			"}",
+			`.${STYLE_SCOPE}-summary{color:var(--dsw-alias-label-secondary);}`,
+			`.${STYLE_SCOPE}-options{display:flex;flex-wrap:wrap;gap:8px;}`,
+			`.${STYLE_SCOPE}-option{`,
+			"display:inline-flex;align-items:center;justify-content:center;",
+			"min-height:28px;padding:0 12px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);",
+			"background:transparent;color:var(--dsw-alias-label-primary);",
+			"font:inherit;font-size:12px;line-height:20px;cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-option[data-active='true']{`,
+			"background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);font-weight:600;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-option:hover{background:var(--dsw-alias-interactive-bg-hover);}`,
+			"}",
+			`.${STYLE_SCOPE}-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-row{`,
+			"display:flex;align-items:center;gap:8px;padding:16px 0;",
+			"border-bottom:0.5px solid var(--dsw-alias-border-l2);",
+			"}",
+			`.${STYLE_SCOPE}-rowText{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:32px;}`,
+			`.${STYLE_SCOPE}-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary);}`,
+			`.${STYLE_SCOPE}-desc{font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary);}`,
+			`.${STYLE_SCOPE}-select{`,
+			"flex:none;height:36px;min-width:150px;max-width:220px;padding:0 10px;",
+			"border:0;border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);",
+			"font:inherit;font-size:14px;line-height:22px;cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-rowControls{flex:none;display:flex;align-items:center;gap:8px;}`,
+			// Same geometry, tokens, and rhythm as the host Switch primitive.
+			`.${STYLE_SCOPE}-switch{`,
+			"box-sizing:border-box;position:relative;flex:none;width:36px;height:20px;padding:2px;",
+			"border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;",
+			"transition:background-color .12s ease;",
+			"}",
+			`.${STYLE_SCOPE}-switch[aria-checked='true']{background:var(--dsw-alias-brand-primary);}`,
+			`.${STYLE_SCOPE}-switch:focus-visible{`,
+			"outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));",
+			"outline-offset:2px;",
+			"}",
+			`.${STYLE_SCOPE}-switchKnob{`,
+			"display:block;width:16px;height:16px;border-radius:50%;",
+			"background:var(--dsw-alias-switch-thumb);",
+			"transition:transform .12s ease,background-color .12s ease;",
+			"}",
+			`.${STYLE_SCOPE}-switch[aria-checked='true'] .${STYLE_SCOPE}-switchKnob{`,
+			"background:var(--dsw-alias-label-primary-foreground);transform:translateX(16px);",
+			"}",
+			`.${STYLE_SCOPE}-info{`,
+			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
+			"width:22px;height:22px;padding:0;border:0;border-radius:50%;",
+			"background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-info:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			"}",
+			`.${STYLE_SCOPE}-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-infoTip{`,
+			"position:fixed;z-index:9500;box-sizing:border-box;",
+			"padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;",
+			"}",
+			`.${STYLE_SCOPE}-infoTip p{margin:0;}`,
+			`.${STYLE_SCOPE}-infoTip p + p{margin-top:8px;}`,
+			`.${STYLE_SCOPE}-previewBackdrop{`,
+			"position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;",
+			"padding:24px;background:rgb(0 0 0 / 42%);",
+			"}",
+			`.${STYLE_SCOPE}-previewPanel{`,
+			"box-sizing:border-box;display:flex;flex-direction:column;gap:10px;",
+			"width:min(720px,calc(100vw - 48px));max-height:min(76vh,680px);padding:16px 18px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);",
+			"}",
+			`.${STYLE_SCOPE}-previewHead{display:flex;align-items:flex-start;gap:12px;}`,
+			`.${STYLE_SCOPE}-previewTitle{`,
+			"flex:1;min-width:0;font-size:14px;font-weight:600;line-height:22px;",
+			"overflow-wrap:anywhere;",
+			"}",
+			`.${STYLE_SCOPE}-previewClose{`,
+			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
+			"width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm);",
+			"background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-previewClose:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			"}",
+			`.${STYLE_SCOPE}-previewClose:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-previewMeta{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;}`,
+			`.${STYLE_SCOPE}-previewBody{`,
+			"margin:0;flex:1;min-height:80px;overflow:auto;padding:10px 12px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);",
+			"font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);",
+			"font-size:12px;line-height:18px;white-space:pre-wrap;word-break:break-word;",
+			"}",
+			`.${STYLE_SCOPE}-previewEmpty{min-height:80px;display:flex;align-items:center;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;}`,
+			`.${STYLE_SCOPE}-previewFoot{display:flex;justify-content:flex-end;gap:8px;}`,
+		].join("");
+
+		// ---------------------------------------------------------------------------
+		// Shared helpers
+		// ---------------------------------------------------------------------------
+		let warnedUnsupported = false;
+
+		function warnDraftPathUnavailable() {
+			if (warnedUnsupported) return;
+			warnedUnsupported = true;
+			console.warn("[dsh-large-text-paste] the draft-attachment path is unavailable in this DSH build; large pastes stay inline.");
+		}
+
+		/** Resolve the live conversation service lazily, so a replaced service is never held stale. */
+		function conversationService() {
+			try {
+				const ctx = services.ctx;
+				if (!ctx || typeof ctx.get !== "function") return undefined;
+				return ctx.get("conversation");
+			} catch {
+				return undefined;
+			}
+		}
+
+		/** Surface one failure in the composer's own notice row when the session facade is reachable. */
+		function notifyError(text, sessionId) {
+			try {
+				const ctx = services.ctx;
+				if (ctx && sessionId !== undefined) {
+					const { facade } = inputFacade(ctx.sessions, sessionId);
+					if (facade && typeof facade.notify === "function") {
+						facade.notify("error", text);
+						return;
+					}
+				}
+			} catch {
+				// fall through to the console
+			}
+			console.warn("[dsh-large-text-paste] " + text);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Pending-paste rescue
+		//
+		// The plugin intercepts a large paste before the editor sees it. That means
+		// any path that drops the pending entry loses the text as far as the user is
+		// concerned. Two guards keep it recoverable:
+		//   1. an unmounted composer hands its pending block to a module-level
+		//      buffer, which the same conversation's next composer picks back up;
+		//   2. a failed public insertion arms a one-shot bypass, so the reader's
+		//      next Ctrl/Cmd+V reaches the editor natively instead of being
+		//      intercepted again (the clipboard still holds the original text).
+		// ---------------------------------------------------------------------------
+		const RESCUED_TTL_MS = 10 * 60 * 1000;
+		const MAX_RESCUED_PASTES = 8;
+		const BYPASS_TTL_MS = 60 * 1000;
+		const rescuedPastes = new Map(); // sessionId -> { entry, at }
+		let nativePasteBypass = null; // { sessionId, at } | null
+
+		function pruneRescued(now) {
+			for (const [sessionId, record] of rescuedPastes) {
+				if (now - record.at > RESCUED_TTL_MS) rescuedPastes.delete(sessionId);
+			}
+		}
+
+		function stashPending(sessionId, entry) {
+			if (typeof sessionId !== "string" || sessionId === "" || entry === null) return;
+			const now = Date.now();
+			pruneRescued(now);
+			if (!rescuedPastes.has(sessionId) && rescuedPastes.size >= MAX_RESCUED_PASTES) {
+				let oldestKey = null;
+				let oldestAt = Infinity;
+				for (const [key, record] of rescuedPastes) {
+					if (record.at < oldestAt) {
+						oldestAt = record.at;
+						oldestKey = key;
+					}
+				}
+				if (oldestKey !== null) rescuedPastes.delete(oldestKey);
+			}
+			rescuedPastes.set(sessionId, { entry, at: now });
+		}
+
+		function takeRescuedPending(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return null;
+			const record = rescuedPastes.get(sessionId);
+			if (record === undefined) return null;
+			rescuedPastes.delete(sessionId);
+			if (Date.now() - record.at > RESCUED_TTL_MS) return null;
+			return record.entry;
+		}
+
+		function armNativePasteBypass(sessionId) {
+			if (typeof sessionId !== "string" || sessionId === "") return;
+			nativePasteBypass = { sessionId, at: Date.now() };
+		}
+
+		function consumeNativePasteBypass(sessionId) {
+			const bypass = nativePasteBypass;
+			if (bypass === null) return false;
+			nativePasteBypass = null;
+			return bypass.sessionId === sessionId && Date.now() - bypass.at <= BYPASS_TTL_MS;
+		}
+
+		// ---------------------------------------------------------------------------
+		// Composer overlay: paste interception plus the ask choice bar
+		// ---------------------------------------------------------------------------
+		function LargeTextPasteOverlay(props) {
+			const anchorRef = React.useRef(null);
+			const barRef = React.useRef(null);
+			const [pending, setPending] = React.useState(null);
+			const pendingRef = React.useRef(null);
+			const [active, setActive] = React.useState("attach");
+			const activeRef = React.useRef("attach");
+			const settings = useSettings();
+			const behavior = settings.behavior;
+			const keepDraftAttachments = settings.keepDraftAttachments;
+			const t = useT();
+
+			const useInputHook = props.useInput;
+			const phase = useInputHook ? useInputHook((state) => state.phase) : "plain";
+			// The draft's runtime attachment ids: while this Session owns any, the
+			// keep-alive below must survive navigation.
+			const attachmentIds = useInputHook ? useInputHook((state) => state.attachmentIds) : undefined;
+			// Sent-message clicks resolve their attachment reference from the live
+			// Chat projection.
+			const useConversationHook = props.useConversation;
+			const chat = useConversationHook ? useConversationHook((snapshot) => snapshot.views.get("chat")) : undefined;
+
+			// One latest-value cell keeps the long-lived native listeners free of
+			// stale React closures. Only the fields those listeners read live here.
+			const latest = React.useRef(null);
+			latest.current = {
+				inputActions: props.inputActions,
+				sessionId: props.sessionId,
+				chat,
+				behavior,
+				phase,
+			};
+
+			// Hold the Session open while its composer owns unsent attachments.
+			// `keepDraftAttachments` is a dependency so flipping the preference
+			// releases the current hold immediately.
+			React.useEffect(() => {
+				if (!Array.isArray(attachmentIds)) return;
+				syncDraftKeepAlive(props.sessionId, attachmentIds.length);
+			}, [props.sessionId, attachmentIds, keepDraftAttachments]);
+
+			const showPending = (entry) => {
+				pendingRef.current = entry;
+				setPending(entry);
+			};
+
+			const hidePending = (entry) => {
+				if (pendingRef.current === entry) {
+					pendingRef.current = null;
+					setPending(null);
+				}
+			};
+
+			const setActiveOption = (value) => {
+				activeRef.current = value;
+				setActive(value);
+			};
+
+			const toggleActive = () => {
+				setActiveOption(activeRef.current === "attach" ? "inline" : "attach");
+			};
+
+			/** Insert one pasted block through the public input actions, retrying at a fresh caret. */
+			const insertInline = (entry) => {
+				const actions = latest.current.inputActions;
+				if (!actions || typeof actions.insertText !== "function") {
+					notifyError(t("notice.insertFailed"), entry.sessionId);
+					return;
+				}
+				let inserted = false;
+				try {
+					inserted = actions.insertText(entry.text, entry.span) === true;
+				} catch {
+					inserted = false;
+				}
+				if (!inserted) {
+					try {
+						const fresh = actions.captureInsertion();
+						inserted = actions.insertText(entry.text, fresh) === true;
+					} catch {
+						inserted = false;
+					}
+				}
+				if (!inserted) {
+					// The clipboard still holds the text. Let the next paste reach the
+					// editor natively so a failed insertion cannot strand it here.
+					armNativePasteBypass(entry.sessionId);
+					notifyError(t("notice.insertFailed"), entry.sessionId);
+				}
+			};
+
+			/** Register the pasted block as a draft file attachment; fall back to inline text. */
+			const attachText = (entry) => {
+				const sessionId = entry.sessionId;
+				const conversation = conversationService();
+				if (sessionId === undefined || !conversation || typeof conversation.createDrafts !== "function") {
+					warnDraftPathUnavailable();
+					insertInline(entry);
+					return;
+				}
+				let file;
+				try {
+					file = new File([entry.text], nextAttachmentName(sessionId), { type: "text/plain" });
+				} catch {
+					insertInline(entry);
+					return;
+				}
+				let drafts;
+				try {
+					// The trailing flag gates image drafts only; a text file always uploads.
+					drafts = conversation.createDrafts(sessionId, [file], true);
+				} catch {
+					warnDraftPathUnavailable();
+					insertInline(entry);
+					return;
+				}
+				// The public addAttachments() treats an empty list as success, so a
+				// malformed createDrafts result must not be read as "attached": an
+				// accepted-but-empty outcome would drop the pasted text silently.
+				const ids = Array.isArray(drafts)
+					? drafts.map((draft) => (draft !== null && typeof draft === "object" ? draft.id : undefined))
+					: [];
+				const usableIds = ids.length > 0 && ids.every((id) => typeof id === "string");
+				let accepted = false;
+				if (usableIds) {
+					try {
+						const actions = latest.current.inputActions;
+						accepted = actions !== undefined && actions.addAttachments(ids) === true;
+					} catch {
+						accepted = false;
+					}
+				}
+				if (accepted) {
+					// Hold the Session right away: a click on another conversation
+					// can follow this paste before the next React render runs.
+					ensureDraftKeepAlive(sessionId);
+					return;
+				}
+				try {
+					if (typeof conversation.releaseDraftAttachments === "function") {
+						conversation.releaseDraftAttachments(drafts);
+					}
+				} catch {
+					// a failed release only leaks browser-owned state; the text still goes inline
+				}
+				notifyError(t("notice.attachUnavailable"), sessionId);
+				insertInline(entry);
+			};
+
+			const settleInline = (entry) => {
+				if (entry === null) return;
+				hidePending(entry);
+				insertInline(entry);
+			};
+
+			const settleAttach = (entry) => {
+				if (entry === null) return;
+				hidePending(entry);
+				attachText(entry);
+			};
+
+			const resolveChoice = (entry) => {
+				if (activeRef.current === "attach") settleAttach(entry);
+				else settleInline(entry);
+			};
+
+			// The paste listener: one per mounted composer card, installed for the
+			// component's lifetime.
+			React.useEffect(() => {
+				// A composer that owns a pending block may have been unmounted by a
+				// conversation switch; take back what its cleanup stashed.
+				const restored = takeRescuedPending(latest.current.sessionId);
+				if (restored !== null) showPending({ ...restored, restored: true });
+				const anchor = anchorRef.current;
+				if (anchor === null) return undefined;
+				const card = anchor.closest(CARD_SELECTOR);
+				if (card === null) return undefined;
+				const onPaste = (event) => {
+					// A previous offer always resolves first, so two pastes never share one bar.
+					if (pendingRef.current !== null) settleInline(pendingRef.current);
+					const editor = card.querySelector(INPUT_SELECTOR);
+					if (editor === null || event.defaultPrevented) return;
+					const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+					if (path.length > 0) {
+						if (!path.includes(editor)) return;
+					} else if (!(event.target instanceof Node) || !editor.contains(event.target)) {
+						return;
+					}
+					const data = event.clipboardData;
+					if (data === null || data === undefined) return;
+					// File and image pastes keep the composer's own intake path.
+					let hasFile = false;
+					try {
+						hasFile = Array.from(data.items ?? []).some((item) => item.kind === "file");
+					} catch {
+						hasFile = false;
+					}
+					if (hasFile) return;
+					let text = "";
+					try {
+						text = data.getData("text/plain") || "";
+					} catch {
+						return;
+					}
+					if (!isLargeText(text)) return;
+					const current = latest.current;
+					// After a failed insertion, the retry must reach the editor untouched.
+					if (consumeNativePasteBypass(current.sessionId)) return;
+					if (current.behavior === "inline") return;
+					// The attachment path refuses while the input machine is busy, so leave
+					// those pastes to the composer instead of swallowing the text.
+					if (current.phase !== "plain") return;
+					if (!current.inputActions || typeof current.inputActions.captureInsertion !== "function") return;
+					let span;
+					try {
+						span = current.inputActions.captureInsertion();
+					} catch {
+						return;
+					}
+					if (!span || typeof span.start !== "number") return;
+					event.preventDefault();
+					event.stopPropagation();
+					const entry = {
+						text,
+						span,
+						chars: text.length,
+						lines: countLines(text),
+						sessionId: current.sessionId,
+					};
+					if (current.behavior === "attach") {
+						attachText(entry);
+						return;
+					}
+					setActiveOption("attach");
+					showPending(entry);
+				};
+				card.addEventListener("paste", onPaste, true);
+				// A click on one of this feature's sent file cards opens its preview.
+				// The host card is a plain span, so the click is matched through the
+				// Chat node identity the row already carries; no host markup changes.
+				const onDocumentClick = (event) => {
+					if (event.defaultPrevented || event.button !== 0) return;
+					const target = event.target;
+					if (!(target instanceof Element)) return;
+					if (target.closest("[data-large-text-paste-bar], [data-large-text-paste-preview]") !== null) return;
+					const row = target.closest("[data-chat-node-key]");
+					if (row === null) return;
+					const flowKind = row.getAttribute("data-chat-flow-kind");
+					if (flowKind !== "user" && flowKind !== "steering") return;
+					const attachments = row.querySelector("[data-message-attachments]");
+					if (attachments === null || !attachments.contains(target)) return;
+					const cardElement = target.closest("[data-message-attachments] > span");
+					if (cardElement === null) return;
+					const name = /pasted-context-\d+\.txt/.exec(cardElement.textContent || "");
+					if (name === null) return;
+					const selection = window.getSelection();
+					if (selection !== null && !selection.isCollapsed) return;
+					const key = row.getAttribute("data-chat-node-key");
+					const chatSnapshot = latest.current.chat;
+					const node = key === null || chatSnapshot === undefined ? undefined : chatSnapshot.nodes.get(key);
+					if (node === undefined || (node.kind !== "user" && node.kind !== "steering")) return;
+					const content = node.data && Array.isArray(node.data.content) ? node.data.content : [];
+					const block = content.find((candidate) => candidate !== null
+						&& typeof candidate === "object"
+						&& candidate.type === "file"
+						&& candidate.attachment !== undefined
+						&& candidate.attachment.name === name[0]);
+					if (block === undefined) return;
+					const ref = block.attachment;
+					if (typeof ref.attachmentId !== "string" || typeof ref.bytes !== "number") return;
+					void openPreview({ attachmentId: ref.attachmentId, name: ref.name, bytes: ref.bytes });
+				};
+				document.addEventListener("click", onDocumentClick, true);
+				return () => {
+					card.removeEventListener("paste", onPaste, true);
+					document.removeEventListener("click", onDocumentClick, true);
+					// Navigation can unmount this composer while the choice bar is
+					// still open. Hand the block to the same conversation's next
+					// composer instead of dropping the swallowed text.
+					const entry = pendingRef.current;
+					if (entry !== null) {
+						stashPending(latest.current.sessionId, entry);
+						pendingRef.current = null;
+					}
+				};
+				// The handlers above read the latest cell, so the card binding is stable.
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, []);
+
+			// While an offer is open, its keyboard and pointer gestures are captured
+			// ahead of the editor so Enter/Escape/Tab really belong to the bar.
+			React.useEffect(() => {
+				if (pending === null) return undefined;
+				const onKeyDown = (event) => {
+					// Another capture listener may already have acted (e.g. the preview
+					// dialog closing); never resolve the offer on the same keystroke.
+					if (event.defaultPrevented) return;
+					const entry = pendingRef.current;
+					if (entry === null) return;
+					// Input-method composition — including voice input that drives the
+					// IME — owns its keystrokes. Never read them as an editing gesture:
+					// that is what made Alt-based voice input insert the pending block.
+					if (event.isComposing || event.keyCode === 229 || event.key === "Process") return;
+					const key = event.key;
+					// Only explicit bar gestures act on the offer. Ordinary typing,
+					// shortcuts, and IME/voice text go to the editor untouched and the
+					// bar stays open, so the reader can still choose afterwards.
+					if (key === "Enter") {
+						if (event.shiftKey) {
+							settleInline(entry);
+							return;
+						}
+						event.preventDefault();
+						event.stopPropagation();
+						resolveChoice(entry);
+						return;
+					}
+					if (key === "Escape") {
+						event.preventDefault();
+						event.stopPropagation();
+						settleInline(entry);
+						return;
+					}
+					if (key === "Tab" || key === "ArrowLeft" || key === "ArrowRight") {
+						event.preventDefault();
+						event.stopPropagation();
+						toggleActive();
+						return;
+					}
+				};
+				const onPointerDown = (event) => {
+					const entry = pendingRef.current;
+					if (entry === null) return;
+					const bar = barRef.current;
+					const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+					if (bar !== null && (path.includes(bar) || bar.contains(event.target))) return;
+					// A click on navigation chrome switches the Session or leaves the
+					// composer. Do not settle inline here: let the composer unmount so
+					// its cleanup stashes the pending block, and the restored bar greets
+					// the reader when they come back. Match against the composed path
+					// so portalled menus and nested rows still resolve to their anchor;
+					// the target check covers a runtime without composedPath().
+					const clickedNav = path.length > 0
+						? path.some((node) => node instanceof Element && node.closest(NAV_SELECTOR) !== null)
+						: event.target instanceof Element && event.target.closest(NAV_SELECTOR) !== null;
+					if (clickedNav) return;
+					// A click elsewhere is a cancel, not "paste inline". Dropping the
+					// offer changes nothing in the composer; the clipboard still holds
+					// the original text, so the reader can paste it deliberately later.
+					hidePending(entry);
+				};
+				document.addEventListener("keydown", onKeyDown, true);
+				document.addEventListener("pointerdown", onPointerDown, true);
+				return () => {
+					document.removeEventListener("keydown", onKeyDown, true);
+					document.removeEventListener("pointerdown", onPointerDown, true);
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, [pending]);
+
+			// A submission that locks the composer cannot take the text anymore.
+			React.useEffect(() => {
+				if (pending === null) return;
+				if (phase === "plain") return;
+				const entry = pendingRef.current;
+				hidePending(entry);
+				if (entry !== null) armNativePasteBypass(entry.sessionId);
+				notifyError(t("notice.insertFailed"), entry === null ? undefined : entry.sessionId);
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, [phase, pending]);
+
+			return h(
+				React.Fragment,
+				null,
+				h("div", { ref: anchorRef, hidden: true, "data-large-text-paste-anchor": "" }),
+				pending !== null && h(
+					"div",
+					{
+						ref: barRef,
+						className: `${STYLE_SCOPE}-bar`,
+						role: "group",
+						"aria-label": t("choice.ariaLabel"),
+						"data-large-text-paste-bar": ""
+					},
+					h("div", { className: `${STYLE_SCOPE}-summary` }, t("choice.summary", { chars: pending.chars, lines: pending.lines })),
+					pending.restored === true && h("div", { className: `${STYLE_SCOPE}-summary` }, t("choice.restored")),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-options` },
+						h(
+							"button",
+							{
+								type: "button",
+								className: `${STYLE_SCOPE}-option`,
+								"data-active": active === "attach" ? "true" : "false",
+								title: t("choice.attachHint"),
+								onPointerDown: (event) => {
+									event.preventDefault();
+								},
+								onClick: () => {
+									setActiveOption("attach");
+									resolveChoice(pendingRef.current);
+								}
+							},
+							t("choice.attach")
+						),
+						h(
+							"button",
+							{
+								type: "button",
+								className: `${STYLE_SCOPE}-option`,
+								"data-active": active === "inline" ? "true" : "false",
+								title: t("choice.inlineHint"),
+								onPointerDown: (event) => {
+									event.preventDefault();
+								},
+								onClick: () => {
+									setActiveOption("inline");
+									resolveChoice(pendingRef.current);
+								}
+							},
+							t("choice.inline")
+						)
+					)
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Sent-attachment preview dialog
+		// ---------------------------------------------------------------------------
+		function PastedTextPreview() {
+			const t = useT();
+			useForceRenderOn(subscribePreview);
+			const state = getPreviewState();
+			const closeRef = React.useRef(null);
+			const restoreRef = React.useRef(null);
+			const open = state !== null;
+
+			// Escape closes from anywhere; focus starts on Close and returns to the
+			// card that opened the preview.
+			React.useEffect(() => {
+				if (!open) return undefined;
+				restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					event.stopPropagation();
+					closePreview();
+				};
+				document.addEventListener("keydown", onKeyDown, true);
+				const timer = setTimeout(() => {
+					try {
+						if (closeRef.current !== null) closeRef.current.focus({ preventScroll: true });
+					} catch {
+						// focus is best effort
+					}
+				}, 0);
+				return () => {
+					clearTimeout(timer);
+					document.removeEventListener("keydown", onKeyDown, true);
+					const restore = restoreRef.current;
+					restoreRef.current = null;
+					if (restore !== null && typeof restore.focus === "function") {
+						try {
+							restore.focus({ preventScroll: true });
+						} catch {
+							// the card may be gone
+						}
+					}
+				};
+			}, [open]);
+
+			if (state === null) return null;
+			return h(
+				"div",
+				{
+					className: `${STYLE_SCOPE}-previewBackdrop`,
+					"data-large-text-paste-preview": "",
+					onPointerDown: () => {
+						closePreview();
+					}
+				},
+				h(
+					"div",
+					{
+						className: `${STYLE_SCOPE}-previewPanel`,
+						role: "dialog",
+						"aria-modal": "true",
+						"aria-label": t("preview.ariaLabel"),
+						onPointerDown: (event) => {
+							event.stopPropagation();
+						}
+					},
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-previewHead` },
+						h("div", { className: `${STYLE_SCOPE}-previewTitle` }, state.name),
+						h(
+							"button",
+							{
+								ref: closeRef,
+								type: "button",
+								className: `${STYLE_SCOPE}-previewClose`,
+								"aria-label": t("preview.close"),
+								title: t("preview.close"),
+								onClick: closePreview
+							},
+							"×"
+						)
+					),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-previewMeta` },
+						t("preview.meta", { name: state.name, size: formatBytes(state.bytes) })
+					),
+					state.status === "ready"
+						? h("pre", { className: `${STYLE_SCOPE}-previewBody` }, state.text)
+						: h(
+							"div",
+							{ className: `${STYLE_SCOPE}-previewEmpty` },
+							t(state.status === "loading" ? "preview.loading" : "preview.unavailable")
+						),
+					h(
+						"div",
+						{ className: `${STYLE_SCOPE}-previewFoot` },
+						h(
+							"button",
+							{ type: "button", className: `${STYLE_SCOPE}-option`, onClick: closePreview },
+							t("preview.close")
+						)
+					)
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
+		// General-settings preference rows
+		// ---------------------------------------------------------------------------
+		/**
+		 * Shared row chrome: title and description on the left, one control on the
+		 * right. A plain render helper (not a component) keeps the element tree flat.
+		 */
+		function settingsRow(title, description, control) {
+			return h(
+				"div",
+				{ className: `${STYLE_SCOPE}-row` },
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-rowText` },
+					h("div", { className: `${STYLE_SCOPE}-title` }, title),
+					h("div", { className: `${STYLE_SCOPE}-desc` }, description)
+				),
+				control
+			);
+		}
+
+		function PasteBehaviorRow() {
+			const settings = useSettings();
+			const t = useT();
+			return settingsRow(
+				t("settings.title"),
+				t("settings.description"),
+				h(
+					"select",
+					{
+						className: `${STYLE_SCOPE}-select`,
+						"aria-label": t("settings.ariaLabel"),
+						value: settings.behavior,
+						onChange: (event) => {
+							setBehavior(event.target.value);
+						}
+					},
+					BEHAVIORS.map((value) => h(
+						"option",
+						{ key: value, value },
+						t("settings." + value)
+					))
+				)
+			);
+		}
+
+		function PasteThresholdRow() {
+			const settings = useSettings();
+			const t = useT();
+			return settingsRow(
+				t("settings.threshold.title"),
+				t("settings.threshold.description"),
+				h(
+					"select",
+					{
+						className: `${STYLE_SCOPE}-select`,
+						"aria-label": t("settings.threshold.aria"),
+						value: String(settings.charThreshold),
+						onChange: (event) => {
+							setCharThreshold(event.target.value);
+						}
+					},
+					CHAR_THRESHOLDS.map((value) => h(
+						"option",
+						{ key: value, value: String(value) },
+						t("settings.threshold.option", { n: value })
+					))
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Keep-unsent-attachments row with the cost disclosure
+		// ---------------------------------------------------------------------------
+		function InfoGlyph() {
+			return h(
+				"svg",
+				{ width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false", fill: "none" },
+				h("circle", { cx: 8, cy: 8, r: 6.4, stroke: "currentColor", strokeWidth: 1.3 }),
+				h("path", { d: "M8 7.2v3.4", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
+				h("circle", { cx: 8, cy: 5, r: 0.8, fill: "currentColor" })
+			);
+		}
+
+		/** Grace period so a pointer crossing the gap between button and bubble does not close it. */
+		const INFO_CLOSE_DELAY_MS = 160;
+
+		/**
+		 * Info button with a fixed-position disclosure bubble.
+		 * Hover or focus opens it, a click pins it, Escape / outside / scrolling
+		 * closes it. Fixed positioning keeps the settings column's scrollport from
+		 * clipping the bubble.
+		 */
+		function InfoTip({ paragraphs }) {
+			const t = useT();
+			const [open, setOpen] = React.useState(false);
+			const [pinned, setPinned] = React.useState(false);
+			const [placement, setPlacement] = React.useState(null);
+			const buttonRef = React.useRef(null);
+			const tipRef = React.useRef(null);
+			const closeTimer = React.useRef(0);
+
+			const cancelClose = () => {
+				if (closeTimer.current === 0) return;
+				clearTimeout(closeTimer.current);
+				closeTimer.current = 0;
+			};
+
+			const measure = () => {
+				const button = buttonRef.current;
+				if (button === null || typeof window === "undefined") return;
+				const box = button.getBoundingClientRect();
+				const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+				const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+				// Enough room above? Grow upward; otherwise drop below the button.
+				if (box.top > 200) setPlacement({ left, width, bottom: window.innerHeight - box.top + 8 });
+				else setPlacement({ left, width, top: box.bottom + 8 });
+			};
+
+			const showTip = () => {
+				cancelClose();
+				measure();
+				setOpen(true);
+			};
+
+			const scheduleClose = () => {
+				if (pinned) return;
+				cancelClose();
+				closeTimer.current = setTimeout(() => {
+					closeTimer.current = 0;
+					setOpen(false);
+				}, INFO_CLOSE_DELAY_MS);
+			};
+
+			const closeTip = () => {
+				setPinned(false);
+				setOpen(false);
+			};
+
+			React.useEffect(() => {
+				if (!open) return undefined;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					event.stopPropagation();
+					closeTip();
+				};
+				const onPointerDown = (event) => {
+					const target = event.target;
+					if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+					if (tipRef.current !== null && tipRef.current.contains(target)) return;
+					closeTip();
+				};
+				const onViewportChange = () => {
+					closeTip();
+				};
+				document.addEventListener("keydown", onKeyDown, true);
+				document.addEventListener("pointerdown", onPointerDown, true);
+				window.addEventListener("scroll", onViewportChange, true);
+				window.addEventListener("resize", onViewportChange);
+				return () => {
+					document.removeEventListener("keydown", onKeyDown, true);
+					document.removeEventListener("pointerdown", onPointerDown, true);
+					window.removeEventListener("scroll", onViewportChange, true);
+					window.removeEventListener("resize", onViewportChange);
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, [open]);
+
+			React.useEffect(() => () => {
+				if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+			}, []);
+
+			const infoAriaLabel = t("settings.keep.infoAria");
+			return h(
+				React.Fragment,
+				null,
+				h(
+					"button",
+					{
+						ref: buttonRef,
+						type: "button",
+						className: `${STYLE_SCOPE}-info`,
+						"aria-label": infoAriaLabel,
+						"aria-expanded": open ? "true" : "false",
+						"aria-describedby": open ? "dsh-large-text-paste-info" : undefined,
+						"data-large-text-paste-info": "",
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose,
+						onFocus: showTip,
+						onBlur: scheduleClose,
+						onClick: (event) => {
+							event.preventDefault();
+							if (open && pinned) {
+								closeTip();
+								return;
+							}
+							setPinned(true);
+							showTip();
+						}
+					},
+					h(InfoGlyph)
+				),
+				open && placement !== null && h(
+					"div",
+					{
+						ref: tipRef,
+						id: "dsh-large-text-paste-info",
+						role: "tooltip",
+						className: `${STYLE_SCOPE}-infoTip`,
+						"data-large-text-paste-tip": "",
+						style: {
+							left: placement.left + "px",
+							width: placement.width + "px",
+							...(placement.top === undefined ? { bottom: placement.bottom + "px" } : { top: placement.top + "px" }),
+						},
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose
+					},
+					paragraphs.map((paragraph, index) => h("p", { key: index }, paragraph))
+				)
+			);
+		}
+
+		function KeepAttachmentsRow() {
+			const settings = useSettings();
+			const t = useT();
+			const keepAttachments = settings.keepDraftAttachments;
+			const paragraphs = [
+				t("settings.keep.info.p1"),
+				t("settings.keep.info.p2"),
+				t("settings.keep.info.p3"),
+				t("settings.keep.info.p4"),
+			];
+			return settingsRow(
+				t("settings.keep.title"),
+				t("settings.keep.description"),
+				h(
+					"div",
+					{ className: `${STYLE_SCOPE}-rowControls` },
+					h(
+						"button",
+						{
+							type: "button",
+							role: "switch",
+							"aria-checked": keepAttachments ? "true" : "false",
+							"aria-label": t("settings.keep.aria"),
+							className: `${STYLE_SCOPE}-switch`,
+							onClick: () => {
+								setKeepDraftAttachments(!keepAttachments);
+							}
+						},
+						h("span", { className: `${STYLE_SCOPE}-switchKnob` })
+					),
+					h(InfoTip, { paragraphs })
+				)
+			);
+		}
+
+		// ---------------------------------------------------------------------------
+		// Module wiring
+		// ---------------------------------------------------------------------------
+		return {
+			// `conversation` and `fileUpload` keep the package-internal draft-attachment
+			// path (createDrafts -> ctx.fileUpload) available to this consumer context.
+			inject: ["slots", "locale", "sessions", "conversation", "fileUpload"],
+			apply(ctx) {
+				services.ctx = ctx;
+				services.locale = ctx.locale ?? null;
+				// Own the dictionary registration with ctx.effect: the locale service
+				// rejects a second registration for the same namespace+locale, so an
+				// HMR reload that leaves the old dictionary behind would silently keep
+				// stale copy. The effect disposes the old registration before the new
+				// activation registers the current strings.
+				ctx.effect(() => {
+					try {
+						const dispose = ctx.locale.register(NS, DICTS);
+						return typeof dispose === "function" ? dispose : () => {};
+					} catch {
+						// dictionary registration must never block activation
+						return () => {};
+					}
+				});
+				try {
+					const bound = ctx.locale.bind(NS);
+					services.translate = (key, params) => {
+						try {
+							const text = bound(key, params);
+							if (typeof text === "string" && text.length > 0 && text !== key) return text;
+						} catch {
+							// fall through to the bundled dictionary
+						}
+						return fallbackTranslate(key, params);
+					};
+				} catch {
+					services.translate = fallbackTranslate;
+				}
+
+				// One style tag for the whole bundle, installed once instead of once per
+				// mounted component. The id keeps reloads idempotent; cleanup removes
+				// only the node this activation installed.
+				ctx.effect(() => {
+					if (typeof document === "undefined" || typeof document.createElement !== "function") return () => {};
+					const styleId = "dsh-large-text-paste-styles";
+					let style = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
+					if (style === null) {
+						style = document.createElement("style");
+						style.id = styleId;
+						style.textContent = STYLES;
+						const parent = document.head ?? document.documentElement;
+						if (parent === null || parent === undefined) return () => {};
+						parent.appendChild(style);
+					}
+					return () => {
+						if (style.parentNode !== null && style.parentNode !== undefined && style.textContent === STYLES) {
+							style.parentNode.removeChild(style);
+						}
+					};
+				});
+
+				// Another window's preference change reaches this page through storage.
+				ctx.effect(() => {
+					if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+						return () => {};
+					}
+					const onStorage = (event) => {
+						if (event.key !== null && event.key !== STORAGE_KEY) return;
+						syncSettingsFromStorage();
+					};
+					window.addEventListener("storage", onStorage);
+					return () => {
+						window.removeEventListener("storage", onStorage);
+					};
+				});
+
+				// A disabled or removed bundle must not keep Sessions warm.
+				ctx.effect(() => () => {
+					releaseAllDraftKeepAlive();
+				});
+
+				ctx.slots.inject("conversation.input.overlay", () => ctx.slots.register({
+					name: "conversation.input.overlay",
+					id: "large-text-paste",
+					order: 130,
+				}, LargeTextPasteOverlay));
+
+				// Frame-wide preview dialog; it renders nothing while no preview is open.
+				ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+					name: "shell.overlay",
+					id: "large-text-paste-preview",
+					order: 160,
+				}, PastedTextPreview));
+
+				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+					name: "settings.general.item",
+					id: "large-text-paste",
+					order: 30,
+				}, PasteBehaviorRow));
+
+				// Character threshold sits between the behavior row and the keep toggle.
+				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+					name: "settings.general.item",
+					id: "large-text-paste-threshold",
+					order: 31,
+				}, PasteThresholdRow));
+
+				// Keep-unsent-attachments toggle sits right under the threshold row.
+				ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+					name: "settings.general.item",
+					id: "large-text-paste-keep",
+					order: 32,
+				}, KeepAttachmentsRow));
+			}
+		};
+	}
+});

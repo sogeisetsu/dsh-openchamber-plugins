@@ -122,7 +122,7 @@ this one.
    the Host service chain is torn down and rebuilt. Do not repeatedly
    install/uninstall a plugin from inside the session you are using.
 5. **Verify plugin UI in an isolated environment.** Use a separate `DSH_HOME`,
-   link the plugin into a `web` profile, and start a host there (the
+   link the plugin into a `web` profile, and start a host there (the archived
    `dsh-plugin-ui-preview` skill does this). Do not use the daily profile as a
    test bench.
 6. **Stay on DSH `>= 0.2.2-rc.2`.** That release adds the `assertActive` guard

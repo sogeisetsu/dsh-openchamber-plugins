@@ -1,13 +1,20 @@
 ---
-title: 自动往返评审（handoff-review shuttle）插件
-status: backlog
+title: 交接评审（handoff review）技能
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-29
 owner: 我
-related: []
+related:
+  - skills/handoff-review/
 ---
 
-# 自动往返评审（handoff-review shuttle）插件
+# 交接评审（handoff review）技能
+
+> **2026-11-23 交付记录**：用户把实现方式改成「用 Skill + DSH 子智能体」，已交付
+> 用户级技能 [`skills/handoff-review/`](../skills/handoff-review/SKILL.md)（已复制到
+> `<dshHome>/skills/handoff-review/`，DSH 技能列表已可见）。下面的插件方案是原始设想，
+> **未实现**：不建独立会话、不写文件协议、不自动 shuttle、不提供 `/handoff-review`
+> 命令。保留原文作为历史方案与对照，不再作为待办。
 
 ## 想法
 
@@ -219,3 +226,5 @@ plugins/dsh-handoff-review/
 ## 实现记录
 
 - 2026-11-15 —— 创建（方案阶段，尚未开始；下一步是 M0 探针）。
+- 2026-11-23 —— 改走技能形态并交付：`skills/handoff-review/SKILL.md` 实现「会话内交接 → `subagent` 只读评审 → 逐条权衡与最小修复 → `send_message` 同一 reviewer 重审 → 收尾」，默认 2 轮、硬上限 3；五段 prompt 改编自 OpenChamber `magicPrompts.ts`。已复制到 `~/.dsh/skills/handoff-review/`，哈希一致且技能目录已出现在 DSH 技能目录。多轮往返尚未在真实改动上演练，插件方案不再实现。
+- 2026-11-29 —— 技能随仓库分支合并入库（`skills/handoff-review/` + `skills/README.md` 条目）。

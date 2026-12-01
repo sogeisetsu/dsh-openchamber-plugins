@@ -19,19 +19,36 @@ into a plugin.
 ```
 .dsh/skills/
   zh-doc-sync/          # project-level skill: keep ZH/ translations in sync with English docs
+  plugin-name-audit/    # project-level skill: flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
+docs/                   # durable knowledge notes on DSH internals; README.md is the index
+scripts/                # zero-dependency repository checks (skill frontmatter)
 plugins/
+  dsh-ai-rename/        # session-menu AI rename (host route + client action)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
+  dsh-model-favorites/  # model picker with stars, favorites group and collapsible providers
+  dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
-  dsh-summary-command/  # /summary human command (host half)
+  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
+  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
 skills/
   reflect/              # user-level DSH skill: review repeated work → smallest reusable asset
   grilling/             # user-level DSH skill: design-tree interview for plans/decisions
   install-review/       # user-level DSH skill: pre-install review (skill / plugin / npm / tarball)
   init/                 # user-level DSH skill: /init → project AGENTS.md
-ZH/                     # Chinese docs: README-zh.md is committed; AGENTS-zh.md is local-only (git-ignored)
+  catch-up/             # user-level DSH skill: post-absence project orientation (read-only)
+  verification-planning/ # user-level DSH skill: design the evidence path before a non-trivial change
+  simplify/             # user-level DSH skill: behavior-preserving code cleanup
+  deepwork/             # user-level DSH skill: multi-pass workflow for large, high-risk work
+  dsh-surface-check/    # user-level DSH skill: Desktop / Web / CLI surface check before UI advice
+  external-submission/  # user-level DSH skill: external issue / PR / security submission rules
+  ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
+  deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
+  handoff-review/       # user-level DSH skill: subagent-driven handoff review with rebuttal rounds
+ZH/                     # Chinese docs: README-zh.md and skills-README-zh.md are committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
 ```
@@ -44,12 +61,18 @@ locale files, icon, and its implementation files.
 discovery) and are committed with the repository.
 
 **User-level skills** live in `skills/`: a `SKILL.md` with YAML frontmatter
-(`name` + `description` are required) plus an optional zero-dependency
-`scripts/` directory. Installing one means copying its directory into
-`<dshHome>/skills/` (default `~/.dsh/skills/`, rank 400 in DSH's skill
-discovery); user-level skills are not packed, installed through
+(`name` + `description` are required) plus optional zero-dependency resources
+such as `scripts/`, `references/`, or `templates/`. Installing one means copying
+its directory into `<dshHome>/skills/` (default `~/.dsh/skills/`, rank 400 in
+DSH's skill discovery); user-level skills are not packed, installed through
 `plugin_manager`, or linked like plugins. [`skills/README.md`](skills/README.md)
 lists provenance and DSH adaptations.
+
+Skills are installed independently, so a skill must not assume that a sibling
+skill or an optional plugin is installed. Name such capabilities conditionally
+(for example, use a `verification-planning` skill when the profile has one) or
+inline the fallback; never present an absent command, skill, or plugin as part of
+DSH.
 
 ## todo/ — idea backlog
 
@@ -88,13 +111,41 @@ lists provenance and DSH adaptations.
 - Capture an idea in `todo/` only when asked. A recorded idea is not approval to
   implement it.
 
+## docs/ — durable knowledge notes
+
+`docs/` holds what we learned about DSH internals while building a plugin: the
+behaviour that was not obvious from the public docs, cost real time to discover,
+and will be needed again by someone editing a neighbouring plugin.
+
+- **Capture it in the same change that discovers it.** A fact learned while
+  implementing belongs in `docs/`, not only in a commit message, a chat reply, or
+  a code comment nobody will grep. Write the note while the evidence is fresh;
+  the next agent starting from `main` has no access to the conversation.
+- Write only what the running installation proves. Name the DSH version and the
+  package or source file the claim comes from, and mark anything unverified.
+  A guess stated as a fact is worse than a missing note.
+- One topic per file, `docs/<kebab-case-topic>.md`, in English like the rest of
+  the repository. Prefer extending an existing note over adding a near-duplicate.
+- Record the *mechanism* and the *consequence*, not a diary: which API or
+  internal behaviour, why it behaves that way, what a plugin author must do
+  because of it, and what breaks when they get it wrong.
+- Keep it portable: repository-relative paths, `<dshHome>`/`<profile>`/`<DSH
+  install>` placeholders, never a machine-specific absolute path.
+- [`docs/README.md`](docs/README.md) is the index. Add the row for a new note and
+  update the row of a note whose content changed, in the same commit.
+- `docs/` is reference material, not a plan and not a backlog: proposed work
+  belongs in `todo/`, and paused work belongs in `archive/`.
+
 ## archive/ — paused work
 
-`archive/` keeps paused or abandoned work that is worth resuming. Nothing there
-is installed, released, or part of the plugin set.
+`archive/` keeps paused or abandoned work that is worth resuming: a plugin bundle
+or a user-level skill we are not continuing right now. Nothing there is installed,
+released, or part of the shipped plugin or skill set. **A paused or discontinued
+skill or plugin moves here** instead of staying under `skills/` or `plugins/`.
 
-- Keep the bundle intact (`package.json`, implementation files, locales, icon)
-  so it can move back under `plugins/` when work resumes.
+- Keep the entry intact so it can move back when work resumes: a plugin keeps
+  `package.json`, implementation files, locales and icon; a skill keeps its
+  `SKILL.md` plus every `references/`, `templates/` and `scripts/` tree it ships.
 - Remove or neutralise the part that caused the pause before archiving, and say
   why in the entry's `README.md`.
 - Record the pause reason, the resume conditions, and anything unverified in the
@@ -163,14 +214,77 @@ Never work directly on `main`. Every task starts from a branch of the current
 3. Stage explicit paths (`git add <path>`). Never use `git add -A` or
    `git add .` while unrelated worktree changes exist; leave other people's
    uncommitted changes untouched.
-4. Run the checks that belong to the slice before committing (syntax for code,
-   `node --check`, JSON/table/link checks for docs).
+4. Run the checks that belong to the slice before committing. There is no root
+   package manifest and no CI here: the checks are zero-dependency scripts, run
+   by hand:
+
+   ```sh
+   node scripts/check-skills.mjs                        # every SKILL.md touched
+   node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs  # each EN ↔ ZH doc pair
+   node --check <file>.js                               # every JS file touched
+   ```
+
+   Manifests and locale JSON must parse, and docs need their tables, links and
+   heading structure checked.
 5. When the task is complete, switch to `main`, merge the branch with
    `git merge --no-ff <branch>`, push `main` (`git push origin main`), and
    delete the local branch. For this repository, pushing `main` is the deploy;
    plugin release installation still follows *Install model*.
 6. Do not commit or push unless the task asked for it. Never run
    `git reset --hard`, `git clean -fd`, or force-push.
+
+### Git remote and authentication
+
+Work in this repository often happens inside the DSH agent sandbox, and two
+sandbox properties shape the Git setup:
+
+- SSH does not work there: no readable SSH key and no running SSH agent, so an
+  `ssh://` origin hangs on `git fetch` and `git push`, then fails with
+  `Permission denied (publickey)`.
+- No credential helper runs there either: a helper is a child process that talks
+  to Git over pipes, and the sandbox refuses to create them (`sh.exe: couldn't
+  create signal pipe`). Do not spend a run on `gh auth git-credential` or a GUI
+  helper — no token comes back.
+
+So keep `origin` on the HTTPS URL of the upstream repository, put the token into
+that URL for the single push, and run it through the DSH `git` tool:
+
+```sh
+# 1. credentials in the remote URL, for this push only
+git remote set-url origin "https://<token-user>:<token>@<host>/<owner>/<repo>.git"
+# 2. push through the git tool; add a local proxy only when direct access is blocked
+git -c http.proxy=<local-mixed-proxy> push origin main
+# 3. restore the clean URL
+git remote set-url origin "https://<host>/<owner>/<repo>.git"
+```
+
+In a normal terminal, outside the sandbox, helpers work and the URL stays clean;
+only use the embedded form when the helper route is unavailable. Never leave the
+token in `.git/config`, in a tracked file, in a log, or in the report. A
+temporary credential file may live in `.tmp/` (git-ignored) and is deleted as
+soon as the push ends. A shell `git` inside the sandbox additionally needs
+`http.sslBackend=openssl`, so prefer the `git` tool. If a push failed or was
+done through an explicit URL, say so in the report.
+
+### Releasing
+
+Two tag shapes exist and they mean different things:
+
+- `dsh-<bundle>-v<version>` marks one bundle's own version, on the commit that
+  bumped that bundle.
+- `v<major>.<minor>.<patch>` marks a whole-repository snapshot on `main`. Stay
+  below `1.0` while the bundle set is unfinished; `v0.5.0` was the first of these.
+
+A repository release is a GitHub Release whose assets are one `pnpm pack` tarball
+per bundle plus `dsh-skills-<version>.tar.gz` built from `skills/`. Every asset is
+installable as published — do not ship a bare source directory in its place. The
+release notes are bilingual, **English first and then Chinese**, and cover where
+the project stands, one line per bundle with its version, how to install, and
+what the skills are for. Notes live in the release body; no copy is committed.
+
+`git push origin main` does not carry tags, so push the tag explicitly
+(`git push origin v0.5.0`). Build the tarballs into `.tmp/` (git-ignored), never
+into a tracked directory.
 
 ## Chinese documentation
 
@@ -181,6 +295,11 @@ translations live in `ZH/`:
 | --- | --- | --- |
 | `README.md` | `ZH/README-zh.md` | committed |
 | `AGENTS.md` | `ZH/AGENTS-zh.md` | local only, git-ignored |
+| `skills/README.md` | `ZH/skills-README-zh.md` | committed |
+
+Name a nested source's translation after the file plus `-zh`, keeping its
+directory as a prefix (`skills/README.md` → `ZH/skills-README-zh.md`), so it does
+not collide with the root `ZH/README-zh.md`.
 
 - Whenever an English file changes, update its Chinese counterpart in the same
   change. Use the project skill `.dsh/skills/zh-doc-sync` (or do it by hand) and
@@ -193,6 +312,18 @@ translations live in `ZH/`:
   not distributed. The sync skill recreates it from English when it is missing.
 
 ## Developing a plugin
+
+**Name it before you build it.** A bundle's `package.json` `name`, its
+`plugins/<dir>` directory, and the label users read in the Plugin Manager are
+how people find it, and the agent-plugin ecosystem already has popular bundles
+for most ideas. Before a bundle gets a name, run the project skill
+`.dsh/skills/plugin-name-audit` and check the candidates against what is popular
+right now (OpenChamber/OpenCode, OMO Slim, the Claude Code plugin markets, the
+`@deepseek-ai/dsh-*` npm scope, GitHub, npm). If a known bundle already owns the
+name — or users would confuse the two — pick another one: a scope prefix does
+not disambiguate a bare name people still type and search for. Prefer
+`dsh-<specific-feature>`, which matches the existing bundles and stays distinct
+from a community bundle that solves the same problem.
 
 Start from the DSH-generated docs and inspection, never from guesswork:
 
@@ -210,6 +341,11 @@ Start from the DSH-generated docs and inspection, never from guesswork:
   `ctx.slots.inject(slotKey, () => ctx.slots.register(...))`, and keep factories
   free of side effects. Localize visible text through `ctx.locale` (ship `zh`
   and `en`).
+- A command that should look like a built-in `/` command cannot get its label
+  or icon from a Host `CommandDefinition`: register a Client `/` trigger source
+  (or a `commandUi` contribution) instead. Group order, the titleless-group
+  trick, the argument trade-off and the migration checklist are in
+  [`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md).
 - Host half: `export function apply(ctx)`; register resources with
   `ctx.effect`/`ctx.on` and return their cleanup.
 - A bundle patch may insert this bundle's own rows. Do **not** override another
@@ -253,6 +389,17 @@ Start from the DSH-generated docs and inspection, never from guesswork:
 - Keep patches and config small, and document each override with a comment.
 - Prefer theme tokens and host-native controls over hand-rolled visuals; match
   the surrounding DSH UI.
+- Skill frontmatter is YAML and is parsed strictly: a `description` containing
+  `: ` (colon followed by a space) must be quoted, or the whole file is invalid
+  YAML and DSH silently drops that skill from the catalog. Run
+  `node scripts/check-skills.mjs` for every `SKILL.md` you touch: it also flags
+  unknown or mistyped keys, a `name` that does not match its directory, and
+  non-boolean invocation flags.
+- Editing an installed skill does not refresh the current session's `/` menu: DSH
+  caches the user-invocable catalog per session and reloads it only on an
+  agent-preset switch, a plugin-manager change, or a connection reset. The
+  model-side catalog refreshes on its own. Verify menu changes in a new session
+  instead of concluding the edit was ignored.
 
 ## Safety
 

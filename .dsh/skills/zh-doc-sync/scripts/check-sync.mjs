@@ -23,7 +23,13 @@ const defaultRoot = resolve(scriptDir, '..', '..', '..', '..');
 
 const PAIRS = [
   { name: 'README', source: 'README.md', translation: 'ZH/README-zh.md' },
-  { name: 'AGENTS', source: 'AGENTS.md', translation: 'ZH/AGENTS-zh.md' },
+  { name: 'AGENTS', source: 'AGENTS.md', translation: 'ZH/AGENTS-zh.md', localOnly: true },
+  {
+    name: 'SKILLS_README',
+    source: 'skills/README.md',
+    translation: 'ZH/skills-README-zh.md',
+    base: 'skills',
+  },
 ];
 
 function parseArgs(argv) {
@@ -70,19 +76,24 @@ function isTableSeparator(line) {
   return /^[|\s:-]+$/.test(text);
 }
 
-function normalizeTarget(raw) {
+function normalizeTarget(raw, base = '') {
   let target = raw.trim();
   if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return target; // external URL / mailto
   target = target.split('#')[0].split('?')[0];
+  const escaped = target.startsWith('../');
   while (target.startsWith('../')) target = target.slice(3);
   while (target.startsWith('./')) target = target.slice(2);
   target = target.replace(/\/+$/, '');
+  // A pair whose source lives in a subdirectory (skills/README.md) writes its
+  // links relative to that directory, while the ZH copy reaches back with
+  // `../`. Prefix the relative ones so both sides normalize to repo-relative.
+  if (base && !escaped && !target.startsWith('/')) target = `${base}/${target}`;
   if (/^(?:ZH\/)?README(?:-zh)?\.md$/i.test(target)) target = 'README.md';
   if (/^(?:ZH\/)?AGENTS(?:-zh)?\.md$/i.test(target)) target = 'AGENTS.md';
   return target;
 }
 
-function parseMarkdown(text) {
+function parseMarkdown(text, base = '') {
   const lines = text.split(/\r?\n/);
   const headings = [];
   const fences = [];
@@ -123,7 +134,7 @@ function parseMarkdown(text) {
     }
 
     for (const match of line.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      links.push({ target: normalizeTarget(match[1]), line: index + 1 });
+      links.push({ target: normalizeTarget(match[1], base), line: index + 1 });
     }
   }
 
@@ -228,12 +239,15 @@ function checkPair(root, pair, strict) {
     return result;
   }
   if (translation.missing) {
-    result.issues.push(`missing translation: ${pair.translation}${pair.name === 'AGENTS' ? ' (local-only; translate AGENTS.md and keep it git-ignored)' : ''}`);
+    const hint = pair.localOnly
+      ? ' (local-only; translate the English file and keep it git-ignored)'
+      : ' (committed; add the Chinese translation next to the other ZH/ docs)';
+    result.issues.push(`missing translation: ${pair.translation}${hint}`);
     return result;
   }
 
-  const sourceDoc = parseMarkdown(source.text);
-  const translationDoc = parseMarkdown(translation.text);
+  const sourceDoc = parseMarkdown(source.text, pair.base);
+  const translationDoc = parseMarkdown(translation.text, pair.base);
   result.issues.push(...compareHeadingLevels(sourceDoc.headings, translationDoc.headings));
   result.issues.push(...compareFences(sourceDoc.fences, translationDoc.fences));
   result.issues.push(...compareTables(sourceDoc.tables, translationDoc.tables));

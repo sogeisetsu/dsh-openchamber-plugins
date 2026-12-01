@@ -1,10 +1,11 @@
 ---
 title: 移植 OMO Slim 的 simplify 技能（行为等价地简化代码）
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-29
 owner: 我
-related: []
+related:
+  - skills/simplify/
 ---
 
 # 移植 OMO Slim 的 simplify 技能（行为等价地简化代码）
@@ -87,3 +88,7 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/simplify/`](../skills/simplify/)；验证：frontmatter 合法、描述 395 字符、DSH 技能目录实时发现、`skill` 工具加载成功；行为等价验证与「无测试时必须确认」的边界写入技能正文；已复制到 `<dshHome>/skills/`。
+- 2026-11-29 —— 审计后整改（`cf41797`）：description 里「功能跑通且实现偏重」这个触发条件模型可以自行认定，与正文「未经要求不要重构」直接冲突，删掉；`去重` 收窄为「去掉重复代码」，避免被数据行去重误触发；`Do not use it` 增加「不用于数据行 / 用户可见列表去重」。仓库副本已改，本机安装副本仍是整改前内容。
+- 2026-11-29 —— 同轮审计整改（`55d4ba8`）：验证条款原写「跑仓库的 test / lint / typecheck / **format** 命令」，但多数仓库的 format 是写模式（`prettier --write`、`eslint --fix`、`cargo fmt`、`ruff format`、`black`），照做会重写大量无关文件、并当场违反「不碰无关文件」的收尾条件；改为只跑 check-only（`--check` / `--fix` 之外 / `gofmt -l`），没有 check 模式时先问；`Done when` 补 `git diff --name-only` 只列出本次要改的文件。
+- 2026-11-29 —— 同轮二次整改（`c39cbb9`）：description 334 → 278 字符，去掉冗余表述，验证口径统一为 check-only。仓库副本已改，本机安装副本仍是整改前内容。

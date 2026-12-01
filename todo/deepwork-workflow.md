@@ -1,12 +1,13 @@
 ---
 title: deepwork 工作流技能（借原则，适配 DSH 的 Goal / Plan / Subagent / Team）
-status: backlog
+status: done
 created: 2026-11-16
-last_reviewed: 2026-11-16
+last_reviewed: 2026-11-29
 owner: 我
 related:
   - todo/verification-planning-skill.md
   - todo/simplify-skill.md
+  - skills/deepwork/
 ---
 
 # deepwork 工作流技能（借原则，适配 DSH 的 Goal / Plan / Subagent / Team）
@@ -119,3 +120,22 @@ Pass N（目标一行）
 
 - 2026-11-16 —— 创建（方案阶段，尚未实现；只借原则，适配 DSH 的
   Goal/Plan/Subagent/Team）。
+- 2026-11-16 —— 已实现为用户级技能 [`skills/deepwork/`](../skills/deepwork/)；
+  验证：frontmatter 合法、描述 474 字符、DSH 技能目录实时发现、`skill` 工具
+  加载成功；保留 pass/lane/gate 与 step-back 原则，移除 OMO 7 agent 与
+  `.slim/deepwork/` 状态文件，v1 用 Goal + Plan + todo + 会话历史；已复制到
+  `<dshHome>/skills/`。
+- 2026-11-29 —— 审计后整改（`14dc29c`）：lane 的「写范围不重叠」原先只是提示词
+  （`subagent` 工具没有 scope 参数，写同一个文件谁后写谁赢且不报错），改为：声明式
+  写范围 + 每条 lane 后 `git diff --name-only` / `git status --short` 断言 + 范围不能
+  证明不相交就串行 + 真并行时每条 lane 用独立 `create_worktree`；reviewer 的「无写
+  权限」同样无法强制，改为按模型家族选（`subagent` 显式 `provider`/`model`，或已装的
+  `handoff-review`）+ gate 后核对工作树未变；`/plan` 更正为**用户命令**，agent 不能自行
+  进入 plan mode；补「用户中断即停」（`update_goal pause`，自动续轮里被拒不要重试）与
+  「pass 结束停在用户可检查的检查点」；删掉重复的宽验证一句；描述由 474 压到 322 字符；
+  去掉正文里的「v1」措辞。仓库副本已改，本机安装副本仍是整改前内容。
+- 2026-11-29 —— 同轮二次整改：新增 `templates/lane-prompt.md` 与
+  `templates/gate-prompt.md`（派发 lane、开 gate 的填空骨架），`SKILL.md` 增加
+  `## Assets` 一节并在这两处引用。原先 gate 必填的 attempt、scope、验收标准、
+  输出格式全靠每次现编，容易漏项；这同时是下面「待解决问题」里「可选：references
+  放 pass 模板与 review gate 清单」的落地。仓库副本已改，随后同步安装。
