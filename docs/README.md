@@ -12,7 +12,8 @@ same commit.
 | --- | --- | --- |
 | [`dsh-slash-menu-rows.md`](dsh-slash-menu-rows.md) | How a third-party command joins the composer `/` menu looking like a built-in row, which route supports free-form arguments, and what a colliding contribution breaks | DSH 0.2.2-rc.3, installed sources |
 | [`dsh-selection-text-interactions.md`](dsh-selection-text-interactions.md) | Why a second action in the selected-text bar never renders, how to shadow the shipped `quote` occupant at a lower priority, and why a result card belongs in `shell.overlay` | DSH 0.2.2-rc.5, installed sources |
-| [`dsh-calling-a-model-from-a-plugin.md`](dsh-calling-a-model-from-a-plugin.md) | How a plugin streams the conversation's own model through `ctx.llm` without an Agent turn, how to resolve the current selection, and why Harness packages cannot be imported from a profile plugin | DSH 0.2.2-rc.5, installed sources (call path not yet exercised in a running app) |
+| [`dsh-calling-a-model-from-a-plugin.md`](dsh-calling-a-model-from-a-plugin.md) | How a plugin streams the conversation's own model through `ctx.llm` without an Agent turn, how to resolve the current selection, why `reasoningEffort` is an adapter-owned id per route, and why `reasoningTokens` is a slice of `outputTokens` | DSH 0.2.2-rc.5, installed sources and installed docs (live call path exercised only by `dsh-selection-reader`'s own manual checks) |
+| [`dsh-plugin-link-install-removal.md`](dsh-plugin-link-install-removal.md) | Why replacing a `link:`-installed bundle with a packed tarball emptied the plugin's working tree, and the commit-before-you-replace rule that prevents it | DSH 0.2.2-rc.5, pnpm 11.28.5 — observed on 2026-12-01, cause unproven |
 
 ## What does not belong here
 
