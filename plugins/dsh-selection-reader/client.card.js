@@ -32,6 +32,8 @@ window.__ModuleLoader__.load({
 				...muted, display: '-webkit-box', paddingRight: 26,
 				WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
 			};
+			/** Quiet provenance line: dictionary for a word, engine for a sentence. */
+			const sourceLine = { ...muted, fontSize: 11, marginTop: 6, userSelect: 'none' };
 
 			/** Force a re-render when the host language changes. */
 			function useLocaleTick() {
@@ -54,6 +56,22 @@ window.__ModuleLoader__.load({
 				if (route.provider === 'bing') return api.t('card.viaBing');
 				if (route.provider === 'google') return api.t('card.viaGoogle');
 				return null;
+			}
+
+			/**
+			 * Which translator answered one fragment, always stated: the built-in
+			 * service is named as such, and a fallback names the vendor it fell
+			 * back to. A reader should never have to guess where a sentence came
+			 * from.
+			 */
+			function engineLabel(route) {
+				if (route === null || typeof route !== 'object') return null;
+				if (route.kind === 'fallback') {
+					const vendor = route.provider === 'bing' ? api.t('card.viaBing')
+						: route.provider === 'google' ? api.t('card.viaGoogle') : null;
+					return vendor === null ? null : vendor + api.t('card.engineFallback');
+				}
+				return api.t('card.engineService');
 			}
 
 			function WordCard({ data }) {
@@ -115,6 +133,7 @@ window.__ModuleLoader__.load({
 						h('div', { key: index, style: meaningRow },
 							h('span', { style: meaningPos }, line[0]),
 							h('span', null, line[1]))),
+					h('div', { style: sourceLine }, api.t('card.sourceDict')),
 					aiEnabled ? h('div', { style: footer }, h('span', { style: { flex: 1 } }),
 						h(AiButton, { ai: answer, onClick: () => runAi(api.settings().targetLanguage) })) : null,
 					h(AiSection, { ai: answer, splitNote: true }));
@@ -193,7 +212,7 @@ window.__ModuleLoader__.load({
 				const busy = status !== '';
 				const complete = segments.length > 0 && ordered.length === segments.length && error === null;
 				const sameAsSource = complete && mergedText.trim() === payload.text.trim();
-				const via = [...new Set(ordered.map((item) => routeLabel(item.route)).filter(Boolean))];
+				const engines = [...new Set(ordered.map((item) => engineLabel(item.route)).filter(Boolean))];
 
 				const changeTarget = (event) => {
 					const next = event.target.value;
@@ -226,6 +245,9 @@ window.__ModuleLoader__.load({
 								onClick: copy, disabled: busy || ordered.length === 0,
 							}, copied ? api.t('card.copied') : api.t('card.copy'))),
 						h('div', { style: body }, ordered.map((item) => h('div', { key: item.index }, item.text))),
+						engines.length === 0
+							? null
+							: h('div', { style: sourceLine }, engines.join(' · ')),
 						sameAsSource
 							? h('div', { style: { ...muted, marginTop: 6, userSelect: 'none' } }, api.t('card.sameAsSource'))
 							: null,
@@ -237,7 +259,7 @@ window.__ModuleLoader__.load({
 									onClick: () => runSegments(segments, target, error.index, ordered.slice(0, error.index)),
 								}, api.t('card.retry')))) : null),
 					h('div', { style: footer },
-						h('span', { style: muted }, status || (complete ? via.join(' · ') : '')),
+						h('span', { style: muted }, status),
 						h('span', { style: { flex: 1 } }),
 						aiEnabled && answer.state !== 'done'
 							? h(AiButton, { ai: answer, onClick: () => runAi(target) })
