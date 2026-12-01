@@ -1,7 +1,7 @@
 {
   "name": "dsh-model-favorites",
   "description": "OpenChamber-style model picker for the DSH composer: every model row has a star, favorites move to the top, groups collapse, and the shipped label and options seats stay intact.",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -17,7 +17,7 @@
   "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "model", "picker", "favorites", "star", "openchamber"],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.2.2-rc.3" },
+    "engines": { "dsh": ">=0.2.2-rc.5" },
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",

@@ -33,7 +33,7 @@ window.__ModuleLoader__.load({
     const NS = 'modelFavorites';
     const STORAGE_KEY = 'dsh.model-favorites.v1';
     const MAX_FAVORITES = 64;
-    const CSS_ID = 'dsh-model-favorites/picker.css';
+    const CSS_ID = 'dsh-model-favorites/picker.v2.css';
 
     // -------------------------------------------------------------------------
     // Locale
@@ -51,6 +51,13 @@ window.__ModuleLoader__.load({
         effort: 'Reasoning effort',
         effortDefault: 'Provider default',
         effortBack: 'Back to models',
+        contextWindow: 'Context',
+        inputSupport: 'Input',
+        modalityText: 'Text',
+        modalityImage: 'Image',
+        modalityAudio: 'Audio',
+        modalityVideo: 'Video',
+        modalityPdf: 'PDF',
         loading: 'Loading models…',
         loadFailed: 'Could not load models',
         retry: 'Retry',
@@ -75,6 +82,13 @@ window.__ModuleLoader__.load({
         effort: '推理等级',
         effortDefault: '跟随模型默认',
         effortBack: '返回模型列表',
+        contextWindow: '上下文',
+        inputSupport: '输入',
+        modalityText: '文字',
+        modalityImage: '图片',
+        modalityAudio: '音频',
+        modalityVideo: '视频',
+        modalityPdf: 'PDF',
         loading: '正在加载模型…',
         loadFailed: '模型列表加载失败',
         retry: '重试',
@@ -192,6 +206,144 @@ window.__ModuleLoader__.load({
     };
 
     // -------------------------------------------------------------------------
+    // Model capability info for the hover card (context window + input kinds)
+    // -------------------------------------------------------------------------
+    // The browser catalog projection carries only id/name/description/reasoning/
+    // badge. Context capacity and input modalities live on the Host's resolved
+    // model info, so the Host half exposes them over a same-origin route.
+    const MODEL_INFO_PATH = 'api/dsh-model-favorites/model-info';
+    const MODEL_INFO_TTL_MS = 5 * 60 * 1000;
+    const MODEL_INFO_RETRY_MS = 30 * 1000;
+    const MODALITY_ORDER = ['text', 'image', 'audio', 'video', 'pdf'];
+    const MODALITY_LABEL_KEYS = {
+      text: 'modalityText',
+      image: 'modalityImage',
+      audio: 'modalityAudio',
+      video: 'modalityVideo',
+      pdf: 'modalityPdf'
+    };
+
+    let modelInfoSnapshot = { status: 'idle', byKey: null, error: null, at: 0 };
+    const modelInfoListeners = new Set();
+    let modelInfoInflight = null;
+
+    function modelInfoKey(provider, model) {
+      return `${provider}\u0000${model}`;
+    }
+
+    function notifyModelInfo() {
+      for (const listener of modelInfoListeners) {
+        try { listener(); } catch { /* a broken subscriber must not stop the rest */ }
+      }
+    }
+
+    function setModelInfo(patch) {
+      modelInfoSnapshot = { ...modelInfoSnapshot, ...patch };
+      notifyModelInfo();
+    }
+
+    function parseModelInfo(body) {
+      const byKey = new Map();
+      const items = Array.isArray(body?.items) ? body.items : [];
+      for (const item of items) {
+        if (item === null || typeof item !== 'object') continue;
+        const provider = typeof item.provider === 'string' ? item.provider : '';
+        const model = typeof item.model === 'string' ? item.model : '';
+        if (provider === '' || model === '') continue;
+        const contextWindow = typeof item.contextWindow === 'number'
+          && Number.isFinite(item.contextWindow) && item.contextWindow > 0
+          ? item.contextWindow
+          : undefined;
+        const inputModalities = Array.isArray(item.inputModalities)
+          ? item.inputModalities.filter(kind => typeof kind === 'string' && kind !== '')
+          : [];
+        if (contextWindow === undefined && inputModalities.length === 0) continue;
+        byKey.set(modelInfoKey(provider, model), {
+          ...(contextWindow === undefined ? {} : { contextWindow }),
+          inputModalities
+        });
+      }
+      return byKey;
+    }
+
+    function hasModelInfo(info) {
+      return info !== undefined
+        && (info.contextWindow !== undefined || info.inputModalities.length > 0);
+    }
+
+    const modelInfoStore = {
+      subscribe(listener) {
+        modelInfoListeners.add(listener);
+        return () => { modelInfoListeners.delete(listener); };
+      },
+      getSnapshot() { return modelInfoSnapshot; },
+      ensure() {
+        if (modelInfoInflight !== null) return modelInfoInflight;
+        if (modelInfoSnapshot.status === 'ready'
+          && Date.now() - modelInfoSnapshot.at < MODEL_INFO_TTL_MS) return Promise.resolve(modelInfoSnapshot);
+        if (modelInfoSnapshot.status === 'error'
+          && Date.now() - modelInfoSnapshot.at < MODEL_INFO_RETRY_MS) return Promise.resolve(modelInfoSnapshot);
+        if (typeof fetch !== 'function') return Promise.resolve(modelInfoSnapshot);
+        setModelInfo({ status: 'loading', error: null });
+        modelInfoInflight = fetch(MODEL_INFO_PATH, { cache: 'no-store', headers: { accept: 'application/json' } })
+          .then(response => {
+            if (!response.ok) throw new Error(`model info route returned ${response.status}`);
+            return response.json();
+          })
+          .then(body => {
+            setModelInfo({ status: 'ready', byKey: parseModelInfo(body), error: null, at: Date.now() });
+            return modelInfoSnapshot;
+          })
+          .catch(error => {
+            setModelInfo({ status: 'error', byKey: null, error: String(error?.message ?? error), at: Date.now() });
+            return modelInfoSnapshot;
+          })
+          .finally(() => { modelInfoInflight = null; });
+        return modelInfoInflight;
+      }
+    };
+
+    function formatContextWindow(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
+      if (value >= 1_000_000) {
+        const scaled = value / 1_000_000;
+        return `${scaled >= 10 ? Math.round(scaled) : scaled.toFixed(1).replace(/\.0$/, '')}M`;
+      }
+      if (value >= 1_000) {
+        const scaled = value / 1_000;
+        return `${scaled >= 10 ? Math.round(scaled) : scaled.toFixed(1).replace(/\.0$/, '')}K`;
+      }
+      return String(Math.round(value));
+    }
+
+    function modalityLabel(kind, translate) {
+      const key = MODALITY_LABEL_KEYS[kind];
+      return key === undefined ? kind : translate(key);
+    }
+
+    function placeInfoCard(rect) {
+      const width = 220;
+      const height = 118;
+      const margin = 8;
+      const gap = 8;
+      let left;
+      let top = rect.top - 4;
+      if (window.innerWidth - rect.right - margin >= width) {
+        left = rect.right + gap;
+      } else if (rect.left - margin >= width) {
+        left = rect.left - width - gap;
+      } else {
+        left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+        top = rect.bottom + 6;
+        if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 6);
+      }
+      return {
+        left,
+        top: Math.max(margin, Math.min(top, window.innerHeight - height - margin))
+      };
+    }
+
+    // -------------------------------------------------------------------------
     // Model directory access (resolved lazily: the service may mount after us)
     // -------------------------------------------------------------------------
     const EMPTY_STATE = {
@@ -247,6 +399,90 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M6 9.5l6 6 6-6' }));
     }
 
+    // The compact composer seat: DSH's shipped selector swaps the model text for
+    // a 16px glyph when the row cannot fit it. This is the plugin's own model
+    // catalog glyph, drawn here because plugins cannot import the Harness icon
+    // set. A database silhouette reads as "model catalog"; a pin-ring chip was
+    // mistaken for a settings gear at 16px.
+    function ModelIcon() {
+      return h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('ellipse', { cx: 8, cy: 4.2, rx: 4.4, ry: 1.9 }),
+      h('path', { d: 'M3.6 4.2v7.6c0 1.05 1.97 1.9 4.4 1.9s4.4-.85 4.4-1.9V4.2' }),
+      h('path', { d: 'M3.6 8c0 1.05 1.97 1.9 4.4 1.9s4.4-.85 4.4-1.9' }));
+    }
+
+    function CloseIcon() {
+      return h('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': true,
+        style: { display: 'block', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' } },
+      h('path', { d: 'M4 4l8 8M12 4l-8 8' }));
+    }
+
+    // Capability glyphs for the hover card. Inline because plugins cannot import
+    // the Harness icon set; one stroke weight keeps them consistent at 16px.
+    function ModalityIcon({ kind }) {
+      const common = { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } };
+      if (kind === 'image') {
+        return h('svg', common,
+          h('rect', { x: 2, y: 3.5, width: 12, height: 9, rx: 1.5 }),
+          h('circle', { cx: 5.2, cy: 6.4, r: 0.9 }),
+          h('path', { d: 'M3 12l3.3-3.2 2.4 2.3 1.9-1.8L14 12.5' }));
+      }
+      if (kind === 'audio') {
+        return h('svg', common,
+          h('path', { d: 'M2.5 6.2v3.6M5 4.4v7.2M7.5 6v4M10 3.4v9.2M12.5 6.2v3.6' }));
+      }
+      if (kind === 'video') {
+        return h('svg', common,
+          h('rect', { x: 2, y: 4, width: 8, height: 8, rx: 1.5 }),
+          h('path', { d: 'M10 7.2l3.5-2v5.6L10 8.8z' }));
+      }
+      if (kind === 'pdf' || kind === 'file' || !MODALITY_ORDER.includes(kind)) {
+        return h('svg', common,
+          h('path', { d: 'M4 1.8h5l3 3v9.4H4z' }),
+          h('path', { d: 'M9 1.8v3.4h3' }));
+      }
+      return h('svg', common, h('path', { d: 'M3 4h10M8 4v8M5.5 12h5' }));
+    }
+
+    // Small details card anchored to a hovered model row. It is deliberately
+    // text-only: the data comes from the Host route, never from the row.
+    function ModelInfoCard({ card, t, style }) {
+      const info = card.info;
+      const context = formatContextWindow(info.contextWindow);
+      const modalities = MODALITY_ORDER.filter(kind => info.inputModalities.includes(kind));
+      for (const kind of info.inputModalities) {
+        if (!MODALITY_ORDER.includes(kind)) modalities.push(kind);
+      }
+      const rows = [];
+      if (context !== '') {
+        rows.push(h('div', { key: 'context', className: 'mfp-info-row' },
+          h('span', { className: 'mfp-info-label' }, t('contextWindow')),
+          h('span', { className: 'mfp-info-value' }, context)));
+      }
+      if (modalities.length > 0) {
+        rows.push(h('div', { key: 'modalities', className: 'mfp-info-row' },
+          h('span', { className: 'mfp-info-label' }, t('inputSupport')),
+          h('span', { className: 'mfp-info-modalities' }, modalities.map(kind => {
+            const label = modalityLabel(kind, t);
+            return h('span', {
+              key: kind, className: 'mfp-modality', role: 'img', 'aria-label': label, title: label
+            }, h(ModalityIcon, { kind }));
+          }))));
+      }
+      if (rows.length === 0) return null;
+      return h('div', {
+        className: 'mfp-info',
+        role: 'tooltip',
+        'data-menu-material': '',
+        style
+      },
+        h('div', { className: 'mfp-info-title', title: card.modelName }, card.modelName),
+        h('div', { className: 'mfp-info-provider' }, card.providerName),
+        rows);
+    }
+
     // -------------------------------------------------------------------------
     // Styles
     // -------------------------------------------------------------------------
@@ -254,69 +490,169 @@ window.__ModuleLoader__.load({
 /* DSH's CSS has no universal border-box reset, so state it here: without it a
    width:100% row plus its own padding overflows the menu and the row-end star
    is clipped by the menu's overflow:hidden. */
-.mfp-menu,.mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-search,.mfp-status{box-sizing:border-box}
-.mfp-root{display:inline-flex;min-width:0}
-.mfp-trigger{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;height:28px;
-  padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);
-  font:inherit;font-size:13px;line-height:1;cursor:pointer}
-.mfp-trigger:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.mfp-menu,.mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-search,.mfp-status,.mfp-foot,.mfp-info{box-sizing:border-box}
+/* =========================================================================
+   Trigger: the shipped composer model chip's geometry (ModelSelect.module.css:
+   28px high, 13/20, label-secondary, sm radius, 4px gap). Provider and effort
+   are this plugin's additions, so they must collapse before the model name.
+   ========================================================================= */
+.mfp-root{display:inline-flex;flex:0 1 auto;min-width:0;max-width:100%}
+.mfp-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:360px;height:28px;
+  padding:0 4px 0 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;
+  color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:400;
+  cursor:pointer;transition:background-color 100ms var(--ds-ease-in-out,ease)}
+.mfp-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-trigger:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-trigger:disabled{cursor:default;opacity:.6}
-.mfp-trigger:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.mfp-trigger-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mfp-trigger-effort{flex:0 0 auto;color:var(--dsw-alias-label-secondary);font-size:12px}
-.mfp-trigger-provider{flex:0 1 auto;min-width:0;max-width:12em;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:12px}
-/* DSH's factual z scale (from its shipped CSS): menus 70, hovercard/tooltip
-   100, modal backdrop 1000, toast 1100. Sitting at the menu layer keeps the
-   Agent-Teams info card readable above this menu; never raise it further. */
-.mfp-menu{position:fixed;z-index:70;display:flex;flex-direction:column;overflow:hidden;
-  background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);
-  border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
-  box-shadow:0 10px 28px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.10);font-size:13px}
-.mfp-search{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.mfp-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;font:inherit;outline:none}
-.mfp-search input::placeholder{color:var(--dsw-alias-label-secondary)}
-.mfp-search-clear{border:0;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:2px;border-radius:4px}
-.mfp-search-clear:hover{color:var(--dsw-alias-label-primary)}
-/* A styled classic scrollbar takes layout space, so the Windows overlay
-   scrollbar never paints on top of the star at the row's end. */
-.mfp-body{overflow-y:auto;padding:4px 0 6px;scrollbar-gutter:stable}
-.mfp-body::-webkit-scrollbar{width:10px}
-.mfp-body::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:5px;border:2px solid transparent;background-clip:content-box}
-.mfp-body::-webkit-scrollbar-track{background:transparent}
-.mfp-section{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px 2px;border:0;
-  background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:16px;
-  letter-spacing:.03em;text-transform:uppercase;text-align:left;cursor:pointer}
+/* The composer's own compact variables toggle on *fit*, not width: when the
+   trailing control group wraps to its own line they can switch back off, so a
+   seat that only consumes them collapses to an icon at one width and shows the
+   model name again at a narrower one. Stage the collapse from the row
+   container instead (the same inline-size container DSH's own chips query),
+   and keep the absolute 360px cap so the row can wrap instead of overflowing
+   the composer card. Outside a composer there is no container ancestor and
+   none of these rules match. */
+.mfp-trigger-icon{display:none;flex:0 0 auto;width:16px;height:16px;align-items:center;justify-content:center}
+.mfp-trigger-icon svg{display:block;width:16px;height:16px}
+.mfp-trigger-provider{display:inline;flex:0 100000 auto;min-width:0;
+  max-width:10em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-caption);font-size:11px;line-height:16px}
+.mfp-trigger-label{display:block;flex:1 1 auto;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfp-trigger-effort{display:inline;flex:0 1000 auto;min-width:0;
+  max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-caption);font-size:12px;line-height:18px}
+.mfp-trigger-chevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption)}
+.mfp-trigger-chevron svg{width:12px;height:12px}
+/* Provider first, then effort, then the model name, then the icon. The last
+   cut is 520px, not 400: the composer's minimum card width keeps the row
+   around 460-500px at the narrowest usable window, so a lower threshold would
+   never be reached and the name would persist instead of becoming a button. */
+@container (max-width:640px){.mfp-trigger-provider{display:none}}
+@container (max-width:560px){.mfp-trigger-effort{display:none}}
+@container (max-width:520px){
+  .mfp-trigger-provider,.mfp-trigger-label,.mfp-trigger-effort{display:none}
+  .mfp-trigger-icon{display:inline-flex}
+}
+/* =========================================================================
+   Menu: the shared DSH menu material (ui-primitives Menu; the same recipe is
+   copied in TaskMenu.module.css and ModelSelect.module.css). Translucent
+   --dsw-specific-menu, 40px backdrop blur, prominent elevation whose hairline
+   takes --dsw-elevation-stroke-color (l1 here, l3 in dark via
+   [data-menu-material]), 4px inset and the lg radius. z-index 1100 is DSH's
+   portaled-menu layer; tooltip portals stay above it.
+   ========================================================================= */
+.mfp-menu{position:fixed;z-index:1100;display:flex;flex-direction:column;overflow:hidden;
+  padding:4px;border:0;border-radius:var(--dsw-radius-lg,16px);
+  background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;
+  -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
+  backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
+  --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
+  --dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2));
+  --dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,var(--dsw-alias-border-l3));
+  box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
+.mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 8px 6px;margin:0 0 2px;
+  border-bottom:0.5px solid var(--dsw-alias-border-l1)}
+.mfp-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;
+  font:inherit;font-size:12px;line-height:18px;outline:none}
+.mfp-search input::placeholder{color:var(--dsw-alias-label-caption)}
+.mfp-search-clear{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;padding:0;border:0;border-radius:999px;background:transparent;
+  color:var(--dsw-alias-label-secondary);cursor:pointer}
+.mfp-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  color:var(--dsw-alias-label-primary)}
+.mfp-search-clear:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
+@media (pointer:coarse){.mfp-search input{font-size:16px}}
+/* DSH's global scrollbar skin (ui-theme styles/scrollbar.css) owns the bar;
+   only the elevated-surface thumb pair is rebound here. */
+.mfp-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 4px}
+/* A group caption is a section label and must read differently from the model
+   rows without becoming a second title: one step smaller (12/18), heavier
+   (600) and in the primary ink, so the row's 13/20 regular text stays the
+   reading surface. */
+.mfp-section{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;border:0;
+  border-radius:var(--dsw-radius-md,12px);background:transparent;color:var(--dsw-alias-label-primary);
+  font:inherit;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0;text-transform:none;
+  text-align:left;cursor:pointer;transition:background-color 100ms var(--ds-ease-in-out,ease)}
+/* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
+   menu separators use l2 because l1 is near-invisible on the menu surface. */
+.mfp-group + .mfp-group{margin-top:2px;border-top:0.5px solid var(--dsw-alias-border-l2)}
+/* Lighter than the group-to-group rule: the heading and its rows belong
+   together, but the rows still need a clear start. */
+.mfp-group-rule{height:0;margin:0 8px;border-top:0.5px solid var(--dsw-alias-border-l1)}
+/* Hover details: the same menu material at tooltip size. One z-index above
+   the menu (both portal to body); pointer-events none so it never steals the
+   row the pointer is on. */
+.mfp-info{position:fixed;z-index:1101;width:220px;max-width:calc(100vw - 16px);
+  padding:10px 12px;border:0;border-radius:var(--dsw-radius-md,12px);
+  background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
+  color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;pointer-events:none;
+  -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
+  backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
+  --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
+  box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
+.mfp-info-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:13px;line-height:18px;font-weight:500}
+.mfp-info-provider{margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}
+.mfp-info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px}
+.mfp-info-row + .mfp-info-row{margin-top:2px}
+.mfp-info-label{flex:none;color:var(--dsw-alias-label-secondary)}
+.mfp-info-value{color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.mfp-info-modalities{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary)}
+.mfp-modality{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px}
+.mfp-modality svg{display:block;width:16px;height:16px}
+.mfp-section:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-section:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-section-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mfp-section-star{color:var(--dsw-alias-brand-primary)}
-.mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary);
-  opacity:0;transition:opacity 90ms ease,transform 120ms ease}
+.mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
+.mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
+  opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
 .mfp-section:hover .mfp-section-chevron,.mfp-section:focus-visible .mfp-section-chevron,
 .mfp-section[aria-expanded="false"] .mfp-section-chevron{opacity:1}
-.mfp-row{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px 4px 10px;
-  border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.mfp-row[data-hl="1"]{background:var(--dsw-alias-bg-layer-2)}
-.mfp-row[aria-selected="true"]{font-weight:600}
+/* Selection is the trailing check, not weight: DSH menu rows keep 400. */
+.mfp-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
+  border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
+  font-size:13px;line-height:20px;text-align:left;cursor:pointer;
+  transition:background-color 100ms var(--ds-ease-in-out,ease)}
+.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-row-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
-.mfp-row-provider{flex:0 0 auto;color:var(--dsw-alias-label-secondary);font-size:11px}
-.mfp-row-check{flex:0 0 auto;color:var(--dsw-alias-brand-primary);display:inline-flex}
+.mfp-row-check{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:14px;height:14px;color:var(--dsw-alias-label-primary)}
+.mfp-row-check svg{width:14px;height:14px}
 .mfp-star{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
-  padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;
-  opacity:0;transition:opacity 90ms ease,color 90ms ease}
+  padding:0;border:0;border-radius:var(--dsw-radius-xs,4px);background:transparent;
+  color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;
+  transition:opacity 90ms ease,color 90ms ease,background-color 100ms ease}
 .mfp-row:hover .mfp-star,.mfp-row[data-hl="1"] .mfp-star,.mfp-star:focus-visible,.mfp-star[aria-pressed="true"]{opacity:1}
 .mfp-star:hover{color:var(--dsw-alias-brand-primary)}
+.mfp-star:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-star[aria-pressed="true"]{color:var(--dsw-alias-brand-primary)}
-.mfp-status{padding:10px;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:8px}
+.mfp-status{display:flex;align-items:center;gap:8px;padding:8px;
+  color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .mfp-status-error{color:var(--dsw-alias-state-error-primary)}
-.mfp-retry{border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:inherit;
-  font:inherit;font-size:12px;padding:2px 8px;cursor:pointer}
-.mfp-foot{border-top:1px solid var(--dsw-alias-border-l1);padding:4px 0}
-.mfp-effort-row{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 10px;border:0;
-  background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.mfp-effort-row:hover{background:var(--dsw-alias-bg-layer-2)}
-.mfp-effort-value{margin-left:auto;color:var(--dsw-alias-label-secondary)}
-.mfp-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);animation:mfp-pulse 1s ease-in-out infinite}
+.mfp-retry{flex:0 0 auto;padding:2px 8px;border:0.5px solid var(--dsw-alias-border-l2);
+  border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);
+  font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.mfp-retry:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
+.mfp-foot{flex:none;margin-top:2px;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
+.mfp-foot:empty{display:none}
+.mfp-effort-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
+  border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
+  font-size:13px;line-height:20px;text-align:left;cursor:pointer;
+  transition:background-color 100ms var(--ds-ease-in-out,ease)}
+.mfp-effort-row:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-effort-row:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-effort-value{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-tertiary)}
+.mfp-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);
+  animation:mfp-pulse 1s ease-in-out infinite}
 @keyframes mfp-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .mfp-dot{animation:none;opacity:1}
+  .mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-star{transition:none}
+}
 `;
 
     function installStyles() {
@@ -357,6 +693,7 @@ window.__ModuleLoader__.load({
       const favoriteList = useFavorites();
       const collapsedMap = React.useSyncExternalStore(collapsedStore.subscribe, collapsedStore.getSnapshot);
       const projection = typeof useProjection === 'function' ? useProjection('modelSelection') : undefined;
+      const modelInfo = React.useSyncExternalStore(modelInfoStore.subscribe, modelInfoStore.getSnapshot);
 
       const [open, setOpen] = React.useState(false);
       const [pane, setPane] = React.useState('models');
@@ -368,6 +705,33 @@ window.__ModuleLoader__.load({
       const triggerRef = React.useRef(null);
       const menuRef = React.useRef(null);
       const searchRef = React.useRef(null);
+      const [infoCard, setInfoCard] = React.useState(null);
+      const infoTimer = React.useRef(null);
+
+      const clearInfoCard = React.useCallback(() => {
+        if (infoTimer.current !== null) { clearTimeout(infoTimer.current); infoTimer.current = null; }
+        setInfoCard(null);
+      }, []);
+
+      // Hovering a row asks the cards data only after a short dwell. The timer is
+      // keyed to the row element so a re-rendered list cannot show a stale card.
+      const scheduleInfoCard = React.useCallback((entry, element) => {
+        if (infoTimer.current !== null) { clearTimeout(infoTimer.current); infoTimer.current = null; }
+        setInfoCard(null);
+        if (typeof window.matchMedia === 'function' && !window.matchMedia('(hover: hover)').matches) return;
+        const info = modelInfo.byKey?.get(modelInfoKey(entry.provider, entry.model.id));
+        if (!hasModelInfo(info)) return;
+        infoTimer.current = setTimeout(() => {
+          infoTimer.current = null;
+          if (!element.isConnected) return;
+          setInfoCard({
+            providerName: entry.providerName,
+            modelName: entry.model.name ?? entry.model.id,
+            info,
+            rect: element.getBoundingClientRect()
+          });
+        }, 450);
+      }, [modelInfo]);
 
       const groups = Array.isArray(state.groups) ? state.groups : [];
       const current = state.current ?? projectionSelection(projection);
@@ -393,6 +757,12 @@ window.__ModuleLoader__.load({
         if (effort === undefined) return undefined;
         return reasoning.efforts?.find(level => level.id === effort)?.name ?? effort;
       }, [current, currentEntry, state.retainedEffort]);
+
+      // The trigger may collapse to its icon; title and aria-label keep the
+      // complete current selection readable in every layout state.
+      const selectionLabel = [currentEntry?.providerName, modelName, effortLabel]
+        .filter(part => typeof part === 'string' && part.trim() !== '')
+        .join(' · ');
 
       // Load the shared catalog the first time the menu opens.
       const ensureLoaded = React.useCallback(() => {
@@ -427,18 +797,32 @@ window.__ModuleLoader__.load({
           if (!insideMenu && !insideTrigger) setOpen(false);
         };
         const onKey = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); } };
-        const onResize = () => place();
+        // A scroll or resize invalidates both the menu anchor and the row rect.
+        const onViewportChange = () => { place(); clearInfoCard(); };
         document.addEventListener('mousedown', onDown);
         document.addEventListener('keydown', onKey);
-        window.addEventListener('resize', onResize);
-        window.addEventListener('scroll', onResize, true);
+        window.addEventListener('resize', onViewportChange);
+        window.addEventListener('scroll', onViewportChange, true);
         return () => {
           document.removeEventListener('mousedown', onDown);
           document.removeEventListener('keydown', onKey);
-          window.removeEventListener('resize', onResize);
-          window.removeEventListener('scroll', onResize, true);
+          window.removeEventListener('resize', onViewportChange);
+          window.removeEventListener('scroll', onViewportChange, true);
         };
-      }, [open, place]);
+      }, [open, place, clearInfoCard]);
+
+      // The hover card data arrives from the Host route; fetch once per open.
+      React.useEffect(() => {
+        if (open) void modelInfoStore.ensure();
+      }, [open]);
+
+      React.useEffect(() => {
+        if (!open) clearInfoCard();
+      }, [open, clearInfoCard]);
+
+      React.useEffect(() => () => {
+        if (infoTimer.current !== null) clearTimeout(infoTimer.current);
+      }, []);
 
       React.useEffect(() => {
         if (!open) { setQuery(''); setError(null); setPane('models'); }
@@ -603,6 +987,9 @@ window.__ModuleLoader__.load({
         const isFavorite = favorites.has(entry.provider, entry.model.id);
         const pendingThis = state.pending !== null && state.pending?.provider === entry.provider
           && state.pending?.model === entry.model.id;
+        // Once the capability card can explain the row, a native title tooltip
+        // would compete with it; keep the fallback only when there is no card.
+        const info = modelInfo.byKey?.get(key);
         return h('div', {
           key,
           className: 'mfp-row',
@@ -610,10 +997,12 @@ window.__ModuleLoader__.load({
           'aria-selected': selected,
           'aria-disabled': locked || busy || undefined,
           'data-hl': index === highlight ? '1' : undefined,
-          title: `${entry.provider}/${entry.model.id}`,
+          title: hasModelInfo(info) ? undefined : `${entry.provider}/${entry.model.id}`,
           tabIndex: -1,
           onClick: () => { if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id }); },
-          onMouseMove: () => setHighlight(index)
+          onMouseMove: () => setHighlight(index),
+          onMouseEnter: event => scheduleInfoCard(entry, event.currentTarget),
+          onMouseLeave: clearInfoCard
         },
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
           selected
@@ -687,7 +1076,7 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
           sections.map(section => {
             const sectionKey = section.kind === 'favorites' ? 'favorites' : `provider:${section.provider}`;
-            return h('div', { key: sectionKey },
+            return h('div', { key: sectionKey, className: 'mfp-group' },
               h('button', {
                 type: 'button',
                 className: 'mfp-section',
@@ -703,7 +1092,10 @@ window.__ModuleLoader__.load({
                   className: 'mfp-section-chevron',
                   style: { transform: section.collapsed ? 'rotate(-90deg)' : 'none' }
                 }, h(ChevronIcon, { open: false }))),
-              section.collapsed ? null : section.entries.map(renderRow));
+              section.collapsed ? null : [
+                h('div', { key: 'rule', className: 'mfp-group-rule' }),
+                ...section.entries.map(renderRow)
+              ]);
           }));
       })();
 
@@ -730,6 +1122,7 @@ window.__ModuleLoader__.load({
         ? h('div', {
           ref: menuRef,
           className: 'mfp-menu',
+          'data-menu-material': '',
           style: {
             left: anchor.left,
             top: anchor.top,
@@ -759,14 +1152,29 @@ window.__ModuleLoader__.load({
                   className: 'mfp-search-clear',
                   'aria-label': translate('searchClear'),
                   onClick: () => { setQuery(''); try { searchRef.current?.focus(); } catch { /* ignore */ } }
-                }, '×'))
+                }, h(CloseIcon)))
             : null,
           error === null ? null : h('div', { className: 'mfp-status mfp-status-error' }, error),
           menuBody,
           footer)
         : null;
 
+      const infoCardNode = infoCard === null || createPortal === null
+        ? null
+        : (() => {
+          const position = placeInfoCard(infoCard.rect);
+          const card = h(ModelInfoCard, {
+            card: infoCard,
+            t: translate,
+            style: { left: position.left, top: position.top }
+          });
+          return card === null ? null : createPortal(card, document.body);
+        })();
+
       const triggerBody = [
+        // Rendered unconditionally: the narrow-width stage reveals it through
+        // CSS, so a display:none icon must still exist in the tree.
+        h('span', { key: 'icon', className: 'mfp-trigger-icon', 'aria-hidden': true }, h(ModelIcon)),
         currentEntry === null
           ? null
           : h('span', { key: 'provider', className: 'mfp-trigger-provider', title: currentEntry.providerName }, currentEntry.providerName),
@@ -776,7 +1184,7 @@ window.__ModuleLoader__.load({
           : h('span', { key: 'effort', className: 'mfp-trigger-effort' }, effortLabel),
         busy || state.pending !== null
           ? h('span', { key: 'busy', className: 'mfp-dot' })
-          : h('span', { key: 'chevron' }, h(ChevronIcon, { open }))
+          : h('span', { key: 'chevron', className: 'mfp-trigger-chevron' }, h(ChevronIcon, { open }))
       ];
 
       return h('div', { className: 'mfp-root' },
@@ -784,10 +1192,10 @@ window.__ModuleLoader__.load({
           ref: triggerRef,
           type: 'button',
           className: 'mfp-trigger',
-          'aria-label': currentEntry === null ? translate('selectAria') : `${translate('selectAria')}: ${modelName}`,
+          'aria-label': currentEntry === null ? translate('selectAria') : `${translate('selectAria')}: ${selectionLabel}`,
           'aria-haspopup': 'dialog',
           'aria-expanded': open,
-          title: directory === null ? translate('unavailable') : modelName,
+          title: directory === null ? translate('unavailable') : selectionLabel,
           disabled: locked || directory === null,
           onClick: () => {
             if (open) { setOpen(false); return; }
@@ -798,7 +1206,8 @@ window.__ModuleLoader__.load({
         }, triggerBody),
         menu === null
           ? null
-          : (createPortal !== null ? createPortal(menu, document.body) : menu));
+          : (createPortal !== null ? createPortal(menu, document.body) : menu),
+        infoCardNode);
     }
 
     // -------------------------------------------------------------------------
