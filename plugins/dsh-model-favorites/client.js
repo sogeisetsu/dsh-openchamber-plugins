@@ -522,7 +522,7 @@ window.__ModuleLoader__.load({
 /* DSH's CSS has no universal border-box reset, so state it here: without it a
    width:100% row plus its own padding overflows the menu and the row-end star
    is clipped by the menu's overflow:hidden. */
-.mfp-menu,.mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-search,.mfp-status,.mfp-foot,.mfp-info{box-sizing:border-box}
+.mfp-menu,.mfp-trigger,.mfp-section,.mfp-section-button,.mfp-row,.mfp-effort-row,.mfp-search,.mfp-status,.mfp-foot,.mfp-info{box-sizing:border-box}
 /* =========================================================================
    Trigger: the shipped composer model chip's geometry (ModelSelect.module.css:
    28px high, 13/20, label-secondary, sm radius, 4px gap). Provider and effort
@@ -584,7 +584,9 @@ window.__ModuleLoader__.load({
   --dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2));
   --dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,var(--dsw-alias-border-l3));
   box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
-.mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 8px 6px;margin:0 0 2px;
+/* No bottom margin here: the sticky group band must sit flush against the
+   search's border, otherwise the 2px gap shows rows sliding through it. */
+.mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 8px 6px;margin:0;
   border-bottom:0.5px solid var(--dsw-alias-border-l1)}
 .mfp-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;
   font:inherit;font-size:12px;line-height:18px;outline:none}
@@ -598,21 +600,37 @@ window.__ModuleLoader__.load({
 @media (pointer:coarse){.mfp-search input{font-size:16px}}
 /* DSH's global scrollbar skin (ui-theme styles/scrollbar.css) owns the bar;
    only the elevated-surface thumb pair is rebound here. */
-.mfp-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding:2px 0 4px}
+/* The body must be the sticky scrollport, not a content-height flex item that
+   the menu's overflow:hidden merely clips. flex: 1 1 0 lets it take the menu's
+   leftover height; the component also gives the menu an explicit height
+   (fitMenu) because a flex column whose only height is a max-height can still
+   size children from content in Chromium. No top padding: the header band owns
+   the first 9px and must sit flush under the search border. */
+.mfp-body{flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;
+  padding:0 0 4px;overscroll-behavior:contain}
+/* Keep the sticky header's containing block explicit (DSH's MenuGroup does the
+   same with position:relative). */
+.mfp-group{position:relative}
 /* A group caption is a section heading: 14/20 medium over the 13/20 regular
    rows, in the provider's own casing. The structural separation is the sticky
    header band (DSH's --dsw-alias-menu-group-header-fill, the token the shipped
-   MenuGroup pins its headings with), not more font size or a case transform. */
-.mfp-section{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;width:100%;
-  padding:9px 8px 3px;border:0;border-radius:0;
+   MenuGroup pins its headings with), not more font size or a case transform.
+   The band is a plain div, mirroring DSH's sticky MenuGroup heading; the
+   clickable control is a full-width button inside it. Keeping sticky
+   positioning on a button was the fragile part of the previous attempt. */
+.mfp-section{position:sticky;top:0;z-index:1;width:100%;border:0;border-radius:0;
   background-color:var(--dsw-alias-menu-group-header-fill,var(--dsw-alias-bg-layer-1));
-  background-image:none;color:var(--dsw-alias-label-primary);
+  background-image:none;color:var(--dsw-alias-label-primary)}
+.mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;
+  border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
-  text-align:left;cursor:pointer;transition:background-color 100ms var(--ds-ease-in-out,ease)}
+  text-align:left;cursor:pointer}
 /* Tint over the opaque band so a hovered sticky header does not become
    see-through. */
-.mfp-section:hover,.mfp-section:focus-visible{outline:none;
+.mfp-section:hover,.mfp-section:focus-within{
   background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover))}
+.mfp-section-button:focus-visible{outline:none;
+  box-shadow:inset 0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
 .mfp-group + .mfp-group{margin-top:2px;border-top:0.5px solid var(--dsw-alias-border-l2)}
@@ -653,14 +671,12 @@ window.__ModuleLoader__.load({
   border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-tooltip-bg,#2c2c2e);
   color:var(--dsw-alias-tooltip-label,#fff);font-size:11px;line-height:16px;white-space:nowrap;
   pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.mfp-section:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
-.mfp-section:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-section-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
   opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
-.mfp-section:hover .mfp-section-chevron,.mfp-section:focus-visible .mfp-section-chevron,
-.mfp-section[aria-expanded="false"] .mfp-section-chevron{opacity:1}
+.mfp-section:hover .mfp-section-chevron,.mfp-section:focus-within .mfp-section-chevron,
+.mfp-section-button[aria-expanded="false"] .mfp-section-chevron{opacity:1}
 /* Selection is the trailing check, not weight: DSH menu rows keep 400. */
 .mfp-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
@@ -752,6 +768,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [anchor, setAnchor] = React.useState(null);
+      const [menuHeight, setMenuHeight] = React.useState(null);
       const triggerRef = React.useRef(null);
       const menuRef = React.useRef(null);
       const searchRef = React.useRef(null);
@@ -855,6 +872,69 @@ window.__ModuleLoader__.load({
         });
       }, []);
 
+      // A flex column whose only height is max-height is not a definite-size
+      // flex container in Chromium: the body can lay out at content height and
+      // the menu's overflow:hidden then clips it instead of scrolling. Give the
+      // menu an explicit height (natural content capped by the anchor budget)
+      // so the body's flex height is definite and the sticky header has a real
+      // scrollport. The menu still uses max-height as the hard cap.
+      const fitMenu = React.useCallback(() => {
+        const menu = menuRef.current;
+        if (menu === null) return;
+        const body = menu.querySelector('.mfp-body');
+        if (body === null) {
+          // A status/empty pane has no scrollport; let the menu size to it.
+          setMenuHeight(null);
+          return;
+        }
+        const menuStyle = getComputedStyle(menu);
+        const paddingY = parseFloat(menuStyle.paddingTop) + parseFloat(menuStyle.paddingBottom);
+        // Measure intrinsic content, not body.scrollHeight: scrollHeight is at
+        // least the body's current (flexed) clientHeight, so it would never let
+        // the menu shrink after collapsing a group or filtering the search.
+        const outerHeight = node => {
+          const style = getComputedStyle(node);
+          return node.getBoundingClientRect().height
+            + parseFloat(style.marginTop || '0') + parseFloat(style.marginBottom || '0');
+        };
+        const bodyStyle = getComputedStyle(body);
+        let bodyContent = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+        for (const child of body.children) bodyContent += outerHeight(child);
+        let content = paddingY;
+        for (const child of menu.children) {
+          content += child === body ? bodyContent : outerHeight(child);
+        }
+        const height = Math.min(anchor.maxHeight, content);
+        if (Number.isFinite(height)) {
+          // Ceil, not floor: half-pixel hairlines must not turn into a one-pixel
+          // scrollbar (and a sticky band that thinks it has somewhere to stick).
+          const next = Math.ceil(height);
+          setMenuHeight(previous => previous === next ? previous : next);
+        }
+      }, [anchor]);
+
+      React.useLayoutEffect(() => {
+        if (!open || anchor === null) return;
+        fitMenu();
+      }, [
+        open, anchor, pane, error, query, collapsedMap, state.status, state.error,
+        favoriteList.length, models.length, fitMenu
+      ]);
+
+      // The footer slot (Agent Teams and friends) and the conditional search
+      // arrive after first paint; re-measure when either changes height.
+      React.useLayoutEffect(() => {
+        if (!open || anchor === null || typeof ResizeObserver !== 'function') return undefined;
+        const menu = menuRef.current;
+        if (menu === null) return undefined;
+        const observer = new ResizeObserver(() => fitMenu());
+        const search = menu.querySelector('.mfp-search');
+        const foot = menu.querySelector('.mfp-foot');
+        if (search !== null) observer.observe(search);
+        if (foot !== null) observer.observe(foot);
+        return () => observer.disconnect();
+      }, [open, anchor, state.status, models.length, fitMenu]);
+
       React.useEffect(() => {
         if (!open) return undefined;
         place();
@@ -865,7 +945,18 @@ window.__ModuleLoader__.load({
         };
         const onKey = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); } };
         // A scroll or resize invalidates both the menu anchor and the row rect.
-        const onViewportChange = () => { place(); clearInfoCard(); };
+        // Scrolling the menu's own list must not re-anchor the whole menu (that
+        // re-rendered the card and re-ran the height fitting on every frame);
+        // it only has to dismiss the row detail card.
+        const onViewportChange = event => {
+          if (event !== undefined && event.type === 'scroll'
+            && menuRef.current?.contains(event.target) === true) {
+            clearInfoCard();
+            return;
+          }
+          place();
+          clearInfoCard();
+        };
         document.addEventListener('mousedown', onDown);
         document.addEventListener('keydown', onKey);
         window.addEventListener('resize', onViewportChange);
@@ -893,7 +984,13 @@ window.__ModuleLoader__.load({
       }, []);
 
       React.useEffect(() => {
-        if (!open) { setQuery(''); setError(null); setPane('models'); }
+        if (!open) {
+          setQuery('');
+          setError(null);
+          setPane('models');
+          // A new open must measure again instead of reusing the last height.
+          setMenuHeight(null);
+        }
       }, [open]);
 
       React.useEffect(() => { if (open) setHighlight(0); }, [query, pane, open]);
@@ -1145,21 +1242,22 @@ window.__ModuleLoader__.load({
           sections.map(section => {
             const sectionKey = section.kind === 'favorites' ? 'favorites' : `provider:${section.provider}`;
             return h('div', { key: sectionKey, className: 'mfp-group' },
-              h('button', {
-                type: 'button',
-                className: 'mfp-section',
-                'aria-expanded': !section.collapsed,
-                onClick: () => collapsedStore.toggle(sectionKey)
-              },
-                section.kind === 'favorites'
-                  ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
-                  : null,
-                h('span', { className: 'mfp-section-name' },
-                  section.kind === 'favorites' ? translate('favorites') : section.providerName),
-                h('span', {
-                  className: 'mfp-section-chevron',
-                  style: { transform: section.collapsed ? 'rotate(-90deg)' : 'none' }
-                }, h(ChevronIcon, { open: false }))),
+              h('div', { className: 'mfp-section' },
+                h('button', {
+                  type: 'button',
+                  className: 'mfp-section-button',
+                  'aria-expanded': !section.collapsed,
+                  onClick: () => collapsedStore.toggle(sectionKey)
+                },
+                  section.kind === 'favorites'
+                    ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
+                    : null,
+                  h('span', { className: 'mfp-section-name' },
+                    section.kind === 'favorites' ? translate('favorites') : section.providerName),
+                  h('span', {
+                    className: 'mfp-section-chevron',
+                    style: { transform: section.collapsed ? 'rotate(-90deg)' : 'none' }
+                  }, h(ChevronIcon, { open: false })))),
               section.collapsed ? null : [
                 h('div', { key: 'rule', className: 'mfp-group-rule' }),
                 ...section.entries.map(renderRow)
@@ -1196,7 +1294,8 @@ window.__ModuleLoader__.load({
             top: anchor.top,
             bottom: anchor.bottom,
             width: anchor.width,
-            maxHeight: anchor.maxHeight
+            maxHeight: anchor.maxHeight,
+            height: menuHeight ?? undefined
           },
           role: 'dialog',
           'aria-label': translate('menuAria'),

@@ -115,9 +115,24 @@ single ancestor or the rebind stops working.
   the `500` weight. A flat menu that only enlarges the heading keeps looking
   either too small or too heavy. A menu that mixes 11px uppercase headings with
   13px bold or black rows reads as a different product even when the colours
-  match; so does uppercase on provider ids that the catalog spells lowercase. On the menu surface, DSH uses `--dsw-alias-border-l2` for
-  separators because `l1` is near-invisible there; a label-to-rows rule can use
-  `l1` because a group-to-group `l2` rule already carries the strong division.
+  match; so does uppercase on provider ids that the catalog spells lowercase.
+  On the menu surface, DSH uses `--dsw-alias-border-l2` for separators because
+  `l1` is near-invisible there; a label-to-rows rule can use `l1` because a
+  group-to-group `l2` rule already carries the strong division.
+- A sticky heading needs a real scrollport. A flex column whose only height is
+  `max-height` can leave its `overflow-y: auto` child content-sized in Chromium
+  (max-height is not a definite flex main size), so the menu's `overflow: hidden`
+  clips while `position: sticky` never engages. Give the menu an explicit or
+  measured height and the body `flex: 1 1 0` + `min-height: 0`; then sticky
+  works against the body. Keep `position: sticky` on a plain block (the shipped
+  MenuGroup uses a `div` heading) and put the interactive button inside it;
+  avoid sticky on the button itself. Remove top padding/margins between the
+  scrollport and the band, or rows show through the gap. Backgrounds use
+  `--dsw-alias-menu-group-header-fill`; the band should be opaque enough to
+  cover rows scrolling beneath it. Measure intrinsic children heights for the
+  menu's explicit height, not `body.scrollHeight`: `scrollHeight` is at least
+  the body's current flexed height, so a menu sized from it never shrinks after
+  a group is collapsed or the search filters the list.
 
 ## Re-verify checklist after a DSH upgrade
 
