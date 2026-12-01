@@ -75,3 +75,4 @@ related:
 - 2026-11-21 —— 从默认工作区迁入本仓库 `plugins/dsh-style-switcher/`（版本 `1.2.17`），把本机 desktop profile 的开发期 `link:` 指向切至本仓库目录，并完成全面评测与优先级路线图。
 - 2026-12-02 —— 重启开发（P0）：把 `main` 合入分支、重新以目录方式 link 安装（`application: applied`，资产路由 `HTTP 200` 证明 Host 半已在线上）、按 `rc.5` 重排路线；后续 P1–P4 见上一节。
 - 2026-12-02 —— P1（`v1.3.0`）：`DEFAULT_ALIAS_ROWS` 改由 `scripts/gen-default-tokens.mjs` 从宿主 `0.2.2-rc.5` 生成（178 行，补齐 8 个缺失 token）；新增 `link` 角色；composer 去掉写死字面色与 `!important`；9 个 `--shiki-token-*` 与代码块底色跟随风格；字体读取改状态机并补 macOS/Linux 枚举；`claude` / `opencode` 按权威源重标，修掉 `terminal` / `vscode` 的语义塌缩与三处近色，暗色 `ink-3` / `caption` 加对比度下限。
+- 2026-12-02 —— P2（`v1.4.0`）：字体拆成界面骨架 / 对话正文 / 标题 / 代码 / 终端五个槽位，每槽西文 + 中文双字体；原生三角色改走 `ctx.theme.setFontFamily()` 并与「设置 → 通用」双向一致（记住原值、重置/卸载还原、用户手改后让位）；代码支持连字与字重；新增五区整体样张与逐槽样张；字体选择器改为自建 combobox（可搜、可滚、箭头居中），替换掉不可滚动、不可搜索的原生 datalist。顺手修掉 `opencode` 暗色「代码块与画布同色导致边框消失」：代码块底色与画布之间现在强制保留可见台阶。

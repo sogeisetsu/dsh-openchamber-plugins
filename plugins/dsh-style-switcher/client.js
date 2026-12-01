@@ -7,7 +7,9 @@ window.__ModuleLoader__.load({
     const NS = 'styleSwitcher';
     const SOURCE = '@local/dsh-style-switcher';
     const STORAGE_KEY = 'dsh-style-switcher.active';
+    const NATIVE_FONT_KEY = 'dsh-style-switcher.native-fonts';
     const STYLE_ATTR = 'data-dsh-style';
+    const FONTS_ATTR = 'data-dsh-fonts';
     const PANEL_KEY = 'style-switcher';
 
     /* ------------------------------------------------------------------ *
@@ -664,8 +666,16 @@ window.__ModuleLoader__.load({
       const warn = mode.warn;
       const error = mode.error;
       const moduleBg = mode.module || mix(bg, ink, 0.05);
-      const codeBg = mode.codeBg || mix(bg, ink, 0.06);
-      const inlineCode = mode.inlineCodeBg || mix(bg, ink, 0.09);
+      // A code block whose fill matches the page loses both its shape and its
+      // hairline border, which is what happened to Open Code's dark look after
+      // its canvas moved to the official #161616. Keep a visible step away from
+      // the canvas even when a look declares a code fill of its own.
+      const codeBg = contrastOn(mode.codeBg || mix(bg, ink, 0.06), bg) < 1.04
+        ? mix(bg, ink, mode.dark ? 0.09 : 0.055)
+        : mode.codeBg || mix(bg, ink, 0.06);
+      const inlineCode = contrastOn(mode.inlineCodeBg || mix(bg, ink, 0.09), codeBg) < 1.03
+        ? mix(codeBg, ink, 0.06)
+        : mode.inlineCodeBg || mix(bg, ink, 0.09);
       const primary = mode.primaryFill || ink;
       const onPrimary = mode.onPrimary || readableOn(primary);
       // Links are their own role: several looks (Claude, Open Code) keep the
@@ -1139,35 +1149,54 @@ window.__ModuleLoader__.load({
         + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
+    /** Bundled families, plus three monospace families every desktop ships. */
     const BUILTIN_FONTS = [
-      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', roles: ['text', 'code'] },
-      { id: 'noto-sans-sc', family: 'Noto Sans SC', roles: ['text'] },
-      { id: 'noto-serif-sc', family: 'Noto Serif SC', roles: ['text'] },
-      { id: 'inter', family: 'Inter', roles: ['text'] },
-      { id: 'ibm-plex-sans', family: 'IBM Plex Sans', roles: ['text'] },
-      { id: 'lexend', family: 'Lexend', roles: ['text'] },
-      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', roles: ['text'] },
-      { id: 'jetbrains-mono', family: 'JetBrains Mono', roles: ['code', 'terminal'] },
-      { id: 'fira-code', family: 'Fira Code', roles: ['code', 'terminal'] },
-      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', roles: ['code', 'terminal'] },
-      { id: 'source-code-pro', family: 'Source Code Pro', roles: ['code', 'terminal'] },
-      { id: 'cascadia-code', family: 'Cascadia Code', roles: ['code', 'terminal'] },
-      { id: 'consolas', family: 'Consolas', roles: ['code', 'terminal'] },
+      { id: 'inter', family: 'Inter', kinds: ['text'] },
+      { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
+      { id: 'lexend', family: 'Lexend', kinds: ['text'] },
+      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
+      { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
+      { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'] },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'] },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'] },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
+      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
     ];
 
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
       code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
-      terminal: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+      mono: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
     };
 
-    const DEFAULT_FONT = Object.freeze({ on: false, text: 'default', code: 'default', terminal: 'default' });
-
-    const FONT_ROLE_TOKENS = {
-      text: ['--dsw-font-family', '--dsh-font-family-text'],
-      code: ['--ds-font-family-code', '--dsh-font-family-code'],
-      terminal: ['--dsh-font-family-terminal'],
-    };
+    /*
+     * Five independent font slots. Each one takes a Latin pick and an optional
+     * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
+     * come from the first family and Chinese text falls through to the second.
+     * The first three slots that map to a native role are mirrored into the
+     * host's own font settings (see syncNativeFonts); the rest are CSS-only.
+     */
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'code', 'terminal'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code', terminal: 'mono' };
+    const FONT_NATIVE_ROLES = { ui: 'text', code: 'code', terminal: 'terminal' };
+    /** Reverse of {@link FONT_NATIVE_ROLES}: native role → the slot that owns it. */
+    const NATIVE_SLOT_OF = { text: 'ui', code: 'code', terminal: 'terminal' };
+    const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
+    const DEFAULT_FONT = Object.freeze({
+      on: false,
+      slots: Object.freeze({
+        ui: DEFAULT_FONT_PICK,
+        body: DEFAULT_FONT_PICK,
+        heading: DEFAULT_FONT_PICK,
+        code: DEFAULT_FONT_PICK,
+        terminal: DEFAULT_FONT_PICK,
+      }),
+      ligatures: false,
+      codeWeight: 0,
+    });
 
     const FAMILY_MAX_LENGTH = 120;
 
@@ -1193,55 +1222,104 @@ window.__ModuleLoader__.load({
       return 'default';
     }
 
+    /** True when the font override carries no opinion at all. */
+    function fontIsDefault(font) {
+      const value = normalizeFont(font);
+      if (value.on || value.ligatures || value.codeWeight !== 0) return false;
+      for (const slot of FONT_SLOTS) {
+        if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
+      }
+      return true;
+    }
+
+    function normalizeCodeWeight(value) {
+      const weight = Number(value);
+      if (!Number.isFinite(weight) || weight <= 0) return 0;
+      return Math.min(700, Math.max(300, Math.round(weight / 100) * 100));
+    }
+
     function normalizeFont(value) {
       const source = value !== null && typeof value === 'object' ? value : {};
+      const stored = source.slots !== null && typeof source.slots === 'object' ? source.slots : null;
+      const slots = {};
+      for (const slot of FONT_SLOTS) {
+        const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        // v3 stored one family per role; read it as that slot's Latin pick.
+        const legacy = slot === 'code' ? source.code : slot === 'terminal' ? source.terminal : source.text;
+        slots[slot] = {
+          latin: fontValueOf(raw !== null ? raw.latin : legacy),
+          cjk: fontValueOf(raw !== null ? raw.cjk : 'default'),
+        };
+      }
       return {
         on: source.on === true,
-        text: fontValueOf(source.text),
-        code: fontValueOf(source.code),
-        terminal: fontValueOf(source.terminal),
+        slots: slots,
+        ligatures: source.ligatures === true,
+        codeWeight: normalizeCodeWeight(source.codeWeight),
       };
     }
 
-    /** CSS font-family stack for one role value, or null for "follow the look". */
-    function fontStack(role, value) {
+    /** Family name behind one stored pick, or null for "follow the look". */
+    function familyOfValue(value) {
       const normalized = fontValueOf(value);
-      const fallback = FONT_FALLBACKS[role] || FONT_FALLBACKS.text;
-      let family = '';
       if (normalized.indexOf('builtin:') === 0) {
         const id = normalized.slice('builtin:'.length);
         const font = BUILTIN_FONTS.filter(function (item) { return item.id === id; })[0];
-        if (font === undefined) return null;
-        family = font.family;
-      } else if (normalized.indexOf('system:') === 0) {
-        family = normalized.slice('system:'.length);
-      } else {
-        return null;
+        return font === undefined ? null : font.family;
       }
-      if (family === '') return null;
-      return '"' + family.replace(/"/g, '') + '", ' + fallback;
+      if (normalized.indexOf('system:') === 0) {
+        const family = sanitizeFamily(normalized.slice('system:'.length));
+        return family === '' ? null : family;
+      }
+      return null;
     }
 
-    /** Family names offered for one role: bundled first, then system families. */
-    function fontOptions(role, systemFonts) {
-      const builtin = BUILTIN_FONTS.filter(function (font) {
-        return font.roles.indexOf(role) !== -1;
+    /** CSS font-family stack for one slot pick, or null for "follow the look". */
+    function fontStack(slot, pick) {
+      const value = pick !== null && typeof pick === 'object' ? pick : {};
+      const families = [];
+      for (const family of [familyOfValue(value.latin), familyOfValue(value.cjk)]) {
+        if (family === null || families.indexOf(family) !== -1) continue;
+        families.push(family);
+      }
+      if (families.length === 0) return null;
+      const fallback = FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+      return families.map(function (family) { return '"' + family.replace(/"/g, '') + '"'; }).join(', ') + ', ' + fallback;
+    }
+
+    /** True when an installed family name looks like a CJK face. */
+    const CJK_FAMILY = /(?:cjk|\bsc\b|\btc\b|\bjp\b|\bkr\b|han|song|sung|hei|kai|ming|gothic|mincho|gungsuh|batang|malgun|yahei|jhenghei|dengxian|simsun|simhei|kaiti|fangsong|pingfang|noto\s+(?:sans|serif)\s+(?:sc|tc|jp|kr)|source\s+han|宋|黑|楷|仿宋|雅黑|思源|像素|缝合)/iu;
+
+    function looksLikeCjk(family) {
+      return CJK_FAMILY.test(family);
+    }
+
+    /** Families offered for one picker: bundled first, then installed ones. */
+    function fontOptions(slot, cjkOnly, systemFonts) {
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      const bundled = BUILTIN_FONTS.filter(function (font) {
+        // A CJK partner is about glyph coverage, not about the slot's role:
+        // offer every bundled CJK face so code comments can borrow one too.
+        if (cjkOnly) return font.cjk === true;
+        return font.kinds.indexOf(kind) !== -1 && font.cjk !== true;
       }).map(function (font) {
-        return { value: 'builtin:' + font.id, id: font.id, family: font.family };
+        return { value: 'builtin:' + font.id, family: font.family, label: fontLabel(font) };
       });
-      const system = (systemFonts || []).map(function (family) {
-        return { value: 'system:' + family, family: family, key: null };
+      const system = (systemFonts || []).filter(function (family) {
+        return cjkOnly ? looksLikeCjk(family) : !looksLikeCjk(family);
+      }).map(function (family) {
+        return { value: 'system:' + family, family: family, label: family };
       });
-      return { builtin: builtin, system: system };
+      return { builtin: bundled, system: system };
     }
 
     /**
-     * Compose the override layer from two independent picks and the optional
-     * custom-font override. A null pick means "host default": that scheme
-     * receives the untouched alias value so the other scheme can still carry
-     * its own style.
+     * Compose the override layer from two independent picks. A null pick means
+     * "host default": that scheme receives the untouched alias value so the
+     * other scheme can still carry its own style. Fonts are not part of this
+     * layer any more: the slots drive CSS and the host's own font settings.
      */
-    function buildLayerTokens(lightStyle, darkStyle, font) {
+    function buildLayerTokens(lightStyle, darkStyle) {
       const light = tokensForScheme(lightStyle, 'light');
       const dark = tokensForScheme(darkStyle, 'dark');
       const names = new Set(Object.keys(DEFAULT_TOKENS));
@@ -1254,24 +1332,6 @@ window.__ModuleLoader__.load({
           light: light !== null && light[name] !== undefined ? light[name] : fallback.light,
           dark: dark !== null && dark[name] !== undefined ? dark[name] : fallback.dark,
         };
-      }
-      // Custom fonts sit on top of the look's own families. The role variables
-      // are not part of DEFAULT_TOKENS on purpose: while the override is off
-      // they must stay absent so the host keeps honouring the user's settings.
-      const fontTokens = fontOnlyLayer(font);
-      for (const name of Object.keys(fontTokens)) layer[name] = fontTokens[name];
-      return layer;
-    }
-
-    /** The override layer carrying just the custom fonts (empty when disabled). */
-    function fontOnlyLayer(font) {
-      const picked = normalizeFont(font);
-      const layer = {};
-      if (!picked.on) return layer;
-      for (const role of ['text', 'code', 'terminal']) {
-        const stack = fontStack(role, picked[role]);
-        if (stack === null) continue;
-        for (const name of FONT_ROLE_TOKENS[role]) layer[name] = { light: stack, dark: stack };
       }
       return layer;
     }
@@ -1329,13 +1389,45 @@ window.__ModuleLoader__.load({
       '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
       '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
-      '.dshss-fontRows{display:flex;flex-direction:column;gap:12px;margin-top:12px}',
-      '.dshss-fontRow{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
-      '.dshss-fontHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
-      '.dshss-fontLabel{font-size:13px;line-height:20px;font-weight:600}',
-      '.dshss-fontInput{flex:1 1 200px;min-width:150px;max-width:300px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px}',
-      '.dshss-fontInput:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-fontPreview{padding:12px 14px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);font-size:15px;line-height:24px;color:var(--dsw-alias-label-secondary);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
+      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+      '.dshss-slotHead:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-slotHead:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}',
+      '.dshss-slotName{flex:none;font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-slotValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-align:right}',
+      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}',
+      '.dshss-slotBody{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}',
+      '.dshss-slotSample{display:block;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:15px;line-height:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.dshss-pickerRow{display:flex;flex-wrap:wrap;gap:10px}',
+      '.dshss-picker{display:flex;flex:1 1 220px;flex-direction:column;gap:5px;min-width:0}',
+      '.dshss-pickerLabel{font-size:11px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-pickerTrigger:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-pickerValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2);overflow:hidden}',
+      '.dshss-pickerSearch{display:block;width:100%;box-sizing:border-box;padding:7px 10px;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;outline:none}',
+      '.dshss-pickerList{display:flex;flex-direction:column;max-height:220px;overflow:auto;overscroll-behavior:contain}',
+      '.dshss-pickerOption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}',
+      '.dshss-pickerOption[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-pickerOption[data-on="true"]{color:var(--dsw-alias-state-business-primary);font-weight:600}',
+      '.dshss-pickerMark{flex:none;color:var(--dsw-alias-state-business-primary)}',
+      '.dshss-pickerEmpty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-tweaks{display:flex;flex-wrap:wrap;align-items:center;gap:16px}',
+      '.dshss-tweak{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.dshss-specimenRow{display:flex;gap:12px;align-items:baseline;min-width:0}',
+      '.dshss-specimenLabel{flex:none;width:96px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-specimenText{flex:1;min-width:0;font-size:14px;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dshss-specimenHeadings{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
+      '.dshss-specimenH1{font-size:20px;line-height:28px;font-weight:600}',
+      '.dshss-specimenH2{font-size:15px;line-height:22px;font-weight:600}',
+      '.dshss-specimenCode{font-size:13px;line-height:20px}',
+      '.dshss-specimenTerminal{font-size:13px;line-height:20px}',
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
       // Decorative layers paint on the conversation root's own background, i.e.
       // behind every message: sidebars, the caption row and the style panel stay
@@ -2025,6 +2117,68 @@ window.__ModuleLoader__.load({
       return merged;
     })();
 
+    /* Copy for the five-slot font panel (v1.4). Chinese and English are the
+       authored pair; every other locale inherits the English strings it does
+       not carry yet, so a missing translation never renders a raw key. */
+    const EXTRA_COPY_V14 = {
+      zh: {
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体，每个区域还能单独指定中西文字体。',
+        'panel.fontSlotUi': '界面骨架',
+        'panel.fontSlotBody': '对话正文',
+        'panel.fontSlotHeading': '标题 H1–H4',
+        'panel.fontSlotCode': '代码与工具',
+        'panel.fontSlotTerminal': '侧栏终端',
+        'panel.fontSample.ui': '侧栏 · 菜单 · 按钮 · 设置',
+        'panel.fontSample.body': '对话正文样张：中文与 English 混排，数字 0123，标点「，。？！」。',
+        'panel.fontSample.heading': '标题样张 Heading',
+        'panel.fontSample.headingShort': '二级标题 Heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // 注释',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': '跟随当前风格',
+        'panel.fontLatin': '西文',
+        'panel.fontCjk': '中文',
+        'panel.fontSearch': '搜索字体',
+        'panel.fontNoMatch': '没有匹配的字体',
+        'panel.fontLigatures': '代码连字（=> !== 等）',
+        'panel.fontWeight': '代码字重',
+        'panel.fontWeightAuto': '自动',
+        'panel.specimenTitle': '整体预览',
+        'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
+      },
+      en: {
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, with an optional CJK partner for each.',
+        'panel.fontSlotUi': 'Interface chrome',
+        'panel.fontSlotBody': 'Conversation body',
+        'panel.fontSlotHeading': 'Headings H1–H4',
+        'panel.fontSlotCode': 'Code & tools',
+        'panel.fontSlotTerminal': 'Sidebar terminal',
+        'panel.fontSample.ui': 'Sidebar · menus · buttons · settings',
+        'panel.fontSample.body': 'Body sample: mixed 中文 and English, digits 0123, punctuation “, . ? !”.',
+        'panel.fontSample.heading': 'Heading sample',
+        'panel.fontSample.headingShort': 'Second level heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comment',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Follow the current look',
+        'panel.fontLatin': 'Latin',
+        'panel.fontCjk': 'CJK',
+        'panel.fontSearch': 'Search fonts',
+        'panel.fontNoMatch': 'No matching font',
+        'panel.fontLigatures': 'Code ligatures (=> !== …)',
+        'panel.fontWeight': 'Code weight',
+        'panel.fontWeightAuto': 'Auto',
+        'panel.specimenTitle': 'Full preview',
+        'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
+      },
+    };
+
+    const DICTS_V14 = (function mergeV14() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS_V12)) {
+        merged[locale] = Object.assign({}, EXTRA_COPY_V14.en, DICTS_V12[locale], EXTRA_COPY_V14[locale] || {});
+      }
+      return merged;
+    })();
+
     /* ------------------------------------------------------------------ *
      * Selection state. Persisted per browser, applied through the theme    *
      * service's override layer so it composes with the host palette.      *
@@ -2055,12 +2209,12 @@ window.__ModuleLoader__.load({
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw === null || raw === '') return normalizeSelection(DEFAULT_SELECTION);
-        // v1 stored a bare style id; v2/v3 store {v, same, light, dark[, font]}.
+        // v1 stored a bare style id; v2/v3/v4 store {v, same, light, dark[, font]}.
         if (raw === 'default' || STYLES.some((style) => style.id === raw)) {
           return normalizeSelection({ same: true, light: raw, dark: raw });
         }
         const parsed = JSON.parse(raw);
-        if (parsed !== null && typeof parsed === 'object' && (parsed.v === 2 || parsed.v === 3)) {
+        if (parsed !== null && typeof parsed === 'object' && (parsed.v === 2 || parsed.v === 3 || parsed.v === 4)) {
           return normalizeSelection(parsed);
         }
       } catch (_error) {
@@ -2083,7 +2237,7 @@ window.__ModuleLoader__.load({
         try {
           window.localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ v: 3, same: state.same, light: state.light, dark: state.dark, font: state.font })
+            JSON.stringify({ v: 4, same: state.same, light: state.light, dark: state.dark, font: state.font })
           );
         } catch (_error) {
           // Storage can be unavailable in restricted contexts; the session keeps working.
@@ -2141,16 +2295,27 @@ window.__ModuleLoader__.load({
             font: normalizeFont(Object.assign({}, state.font, { on: on })),
           });
         },
-        setFontRole: function (role, value) {
-          if (role !== 'text' && role !== 'code' && role !== 'terminal') return;
+        setFontPick: function (slot, kind, value) {
+          if (FONT_SLOTS.indexOf(slot) === -1) return;
+          if (kind !== 'latin' && kind !== 'cjk') return;
           const next = fontValueOf(value);
-          if (state.font[role] === next) return;
-          const font = Object.assign({}, state.font);
-          font[role] = next;
+          if (state.font.slots[slot][kind] === next) return;
+          const font = normalizeFont(state.font);
+          font.slots[slot][kind] = next;
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(font) });
         },
+        setFontLigatures: function (nextValue) {
+          const ligatures = nextValue === true;
+          if (state.font.ligatures === ligatures) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { ligatures: ligatures })) });
+        },
+        setFontCodeWeight: function (nextValue) {
+          const weight = normalizeCodeWeight(nextValue);
+          if (state.font.codeWeight === weight) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { codeWeight: weight })) });
+        },
         reset: function () {
-          if (state.same && state.light === 'default' && state.dark === 'default' && state.font.on === false) return;
+          if (state.same && state.light === 'default' && state.dark === 'default' && fontIsDefault(state.font)) return;
           commit({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
         },
       };
@@ -2192,9 +2357,21 @@ window.__ModuleLoader__.load({
       applyActive();
     }
 
-    function pickFont(role, value) {
+    function pickFontSlot(slot, kind, value) {
       if (store === null) return;
-      store.setFontRole(role, value);
+      store.setFontPick(slot, kind, value);
+      applyActive();
+    }
+
+    function setFontLigatures(nextValue) {
+      if (store === null) return;
+      store.setFontLigatures(nextValue);
+      applyActive();
+    }
+
+    function setFontCodeWeight(nextValue) {
+      if (store === null) return;
+      store.setFontCodeWeight(nextValue);
       applyActive();
     }
 
@@ -2443,101 +2620,364 @@ window.__ModuleLoader__.load({
       return state;
     }
 
-    function FontRoleRow(props) {
-      const t = props.t;
-      const role = props.role;
-      const value = props.value;
-      const options = fontOptions(role, props.systemFonts);
-      const listId = 'dshss-fontlist-' + role;
-      const systemValue = value.indexOf('system:') === 0 ? value.slice('system:'.length) : '';
-      const [draft, setDraft] = React.useState(systemValue);
-      React.useEffect(function () {
-        setDraft(systemValue);
-      }, [systemValue]);
+    /* ------------------------------------------------------------------ *
+     * Font pickers. A native <datalist> is the wrong control here: it
+     * cannot scroll, cannot be searched, and its arrow is drawn by the
+     * browser in a position CSS cannot reach. The panel owns the list
+     * instead — a trigger with a centred chevron, an inline search box and
+     * a scrollable option list. It expands inline so it stays inside the
+     * panel's own scroller and needs no portal or z-index bookkeeping.
+     * ------------------------------------------------------------------ */
 
-      const commit = function () {
-        const family = sanitizeFamily(draft);
-        props.onPick(family === '' ? 'default' : 'system:' + family);
-      };
+    const FONT_SLOT_LABEL = {
+      ui: 'panel.fontSlotUi',
+      body: 'panel.fontSlotBody',
+      heading: 'panel.fontSlotHeading',
+      code: 'panel.fontSlotCode',
+      terminal: 'panel.fontSlotTerminal',
+    };
 
-      const chips = [{ value: 'default', label: t('panel.defaultOption'), family: null }].concat(
-        options.builtin.map(function (option) {
-          return { value: option.value, label: fontLabel({ id: option.id, family: option.family }), family: option.family };
+    function Chevron(props) {
+      return h(
+        'svg',
+        {
+          width: 14,
+          height: 14,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': 'true',
+          className: 'dshss-chevron',
+          style: props.open ? { transform: 'rotate(180deg)' } : undefined,
+        },
+        h('path', {
+          d: 'M4 6.2 8 10.2 12 6.2',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
         })
       );
+    }
+
+    function FontPicker(props) {
+      const t = props.t;
+      const [open, setOpen] = React.useState(false);
+      const [query, setQuery] = React.useState('');
+      const [active, setActive] = React.useState(0);
+      const rootRef = React.useRef(null);
+      const searchRef = React.useRef(null);
+
+      const options = fontOptions(props.slot, props.cjk === true, props.systemFonts);
+      const needle = query.trim().toLowerCase();
+      const matches = function (option) {
+        if (needle === '') return true;
+        return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
+      };
+      const entries = [{ value: 'default', label: t('panel.fontFollowLook'), family: null }]
+        .concat(options.builtin.filter(matches))
+        .concat(options.system.filter(matches));
+      const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
+      const selectedLabel = selected === undefined
+        ? (props.value.indexOf('system:') === 0 ? props.value.slice('system:'.length) : t('panel.fontFollowLook'))
+        : selected.label;
+      const selectedFamily = selected !== undefined && selected.family !== null ? selected.family : null;
+
+      React.useEffect(function () {
+        if (!open || searchRef.current === null) return undefined;
+        searchRef.current.focus();
+        return undefined;
+      }, [open]);
+
+      React.useEffect(function () {
+        if (!open) return undefined;
+        const onDocumentDown = function (event) {
+          if (rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', onDocumentDown);
+        return function () {
+          document.removeEventListener('mousedown', onDocumentDown);
+        };
+      }, [open]);
+
+      const pick = function (value) {
+        props.onPick(value);
+        setOpen(false);
+        setQuery('');
+      };
+
+      const onSearchKeyDown = function (event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setOpen(false);
+          return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (entries.length === 0) return;
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          setActive(function (previous) { return (previous + step + entries.length) % entries.length; });
+          return;
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (entries[active] !== undefined) pick(entries[active].value);
+        }
+      };
 
       return h(
         'div',
-        { className: 'dshss-fontRow' },
+        { className: 'dshss-picker', ref: rootRef },
+        h('span', { className: 'dshss-pickerLabel' }, props.label),
         h(
-          'div',
-          { className: 'dshss-fontHead' },
-          h('span', { className: 'dshss-fontLabel' }, props.label),
-          h('input', {
-            type: 'text',
-            className: 'dshss-fontInput',
-            list: listId,
-            value: draft,
-            placeholder: t('panel.fontInputPlaceholder'),
-            spellCheck: false,
-            autoComplete: 'off',
-            maxLength: FAMILY_MAX_LENGTH,
-            'aria-label': props.label,
-            onChange: function (event) {
-              setDraft(event.currentTarget.value);
+          'button',
+          {
+            type: 'button',
+            className: 'dshss-pickerTrigger',
+            'aria-haspopup': 'listbox',
+            'aria-expanded': open ? 'true' : 'false',
+            onClick: function () {
+              setOpen(!open);
+              setQuery('');
+              setActive(0);
             },
-            onBlur: commit,
-            onKeyDown: function (event) {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.currentTarget.blur();
-              }
-            },
-          })
-        ),
-        h(
-          'div',
-          { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.label },
-          chips.map(function (chip) {
-            const on = value === chip.value;
-            return h(
-              'button',
-              {
-                key: chip.value,
-                type: 'button',
-                role: 'radio',
-                'aria-checked': on,
-                className: 'dshss-chip',
-                'data-on': on ? 'true' : 'false',
-                style: chip.family === null ? undefined : { fontFamily: '"' + chip.family + '"' },
-                onClick: function () {
-                  props.onPick(chip.value);
-                },
-              },
-              h('span', null, chip.label),
-              on ? h('span', { className: 'dshss-chipMark', 'aria-hidden': 'true' }, '\u2713') : null
-            );
-          })
-        ),
-        h(
-          'datalist',
-          { id: listId },
+          },
           h(
-            'optgroup',
-            { label: t('panel.fontBuiltinGroup') },
-            options.builtin.map(function (option) {
-              return h('option', { key: option.value, value: option.family }, fontLabel({ id: option.id, family: option.family }));
-            })
+            'span',
+            {
+              className: 'dshss-pickerValue',
+              style: selectedFamily === null ? undefined : { fontFamily: '"' + selectedFamily.replace(/"/g, '') + '"' },
+            },
+            selectedLabel
           ),
-          options.system.length > 0
-            ? h(
-                'optgroup',
-                { label: t('panel.fontSystemGroup') },
-                options.system.map(function (option) {
-                  return h('option', { key: option.value, value: option.family });
+          h(Chevron, { open: open })
+        ),
+        open
+          ? h(
+              'div',
+              { className: 'dshss-pickerPanel' },
+              h('input', {
+                ref: searchRef,
+                type: 'search',
+                className: 'dshss-pickerSearch',
+                value: query,
+                placeholder: t('panel.fontSearch'),
+                spellCheck: false,
+                autoComplete: 'off',
+                'aria-label': props.label + ' — ' + t('panel.fontSearch'),
+                onChange: function (event) {
+                  setQuery(event.currentTarget.value);
+                  setActive(0);
+                },
+                onKeyDown: onSearchKeyDown,
+              }),
+              h(
+                'div',
+                { className: 'dshss-pickerList', role: 'listbox', 'aria-label': props.label },
+                entries.length === 0 ? h('span', { className: 'dshss-pickerEmpty' }, t('panel.fontNoMatch')) : null,
+                entries.map(function (entry, index) {
+                  const on = entry.value === props.value;
+                  return h(
+                    'button',
+                    {
+                      key: entry.value,
+                      type: 'button',
+                      role: 'option',
+                      'aria-selected': on ? 'true' : 'false',
+                      className: 'dshss-pickerOption',
+                      'data-active': index === active ? 'true' : 'false',
+                      'data-on': on ? 'true' : 'false',
+                      style: entry.family === null ? undefined : { fontFamily: '"' + entry.family.replace(/"/g, '') + '"' },
+                      onMouseEnter: function () {
+                        setActive(index);
+                      },
+                      onClick: function () {
+                        pick(entry.value);
+                      },
+                    },
+                    h('span', null, entry.label),
+                    on ? h('span', { className: 'dshss-pickerMark', 'aria-hidden': 'true' }, '\u2713') : null
+                  );
                 })
               )
-            : null
+            )
+          : null
+      );
+    }
+
+    /** One-line summary of a slot's picks for the collapsed row. */
+    function fontSlotSummary(font, slot, t) {
+      const pick = font.slots[slot];
+      const families = [];
+      for (const family of [familyOfValue(pick.latin), familyOfValue(pick.cjk)]) {
+        if (family !== null && families.indexOf(family) === -1) families.push(family);
+      }
+      return families.length === 0 ? t('panel.fontFollowLook') : families.join(' + ');
+    }
+
+    function FontSlotRow(props) {
+      const t = props.t;
+      const font = props.font;
+      const slot = props.slot;
+      const pick = font.slots[slot];
+      const stack = fontStack(slot, pick);
+      const sampleStyle = { fontFamily: stack || undefined };
+      if (slot === 'code') {
+        if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
+        sampleStyle.fontVariantLigatures = font.ligatures ? 'common-ligatures' : 'none';
+      }
+      return h(
+        'div',
+        { className: 'dshss-slot', 'data-open': props.open ? 'true' : 'false' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dshss-slotHead',
+            'aria-expanded': props.open ? 'true' : 'false',
+            onClick: props.onToggle,
+          },
+          h('span', { className: 'dshss-slotName' }, t(FONT_SLOT_LABEL[slot])),
+          h('span', { className: 'dshss-slotValue' }, fontSlotSummary(font, slot, t)),
+          h(Chevron, { open: props.open })
+        ),
+        props.open
+          ? h(
+              'div',
+              { className: 'dshss-slotBody' },
+              h('span', { className: 'dshss-slotSample', style: sampleStyle }, t('panel.fontSample.' + slot)),
+              h(
+                'div',
+                { className: 'dshss-pickerRow' },
+                h(FontPicker, {
+                  slot: slot,
+                  cjk: false,
+                  label: t('panel.fontLatin'),
+                  value: pick.latin,
+                  systemFonts: props.systemFonts,
+                  onPick: function (value) {
+                    props.onPick(slot, 'latin', value);
+                  },
+                  t: t,
+                }),
+                h(FontPicker, {
+                  slot: slot,
+                  cjk: true,
+                  label: t('panel.fontCjk'),
+                  value: pick.cjk,
+                  systemFonts: props.systemFonts,
+                  onPick: function (value) {
+                    props.onPick(slot, 'cjk', value);
+                  },
+                  t: t,
+                })
+              ),
+              slot === 'code'
+                ? h(
+                    'div',
+                    { className: 'dshss-tweaks' },
+                    h(
+                      'label',
+                      { className: 'dshss-tweak' },
+                      h('input', {
+                        type: 'checkbox',
+                        className: 'dshss-check',
+                        checked: font.ligatures,
+                        onChange: function (event) {
+                          props.onLigatures(event.currentTarget.checked);
+                        },
+                      }),
+                      h('span', null, t('panel.fontLigatures'))
+                    ),
+                    h(
+                      'label',
+                      { className: 'dshss-tweak' },
+                      h('span', null, t('panel.fontWeight')),
+                      h(
+                        'select',
+                        {
+                          className: 'dshss-tweakSelect',
+                          value: String(font.codeWeight),
+                          onChange: function (event) {
+                            props.onWeight(Number(event.currentTarget.value));
+                          },
+                        },
+                        [
+                          { value: 0, label: t('panel.fontWeightAuto') },
+                          { value: 300, label: '300' },
+                          { value: 400, label: '400' },
+                          { value: 500, label: '500' },
+                          { value: 600, label: '600' },
+                          { value: 700, label: '700' },
+                        ].map(function (item) {
+                          return h('option', { key: item.value, value: String(item.value) }, item.label);
+                        })
+                      )
+                    )
+                  )
+                : null
+            )
+          : null
+      );
+    }
+
+    /** All five slots rendered side by side, the way the reader asked to see them. */
+    function FontSpecimen(props) {
+      const t = props.t;
+      const font = props.font;
+      const row = function (slot, text, extra) {
+        return h(
+          'div',
+          { key: slot, className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL[slot])),
+          h(
+            'span',
+            {
+              className: 'dshss-specimenText',
+              style: Object.assign({ fontFamily: fontStack(slot, font.slots[slot]) || undefined }, extra),
+            },
+            text
+          )
+        );
+      };
+      const headingStack = fontStack('heading', font.slots.heading);
+      const codeStyle = { fontFamily: fontStack('code', font.slots.code) || undefined };
+      if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
+      codeStyle.fontVariantLigatures = font.ligatures ? 'common-ligatures' : 'none';
+      return h(
+        'div',
+        { className: 'dshss-specimen' },
+        h('span', { className: 'dshss-specimenTitle' }, t('panel.specimenTitle')),
+        row('ui', t('panel.fontSample.ui')),
+        row('body', t('panel.fontSample.body')),
+        h(
+          'div',
+          { key: 'heading', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.heading)),
+          h(
+            'span',
+            { className: 'dshss-specimenHeadings', style: headingStack === null ? undefined : { fontFamily: headingStack } },
+            h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
+            h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
+          )
+        ),
+        h(
+          'div',
+          { key: 'code', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.code)),
+          h('span', { className: 'dshss-specimenText dshss-specimenCode', style: codeStyle }, t('panel.fontSample.code'))
+        ),
+        h(
+          'div',
+          { key: 'terminal', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.terminal)),
+          h(
+            'span',
+            {
+              className: 'dshss-specimenText dshss-specimenTerminal',
+              style: { fontFamily: fontStack('terminal', font.slots.terminal) || undefined },
+            },
+            t('panel.fontSample.terminal')
+          )
         )
       );
     }
@@ -2546,26 +2986,24 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const font = props.font;
       const system = useSystemFonts(font.on);
-      const systemFonts = system.families;
+      const [openSlot, setOpenSlot] = React.useState(null);
       const rows = font.on
-        ? [
-            h(FontRoleRow, { key: 'text', t: t, role: 'text', label: t('panel.fontRoleText'), value: font.text, systemFonts: systemFonts, onPick: function (value) { pickFont('text', value); } }),
-            h(FontRoleRow, { key: 'code', t: t, role: 'code', label: t('panel.fontRoleCode'), value: font.code, systemFonts: systemFonts, onPick: function (value) { pickFont('code', value); } }),
-            h(FontRoleRow, { key: 'terminal', t: t, role: 'terminal', label: t('panel.fontRoleTerminal'), value: font.terminal, systemFonts: systemFonts, onPick: function (value) { pickFont('terminal', value); } }),
-            h(
-              'div',
-              {
-                key: 'preview',
-                className: 'dshss-fontPreview',
-                style: { fontFamily: fontStack('text', font.text) || undefined },
+        ? FONT_SLOTS.map(function (slot) {
+            return h(FontSlotRow, {
+              key: slot,
+              slot: slot,
+              t: t,
+              font: font,
+              open: openSlot === slot,
+              systemFonts: system.families,
+              onToggle: function () {
+                setOpenSlot(openSlot === slot ? null : slot);
               },
-              t('panel.fontPreview') + '：汉字渲染 Aa 0123 => () {} \u00a5 \u00a5'
-            ),
-            h('span', { key: 'note', className: 'dshss-fontNote' }, t('panel.fontsNote')),
-            system.status === 'error'
-              ? h('span', { key: 'failed', className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
-              : null,
-          ]
+              onPick: pickFontSlot,
+              onLigatures: setFontLigatures,
+              onWeight: setFontCodeWeight,
+            });
+          })
         : [];
       return h(
         'section',
@@ -2588,7 +3026,13 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dshss-checkHint' }, t('panel.fontsHint'))
           )
         ),
-        font.on ? h('div', { className: 'dshss-fontRows' }, rows) : null
+        font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
+        font.on ? h(FontSpecimen, { t: t, font: font }) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
+        system.status === 'error'
+          ? h('span', { className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
+          : null
       );
     }
 
@@ -2596,7 +3040,7 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const closePanel = props.closePanel;
       const selection = useSelection();
-      const isDefault = selection.light === 'default' && selection.dark === 'default' && selection.font.on === false;
+      const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
       const grid = STYLES.map(function (style) {
         return h(StyleCard, {
           key: style.id,
@@ -2702,7 +3146,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       ctx.effect(function () {
-        return ctx.locale.register(NS, DICTS_V12);
+        return ctx.locale.register(NS, DICTS_V14);
       }, 'style-switcher: panel dictionaries');
 
       const t = ctx.locale.bind(NS);
@@ -2720,6 +3164,46 @@ window.__ModuleLoader__.load({
 
       store = createStore(readStoredSelection());
       let disposeLayer = null;
+      let fontStyleElement = null;
+      /** Native font writes: the values we replaced and the ones we wrote. */
+      const nativeFont = { available: false, saved: null, written: {}, overridden: {} };
+
+      /**
+       * A page reload does not run the plugin's cleanup, so the originals we
+       * replaced have to survive in storage; otherwise the next load would
+       * capture the family we wrote as if it were the reader's own.
+       */
+      const readNativeMemory = function () {
+        try {
+          const raw = window.localStorage.getItem(NATIVE_FONT_KEY);
+          if (raw === null || raw === '') return null;
+          const parsed = JSON.parse(raw);
+          if (parsed === null || typeof parsed !== 'object' || parsed.saved === null || typeof parsed.saved !== 'object') return null;
+          const saved = {};
+          const written = {};
+          for (const role of ['text', 'code', 'terminal']) {
+            saved[role] = typeof parsed.saved[role] === 'string' ? parsed.saved[role] : '';
+            if (parsed.written !== null && typeof parsed.written === 'object' && typeof parsed.written[role] === 'string') {
+              written[role] = parsed.written[role];
+            }
+          }
+          return { saved: saved, written: written };
+        } catch (_error) {
+          return null;
+        }
+      };
+
+      const writeNativeMemory = function () {
+        try {
+          if (nativeFont.saved === null || Object.keys(nativeFont.written).length === 0) {
+            window.localStorage.removeItem(NATIVE_FONT_KEY);
+            return;
+          }
+          window.localStorage.setItem(NATIVE_FONT_KEY, JSON.stringify({ saved: nativeFont.saved, written: nativeFont.written }));
+        } catch (_error) {
+          // Storage may be unavailable; the session still restores on its own.
+        }
+      };
 
       const syncAttribute = function () {
         const selection = store.getSnapshot();
@@ -2737,12 +3221,6 @@ window.__ModuleLoader__.load({
         const lightStyle = findStyle(selection.light);
         const darkStyle = selection.same ? lightStyle : findStyle(selection.dark);
         if (lightStyle === null && darkStyle === null) {
-          // Host default look: only the custom fonts (if any) still apply.
-          const fontTokens = fontOnlyLayer(selection.font);
-          if (Object.keys(fontTokens).length > 0) {
-            disposeLayer = ctx.theme.overrideTokens(SOURCE, fontTokens);
-            return;
-          }
           if (disposeLayer !== null) {
             disposeLayer();
             disposeLayer = null;
@@ -2751,21 +3229,153 @@ window.__ModuleLoader__.load({
         }
         // Re-registering the same source replaces its layer (no flash from
         // dropping the old layer first) and returns the new disposer.
-        disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle, selection.font));
+        disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle));
+      };
+
+      const simplifyFamily = function (value) {
+        return String(value === undefined || value === null ? '' : value)
+          .replace(/["']/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+      };
+
+      /**
+       * Mirror the font slots into the host's own font settings for the roles
+       * that have one, so "Settings → General" shows the family the panel shows.
+       * A role the reader edits there afterwards wins: the plugin notices the
+       * value is no longer the one it wrote and stops touching that role.
+       */
+      const syncNativeFonts = function (selection, look) {
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object') return;
+        if (typeof theme.setFontFamily !== 'function' || typeof theme.getTheme !== 'function') return;
+        const snapshot = theme.getTheme();
+        const current = snapshot !== null && typeof snapshot === 'object'
+          && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+          ? snapshot.fontFamilies
+          : null;
+        if (current === null) return;
+        if (nativeFont.saved === null) {
+          const remembered = readNativeMemory();
+          if (remembered !== null) {
+            nativeFont.saved = remembered.saved;
+            nativeFont.written = remembered.written;
+          } else {
+            nativeFont.saved = {};
+            for (const role of ['text', 'code', 'terminal']) {
+              nativeFont.saved[role] = typeof current[role] === 'string' ? current[role] : '';
+            }
+          }
+          nativeFont.available = true;
+        }
+        const font = selection.font;
+        const desired = {};
+        for (const role of ['text', 'code', 'terminal']) {
+          const stack = font.on ? fontStack(NATIVE_SLOT_OF[role], font.slots[NATIVE_SLOT_OF[role]]) : null;
+          if (stack !== null) {
+            desired[role] = stack;
+            continue;
+          }
+          if (look !== null && look !== undefined) {
+            const lookStack = role === 'text' ? look.fontFamily : role === 'code' ? look.codeFontFamily : undefined;
+            if (typeof lookStack === 'string' && lookStack !== '') {
+              desired[role] = lookStack;
+              continue;
+            }
+          }
+          desired[role] = null;
+        }
+        const live = {};
+        for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
+        let dirty = false;
+        for (const role of ['text', 'code', 'terminal']) {
+          if (nativeFont.overridden[role] === true) continue;
+          const written = nativeFont.written[role];
+          if (written !== undefined && simplifyFamily(live[role]) !== simplifyFamily(written)) {
+            nativeFont.overridden[role] = true;
+            continue;
+          }
+          const stack = desired[role];
+          if (stack === null) {
+            if (written === undefined) continue;
+            theme.setFontFamily(role, nativeFont.saved[role] || '');
+            delete nativeFont.written[role];
+            dirty = true;
+            continue;
+          }
+          if (simplifyFamily(live[role]) === simplifyFamily(stack)) {
+            if (written !== stack) {
+              nativeFont.written[role] = stack;
+              dirty = true;
+            }
+            continue;
+          }
+          theme.setFontFamily(role, stack);
+          nativeFont.written[role] = stack;
+          dirty = true;
+        }
+        if (dirty) writeNativeMemory();
+      };
+
+      const syncFonts = function () {
+        const selection = store.getSnapshot();
+        const font = selection.font;
+        const scheme = currentScheme();
+        const lightLook = findStyle(selection.light);
+        const darkLook = selection.same ? lightLook : findStyle(selection.dark);
+        const look = scheme === 'dark' ? darkLook : lightLook;
+        if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
+        else document.documentElement.removeAttribute(FONTS_ATTR);
+        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"])';
+        const rules = [];
+        if (font.on) {
+          const bodyStack = fontStack('body', font.slots.body);
+          if (bodyStack !== null) rules.push(scope + '{font-family:' + bodyStack + '}');
+          const headingStack = fontStack('heading', font.slots.heading);
+          if (headingStack !== null) rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+          const codeStack = fontStack('code', font.slots.code);
+          if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
+          if (font.ligatures || font.codeWeight > 0) {
+            const parts = [];
+            if (font.ligatures) parts.push('font-variant-ligatures:common-ligatures');
+            if (font.codeWeight > 0) parts.push('font-weight:' + font.codeWeight);
+            rules.push(scope + ' :is(pre,code){' + parts.join(';') + '}');
+          }
+        }
+        if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
+        syncNativeFonts(selection, look);
       };
 
       const sync = function () {
         syncAttribute();
         syncLayer();
+        syncFonts();
       };
 
       applyActive = sync;
 
       ctx.effect(function () {
+        const element = document.createElement('style');
+        element.dataset.plugin = SOURCE;
+        element.dataset.pluginCss = SOURCE + '/style-switcher-fonts.css';
+        document.head.appendChild(element);
+        fontStyleElement = element;
+        return function () {
+          element.remove();
+          fontStyleElement = null;
+        };
+      }, 'style-switcher: font stylesheet');
+
+      ctx.effect(function () {
         sync();
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
-        const off = ctx.on('theme/change', syncAttribute);
+        const onScheme = function () {
+          syncAttribute();
+          syncFonts();
+        };
+        const off = ctx.on('theme/change', onScheme);
         return function () {
           off();
           if (disposeLayer !== null) {
@@ -2773,6 +3383,18 @@ window.__ModuleLoader__.load({
             disposeLayer = null;
           }
           document.documentElement.removeAttribute(STYLE_ATTR);
+          document.documentElement.removeAttribute(FONTS_ATTR);
+          if (nativeFont.saved !== null) {
+            for (const role of ['text', 'code', 'terminal']) {
+              if (nativeFont.written[role] === undefined) continue;
+              ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
+            }
+            try {
+              window.localStorage.removeItem(NATIVE_FONT_KEY);
+            } catch (_error) {
+              // Nothing to clean up when storage is unavailable.
+            }
+          }
         };
       }, 'style-switcher: active style layer');
 

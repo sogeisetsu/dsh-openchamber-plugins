@@ -3,8 +3,10 @@
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
-and an optional custom-font override that can also select fonts installed on
-this machine for interface text, code blocks, and the sidebar terminal.
+and a five-slot font override (interface chrome, conversation body, headings,
+code and tools, sidebar terminal) that takes a Latin pick plus an optional CJK
+partner per slot and mirrors the three slots the host itself owns into
+**Settings → General**.
 
 ## Looks
 
@@ -50,15 +52,38 @@ this machine for interface text, code blocks, and the sidebar terminal.
     surface. Several looks had carried their light-mode low-emphasis steps into
     the dark palette; light mode only enforces a "not below the host" floor so a
     quiet paper look keeps its character.
+  - Keeps a code block's fill a visible step away from the page canvas: a look
+    whose declared code fill matched its background lost both the block and its
+    hairline border. The step is enforced in `modeTokens`, not per look.
   - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.
-  - Keeps `[data-composer-card]` on an opaque neutral surface (`#ffffff` in
-    light, `#2c2c2e` in dark) and excludes `[data-phase="plain"]` (the composer
-    editable surface) from decorative background rules so the input box is never
-    tinted or covered by artwork.
-  - Persists the user's selection in `localStorage` under
-    `dsh-style-switcher.active` (`{ v: 3, same, light, dark, font }`).
+  - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
+    decorative background rules, so the input box is never tinted or covered by
+    artwork.
+  - **Fonts (`v1.4`)**:
+    - Five independent slots — interface chrome, conversation body, headings
+      (H1–H4), code & tools, sidebar terminal. Each takes a Latin family plus an
+      optional CJK partner and composes `"Latin", "CJK", fallbacks`, so English
+      glyphs come from the first family and Chinese text falls through to the
+      second.
+    - Interface chrome, code and terminal are pushed through
+      `ctx.theme.setFontFamily(role, value)`, which is the host's own font
+      setting: **Settings → General** then shows the same family and the choice
+      survives a restart. The plugin remembers the value it replaced, restores it
+      on reset or uninstall, and stops writing a role whose value the reader
+      edited by hand.
+    - Conversation body and headings have no native role, so they are applied
+      with a scoped rule under `html[data-dsh-fonts]`; the panel says so.
+    - Code gets optional ligatures (`=>`, `!==`) and a weight override.
+    - A full specimen renders all five slots at once; each slot also previews its
+      own sample while it is expanded.
+    - The picker is the plugin's own combobox (search field, scrollable list,
+      keyboard navigation) rather than a native `<datalist>`, which cannot scroll
+      or be searched and owns an unstyleable arrow.
+  - Persists the selection in `localStorage` under
+    `dsh-style-switcher.active` (`{ v: 4, same, light, dark, font }`); a `v2`/`v3`
+    entry is migrated by reading each old role as that slot's Latin pick.
 - **Host half (`index.js`)**:
   - Serves bundled `.woff2` and `.svg` files from `assets/` at
     `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
