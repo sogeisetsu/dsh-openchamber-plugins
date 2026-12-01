@@ -2,7 +2,7 @@
 title: 视觉风格切换面板（@local/dsh-style-switcher）
 status: in-progress
 created: 2026-11-21
-last_reviewed: 2026-11-21
+last_reviewed: 2026-12-02
 owner: 我
 related:
   - plugins/dsh-style-switcher/
@@ -26,7 +26,7 @@ related:
 
 ## 当前进度与关键技术决策（1.2.1 → 1.2.17）
 
-- **已迁入本仓库**：源码位于 `plugins/dsh-style-switcher/`（包名 `@local/dsh-style-switcher`，当前版本 `1.2.17`），本机 desktop profile 已切换为指向本仓库 `plugins/dsh-style-switcher` 的开发期 `link:` 安装。
+- **已迁入本仓库**：源码位于 `plugins/dsh-style-switcher/`（包名 `@local/dsh-style-switcher`，当前版本 `1.2.17`）；2026-12 重启开发后，desktop profile 重新以开发期 `link:` 指向该目录（分支 `dsh-cbce0330-8c09` 的隔离工作树）。
 - **插画与水印**：
   - 统一采用**白线稿 / 简笔画**语言（樱花为实心低透花瓣），大幅下调不透明度，确保不影响正文阅读；
   - 装饰画挂在对话根 `[data-phase]:not([data-phase="plain"])` 的 `background-image`，位于正文之下，不污染侧栏、顶栏；
@@ -41,6 +41,18 @@ related:
 - **排版与字号边界**：
   - 插件不触碰任何 `font-size`、`size-adjust` 或行高指标，只管颜色、圆角、阴影、字体族与装饰层；
   - 之前本机代码/终端字号偏大已查明是 `~/.dsh/profiles/desktop/cordis.patch.yml` 中写死了 `codeFontSize: 14` 与 `terminalFontSize: 18`，已从 profile 补丁清理。
+
+## 2026-12 重启：宿主已到 `0.2.2-rc.5`
+
+暂停期间宿主前进了 4 个 RC，插件当时只对齐到 `rc.1`，且本机安装已被移除。本轮按下面的顺序推进（每步一个提交，分支 `dsh-cbce0330-8c09`，不合 main）：
+
+1. **P0 环境复位**：把 `main` 合入分支、重新以目录方式 link 安装、修正本文与索引里"link 安装中"的失真描述。
+2. **P1 与 `rc.5` 对齐**：`DEFAULT_ALIAS_ROWS` 改为由脚本从宿主 `design-platform.css` 生成；补齐 `--dsw-specific-input-major` / `--dsw-specific-selector` / `--dsw-specific-menu` / `--dsw-menu-surface-fill` / `--dsw-alias-card-fill` / `--dsw-alias-label-on-color` / `--dsw-alias-border-selected`；composer 去掉写死字面色与 `!important`；9 个 `--shiki-token-*` 跟随风格；字体读取加状态机与 macOS/Linux 兜底；新增 `link` 角色并修正 `claude` / `opencode` 配色（依据 `oc-2.json` 与 Claude Desktop 生产 token）。
+3. **P2 字体重构**：字体拆成界面骨架 / 对话正文 / 标题 / 代码 / 终端 5 个槽位，每槽支持西文 + 中文双字体与代码连字；`ui` / `code` / `terminal` 三个角色改走 `ctx.theme.setFontFamily()`，让「设置 → 通用」显示同一套字体；其余两个槽位由插件 CSS 承担并标注。
+4. **P3 面板改版**：参照 GitHub Appearance 的两张预览卡 + 色卡行 + 分类筛选，卡片预览改用该风格真实 token 渲染。
+5. **P4 收尾**：品牌标记按 `sidebar.brand.mark` / `conversation.hero.brand.mark` 插槽化、`plumber.svg` 原创化、包名去掉 `@local/`、`pnpm pack` 后按 tarball 真实安装。
+
+关键技术事实（已核实，宿主 `0.2.2-rc.5`）：`ctx.theme` 提供 `setFontSize(role, px)` 与 `setFontFamily(role, value)`，字体设置落在 profile 的 `cordis.patch.yml` 的 `ui-theme` 行；`overrideTokens` 不校验 token 名；`--shiki-token-*` 是普通 CSS 变量，声明在 `:root` 与 `body[data-ds-dark-theme]`；终端画布读取 `getTheme().fontFamilies.terminal`，写 CSS 变量对它无效。
 
 ## 待解决问题与后续演进方向
 
@@ -61,3 +73,4 @@ related:
 ## 实现记录
 
 - 2026-11-21 —— 从默认工作区迁入本仓库 `plugins/dsh-style-switcher/`（版本 `1.2.17`），把本机 desktop profile 的开发期 `link:` 指向切至本仓库目录，并完成全面评测与优先级路线图。
+- 2026-12-02 —— 重启开发（P0）：把 `main` 合入分支、重新以目录方式 link 安装（`application: applied`，资产路由 `HTTP 200` 证明 Host 半已在线上）、按 `rc.5` 重排路线；后续 P1–P4 见上一节。
