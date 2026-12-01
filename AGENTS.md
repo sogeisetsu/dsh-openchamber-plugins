@@ -24,7 +24,11 @@ todo/                   # idea backlog; one Markdown file per idea, README.md is
 docs/                   # durable knowledge notes on DSH internals; README.md is the index
 scripts/                # zero-dependency repository checks (skill frontmatter)
 plugins/
+  dsh-ai-rename/        # session-menu AI rename (host route + client action)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
+  dsh-model-favorites/  # model picker with stars, favorites group and collapsible providers
+  dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
@@ -209,8 +213,18 @@ Never work directly on `main`. Every task starts from a branch of the current
 3. Stage explicit paths (`git add <path>`). Never use `git add -A` or
    `git add .` while unrelated worktree changes exist; leave other people's
    uncommitted changes untouched.
-4. Run the checks that belong to the slice before committing (syntax for code,
-   `node --check`, JSON/table/link checks for docs).
+4. Run the checks that belong to the slice before committing. There is no root
+   package manifest and no CI here: the checks are zero-dependency scripts, run
+   by hand:
+
+   ```sh
+   node scripts/check-skills.mjs                        # every SKILL.md touched
+   node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs  # each EN ↔ ZH doc pair
+   node --check <file>.js                               # every JS file touched
+   ```
+
+   Manifests and locale JSON must parse, and docs need their tables, links and
+   heading structure checked.
 5. When the task is complete, switch to `main`, merge the branch with
    `git merge --no-ff <branch>`, push `main` (`git push origin main`), and
    delete the local branch. For this repository, pushing `main` is the deploy;
@@ -250,6 +264,26 @@ temporary credential file may live in `.tmp/` (git-ignored) and is deleted as
 soon as the push ends. A shell `git` inside the sandbox additionally needs
 `http.sslBackend=openssl`, so prefer the `git` tool. If a push failed or was
 done through an explicit URL, say so in the report.
+
+### Releasing
+
+Two tag shapes exist and they mean different things:
+
+- `dsh-<bundle>-v<version>` marks one bundle's own version, on the commit that
+  bumped that bundle.
+- `v<major>.<minor>.<patch>` marks a whole-repository snapshot on `main`. Stay
+  below `1.0` while the bundle set is unfinished; `v0.5.0` was the first of these.
+
+A repository release is a GitHub Release whose assets are one `pnpm pack` tarball
+per bundle plus `dsh-skills-<version>.tar.gz` built from `skills/`. Every asset is
+installable as published — do not ship a bare source directory in its place. The
+release notes are bilingual, **English first and then Chinese**, and cover where
+the project stands, one line per bundle with its version, how to install, and
+what the skills are for. Notes live in the release body; no copy is committed.
+
+`git push origin main` does not carry tags, so push the tag explicitly
+(`git push origin v0.5.0`). Build the tarballs into `.tmp/` (git-ignored), never
+into a tracked directory.
 
 ## Chinese documentation
 
