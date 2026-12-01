@@ -57,6 +57,29 @@ window.__ModuleLoader__.load({
       return luminance(value) > 0.52 ? '#111310' : '#ffffff';
     }
 
+    function contrastOn(foreground, background) {
+      const high = Math.max(luminance(foreground), luminance(background));
+      const low = Math.min(luminance(foreground), luminance(background));
+      return (high + 0.05) / (low + 0.05);
+    }
+
+    /**
+     * Lift a low-emphasis text colour toward the ink until it clears `target`
+     * against `background`. Dark mode needs it: the host itself ships a readable
+     * secondary ladder there, and several looks had carried light-mode steps
+     * into their dark palette. Light mode only enforces a floor, so a quiet
+     * "paper" look keeps the character it was designed for.
+     */
+    function ensureContrast(color, background, ink, target) {
+      if (contrastOn(color, background) >= target) return color;
+      let candidate = color;
+      for (let step = 1; step <= 20; step += 1) {
+        candidate = mix(color, ink, step / 20);
+        if (contrastOn(candidate, background) >= target) return candidate;
+      }
+      return candidate;
+    }
+
     /* ------------------------------------------------------------------ *
      * The nine looks. Each one carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
@@ -76,7 +99,7 @@ window.__ModuleLoader__.load({
           bg: '#eef3e4', surface: '#f6f9ee', surface2: '#e3ead4', surface3: '#d7e0c6',
           ink: '#20301a', ink2: '#3c5230', ink3: '#5b7248', caption: '#7d9169',
           accent: '#3f7d20', accent2: '#8a6a1f',
-          success: '#3f8a3f', warn: '#a9761c', error: '#b03a2e', idle: '#a9b89a',
+          success: '#238a63', warn: '#a9761c', error: '#b03a2e', idle: '#a9b89a',
           primaryFill: '#2f6b17', onPrimary: '#f4ffdf',
           codeBg: '#e6edd8', inlineCodeBg: '#dfe8cf', module: '#e9efdd',
         },
@@ -258,7 +281,7 @@ window.__ModuleLoader__.load({
           dark: true,
           bg: '#232326', surface: '#2b2b2e', surface2: '#333336', surface3: '#3f3f43',
           ink: '#cccccc', ink2: '#b0b0b0', ink3: '#8f8f8f', caption: '#6e6e6e',
-          accent: '#007acc', accent2: '#4ec9b0',
+          accent: '#007acc', accent2: '#ce9178', link: '#4195ea',
           success: '#4ec9b0', warn: '#dcdcaa', error: '#f44747', idle: '#4d4d4d',
           primaryFill: '#0e639c', onPrimary: '#ffffff',
           codeBg: '#1c1c1e', inlineCodeBg: '#313134', module: '#28282a',
@@ -431,7 +454,7 @@ window.__ModuleLoader__.load({
           bg: '#051620', surface: '#0a1f2c', surface2: '#0f2939', surface3: '#153548',
           ink: '#dcf1fb', ink2: '#aac9db', ink3: '#7fa2b6', caption: '#5b7d91',
           accent: '#38bdf8', accent2: '#2dd4bf',
-          success: '#4ec9b0', warn: '#e0bd72', error: '#fa6a6a', idle: '#2b4b60',
+          success: '#8ae0b0', warn: '#e0bd72', error: '#fa6a6a', idle: '#2b4b60',
           primaryFill: '#38bdf8', onPrimary: '#04121a',
           codeBg: '#061722', inlineCodeBg: '#102e40', module: '#0a2231',
           sidebarFill: '#061620',
@@ -471,24 +494,24 @@ window.__ModuleLoader__.load({
         fontFamily: '"Anthropic Sans", "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif',
         codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
-        preview: { bg: '#faf9f5', surface: '#ffffff', ink: '#1f1e1d', accent: '#c96442', accent2: '#8a7a68' },
+        preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
         light: {
           dark: false,
-          bg: '#faf9f5', surface: '#ffffff', surface2: '#f0eee6', surface3: '#e6e2d8',
-          ink: '#1f1e1d', ink2: '#3d3a35', ink3: '#6b665c', caption: '#908a7e',
-          accent: '#c96442', accent2: '#8a7a68',
+          bg: '#fcfcfb', surface: '#ffffff', surface2: '#f9f9f7', surface3: '#f2f1ee',
+          ink: '#161616', ink2: '#52514e', ink3: '#898781', caption: '#a9a7a1',
+          accent: '#d97757', accent2: '#c6613f', link: '#184f95',
           success: '#3f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8d2c6',
-          primaryFill: '#c96442', onPrimary: '#fff8f3',
-          codeBg: '#f2efe8', inlineCodeBg: '#eae5da', module: '#f6f3ec',
-          sidebarFill: '#f0eee6',
+          primaryFill: '#d97757', onPrimary: '#ffffff',
+          codeBg: '#f7f6f3', inlineCodeBg: '#efeee9', module: '#fbfaf8',
+          sidebarFill: '#f9f9f7',
         },
         dark: {
           dark: true,
-          bg: '#151515', surface: '#1a1a19', surface2: '#1f1f1e', surface3: '#272624',
+          bg: '#151515', surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
           ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
-          accent: '#d97757', accent2: '#a89a86',
+          accent: '#d97757', accent2: '#c6613f', link: '#8ab4f8',
           success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',
-          primaryFill: '#d97757', onPrimary: '#1a0f0a',
+          primaryFill: '#d97757', onPrimary: '#fbfbfb',
           codeBg: '#101010', inlineCodeBg: '#222221', module: '#1a1a19',
           sidebarFill: '#111111',
         },
@@ -502,19 +525,19 @@ window.__ModuleLoader__.load({
         preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
         light: {
           dark: false,
-          bg: '#f8f8f8', surface: '#ffffff', surface2: '#f3f3f3', surface3: '#e8e8e8',
-          ink: '#171717', ink2: '#6f6f6f', ink3: '#8f8f8f', caption: '#c7c7c7',
-          accent: '#3b5cf6', accent2: '#b8a41f',
+          bg: '#ffffff', surface: '#f8f8f8', surface2: '#f2f2f2', surface3: '#eeeeee',
+          ink: '#171717', ink2: '#6f6f6f', ink3: '#8f8f8f', caption: '#8f8f8f',
+          accent: '#3b5cf6', accent2: '#dcde8d', link: '#3250df',
           success: '#2eaf5a', warn: '#cb9f34', error: '#d92e3c', idle: '#dcdcdc',
-          primaryFill: '#171717', onPrimary: '#ffffff',
-          codeBg: '#f2f2f2', inlineCodeBg: '#ececec', module: '#f5f5f5',
+          primaryFill: '#3b5cf6', onPrimary: '#ffffff',
+          codeBg: '#f7f7f7', inlineCodeBg: '#efefef', module: '#f5f5f5',
           sidebarFill: '#f3f3f3',
         },
         dark: {
           dark: true,
-          bg: '#1c1c1c', surface: '#232323', surface2: '#2a2a2a', surface3: '#333333',
+          bg: '#161616', surface: '#1c1c1c', surface2: '#232323', surface3: '#2e2e2e',
           ink: '#ededed', ink2: '#a0a0a0', ink3: '#707070', caption: '#505050',
-          accent: '#fab283', accent2: '#a2bcff',
+          accent: '#fab283', accent2: '#a2bcff', link: '#a2bcff',
           success: '#6bd586', warn: '#f2cf76', error: '#f17471', idle: '#3a3a3a',
           primaryFill: '#fab283', onPrimary: '#241a12',
           codeBg: '#161616', inlineCodeBg: '#262626', module: '#202020',
@@ -583,13 +606,13 @@ window.__ModuleLoader__.load({
         fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
         codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#ffb000' },
+        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#66d9ff' },
         light: {
           dark: false,
           bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
           ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
-          accent: '#1f7a3a', accent2: '#b8862b',
-          success: '#2f8a46', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
+          accent: '#1f7a3a', accent2: '#2f6f8f',
+          success: '#4a9d6a', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
           primaryFill: '#12301c', onPrimary: '#f2f8ee',
           codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
           sidebarFill: '#e7ede0',
@@ -598,8 +621,8 @@ window.__ModuleLoader__.load({
           dark: true,
           bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
           ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
-          accent: '#33ff66', accent2: '#ffb000',
-          success: '#33ff66', warn: '#ffb000', error: '#ff5f5f', idle: '#2b3d2f',
+          accent: '#33ff66', accent2: '#66d9ff',
+          success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
           primaryFill: '#33ff66', onPrimary: '#021004',
           codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
           sidebarFill: '#060a06',
@@ -633,8 +656,8 @@ window.__ModuleLoader__.load({
       // The added looks only declare the role colors they care about; the
       // secondary text steps stay a fixed distance from ink toward bg.
       const ink2 = mode.ink2 || mix(ink, bg, 0.18);
-      const ink3 = mode.ink3 || mix(ink, bg, 0.34);
-      const caption = mode.caption || mix(ink, bg, 0.52);
+      const ink3 = ensureContrast(mode.ink3 || mix(ink, bg, 0.34), surface, ink, mode.dark ? 4.5 : 3);
+      const caption = ensureContrast(mode.caption || mix(ink, bg, 0.52), surface, ink, mode.dark ? 4.5 : 2.15);
       const accent = mode.accent;
       const accent2 = mode.accent2 || mode.accent;
       const success = mode.success;
@@ -645,6 +668,9 @@ window.__ModuleLoader__.load({
       const inlineCode = mode.inlineCodeBg || mix(bg, ink, 0.09);
       const primary = mode.primaryFill || ink;
       const onPrimary = mode.onPrimary || readableOn(primary);
+      // Links are their own role: several looks (Claude, Open Code) keep the
+      // interactive blue apart from the brand accent that paints fills.
+      const link = mode.link || accent;
       const tooltipBg = mode.tooltipBg || (mode.dark ? mix(bg, ink, 0.24) : mix(ink, '#000000', 0.12));
       const toastBg = mode.dark ? surface3 : mix(ink, '#000000', 0.06);
       const line1 = alpha(ink, 0.06);
@@ -663,6 +689,17 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-bg-skeleton', alpha(ink, 0.07));
       put('--dsw-alias-bg-document-preview', mix(bg, ink, 0.05));
       put('--dsw-alias-bg-document-selection', alpha(accent, 0.32));
+      // Cards, chips and the composer's raised surfaces. The host derives
+      // these from its own neutral ramp; a look has to carry them or the
+      // card/menu/selector fills stay cold blue-grey inside a warm palette.
+      put('--dsw-alias-card-fill', surface2);
+      put('--dsw-alias-card-fill-hover', surface3);
+      put('--dsw-alias-border-selected', accent);
+      put('--dsw-specific-selector', mix(surface2, accent, 0.08));
+      put('--dsw-specific-tip', mix(surface2, accent, 0.06));
+      // The composer keeps a neutral fill on purpose: it is the one surface the
+      // reader types on, so it follows the look's lightness but not its hue.
+      put('--dsw-specific-input-major', mode.dark ? mix(bg, '#ffffff', 0.045) : mix(bg, '#ffffff', 0.88));
       put('--dsw-alias-bg-mask-1', alpha(ink, 0.3));
       put('--dsw-alias-bg-mask-2', alpha(ink, 0.16));
       put('--dsw-alias-bg-mask-3', alpha(ink, 0.62));
@@ -699,6 +736,7 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-label-primary-dimmed', mix(ink, bg, 0.16));
       put('--dsw-alias-label-primary-bluish', ink);
       put('--dsw-alias-label-primary-foreground', onPrimary);
+      put('--dsw-alias-label-on-color', onPrimary);
       put('--dsw-alias-label-primary-inverted', bg);
       put('--dsw-alias-label-secondary', ink2);
       put('--dsw-alias-label-tertiary', ink3);
@@ -708,7 +746,7 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-label-shimmer', alpha(ink, 0.35));
       put('--dsw-alias-label-deep-diving', accent);
       put('--dsw-alias-label-deep-diving-shimmer', alpha(accent, 0.5));
-      put('--dsw-alias-link', accent);
+      put('--dsw-alias-link', link);
       put('--dsw-alias-menu-icon', ink2);
 
       // Brand and primary actions.
@@ -738,6 +776,8 @@ window.__ModuleLoader__.load({
 
       // Panels, menus, notices.
       put('--dsw-alias-menu-group-header-fill', alpha(surface2, 0.94));
+      put('--dsw-menu-surface-fill', alpha(surface2, mode.dark ? 0.64 : 0.7));
+      put('--dsw-specific-menu', alpha(surface2, mode.dark ? 0.64 : 0.7));
       put('--dsw-alias-settings-card-fill', surface2);
       put('--dsw-alias-settings-card-stroke', alpha(ink, 0.12));
       put('--dsw-alias-turn-trigger-bg', surface2);
@@ -780,6 +820,23 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-file-diff-deleted-gutter', mix(bg, error, 0.22));
       put('--dsw-alias-file-diff-deleted-marker', error);
 
+      // Syntax highlighting. The host ships a fixed blue/violet/pink Shiki
+      // palette, which reads as a foreign block inside a phosphor or newsprint
+      // look; derive one from the look's own roles instead.
+      put('--shiki-background', codeBg);
+      put('--shiki-token-constant', link);
+      put('--shiki-token-string', success);
+      put('--shiki-token-comment', ink3);
+      put('--shiki-token-keyword', accent);
+      put('--shiki-token-parameter', warn);
+      put('--shiki-token-function', accent2);
+      put('--shiki-token-string-expression', mix(success, ink, 0.2));
+      put('--shiki-token-punctuation', ink2);
+      put('--shiki-token-link', link);
+      // The shell stylesheet pins the block background on `pre` with
+      // !important, so --shiki-background alone cannot move it.
+      put('--dsl-code-block-background', codeBg);
+
       // Scrollbars and thumb controls.
       put('--dsw-alias-scrollbar-bg-l1', alpha(ink, 0.2));
       put('--dsw-alias-scrollbar-bg-l2', alpha(ink, 0.28));
@@ -816,44 +873,42 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
-     * Host default alias values: a snapshot of the aliases declared by
-     * @deepseek-ai/dsh-client-ui-theme 0.2.2-rc.1 (design-platform.css for
-     * body and body[data-ds-dark-theme]). A split light/dark choice needs
-     * the untouched host value for the side set to "default", because
-     * theme.overrideTokens() always carries both schemes. Regenerate this
-     * block from the ui-theme package when the DSH release moves.         *
+     * Host default alias values: the untouched skin layer of the installed
+     * @deepseek-ai/dsh-client-ui-theme. A split light/dark choice needs it for
+     * the side set to "default", because theme.overrideTokens() always carries
+     * both schemes. Generated by `node scripts/gen-default-tokens.mjs --asar
+     * <DSH install>/resources/app.asar`; never edit the block by hand.        *
      * ------------------------------------------------------------------ */
 
-    const DEFAULT_TEXT_FONT = 'var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)';
-    const DEFAULT_CODE_FONT = 'var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)';
-
-    // name|light value|dark value
+    // GENERATED:BEGIN default-tokens
     const DEFAULT_ALIAS_ROWS = `
+--ds-font-family-code|var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)|var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)
 --dsw-alias-bg-base|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-preview|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-selection|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)
 --dsw-alias-bg-layer-1|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-875)
 --dsw-alias-bg-layer-2|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
 --dsw-alias-bg-layer-3|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
---dsw-alias-bg-mask-1|#0000003d|#00000080
---dsw-alias-bg-mask-2|#0000001f|#0003
---dsw-alias-bg-mask-3|#0000007a|#0000007a
---dsw-alias-bg-mask-drop|#ffffffb3|#272730b3
---dsw-alias-bg-mask-photo|#000000e0|#000000e0
+--dsw-alias-bg-mask-1|rgba(0, 0, 0, 0.24)|rgba(0, 0, 0, 0.5)
+--dsw-alias-bg-mask-2|rgba(0, 0, 0, 0.12)|rgba(0, 0, 0, 0.2)
+--dsw-alias-bg-mask-3|rgba(0, 0, 0, 0.48)|rgba(0, 0, 0, 0.48)
+--dsw-alias-bg-mask-drop|rgba(255, 255, 255, 0.7)|rgba(39, 39, 48, 0.7)
+--dsw-alias-bg-mask-photo|rgba(0, 0, 0, 0.88)|rgba(0, 0, 0, 0.88)
 --dsw-alias-bg-module-platform|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
 --dsw-alias-bg-multi-select|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-850)
 --dsw-alias-bg-overlay|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
---dsw-alias-bg-skeleton|#0000000a|#ffffff14
---dsw-alias-border-inverted|#0000|#ffffff0f
---dsw-alias-border-inverted2|#0000|#ffffff14
---dsw-alias-border-l1|#0000000a|#ffffff0f
---dsw-alias-border-l2|#0000001a|#ffffff1f
---dsw-alias-border-l2-darkmode-thin|#0000001a|#ffffff0f
---dsw-alias-border-l3|#0000001f|#ffffff29
---dsw-alias-border-l4|#00000029|#fff3
+--dsw-alias-bg-skeleton|rgba(0, 0, 0, 0.04)|rgba(255, 255, 255, 0.08)
+--dsw-alias-border-inverted|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-inverted2|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.08)
+--dsw-alias-border-l1|rgba(0, 0, 0, 0.04)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-l2|rgba(0, 0, 0, 0.1)|rgba(255, 255, 255, 0.12)
+--dsw-alias-border-l2-darkmode-thin|rgba(0, 0, 0, 0.1)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-l3|rgba(0, 0, 0, 0.12)|rgba(255, 255, 255, 0.16)
+--dsw-alias-border-l4|rgba(0, 0, 0, 0.16)|rgba(255, 255, 255, 0.2)
+--dsw-alias-border-selected|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
 --dsw-alias-brand-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
 --dsw-alias-brand-primary-invert|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
---dsw-alias-brand-primary-new-colorprimary-new-color|#4176e6|var(--dsw-static-deepseek-450)
+--dsw-alias-brand-primary-new-colorprimary-new-color|rgb(65, 118, 230)|var(--dsw-static-deepseek-450)
 --dsw-alias-brand-text|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
 --dsw-alias-button-contrast-fill|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-50)
 --dsw-alias-button-elevated-fill|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-750)
@@ -867,24 +922,53 @@ window.__ModuleLoader__.load({
 --dsw-alias-button-primary-dimmed|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
 --dsw-alias-button-primary-fill|var(--dsw-alias-brand-primary)|var(--dsw-alias-brand-primary)
 --dsw-alias-button-primary-hover|var(--dsw-static-neutral-bluish-750)|var(--dsw-static-neutral-bluish-100)
+--dsw-alias-button-tool-bar-fill|rgba(84, 85, 87, 0.5)|rgba(84, 85, 87, 0.5)
+--dsw-alias-button-tool-bar-fill-invisible|rgba(31, 31, 31, 0.36)|rgba(31, 31, 31, 0.36)
+--dsw-alias-button-tool-bar-hover|rgba(84, 85, 87, 0.6)|rgba(84, 85, 87, 0.6)
+--dsw-alias-card-fill|var(--dsw-static-neutral-50)|var(--dsw-static-neutral-850)
+--dsw-alias-card-fill-hover|var(--dsw-static-neutral-100)|var(--dsw-static-neutral-800)
+--dsw-alias-card-tile-fill|color-mix(in srgb, var(--dsw-static-neutral-00) 50%, transparent)|color-mix(in srgb, var(--dsw-static-neutral-00) 5%, transparent)
+--dsw-alias-chart-messages|var(--dsw-static-blue-450)|var(--dsw-static-blue-450)
+--dsw-alias-chart-system|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-chart-tools|var(--dsw-static-violet-400)|var(--dsw-static-violet-400)
 --dsw-alias-code-diff-added|var(--dsw-static-green-500-a08)|var(--dsw-static-green-500-a12)
 --dsw-alias-code-diff-deleted|var(--dsw-static-red-600-a08)|var(--dsw-static-red-400-a12)
---dsw-alias-file-diff-added-bg|#e6f4e7|#1f3124
---dsw-alias-file-diff-added-gutter|#edf7ed|#132016
---dsw-alias-file-diff-added-marker|#01a241|#41c977
---dsw-alias-file-diff-deleted-bg|#fce6e2|#3c1f1b
---dsw-alias-file-diff-deleted-gutter|#fdece9|#28130e
---dsw-alias-file-diff-deleted-marker|#ba2723|#fa423e
---dsw-alias-interactive-bg-active|#2631481a|#ffffff24
---dsw-alias-interactive-bg-hover|#2631480f|#ffffff14
---dsw-alias-interactive-bg-hover-accent|#26314824|#ffffff3d
---dsw-alias-interactive-bg-hover-danger|#ec13130d|#f25a5a26
+--dsw-alias-file-diff-added-bg|rgb(230, 244, 231)|rgb(31, 49, 36)
+--dsw-alias-file-diff-added-gutter|rgb(237, 247, 237)|rgb(19, 32, 22)
+--dsw-alias-file-diff-added-marker|rgb(1, 162, 65)|rgb(65, 201, 119)
+--dsw-alias-file-diff-deleted-bg|rgb(252, 230, 226)|rgb(60, 31, 27)
+--dsw-alias-file-diff-deleted-gutter|rgb(253, 236, 233)|rgb(40, 19, 14)
+--dsw-alias-file-diff-deleted-marker|rgb(186, 39, 35)|rgb(250, 66, 62)
+--dsw-alias-hovercard-bg|var(--dsw-static-neutral-bluish-850)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-hovercard-label-primary|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-hovercard-label-secondary|var(--dsw-static-neutral-bluish-300)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-hovercard-label-tertiary|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-hovercard-state-done|var(--dsw-static-violet-400)|var(--dsw-static-violet-400)
+--dsw-alias-hovercard-state-error|var(--dsw-static-red-400)|var(--dsw-static-red-400)
+--dsw-alias-illustration-background|var(--dsw-static-neutral-bluish-55)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-illustration-backing|var(--dsw-static-neutral-bluish-310)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-illustration-detail|var(--dsw-static-neutral-bluish-310)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-illustration-inset|var(--dsw-alias-illustration-surface)|var(--dsw-alias-illustration-backing)
+--dsw-alias-illustration-shadow|var(--dsw-alias-illustration-surface)|var(--dsw-alias-illustration-backing)
+--dsw-alias-illustration-surface|var(--dsw-static-neutral-bluish-90)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-interactive-bg-active|rgba(38, 49, 72, 0.1)|rgba(255, 255, 255, 0.14)
+--dsw-alias-interactive-bg-hover|rgba(38, 49, 72, 0.06)|rgba(255, 255, 255, 0.08)
+--dsw-alias-interactive-bg-hover-accent|rgba(38, 49, 72, 0.14)|rgba(255, 255, 255, 0.24)
+--dsw-alias-interactive-bg-hover-danger|rgba(236, 19, 19, 0.05)|rgba(242, 90, 90, 0.15)
 --dsw-alias-interactive-bg-hover-solid|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-json-tree-hover|rgb(60 64 67 / 4%)|rgb(232 234 237 / 5%)
+--dsw-alias-json-tree-icon|#5f6368|#9aa0a6
+--dsw-alias-json-tree-keyword|#1c00cf|#99c8ff
+--dsw-alias-json-tree-number|#1c00cf|#99c8ff
+--dsw-alias-json-tree-property|#881391|#5db0d7
+--dsw-alias-json-tree-punctuation|#202124|#e8eaed
+--dsw-alias-json-tree-string|#c41a16|#f28b82
 --dsw-alias-label-caption|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-600)
 --dsw-alias-label-deep-diving|color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400))
 --dsw-alias-label-deep-diving-shimmer|color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400))
 --dsw-alias-label-dimmed|var(--dsw-static-neutral-bluish-200)|var(--dsw-static-neutral-bluish-750)
 --dsw-alias-label-document-preview|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-label-on-color|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
 --dsw-alias-label-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
 --dsw-alias-label-primary-bluish|var(--dsw-static-blue-900)|var(--dsw-static-neutral-bluish-50)
 --dsw-alias-label-primary-dimmed|var(--dsw-static-neutral-bluish-950)|var(--dsw-static-neutral-bluish-100)
@@ -902,12 +986,14 @@ window.__ModuleLoader__.load({
 --dsw-alias-markdown-inline-code|var(--dsw-static-neutral-50)|var(--dsw-static-neutral-800)
 --dsw-alias-markdown-placeholder|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-850)
 --dsw-alias-markdown-tag|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-850)
---dsw-alias-menu-group-header-fill|#f8f9faf0|#303136f0
+--dsw-alias-menu-group-header-fill|rgba(248, 249, 250, 0.94)|rgba(48, 49, 54, 0.94)
 --dsw-alias-menu-icon|var(--dsw-static-neutral-bluish-800)|var(--dsw-alias-label-primary-dimmed)
 --dsw-alias-scrollbar-bg-l1|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-700)
 --dsw-alias-scrollbar-bg-l2|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-600)
 --dsw-alias-scrollbar-hover-l1|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-600)
 --dsw-alias-scrollbar-hover-l2|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-550)
+--dsw-alias-settings-card-fill|var(--dsw-alias-bg-layer-2)|var(--dsw-alias-bg-layer-2)
+--dsw-alias-settings-card-stroke|var(--dsw-alias-border-l4)|var(--dsw-alias-border-l4)
 --dsw-alias-state-business-primary|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
 --dsw-alias-state-business-tertiary|var(--dsw-static-deepseek-100)|var(--dsw-static-deepseek-800)
 --dsw-alias-state-done-primary|var(--dsw-static-violet-600)|var(--dsw-static-violet-400)
@@ -922,19 +1008,60 @@ window.__ModuleLoader__.load({
 --dsw-alias-state-warn-secondary|var(--dsw-static-amber-400)|var(--dsw-static-amber-400)
 --dsw-alias-state-warn-tertiary|var(--dsw-static-amber-100)|var(--dsw-static-amber-900)
 --dsw-alias-switch-thumb|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-toast-action|var(--dsw-static-deepseek-400)|var(--dsw-static-deepseek-400)
 --dsw-alias-toast-bg|var(--dsw-static-neutral-bluish-800)|var(--dsw-static-neutral-bluish-750)
 --dsw-alias-toast-label|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
 --dsw-alias-tooltip-bg|var(--dsw-static-neutral-bluish-850)|var(--dsw-static-neutral-bluish-750)
 --dsw-alias-tooltip-key-bg|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)
+--dsw-alias-tooltip-label|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-trajectory-accent|var(--dsw-static-blue-500)|var(--dsw-static-blue-500)
 --dsw-alias-turn-trigger-bg|var(--dsw-alias-markdown-code-block)|var(--dsw-alias-interactive-bg-hover)
 --dsw-alias-turn-trigger-bg-hover|var(--dsw-alias-interactive-bg-hover)|var(--dsw-alias-interactive-bg-active)
---dsw-specific-sidebar-fill|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
---dsw-specific-sidebar-nav-item-active|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
---dsw-specific-sidebar-nav-item-active-accent|var(--dsw-static-deepseek-100)|var(--dsw-static-neutral-bluish-800)
---dsw-specific-sidebar-tint|color-mix(in srgb, color-mix(in srgb, var(--dsw-specific-sidebar-fill) 97%, rgb(122 155 240)) 40%, transparent)|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)
+--dsw-elevation-panel|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.03), 0 0 16px 0 rgba(0, 0, 0, 0.02)|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.03), 0 0 16px 0 rgba(0, 0, 0, 0.02)
+--dsw-elevation-prominent|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.04), 0 0 20px 0 rgba(0, 0, 0, 0.05)|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.04), 0 0 20px 0 rgba(0, 0, 0, 0.05)
+--dsw-elevation-soft|var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0, 0, 0, 0.03), 0 0 24px 0 rgba(0, 0, 0, 0.03)|var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0, 0, 0, 0.03), 0 0 24px 0 rgba(0, 0, 0, 0.03)
+--dsw-elevation-stroke|0 0 0 0.5px var(--dsw-elevation-stroke-color)|0 0 0 0.5px var(--dsw-elevation-stroke-color)
+--dsw-elevation-stroke-color|var(--dsw-alias-border-l4)|var(--dsw-alias-border-l3)
+--dsw-focus-ring-width|2px|2px
+--dsw-font-family|var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)|var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)
+--dsw-font-family-brand|'Montserrat', var(--dsh-font-family-text-default)|'Montserrat', var(--dsh-font-family-text-default)
+--dsw-linear-gradient-think|linear-gradient(180deg, #fff 20.19%, rgba(255, 255, 255, 0) 100%)|linear-gradient(180deg, #151517 20.19%, rgba(21, 21, 23, 0) 100%)
+--dsw-linear-think-select|linear-gradient(180deg, #f5f6f7 20.19%, rgba(245, 246, 247, 0) 100%)|linear-gradient(180deg, #232325 20.19%, rgba(35, 35, 37, 0) 100%)
+--dsw-mask-blur|none|none
+--dsw-menu-backdrop-filter|blur(40px) saturate(150%)|blur(40px) saturate(150%)
+--dsw-menu-surface-fill|rgba(252, 253, 254, 0.7)|rgba(48, 49, 54, 0.64)
+--dsw-radius-lg|16px|16px
+--dsw-radius-md|12px|12px
+--dsw-radius-panel|28px|28px
+--dsw-radius-sm|8px|8px
+--dsw-radius-xl|20px|20px
+--dsw-radius-xs|4px|4px
+--dsw-shadow-lv1|0 2px 4px 0 rgba(0, 0, 0, 0.05)|0 2px 4px 0 rgba(0, 0, 0, 0.05)
+--dsw-shadow-lv1-blur|0 4px 12px 0 rgba(0, 0, 0, 0.02)|0 4px 12px 0 rgba(0, 0, 0, 0.02)
+--dsw-shadow-lv2|0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04)|0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04)
+--dsw-shadow-lv3|0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08)|0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08)
 --dsw-specific-bubble|var(--dsw-static-deepseek-50)|var(--dsw-static-neutral-bluish-850)
 --dsw-specific-bubble-highlight|var(--dsw-static-deepseek-200)|var(--dsw-static-neutral-bluish-750)
+--dsw-specific-file-upload-track|rgba(0, 0, 0, 0.08)|rgba(0, 0, 0, 0.08)
+--dsw-specific-guide-hero|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-700)
+--dsw-specific-input-major|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-specific-login-input|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-specific-menu|var(--dsw-menu-surface-fill)|rgba(48, 49, 54, 0.94)
+--dsw-specific-selector|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
+--dsw-specific-sidebar-fill|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-specific-sidebar-glass-collapsed-fill|var(--dsw-specific-sidebar-glass-fill)|var(--dsw-specific-sidebar-glass-fill)
+--dsw-specific-sidebar-glass-collapsed-hover|var(--dsw-specific-sidebar-glass-hover)|var(--dsw-specific-sidebar-glass-hover)
+--dsw-specific-sidebar-glass-fill|rgb(255 255 255 / 0.15)|rgb(255 255 255 / 0.15)
+--dsw-specific-sidebar-glass-hover|rgb(255 255 255 / 0.2)|rgb(255 255 255 / 0.2)
+--dsw-specific-sidebar-nav-item-active|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-specific-sidebar-nav-item-active-accent|var(--dsw-static-deepseek-100)|var(--dsw-static-neutral-bluish-800)
+--dsw-specific-sidebar-right-flash|var(--dsw-alias-brand-primary-new-colorprimary-new-color)|var(--dsw-static-neutral-00)
+--dsw-specific-sidebar-tint|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)
+--dsw-specific-sidebar-wash-bottom|rgb(143 137 184 / 0.07)|rgb(143 137 184 / 0.07)
+--dsw-specific-sidebar-wash-top|rgb(122 155 240 / 0.08)|rgb(122 155 240 / 0.08)
+--dsw-specific-tip|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
 `.trim().split('\n');
+    // GENERATED:END default-tokens
 
     const DEFAULT_TOKENS = (function buildDefaultTokens() {
       const tokens = {};
@@ -942,23 +1069,15 @@ window.__ModuleLoader__.load({
         const parts = row.split('|');
         tokens[parts[0]] = { light: parts[1], dark: parts[2] };
       }
-      // Declared by the host base stylesheet on body rather than by design-platform.css.
-      tokens['--dsw-alias-settings-card-fill'] = { light: 'var(--dsw-alias-bg-layer-2)', dark: 'var(--dsw-alias-bg-layer-2)' };
-      tokens['--dsw-alias-settings-card-stroke'] = { light: 'var(--dsw-alias-border-l4)', dark: 'var(--dsw-alias-border-l4)' };
-      // Shape, type and elevation defaults.
-      tokens['--dsw-radius-xs'] = { light: '4px', dark: '4px' };
-      tokens['--dsw-radius-sm'] = { light: '8px', dark: '8px' };
-      tokens['--dsw-radius-md'] = { light: '12px', dark: '12px' };
-      tokens['--dsw-radius-lg'] = { light: '16px', dark: '16px' };
-      tokens['--dsw-radius-xl'] = { light: '20px', dark: '20px' };
-      tokens['--dsw-radius-panel'] = { light: '28px', dark: '28px' };
-      tokens['--dsw-font-family'] = { light: DEFAULT_TEXT_FONT, dark: DEFAULT_TEXT_FONT };
-      tokens['--ds-font-family-code'] = { light: DEFAULT_CODE_FONT, dark: DEFAULT_CODE_FONT };
-      tokens['--dsw-shadow-lv1'] = { light: '0 2px 4px 0 #0000000d', dark: '0 2px 4px 0 #0000000d' };
-      tokens['--dsw-shadow-lv1-blur'] = { light: '0 4px 12px 0 #00000005', dark: '0 4px 12px 0 #00000005' };
-      tokens['--dsw-shadow-lv2'] = { light: '0 4px 12px 0 #00000005, 0 2px 8px 0 #0000000a', dark: '0 4px 12px 0 #00000005, 0 2px 8px 0 #0000000a' };
-      tokens['--dsw-shadow-lv3'] = { light: '0 0 1px 0 #0003, 0 0 4px 0 #00000005, 0 12px 32px 0 #00000014', dark: '0 0 1px 0 #0003, 0 0 4px 0 #00000005, 0 12px 32px 0 #00000014' };
-      tokens['--dsw-elevation-stroke-color'] = { light: 'var(--dsw-alias-border-l4)', dark: 'var(--dsw-alias-border-l4)' };
+      // Declared by the host shell stylesheet rather than by the theme package,
+      // so the generated table does not carry them.
+      const shellTokens = {
+        '--dsw-alias-settings-card-fill': 'var(--dsw-alias-bg-layer-2)',
+        '--dsw-alias-settings-card-stroke': 'var(--dsw-alias-border-l4)',
+      };
+      for (const name of Object.keys(shellTokens)) {
+        if (tokens[name] === undefined) tokens[name] = { light: shellTokens[name], dark: shellTokens[name] };
+      }
       return tokens;
     })();
 
@@ -1268,18 +1387,11 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="neon"]{--dshss-brand-tint:#22e0ff}',
       'html[data-dsh-style="gta"]{--dshss-brand-tint:#c2410c}',
       'html[data-dsh-style="gta"] body[data-ds-dark-theme]{--dshss-brand-tint:#ff8b3d}',
-      // The composer card is glass in the host. Painting the drawing behind it
-      // therefore leaks into the input, and cutting the drawing away instead
-      // left every tiling look with a visibly truncated pattern. Fill the card
-      // with the look's own raised surface so it reads as a normal card and the
-      // art can cover the whole pane.
-      // Keep the composer on the host's neutral surface: opaque (the host's own
-      // fill is glass, so the drawing behind it shows through) and neutral (the
-      // input box is not part of the look's palette). Literal colours on purpose:
-      // a var() reference did not resolve on this element, while a literal did —
-      // verified by painting the card magenta through the host's own hook.
-      'html[data-dsh-style] [data-composer-card]{background-color:#ffffff !important;background-image:linear-gradient(#ffffff,#ffffff) !important}',
-      'html[data-dsh-style] body[data-ds-dark-theme] [data-composer-card]{background-color:#2c2c2e !important;background-image:linear-gradient(#2c2c2e,#2c2c2e) !important}',
+      // The composer card is glass in the host and paints
+      // `--dsw-specific-input-major`, which every look now derives as an opaque
+      // neutral (see modeTokens). Keeping that rule in tokens means no literal
+      // colour and no !important is needed here; the editable surface stays
+      // transparent so the card's own fill shows through.
       'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
       // A little more than a recolour where the look has a texture of its own.
       'html[data-dsh-style="pixel"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="conversation.hero.brand.mark"] svg{image-rendering:pixelated}',
@@ -2281,41 +2393,54 @@ window.__ModuleLoader__.load({
       return font.family;
     }
 
+    /**
+     * Installed font families plus the request state. A look that loads them may
+     * simply have none (a fresh request, a platform the Host cannot enumerate),
+     * which is not an error: only a failed request reports `error`, so the panel
+     * never flashes a failure message while the list is still loading.
+     */
     function useSystemFonts(enabled) {
-      const [families, setFamilies] = React.useState(function () {
-        return systemFontCache === null ? [] : systemFontCache;
+      const [state, setState] = React.useState(function () {
+        return systemFontCache === null
+          ? { families: [], status: 'idle' }
+          : { families: systemFontCache, status: 'ready' };
       });
       React.useEffect(function () {
         if (!enabled) return undefined;
         if (systemFontCache !== null) {
-          setFamilies(systemFontCache);
+          setState({ families: systemFontCache, status: 'ready' });
           return undefined;
         }
         let alive = true;
+        setState(function (previous) {
+          return { families: previous.families, status: 'loading' };
+        });
         if (systemFontRequest === null) {
           systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
             .then(function (response) {
-              return response.ok ? response.json() : { families: [] };
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.json();
             })
             .then(function (data) {
               systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
                 ? data.families
                 : [];
-              return systemFontCache;
+              return { families: systemFontCache, status: 'ready' };
             })
             .catch(function () {
-              systemFontCache = [];
-              return systemFontCache;
+              // Forgotten on purpose: the next time the panel opens it retries.
+              systemFontRequest = null;
+              return { families: [], status: 'error' };
             });
         }
-        systemFontRequest.then(function (list) {
-          if (alive) setFamilies(list);
+        systemFontRequest.then(function (result) {
+          if (alive) setState(result);
         });
         return function () {
           alive = false;
         };
       }, [enabled]);
-      return families;
+      return state;
     }
 
     function FontRoleRow(props) {
@@ -2420,7 +2545,8 @@ window.__ModuleLoader__.load({
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
-      const systemFonts = useSystemFonts(font.on);
+      const system = useSystemFonts(font.on);
+      const systemFonts = system.families;
       const rows = font.on
         ? [
             h(FontRoleRow, { key: 'text', t: t, role: 'text', label: t('panel.fontRoleText'), value: font.text, systemFonts: systemFonts, onPick: function (value) { pickFont('text', value); } }),
@@ -2436,7 +2562,7 @@ window.__ModuleLoader__.load({
               t('panel.fontPreview') + '：汉字渲染 Aa 0123 => () {} \u00a5 \u00a5'
             ),
             h('span', { key: 'note', className: 'dshss-fontNote' }, t('panel.fontsNote')),
-            systemFonts.length === 0
+            system.status === 'error'
               ? h('span', { key: 'failed', className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
               : null,
           ]

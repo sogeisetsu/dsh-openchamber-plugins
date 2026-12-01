@@ -11,11 +11,12 @@
  *   GET /style-switcher/assets/<name>   immutable woff2 / svg files
  *   GET /style-switcher/system-fonts    authenticated JSON family list
  */
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 
 /** Services this plugin needs before it can mount its routes. */
 export const inject = ['webServer']
@@ -73,6 +74,63 @@ async function readFontKey(key) {
   }
 }
 
+/** Run one helper and return its stdout, or an empty string when unavailable. */
+async function runText(command, args) {
+  try {
+    const { stdout } = await run(command, args, { windowsHide: true, maxBuffer: 8 * 1024 * 1024 })
+    return stdout
+  } catch (_error) {
+    return ''
+  }
+}
+
+/** Family names from `fc-list : family` (Linux and other fontconfig systems). */
+async function fontconfigFamilies() {
+  const stdout = await runText('fc-list', [':', 'family'])
+  const families = []
+  for (const line of stdout.split(/\r?\n/u)) {
+    for (const part of line.split(',')) {
+      const family = part.trim()
+      if (family !== '') families.push(family)
+    }
+  }
+  return families
+}
+
+/** Family names on macOS: the system font report, then the stock directories. */
+async function systemProfilerFamilies() {
+  const families = []
+  const stdout = await runText('system_profiler', ['-json', 'SPFontsDataType'])
+  try {
+    const report = JSON.parse(stdout)
+    for (const group of report.SPFontsDataType ?? []) {
+      for (const item of group._items ?? []) {
+        const family = item.family ?? item._name
+        if (typeof family === 'string' && family.trim() !== '') families.push(family.trim())
+      }
+    }
+  } catch (_error) {
+    // Older macOS releases do not offer the JSON report; the scan below still
+    // picks up the system-provided families.
+  }
+  if (families.length === 0) {
+    for (const directory of ['/System/Library/Fonts', '/Library/Fonts', join(homedir(), 'Library/Fonts')]) {
+      let entries
+      try {
+        entries = await readdir(directory)
+      } catch (_error) {
+        continue
+      }
+      for (const entry of entries) {
+        if (!/\.(?:ttf|otf|ttc|dfont)$/iu.test(entry)) continue
+        const family = entry.replace(/\.[^.]+$/u, '').replace(/[-_]+/gu, ' ').trim()
+        if (family !== '') families.push(family)
+      }
+    }
+  }
+  return families
+}
+
 /** Family names installed on this machine, cached for ten minutes. */
 async function installedFamilies() {
   const now = Date.now()
@@ -82,6 +140,10 @@ async function installedFamilies() {
     for (const key of FONT_KEYS) {
       families = families.concat(await readFontKey(key))
     }
+  } else if (process.platform === 'darwin') {
+    families = await systemProfilerFamilies()
+  } else {
+    families = await fontconfigFamilies()
   }
   const seen = new Set()
   const unique = []

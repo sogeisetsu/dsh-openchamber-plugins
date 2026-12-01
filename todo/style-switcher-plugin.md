@@ -74,3 +74,4 @@ related:
 
 - 2026-11-21 —— 从默认工作区迁入本仓库 `plugins/dsh-style-switcher/`（版本 `1.2.17`），把本机 desktop profile 的开发期 `link:` 指向切至本仓库目录，并完成全面评测与优先级路线图。
 - 2026-12-02 —— 重启开发（P0）：把 `main` 合入分支、重新以目录方式 link 安装（`application: applied`，资产路由 `HTTP 200` 证明 Host 半已在线上）、按 `rc.5` 重排路线；后续 P1–P4 见上一节。
+- 2026-12-02 —— P1（`v1.3.0`）：`DEFAULT_ALIAS_ROWS` 改由 `scripts/gen-default-tokens.mjs` 从宿主 `0.2.2-rc.5` 生成（178 行，补齐 8 个缺失 token）；新增 `link` 角色；composer 去掉写死字面色与 `!important`；9 个 `--shiki-token-*` 与代码块底色跟随风格；字体读取改状态机并补 macOS/Linux 枚举；`claude` / `opencode` 按权威源重标，修掉 `terminal` / `vscode` 的语义塌缩与三处近色，暗色 `ink-3` / `caption` 加对比度下限。
