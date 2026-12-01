@@ -63,6 +63,7 @@ failure is recorded in `<dshHome>/plugin-data/dsh-ai-rename/last-error.json`
 | Durable rename | live: `ctx.sessionTitle.rename(session, title)`; cold: `ctx.sessionController.rename({ sessionId, title })` (Remote rename resumes the Agent) | Host `Service.listService` catalog, `dsh-api-session-controller/src/commands.ts` |
 | Client → Host | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` + same-origin `fetch('api/...')` | built-in `dsh-experimental-inspector` host/client sources |
 | Row progress mark | `sidebar.session.row.leading` + `sidebar.session.row.trailing` + `sidebar.session.row.hover` list slots, owner prop `{ sessionId }` | `dsh-client-ui-workspace/src/client/contract/slots.ts`, `.../src/client/rows/Rows.tsx` (row seats) and `dsh-client-ui-schedule/src/client/SessionScheduleMark.tsx` / `SessionScheduleHover.tsx` (occupant patterns) |
+| Run-bound start banner | `shell.overlay` root list slot; the banner positions itself `fixed` with the toast tokens | `dsh-client-ui-layout` slot declaration; `dsh-client-ui-context-menu/src/client/index.ts` registers its `MenuOverlay` in the same slot; `dsh-client-ui-primitives/src/Toast.module.css` for the surface tokens |
 
 ### Why not the other menu slots
 
@@ -101,10 +102,12 @@ The mark therefore:
    trailing seat is hidden while the row is hovered — the pointer position right
    after picking a menu action. The hover card is the one surface that is
    visible exactly in that moment.
-4. Fires a **self-dismissing notice** (`正在 AI 重命名…`) when the run starts, so
-   the action is acknowledged even before the eye reaches the row mark. It is
-   the existing menu-service notice (`ctx.contextMenus.notify`), not a custom
-   overlay.
+4. Shows a **run-bound start banner** (`正在 AI 重命名…`) in the shell overlay,
+   using the same surface tokens as a DSH toast. It is removed the moment the run
+   settles, so a generation that finishes in under a second leaves no stale
+   notice behind; a run that lasts longer drops it after the same four-second
+   window. The menu-service notice (`ctx.contextMenus.notify`) has no dismiss
+   API, which is why this is an overlay entry rather than a built-in toast.
 
 Success stays a green check and failure a red mark; both keep their localized
 tooltip/aria-label, and the hover-card line spells the state out in words.

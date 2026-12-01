@@ -94,6 +94,36 @@ window.__ModuleLoader__.load({
 		const currentRun = {};
 		let alive = true;
 
+		/**
+		 * Start banner visible while a run is fresh. DSH's menu notice is a
+		 * fixed 3s+1s toast with no dismiss API, so it outlives a generation
+		 * that finishes sooner. This banner is driven by the run's own lifetime
+		 * instead: shown when the action starts, cleared as soon as the run
+		 * settles, and dropped on the same four-second window when it does not.
+		 */
+		const notice = createStore({ visible: false });
+		let noticeTimer;
+		const NOTICE_MS = 4000;
+
+		/** Show the start banner, restarting its fallback lifetime. */
+		function showNotice() {
+			if (noticeTimer !== undefined) clearTimeout(noticeTimer);
+			if (notice.getSnapshot().visible !== true) notice.set({ visible: true });
+			noticeTimer = setTimeout(() => {
+				noticeTimer = undefined;
+				if (alive) notice.set({ visible: false });
+			}, NOTICE_MS);
+		}
+
+		/** Hide the start banner early, once its run has already settled. */
+		function hideNotice() {
+			if (noticeTimer !== undefined) {
+				clearTimeout(noticeTimer);
+				noticeTimer = undefined;
+			}
+			if (notice.getSnapshot().visible === true) notice.set({ visible: false });
+		}
+
 		/** Write one row outcome and schedule its removal. */
 		function setOutcome(sessionId, value, ttlMs) {
 			const next = { ...outcome.getSnapshot() };
@@ -167,11 +197,11 @@ window.__ModuleLoader__.load({
 			};
 			setPending(true);
 			setOutcome(sessionId, { state: "pending" });
-			// The row mark is the persistent indicator, but it can be small and
-			// can hand the leading cell to the row's own running dot. One
-			// self-dismissing notice makes the start unmistakable; the row mark
-			// and the hover card then carry the state until the run settles.
-			services.menus?.notify(services.translate("pending"));
+			// The row mark is persistent but small, and it can hand the leading
+			// cell to the row's own running dot. The banner acknowledges the
+			// start; it is bound to this run and disappears the moment the run
+			// settles.
+			showNotice();
 			try {
 				const response = await fetch(GENERATE_PATH, {
 					method: "POST",
@@ -194,7 +224,12 @@ window.__ModuleLoader__.load({
 					services.menus?.notify(message);
 				}
 			} finally {
-				if (currentRun[sessionId] === runId) setPending(false);
+				if (currentRun[sessionId] === runId) {
+					setPending(false);
+					// The start banner belongs to the whole in-flight set, so it
+					// only goes away once the last run settles.
+					if (Object.keys(pending.getSnapshot()).length === 0) hideNotice();
+				}
 			}
 		}
 
@@ -289,6 +324,21 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * Run-bound start banner. It reuses the toast surface tokens, but its
+		 * lifetime follows the run instead of the fixed toast window: it stays
+		 * only while at least one rename is in flight (capped at four seconds),
+		 * so a fast generation does not leave a stale "AI renaming…" notice on
+		 * screen.
+		 */
+		function RenameNotice() {
+			const snapshot = React.useSyncExternalStore(notice.subscribe, notice.getSnapshot);
+			if (snapshot.visible !== true) return null;
+			return h("div", { className: "ar-notice", role: "status", "aria-live": "polite" },
+				h("span", { className: "ar-notice-glyph", "aria-hidden": "true" }, h(SparkleGlyph, { size: 16 })),
+				h("span", null, services.translate("pending")));
+		}
+
+		/**
 		 * Mark styles and the seat de-duplication. The pulse is a slow
 		 * opacity/scale breath rather than a rotation: the row's own running
 		 * indicator is a rotating ring, and sharing that motion is exactly the
@@ -314,7 +364,12 @@ window.__ModuleLoader__.load({
 .ar-hover-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-brand-primary)}
 .ar-hover.ar-failure .ar-hover-glyph{color:var(--dsw-alias-state-error-primary)}
 .ar-hover.ar-success .ar-hover-glyph{color:var(--dsw-alias-state-success-primary)}
-@media (prefers-reduced-motion:reduce){.ar-mark.ar-pending svg,.ar-mark[data-ar-seat="trailing"].ar-pending svg{animation:none;opacity:1}}
+/* Start banner: the built-in toast surface and metrics, so it reads as the
+   same kind of feedback as DSH's own notices. */
+@keyframes ar-notice-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.ar-notice{position:fixed;top:40px;left:50%;z-index:1100;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(640px,calc(100vw - 48px));padding:12px 16px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:14px;line-height:22px;box-shadow:var(--dsw-shadow-lv3);transform:translateX(-50%);animation:ar-notice-in 160ms ease-out}
+.ar-notice-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-brand-primary)}
+@media (prefers-reduced-motion:reduce){.ar-mark.ar-pending svg,.ar-mark[data-ar-seat="trailing"].ar-pending svg{animation:none;opacity:1}.ar-notice{animation:none}}
 `;
 
 		function installStyles() {
@@ -391,13 +446,30 @@ window.__ModuleLoader__.load({
 					}, RenameHoverLine)
 				);
 
+				// The start banner goes to the shell overlay rather than the menu
+				// notice: it is run-bound, so a generation that finishes quickly
+				// takes it away with it.
+				ctx.slots.inject("shell.overlay", () =>
+					ctx.slots.register({
+						name: "shell.overlay",
+						id: "dsh-ai-rename.notice",
+						order: 50,
+					}, RenameNotice)
+				);
+
 				ctx.slots.inject("contextMenu.icon", () =>
 					ctx.slots.register({ name: "contextMenu.icon", key: "dsh-ai-rename.sparkle" }, SparkleIcon)
 				);
 
 				ctx.effect(() => {
 					alive = true;
-					return () => { alive = false; };
+					return () => {
+						alive = false;
+						if (noticeTimer !== undefined) {
+							clearTimeout(noticeTimer);
+							noticeTimer = undefined;
+						}
+					};
 				}, "ai-rename: lifetime");
 
 				ctx.effect(() => ctx.contextMenus.register({
