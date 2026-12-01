@@ -18,4 +18,5 @@ sparkle — deliberately not the grey rotating ring the row uses for its own
 running state — followed by a green check or a red mark. The mark appears in
 the row's leading cell for quiet rows, in its trailing seat while the row's own
 status dot occupies that cell (for example when the model is still streaming),
-and as a labelled line in the row hover card.
+and as a labelled line in the row hover card. The trailing copy is drawn a step
+larger with a soft brand halo, and a self-dismissing notice confirms the start.

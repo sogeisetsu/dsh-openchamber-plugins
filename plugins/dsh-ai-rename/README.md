@@ -93,13 +93,18 @@ The mark therefore:
    drops the pulse instead of the mark.
 2. Registers in the **leading seat** for quiet rows and in the **trailing seat**
    for rows whose status dot occupies the leading cell (model streaming, pending
-   approval/question, unread stop). A `:has()` rule on the row's
-   `data-row-key` hides the trailing copy while the leading copy is mounted, so
-   only one mark is ever visible.
+   approval/question, unread stop). The trailing copy is drawn one step larger
+   with a soft brand halo behind it, because it is the copy shown while the
+   model streams. A `:has()` rule on the row's `data-row-key` hides the trailing
+   copy while the leading copy is mounted, so only one mark is ever visible.
 3. Adds the same outcome as a **line in the row hover card**, because the
    trailing seat is hidden while the row is hovered — the pointer position right
    after picking a menu action. The hover card is the one surface that is
    visible exactly in that moment.
+4. Fires a **self-dismissing notice** (`正在 AI 重命名…`) when the run starts, so
+   the action is acknowledged even before the eye reaches the row mark. It is
+   the existing menu-service notice (`ctx.contextMenus.notify`), not a custom
+   overlay.
 
 Success stays a green check and failure a red mark; both keep their localized
 tooltip/aria-label, and the hover-card line spells the state out in words.

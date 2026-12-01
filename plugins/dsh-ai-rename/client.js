@@ -167,6 +167,11 @@ window.__ModuleLoader__.load({
 			};
 			setPending(true);
 			setOutcome(sessionId, { state: "pending" });
+			// The row mark is the persistent indicator, but it can be small and
+			// can hand the leading cell to the row's own running dot. One
+			// self-dismissing notice makes the start unmistakable; the row mark
+			// and the hover card then carry the state until the run settles.
+			services.menus?.notify(services.translate("pending"));
 			try {
 				const response = await fetch(GENERATE_PATH, {
 					method: "POST",
@@ -256,11 +261,15 @@ window.__ModuleLoader__.load({
 				const mark = marks[sessionId];
 				if (mark === undefined) return null;
 				const label = outcomeLabel(mark);
+				// The trailing copy sits after the time label, where the row is
+				// denser than the leading cell; draw it one step larger so the
+				// state reads without hunting for it.
+				const glyphSize = seat === "trailing" ? (mark.state === "pending" ? 15 : 14) : 13;
 				return h("span", {
 					className: `ar-mark ${outcomeTone(mark)}`,
 					"data-ar-seat": seat,
 					title: label, "aria-label": label, role: "img",
-				}, h(OutcomeGlyph, { state: mark.state }));
+				}, h(OutcomeGlyph, { state: mark.state, size: glyphSize }));
 			};
 		}
 
@@ -287,9 +296,15 @@ window.__ModuleLoader__.load({
 		 */
 		const MARK_CSS = `
 @keyframes ar-mark-pulse{0%,100%{opacity:.35;transform:scale(.84)}50%{opacity:1;transform:scale(1)}}
-.ar-mark{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
+@keyframes ar-mark-pulse-strong{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.04)}}
+.ar-mark{position:relative;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .ar-mark svg{transform-origin:center}
 .ar-mark.ar-pending svg{animation:ar-mark-pulse 1.15s ease-in-out infinite}
+/* The trailing copy is the one shown while the model streams; give it a soft
+   brand halo and a stronger breath so it is not mistaken for a faint speck. */
+.ar-mark[data-ar-seat="trailing"]{width:16px;height:16px}
+.ar-mark[data-ar-seat="trailing"].ar-pending::before{content:"";position:absolute;inset:-1px;border-radius:50%;background:currentColor;opacity:.16}
+.ar-mark[data-ar-seat="trailing"].ar-pending svg{animation:ar-mark-pulse-strong 1.15s ease-in-out infinite}
 .ar-mark.ar-failure{color:var(--dsw-alias-state-error-primary)}
 .ar-mark.ar-success{color:var(--dsw-alias-state-success-primary)}
 /* Leading seat wins; the trailing copy exists only for rows whose own status
@@ -299,7 +314,7 @@ window.__ModuleLoader__.load({
 .ar-hover-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-brand-primary)}
 .ar-hover.ar-failure .ar-hover-glyph{color:var(--dsw-alias-state-error-primary)}
 .ar-hover.ar-success .ar-hover-glyph{color:var(--dsw-alias-state-success-primary)}
-@media (prefers-reduced-motion:reduce){.ar-mark.ar-pending svg{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.ar-mark.ar-pending svg,.ar-mark[data-ar-seat="trailing"].ar-pending svg{animation:none;opacity:1}}
 `;
 
 		function installStyles() {
