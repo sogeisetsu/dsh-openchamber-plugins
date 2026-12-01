@@ -21,6 +21,7 @@
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
 | [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁的内联转圈 / 绿勾 / 红叉汇报进度与失败。 | 已交付 —— 打包安装 |
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标、收藏分组置顶、provider 分组可折叠、支持搜索与推理等级，收起状态显示「分组 + 模型名」；并重新渲染官方的 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队），使它们继续工作。 | 已交付 —— 打包安装 |
+| [`dsh-selection-reader`](../plugins/dsh-selection-reader) | 翻译在对话里选中的文字。单个单词弹出卡片，给出美/英音标、按词性分组的中文释义与发音；句子分段翻译并显示进度、支持重试与切换目标语言，离线词典（ECDICT / ipa-dict）让单词卡断网也能用。可选的 AI 翻译走当前对话已经在用的模型，会把单词所在句子作为上下文一起发送，并显示消耗的 token。 | 已交付 —— 开发期 link 安装；打包安装待做 |
 
 ## 暂停的工作
 
@@ -117,6 +118,7 @@ plugins/
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model-row stars + favorites group (client half)
+  dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
   dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill

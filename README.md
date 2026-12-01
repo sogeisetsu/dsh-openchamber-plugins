@@ -21,6 +21,7 @@ is not committed.
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a localized `/summary [topic]` row to the composer's slash menu (icon, `总结` / `Summary`, description) that asks the current session for a non-destructive, hand-off-ready summary without touching the draft. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — packed install |
 | [`dsh-ai-rename`](plugins/dsh-ai-rename) | Adds **AI rename** to the sidebar session menu (right-click and `⋯`): title from the last three completed turns plus two random older turns, with a measured token ladder so reasoning models actually produce text, and the output language matched to the session. An inline spinner / check / cross beside the sidebar title reports progress and failures. | delivered — packed install |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group on top, collapsible provider groups, search and reasoning effort, and the trigger caption showing the current provider group. The shipped label seat (OpenCode Go quota multipliers) and options seat (Agent Teams) are re-rendered so they keep working. | delivered — packed install |
+| [`dsh-selection-reader`](plugins/dsh-selection-reader) | Translates text selected in a conversation. One word opens a card with US/UK IPA, Chinese meanings grouped by part of speech and pronunciation; a sentence is translated in chunks with progress, retry and a target-language switch, and an offline ECDICT/ipa-dict word list makes the word card work without a network. Optional AI translation goes through the model the conversation already uses, sends the word's surrounding sentence as context, and reports the tokens it spent. | delivered — dev-linked install; packed install pending |
 
 ## Paused work
 
@@ -129,6 +130,7 @@ plugins/
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model-row stars + favorites group (client half)
+  dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
   dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
