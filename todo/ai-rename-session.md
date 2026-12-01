@@ -2,7 +2,7 @@
 title: 会话 AI 重命名（侧栏菜单「AI 重命名」）
 status: done
 created: 2026-11-16
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-02
 owner: 我
 related:
   - plugins/dsh-ai-rename/
@@ -110,3 +110,4 @@ related:
 - 2026-11-23 —— 交付 `plugins/dsh-ai-rename/`（打包安装到 desktop profile）。按用户硬需求实现抽样：最近 3 个已完成轮次 + 从更早轮次随机抽 2 条（`selectTitleTurns`，纯函数可注入 random）；菜单用 `ctx.contextMenus.register` 同时覆盖右键与 `⋯`；Host 读会话日志、调辅助模型、写回标题。修复：流式输出只取文本 chunk，丢弃与正文共用 `text` 字段的 `reasoning-delta` 与重复全量的 `block-end`；标题语言按最近一条用户消息显式指定。
 - 2026-11-26 —— 用探针定位「十次八次失败」的根因：对 3 个真实会话实测，`maxTokens: 64` 时思考型模型把预算全部用于 reasoning，`finish: max-tokens` 且**没有任何正文**；同一路由 1024 tokens 即正常产出中文标题。改为 `[1024, 2048, 4096]` 阶梯、只在 `max-tokens`/空结果时重试；语言判定改为最近 3 条用户消息的中日韩字符占比；错误按 `token-limit / provider-error / empty-output / timeout` 分类并各有文案；失败细节写入 `plugin-data/dsh-ai-rename/last-error.json`（不含会话正文）。开发期改为 link 安装。
 - 2026-11-29 —— 打包真安装 0.2.2（desktop profile，替换 link；profile 依赖为 `file:` tarball，`node_modules` 为真实目录）。补最后一轮修复：冷会话重命名必失败——对非 live 会话调 `ctx.sessionTitle.get(undefined)` 报错，标题一律从日志 fold、写入走 sessionController.rename；提示从顶部 toast 改为侧栏标题旁内联动画（转圈→绿勾 3s / 红叉 8s，悬停看原因）。用户验收通过。图标按 DSH 规范重画（36 viewBox、无底板、扁平三色系）。
+- 2026-12-02 —— 用户反馈「模型输出时的转圈」和「AI 重命名时的转圈」分不清。根因：DSH 的会话行只有一个 16px 前置单元格，行自身状态（运行中/待确认/未读完成）会整体替换 `sidebar.session.row.leading`，所以模型流式输出期间重命名标记根本不挂载；行空闲时挂载的又是和运行圆点几乎一样的转圈环。改为 0.2.4：进行中改用品牌色脉冲星标（终态绿勾/红叉，不再复用运行圆点的旋转动画）；同一标记同时注册在 `sidebar.session.row.trailing`，前置位被状态点占用时由尾随位显示，并在空闲行用 `:has()` 隐藏重复副本；悬停时尾随位会被隐藏，因此再补一行悬停卡状态文字。seat 规则沉淀到 `docs/session-row-seats.md`。同时把插件样式注入改成覆盖上一代 `<style>`，保证在线升级后新 CSS 立即生效，不必等页面重载。打包真安装 0.2.4。

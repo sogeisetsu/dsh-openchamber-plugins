@@ -6,6 +6,11 @@
  * button, so this single registration covers both surfaces. Availability is
  * probed only when a menu opens; generation runs on the Host and writes the
  * durable title there, after which the title projection refreshes the sidebar.
+ *
+ * The action's progress is projected onto the sidebar row through three seats:
+ * the leading cell (quiet rows), a trailing copy for rows whose own status dot
+ * occupies that cell, and the row hover card. None of them reuses DSH's
+ * rotating running indicator; see the mark styles below.
  */
 
 window.__ModuleLoader__.load({
@@ -78,9 +83,9 @@ window.__ModuleLoader__.load({
 		const status = createStore({});
 		const pending = createStore({});
 		/**
-		 * Per-session rename outcome shown on the sidebar row itself:
-		 * spinning ring while generating, then a green check or a red mark.
-		 * Cleared by a timer so the row returns to its normal state.
+		 * Per-session rename outcome projected onto the sidebar row and its
+		 * hover card: pulsing sparkle while generating, then a green check or a
+		 * red mark. Cleared by a timer so the row returns to its normal state.
 		 */
 		const outcome = createStore({});
 		const outcomeTimers = {};
@@ -188,41 +193,123 @@ window.__ModuleLoader__.load({
 			}
 		}
 
-		/** Sidebar-row mark: spinning ring, then a green check or a red mark. */
-		function RenameMark({ sessionId }) {
+		/** Label shared by the row marks and the hover-card line. */
+		function outcomeLabel(mark) {
+			if (mark.state === "pending") return services.translate("pending");
+			if (mark.state === "failure") return mark.message || services.translate("failed");
+			return services.translate("success");
+		}
+
+		/** Tone class shared by the row marks and the hover-card line. */
+		function outcomeTone(mark) {
+			return mark.state === "failure" ? "ar-failure" : mark.state === "success" ? "ar-success" : "ar-pending";
+		}
+
+		/**
+		 * Two four-point stars, the AI-rename glyph. The row mark and the menu
+		 * icon draw the same shape so the pulsing row indicator is recognisably
+		 * this action, never the row's own status dot.
+		 */
+		function SparkleGlyph({ size }) {
+			return h("svg", {
+				viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true", focusable: "false",
+				style: { display: "block", width: size, height: size },
+			},
+				h("path", {
+					d: "M9.3 2.5 10.8 6.7 15 8.2 10.8 9.7 9.3 13.9 7.8 9.7 3.6 8.2 7.8 6.7Z",
+					stroke: "currentColor", "stroke-width": 1.25, "stroke-linejoin": "round",
+				}),
+				h("path", {
+					d: "M15.1 12.2 15.7 14 17.5 14.6 15.7 15.2 15.1 17 14.5 15.2 12.7 14.6 14.5 14Z",
+					stroke: "currentColor", "stroke-width": 1.1, "stroke-linejoin": "round",
+				}));
+		}
+
+		/**
+		 * Outcome glyph: a pulsing sparkle while generating, then a green check
+		 * or a red mark. Deliberately not a spinning ring: DSH's own session
+		 * status dot is a spinning ring, and the two running at once made the
+		 * rename state unreadable.
+		 */
+		function OutcomeGlyph({ state, size = 13 }) {
+			if (state === "pending") return h(SparkleGlyph, { size });
+			return h("svg", { viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false",
+				style: { display: "block", width: size, height: size } },
+			state === "success"
+				? h("path", { d: "M3.2 8.4l3 3 6.4-7", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })
+				: h("path", { d: "M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
+		}
+
+		/**
+		 * Sidebar-row mark for one seat.
+		 *
+		 * The leading 16px cell is the primary seat, but DSH does not mount
+		 * `sidebar.session.row.leading` while the row's own status dot occupies
+		 * that cell (the model streaming, a pending approval/question, an unread
+		 * stop). The same mark is therefore also registered in the trailing
+		 * seat, which keeps rendering regardless; `MARK_CSS` hides that trailing
+		 * copy whenever the leading copy is mounted, so only one is ever shown.
+		 */
+		function createRenameMark(seat) {
+			return function RenameMark({ sessionId }) {
+				const marks = React.useSyncExternalStore(outcome.subscribe, outcome.getSnapshot);
+				const mark = marks[sessionId];
+				if (mark === undefined) return null;
+				const label = outcomeLabel(mark);
+				return h("span", {
+					className: `ar-mark ${outcomeTone(mark)}`,
+					"data-ar-seat": seat,
+					title: label, "aria-label": label, role: "img",
+				}, h(OutcomeGlyph, { state: mark.state }));
+			};
+		}
+
+		/**
+		 * Hover-card line with the same outcome spelled out. The trailing seat
+		 * is hidden on hover, so this is what keeps the state readable while the
+		 * pointer rests on the row (the common case right after picking the menu
+		 * action).
+		 */
+		function RenameHoverLine({ sessionId }) {
 			const marks = React.useSyncExternalStore(outcome.subscribe, outcome.getSnapshot);
 			const mark = marks[sessionId];
 			if (mark === undefined) return null;
-			const label = mark.state === "pending"
-				? services.translate("pending")
-				: mark.state === "failure"
-					? (mark.message || services.translate("failed"))
-					: services.translate("success");
-			const tone = mark.state === "failure" ? "ar-failure" : mark.state === "success" ? "ar-success" : "ar-pending";
-			return h("span", { className: `ar-mark ${tone}`, title: label, "aria-label": label, role: "img" },
-				h("svg", { viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false",
-					style: { display: "block", width: 13, height: 13 } },
-				mark.state === "success"
-					? h("path", { d: "M3.2 8.4l3 3 6.4-7", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })
-					: mark.state === "failure"
-						? h("path", { d: "M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" })
-						: h("circle", { cx: 8, cy: 8, r: 5.6, stroke: "currentColor", "stroke-width": 1.6,
-							"stroke-linecap": "round", "stroke-dasharray": "26 8" })));
+			return h("div", { className: `ar-hover ${outcomeTone(mark)}` },
+				h("span", { className: "ar-hover-glyph" }, h(OutcomeGlyph, { state: mark.state, size: 12 })),
+				h("span", null, outcomeLabel(mark)));
 		}
 
-		/** Row-mark styles; animation only while generating. */
+		/**
+		 * Mark styles and the seat de-duplication. The pulse is a slow
+		 * opacity/scale breath rather than a rotation: the row's own running
+		 * indicator is a rotating ring, and sharing that motion is exactly the
+		 * ambiguity this mark must not repeat.
+		 */
 		const MARK_CSS = `
-@keyframes ar-mark-spin{to{transform:rotate(360deg)}}
+@keyframes ar-mark-pulse{0%,100%{opacity:.35;transform:scale(.84)}50%{opacity:1;transform:scale(1)}}
 .ar-mark{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
-.ar-mark.ar-pending svg{animation:ar-mark-spin 900ms linear infinite}
+.ar-mark svg{transform-origin:center}
+.ar-mark.ar-pending svg{animation:ar-mark-pulse 1.15s ease-in-out infinite}
 .ar-mark.ar-failure{color:var(--dsw-alias-state-error-primary)}
 .ar-mark.ar-success{color:var(--dsw-alias-state-success-primary)}
+/* Leading seat wins; the trailing copy exists only for rows whose own status
+   dot occupies that seat, so never show both. */
+[data-row-key^="session:"]:has(.ar-mark[data-ar-seat="leading"]) .ar-mark[data-ar-seat="trailing"]{display:none}
+.ar-hover{display:flex;align-items:center;gap:8px;font-size:12px;line-height:20px;color:var(--dsw-alias-hovercard-label-tertiary)}
+.ar-hover-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-brand-primary)}
+.ar-hover.ar-failure .ar-hover-glyph{color:var(--dsw-alias-state-error-primary)}
+.ar-hover.ar-success .ar-hover-glyph{color:var(--dsw-alias-state-success-primary)}
+@media (prefers-reduced-motion:reduce){.ar-mark.ar-pending svg{animation:none;opacity:1}}
 `;
 
 		function installStyles() {
 			if (typeof document === "undefined") return () => {};
 			const id = "dsh-ai-rename/mark.css";
-			if (document.querySelector(`style[data-plugin-css="${id}"]`) !== null) return () => {};
+			// A live plugin upgrade can mount this generation before the previous
+			// generation is disposed, so an existing sheet may still hold the old
+			// rules. Replace it instead of accepting it as final; the previous
+			// generation's own cleanup removes only the element it created.
+			document.querySelector(`style[data-plugin-css="${id}"]`)?.remove();
 			const style = document.createElement("style");
 			style.dataset.plugin = "dsh-ai-rename";
 			style.dataset.pluginCss = id;
@@ -231,23 +318,9 @@ window.__ModuleLoader__.load({
 			return () => { style.remove(); };
 		}
 
-		/** Thin outline sparkle, matching the surrounding DSH menu glyphs. */
+		/** Thin outline sparkle icon for the menu row, matching the row mark. */
 		function SparkleIcon() {
-			return h(
-				"svg",
-				{
-					viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true", focusable: "false",
-					style: { display: "block", width: 16, height: 16, color: "currentColor" },
-				},
-				h("path", {
-					d: "M9.3 2.5 10.8 6.7 15 8.2 10.8 9.7 9.3 13.9 7.8 9.7 3.6 8.2 7.8 6.7Z",
-					stroke: "currentColor", "stroke-width": 1.25, "stroke-linejoin": "round",
-				}),
-				h("path", {
-					d: "M15.1 12.2 15.7 14 17.5 14.6 15.7 15.2 15.1 17 14.5 15.2 12.7 14.6 14.5 14Z",
-					stroke: "currentColor", "stroke-width": 1.1, "stroke-linejoin": "round",
-				}),
-			);
+			return h(SparkleGlyph, { size: 16 });
 		}
 
 		return {
@@ -271,12 +344,36 @@ window.__ModuleLoader__.load({
 
 				ctx.effect(() => installStyles(), "ai-rename: mark styles");
 
+				// Primary seat. DSH mounts this one only while the row's own
+				// status occupies no cell, so it covers the quiet case.
 				ctx.slots.inject("sidebar.session.row.leading", () =>
 					ctx.slots.register({
 						name: "sidebar.session.row.leading",
 						id: "dsh-ai-rename.mark",
 						order: 10,
-					}, RenameMark)
+					}, createRenameMark("leading"))
+				);
+
+				// Fallback seat for the case that used to hide the state: the
+				// model is streaming and the built-in rotating status dot owns the
+				// leading cell. The trailing seat keeps rendering then; CSS hides
+				// this copy whenever the leading one is mounted.
+				ctx.slots.inject("sidebar.session.row.trailing", () =>
+					ctx.slots.register({
+						name: "sidebar.session.row.trailing",
+						id: "dsh-ai-rename.mark.trailing",
+						order: 10,
+					}, createRenameMark("trailing"))
+				);
+
+				// The trailing seat is hidden while the row is hovered, which is
+				// exactly where the pointer sits after picking the menu action.
+				ctx.slots.inject("sidebar.session.row.hover", () =>
+					ctx.slots.register({
+						name: "sidebar.session.row.hover",
+						id: "dsh-ai-rename.outcome",
+						order: 10,
+					}, RenameHoverLine)
 				);
 
 				ctx.slots.inject("contextMenu.icon", () =>
