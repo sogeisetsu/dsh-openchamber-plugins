@@ -47,5 +47,5 @@ related:
 - 2026-12-05 —— 2.2.0 完成整体 UI/交互与文档重做：贴合 DSH 的菜单材质与字阶、
   粘性分组条带、收藏保留在 provider 分组、模型能力悬停卡（Host 只读路由）、
   行高亮即时跟随、思源黑体默认并跟随 DSH/美化字体。Plugin Manager 中文名定为
-  「OpenChamber 风格模型选择器」，简介、详情页与 README 中英双语；开发期 link
-  安装，最终打包安装待做。
+  「OpenChamber 风格模型选择器」，简介、详情页与 README 中英双语。2.2.0 已用
+  tarball 打包安装（profile 依赖为 `file:` tarball，`node_modules` 为真实目录）。

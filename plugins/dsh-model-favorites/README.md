@@ -91,8 +91,7 @@ light rules, the sticky header under the search, the hover card with context and
 input-modality icons, the trigger's width stages, and the font fallback on this
 machine (Noto Sans SC, the same design as Source Han Sans). Static checks:
 `node --check`, JSON parsing, CSS brace balance and `git diff --check`. The
-packed tarball install is the remaining release step; re-verify after a DSH
-upgrade.
+release tarball is built from this tree; re-verify after a DSH upgrade.
 
 ## Provenance
 
