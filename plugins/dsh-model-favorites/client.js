@@ -1734,7 +1734,10 @@ window.__ModuleLoader__.load({
                 if (at < 0 || target === undefined) return;
                 event.preventDefault();
                 event.stopPropagation();
-                favorites.reorder(entry, target);
+                favorites.reorder(
+                  { provider: entry.provider, model: entry.model.id },
+                  { provider: target.provider, model: target.model.id }
+                );
                 setHighlight(-1);
               }
             }, h(DragHandleIcon))
