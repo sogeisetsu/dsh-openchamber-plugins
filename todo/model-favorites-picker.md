@@ -67,3 +67,6 @@ related:
   座位 `t` 的旧快照会让底部继续显示「推理等级」）；删除未实现的 `recent` /
   「最近」键；把「减少动态效果」说明改为浏览器/OS 的 `prefers-reduced-motion`，
   明确 DSH 没有这个开关。重新打包安装，tag `dsh-model-favorites-v2.2.6`。
+- 2026-12-05 —— 2.2.7：README 与详情页截图换成最终英文界面截图（收藏区、
+  provider 分组、Context / Input 悬停卡、Thinking / Default 底栏）；
+  重新打包安装，tag `dsh-model-favorites-v2.2.7`。
