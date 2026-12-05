@@ -20,7 +20,7 @@
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
 | [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁的内联转圈 / 绿勾 / 红叉汇报进度与失败。 | 已交付 —— 打包安装 |
-| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | OpenChamber 风格模型选择器：替换输入框官方模型选择器的插件，每个模型行都有星标；收藏的模型在顶部获得快捷区，同时保留在所属提供商分组中；内置搜索、分组折叠、思考、上下文/输入类型悬停卡，以及贴合 DSH 的菜单材质与字体。官方 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队）继续工作。 | 已交付 —— 打包安装 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | OpenChamber 风格模型选择器：替换输入框官方模型选择器的插件，每个模型行都有星标；收藏的模型在顶部获得快捷区，同时保留在所属提供商分组中，之后是最近使用；内置搜索、模糊匹配、分组折叠、思考、行内上下文、提供商/能力详情、拖拽排序，以及贴合 DSH 的菜单材质与字体。官方 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队）继续工作。 | 已交付 —— 打包安装 |
 | [`dsh-selection-reader`](../plugins/dsh-selection-reader) | 翻译在对话里选中的文字。单个单词弹出卡片，给出美/英音标、按词性分组的中文释义与发音；句子分段翻译并显示进度、支持重试与切换目标语言，离线词典（ECDICT / ipa-dict）让单词卡断网也能用。可选的 AI 翻译走当前对话已经在用的模型，会把单词所在句子作为上下文一起发送，并显示消耗的 token。 | 已交付 —— 开发期 link 安装；打包安装待做 |
 
 ## 暂停的工作

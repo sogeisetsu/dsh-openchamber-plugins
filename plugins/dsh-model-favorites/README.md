@@ -4,7 +4,7 @@
 
 English | [简体中文](README.zh.md)
 
-OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group. Search, collapsible groups, the current-model check mark, thinking, a context/input capability card, and DSH-matched menu material and typography are built in.
+OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group, followed by a **Recent** history. Search, collapsible groups, the current-model check mark, thinking, inline context badges, a context/capability card, fuzzy search, drag reordering of favorites and provider groups, and DSH-matched menu material and typography are built in.
 
 ![Model picker with the Favorites shortcut and the hover details card](docs/assets/model-picker.png)
 
@@ -43,17 +43,19 @@ credential is touched.
 ## What it does
 
 - **Trigger** — current model name (through the label seat), its provider group, thinking-level caption, chevron; a dot replaces the chevron while a selection is pending or loading. The trigger holds DSH's 360px seat cap and stages its own collapse from the composer row's width: provider first (≤ 640px row), then the thinking level (≤ 560px), then the model name (≤ 520px), leaving a model-catalog icon button. It deliberately does **not** consume DSH's fit-based `data-model-compact` variables: those toggle on whether the trailing group fits on one line, so they can switch back off when the group wraps and make the seat show the model name again at a narrower window. The row-width stages are monotonic instead. The button's `title` and `aria-label` always carry the full current selection, so the icon still answers "which model am I on?" on hover and in the menu. Long names degrade in the same order inside the 360px cap.
-- **Menu** — DSH's menu material: `--dsw-specific-menu` with the 40px backdrop blur, prominent elevation, 4px inset and a 16px outer radius; 34px rows with a 12px hover radius and `13/20` model text. Group labels are `14/20` medium in the primary ink, in the provider's own casing — a step larger than the `13/20` rows and the footer controls, and only slightly heavier than the regular row text. The real separator is structural: each label is a sticky band painted with `--dsw-alias-menu-group-header-fill` (the token DSH's own menu groups pin their headings with), so it stays visible while its rows scroll under it. A light `--dsw-alias-border-l2` hairline separates one group from the next, and a lighter `l1` hairline separates a group label from its own rows. Search appears when the catalog has more than eight models; `★ Favorites` comes first (newest favorite first), then provider groups — a favorite is listed in **both**.
-- **Favorites** — hover/focus reveals an empty star on unstarred rows; starred rows keep a filled star. Clicking a star never selects the model (`preventDefault` + `stopPropagation`), and the row's own click still selects. Favoriting is a shortcut, not a move: the model stays in its provider group (and can be unfavorited from either copy); the Favorites row is an additional top shortcut.
+- **Menu** — DSH's menu material: `--dsw-specific-menu` with the 40px backdrop blur, prominent elevation, 4px inset and a 16px outer radius; 34px rows with a 12px hover radius and `13/20` model text. Group labels are `14/20` medium in the primary ink, in the provider's own casing — a step larger than the `13/20` rows and the footer controls, and only slightly heavier than the regular row text. The real separator is structural: each label is a sticky band painted with `--dsw-alias-menu-group-header-fill` (the token DSH's own menu groups pin their headings with), so it stays visible while its rows scroll under it. A light `--dsw-alias-border-l2` hairline separates one group from the next, and a lighter `l1` hairline separates a group label from its own rows. Search appears when the catalog has more than eight models and matches tokenized name/id/provider fields (substring first, then a short fuzzy fallback); `★ Favorites` comes first (newest favorite first), then `Recent`, then provider groups — a favorite is listed in **both** Favorites and its provider group. Provider headers can be dragged to reorder when the search is empty.
+- **Favorites** — hover/focus reveals an empty star on unstarred rows; starred rows keep a filled star. Clicking a star never selects the model (`preventDefault` + `stopPropagation`), and the row's own click still selects. Favoriting is a shortcut, not a move: the model stays in its provider group (and can be unfavorited from either copy); the Favorites row is an additional top shortcut. A drag handle on a favorite row reorders the Favorites section, and `Alt+↑/↓` on that handle does the same from the keyboard.
+- **Recent** — the latest eight successful model selections, newest first, recorded both from this picker and from an external current-model change (the initial model is not recorded). Favorites are not repeated in Recent; stale provider/model entries are skipped; the list syncs across tabs.
+- **Inline context** — each row shows the model's context capacity (`1M`, `200K`) when the Host discloses it; unknown models simply have no badge, and the badge never takes space it does not need.
 - **Typography** — sizes and weights are fixed as above; the family defaults to Source Han Sans (plus the common `Noto Sans CJK SC` / `思源黑体` fallbacks) only while DSH's own text font is untouched. The plugin reads `--dsh-font-family-text` and the resolved body font and follows them, so a font selected in DSH Settings or set by a beautification plugin wins. If Source Han Sans is not installed, the standard fallback stack applies.
-- **Hover details** — dwelling on a model row for 450ms opens a small DSH-material card with the model's maximum context window and its accepted input kinds as icons: text, image, audio, video and PDF. The card stays open while the pointer moves onto it (a transparent bridge covers the placement gap, plus a short leave grace), and hovering an input icon pops its own tiny label tooltip. The card labels and input-kind names follow the interface language. It closes when both the row and the card are left, on scroll, resize or menu close. Data comes from the plugin's Host half, which reads the resolved LLM model info and exposes it over a read-only same-origin route; a provider that does not disclose context or modalities simply gets no card.
+- **Hover details** — the model details card opens after 450ms of pointer dwell, after 120ms of keyboard navigation, or immediately on a touch long-press/right-click. It shows the provider, the capabilities the Host actually discloses (reasoning today; tool calling is not exposed by DSH's resolved model info), the context window and input kinds as icons: text, image, audio, video and PDF. The pointer version stays open while the pointer moves onto it (a transparent bridge covers the placement gap, plus a short leave grace); hovering an input icon pops its own tiny label tooltip. It closes when the row and card are left, on scroll, resize, menu close or Escape. A provider that does not disclose context or modalities gets no card rather than an invented value; tool calling is omitted rather than guessed.
 - **Collapsible sections** — every section caption (Favorites included) is a toggle: click it to fold or unfold the group. The collapse chevron sits at low opacity at rest, brightens on caption hover/focus, and stays visible while the section is closed. Collapsed state persists in the browser profile, and an active search always expands every section so matches never hide behind a folded group.
 - **Selection** — clicking a row (or Enter) calls the same per-session `ctx.modelDirectories` controller the `/model` popup uses, so all entries stay in sync. A failed selection shows `code: message` inside the menu and leaves the current model unchanged.
-- **Thinking** — the footer row opens the thinking levels for the current model; the default option is **Default** (the provider's default). Favorites carry no thinking level, so switching to one applies that model's own default.
-- **Keyboard** — ↑/↓ move, Home/End jump, Enter selects, Esc closes and returns focus to the trigger. Enter and the arrows on a focused section caption (or footer control) act on that control only. Entries inside a collapsed section are skipped by navigation. A favorite appears twice (Favorites and its provider group), so arrow navigation visits it twice; both copies select the same model.
+- **Thinking** — the selected or keyboard-highlighted row carries a compact thinking chip; clicking it opens the thinking levels for that model and applies the level together with the model selection. The footer's **Thinking** row remains the current-model shortcut, and **Default** follows the provider's default. Favorites carry no thinking level, so switching to one applies that model's own default.
+- **Keyboard** — ↑/↓ move, Home/End jump, Enter selects, Esc closes and returns focus to the trigger. The highlighted row also opens its details card after a short pause. Enter and the arrows on a focused section caption (or footer control) act on that control only. Entries inside a collapsed section are skipped by navigation. A favorite appears twice (Favorites and its provider group), so arrow navigation visits it twice; both copies select the same model. `Alt+↑/↓` on a favorite drag handle or a provider, with an empty search, reorders that section.
 - **Motion** — the menu and hover card fade/scale in over ~120ms, and the hover card uses a softer elevation than the menu. The row hover fill is intentionally **instant** (no background transition) so it tracks the pointer instead of fading in behind it; star and chevron transitions stay short. Everything is disabled when the OS or browser enables `prefers-reduced-motion` (the standard media query; DSH has no toggle of its own for this).
 - **Stacking** — the menu portals to the document body at DSH's portaled-menu layer (`z-index: 1100`), below the tooltip layer, so hover cards belonging to footer rows (the Agent Teams info card) stay readable while the menu is open.
-- **Persistence** — favorites live in the browser profile's `localStorage` under `dsh.model-favorites.v1` as `{ provider, model }` pairs only, collapsed sections under `dsh.model-favorites.collapsed-sections.v1`. Cross-tab changes sync through the `storage` event. No keys, URLs, or credentials are stored.
+- **Persistence** — favorites live in the browser profile's `localStorage` under `dsh.model-favorites.v1` as `{ provider, model }` pairs only; Recent under `dsh.model-favorites.recent.v1`, provider order under `dsh.model-favorites.provider-order.v1`, and collapsed sections under `dsh.model-favorites.collapsed-sections.v1`. Cross-tab changes sync through the `storage` event. No keys, URLs, or credentials are stored.
 
 ## Limitations
 
@@ -64,6 +66,8 @@ credential is touched.
 5. The trigger's responsive stages read DSH's composer contract — the control row is an inline-size query container, and the seat is capped at 360px. DSH's `data-model-compact` / `--dsh-composer-model-*` display variables are intentionally not consumed because they are fit-based and non-monotonic once the trailing group wraps; a DSH upgrade that moves the row container or the 360px measurement needs a regression pass. Outside a composer the trigger simply keeps its full text.
 6. If another plugin also registers `conversation.input.model`, only one occupant wins — currently no installed plugin does.
 7. The hover card depends on the provider adapter disclosing `context` and/or `inputModalities` through the Host LLM registry. Providers that disclose neither (or a Host half that was not reloaded after an upgrade) produce no card rather than a guessed value. The route is cached for 60 seconds in the Host and five minutes in the Client.
+8. DSH's resolved model info exposes reasoning metadata but not a tool-calling capability, so the card shows "Reasoning" only. The "Tool calling" label exists for a future source and is not displayed unless the Host actually supplies it.
+9. Recent keeps at most eight entries and intentionally does not repeat favorites. Provider logos are not bundled; provider identity is text in the card.
 
 ## Install
 
@@ -79,7 +83,7 @@ release install must use a packed tarball.
 
 | Path | Purpose |
 | --- | --- |
-| `client.js` | Picker component, favorites store, hover card, style injection, seat registration. |
+| `client.js` | Picker component, Favorites/Recent/provider-order stores, fuzzy search, drag reordering, details card, style injection, seat registration. |
 | `index.js` | Host half: the read-only model-capability route behind the hover card. |
 | `cordis.patch.yml` | Insert-only bundle row. |
 | `locale/en.json`, `locale/zh.json` | Localized Plugin Manager title, description and detail path. |
@@ -90,13 +94,16 @@ release install must use a packed tarball.
 
 ## Verification status
 
-Live-verified in the linked development install: favorites at the top without
-leaving the provider group, instant pointer highlighting, the group band and its
-light rules, the sticky header under the search, the hover card with context and
-input-modality icons, the trigger's width stages, and the font fallback on this
-machine (Noto Sans SC, the same design as Source Han Sans). Static checks:
-`node --check`, JSON parsing, CSS brace balance and `git diff --check`. The
-release tarball is built from this tree; re-verify after a DSH upgrade.
+The pre-2.3 picker was live-verified in the development install: favorites at the
+top without leaving the provider group, instant pointer highlighting, the group
+band and its light rules, the sticky header under the search, the hover card with
+context and input-modality icons, the trigger's width stages, and the font
+fallback on this machine (Noto Sans SC, the same design as Source Han Sans).
+2.3.0 adds Recent, inline context, fuzzy search, drag reordering, the richer
+details card, keyboard/touch card triggers and the row thinking chip. Static
+checks: `node --check`, JSON parsing, CSS brace balance and `git diff --check`.
+The release tarball is built from this tree; re-verify the new interactions in a
+live install after a DSH upgrade.
 
 ## Provenance
 

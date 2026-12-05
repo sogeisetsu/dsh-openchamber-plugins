@@ -33,6 +33,12 @@ window.__ModuleLoader__.load({
     const NS = 'modelFavorites';
     const STORAGE_KEY = 'dsh.model-favorites.v1';
     const MAX_FAVORITES = 64;
+    const RECENT_STORAGE_KEY = 'dsh.model-favorites.recent.v1';
+    const MAX_RECENT = 8;
+    const PROVIDER_ORDER_STORAGE_KEY = 'dsh.model-favorites.provider-order.v1';
+    const CARD_POINTER_DELAY_MS = 450;
+    const CARD_KEYBOARD_DELAY_MS = 120;
+    const CARD_TOUCH_DELAY_MS = 500;
     const CSS_ID = 'dsh-model-favorites/picker.v2.css';
     // Used only while DSH's text font is untouched; a user/beautifier font wins.
     const SOURCE_HAN_STACK = "'Source Han Sans SC', 'Source Han Sans', 'Source Han Sans CN', 'Noto Sans CJK SC', 'Noto Sans SC', '思源黑体'";
@@ -49,6 +55,12 @@ window.__ModuleLoader__.load({
         searchPlaceholder: 'Search models',
         searchClear: 'Clear search',
         favorites: 'Favorites',
+        recent: 'Recent',
+        provider: 'Provider',
+        capabilities: 'Capabilities',
+        capabilityReasoning: 'Reasoning',
+        capabilityToolCalling: 'Tool calling',
+        reorder: 'Drag to reorder',
         effort: 'Thinking',
         effortDefault: 'Default',
         effortBack: 'Back to models',
@@ -79,6 +91,12 @@ window.__ModuleLoader__.load({
         searchPlaceholder: '搜索模型',
         searchClear: '清除搜索',
         favorites: '收藏',
+        recent: '最近',
+        provider: '提供商',
+        capabilities: '能力',
+        capabilityReasoning: '推理',
+        capabilityToolCalling: '工具调用',
+        reorder: '拖动排序',
         effort: '思考',
         effortDefault: '默认',
         effortBack: '返回模型列表',
@@ -104,6 +122,45 @@ window.__ModuleLoader__.load({
     };
     const fallbackTranslate = key => DICTS.en[key] ?? key;
     const services = { translate: fallbackTranslate, ctx: null };
+
+    // -------------------------------------------------------------------------
+    // Search: every token must match a model field; a short token gets a
+    // subsequence fallback so "dpsk" can find "DeepSeek".
+    // -------------------------------------------------------------------------
+    function tokenizeQuery(query) {
+      return String(query ?? '')
+        .toLocaleLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+    }
+
+    function isSubsequence(needle, haystack) {
+      if (needle.length < 3 || needle.length > haystack.length) return false;
+      let at = 0;
+      for (const character of haystack) {
+        if (character === needle[at]) {
+          at += 1;
+          if (at === needle.length) return true;
+        }
+      }
+      return false;
+    }
+
+    function matchesSearchToken(field, token) {
+      if (field.includes(token)) return true;
+      return token.length >= 3 && isSubsequence(token, field);
+    }
+
+    function matchesModelQuery(entry, query) {
+      const tokens = tokenizeQuery(query);
+      if (tokens.length === 0) return true;
+      const fields = [
+        String(entry.model.name ?? '').toLocaleLowerCase(),
+        String(entry.model.id ?? '').toLocaleLowerCase(),
+        String(entry.providerName ?? '').toLocaleLowerCase()
+      ];
+      return tokens.every(token => fields.some(field => matchesSearchToken(field, token)));
+    }
 
     // -------------------------------------------------------------------------
     // Favorites store (localStorage, JSON array of {provider, model})
@@ -157,11 +214,130 @@ window.__ModuleLoader__.load({
         catch { /* in-memory for this page; the UI stays consistent */ }
         notify();
       },
+      reorder(active, over) {
+        const from = snapshot.findIndex(item => item.provider === active.provider && item.model === active.model);
+        const to = snapshot.findIndex(item => item.provider === over.provider && item.model === over.model);
+        if (from < 0 || to < 0 || from === to) return;
+        const next = [...snapshot];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        snapshot = next;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        notify();
+      },
       reload() {
         const next = parse(readRaw());
         if (sameList(next, snapshot)) return;
         snapshot = next;
         notify();
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Recent models (localStorage, newest first, favorites are filtered out at
+    // render time rather than deleted from the history)
+    // -------------------------------------------------------------------------
+    function parseRecent(raw) {
+      if (!raw) return [];
+      try {
+        const value = JSON.parse(raw);
+        if (!Array.isArray(value)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const item of value) {
+          if (!item || typeof item.provider !== 'string' || typeof item.model !== 'string') continue;
+          if (item.provider === '' || item.model === '') continue;
+          const key = `${item.provider}\u0000${item.model}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ provider: item.provider, model: item.model, at: typeof item.at === 'number' ? item.at : 0 });
+          if (out.length >= MAX_RECENT) break;
+        }
+        return out;
+      } catch { return []; }
+    }
+
+    let recentSnapshot = parseRecent(readRaw(RECENT_STORAGE_KEY));
+    const recentListeners = new Set();
+    const sameRecent = (a, b) => a.length === b.length
+      && a.every((item, index) => item.provider === b[index].provider && item.model === b[index].model);
+
+    const recent = {
+      subscribe(listener) {
+        recentListeners.add(listener);
+        return () => { recentListeners.delete(listener); };
+      },
+      getSnapshot() { return recentSnapshot; },
+      record(provider, model) {
+        if (recentSnapshot.length > 0
+          && recentSnapshot[0].provider === provider && recentSnapshot[0].model === model) return;
+        recentSnapshot = [
+          { provider, model, at: Date.now() },
+          ...recentSnapshot.filter(item => !(item.provider === provider && item.model === model))
+        ].slice(0, MAX_RECENT);
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentSnapshot)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        for (const listener of recentListeners) { try { listener(); } catch { /* ignore */ } }
+      },
+      reload() {
+        const next = parseRecent(readRaw(RECENT_STORAGE_KEY));
+        if (sameRecent(next, recentSnapshot)) return;
+        recentSnapshot = next;
+        for (const listener of recentListeners) { try { listener(); } catch { /* ignore */ } }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Provider order (localStorage, array of provider ids)
+    // -------------------------------------------------------------------------
+    function parseProviderOrder(raw) {
+      if (!raw) return [];
+      try {
+        const value = JSON.parse(raw);
+        if (!Array.isArray(value)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const item of value) {
+          if (typeof item !== 'string' || item === '' || seen.has(item)) continue;
+          seen.add(item);
+          out.push(item);
+        }
+        return out;
+      } catch { return []; }
+    }
+
+    let providerOrderSnapshot = parseProviderOrder(readRaw(PROVIDER_ORDER_STORAGE_KEY));
+    const providerOrderListeners = new Set();
+    const sameOrder = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
+
+    const providerOrder = {
+      subscribe(listener) {
+        providerOrderListeners.add(listener);
+        return () => { providerOrderListeners.delete(listener); };
+      },
+      getSnapshot() { return providerOrderSnapshot; },
+      setOrder(ids) {
+        const unique = [...new Set(ids.filter(id => typeof id === 'string' && id !== ''))];
+        providerOrderSnapshot = unique;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(PROVIDER_ORDER_STORAGE_KEY, JSON.stringify(unique)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        for (const listener of providerOrderListeners) { try { listener(); } catch { /* ignore */ } }
+      },
+      reorder(activeId, overId, currentIds) {
+        const ids = [...currentIds];
+        const from = ids.indexOf(activeId);
+        const to = ids.indexOf(overId);
+        if (from < 0 || to < 0 || from === to) return;
+        const [moved] = ids.splice(from, 1);
+        ids.splice(to, 0, moved);
+        this.setOrder(ids);
+      },
+      reload() {
+        const next = parseProviderOrder(readRaw(PROVIDER_ORDER_STORAGE_KEY));
+        if (sameOrder(next, providerOrderSnapshot)) return;
+        providerOrderSnapshot = next;
+        for (const listener of providerOrderListeners) { try { listener(); } catch { /* ignore */ } }
       }
     };
 
@@ -322,8 +498,8 @@ window.__ModuleLoader__.load({
     }
 
     function placeInfoCard(rect) {
-      const width = 220;
-      const height = 118;
+      const width = 260;
+      const height = 164;
       const margin = 8;
       const gap = 8;
       let left;
@@ -397,6 +573,21 @@ window.__ModuleLoader__.load({
       return h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': true,
         style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } },
       h('path', { d: 'M4.5 12.5l5 5 10-11' }));
+    }
+
+    function ClockIcon() {
+      return h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('circle', { cx: 12, cy: 12, r: 8.5 }),
+      h('path', { d: 'M12 7.5v5l3.2 2' }));
+    }
+
+    function DragHandleIcon() {
+      return h('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'currentColor' } },
+      h('circle', { cx: 5.5, cy: 4, r: 1.15 }), h('circle', { cx: 10.5, cy: 4, r: 1.15 }),
+      h('circle', { cx: 5.5, cy: 8, r: 1.15 }), h('circle', { cx: 10.5, cy: 8, r: 1.15 }),
+      h('circle', { cx: 5.5, cy: 12, r: 1.15 }), h('circle', { cx: 10.5, cy: 12, r: 1.15 }));
     }
 
     function ChevronIcon({ open }) {
@@ -473,6 +664,16 @@ window.__ModuleLoader__.load({
         });
       };
       const rows = [];
+      if (typeof card.providerName === 'string' && card.providerName !== '') {
+        rows.push(h('div', { key: 'provider', className: 'mfp-info-row' },
+          h('span', { className: 'mfp-info-label' }, t('provider')),
+          h('span', { className: 'mfp-info-value mfp-info-provider-name' }, card.providerName)));
+      }
+      if (card.reasoning) {
+        rows.push(h('div', { key: 'capabilities', className: 'mfp-info-row' },
+          h('span', { className: 'mfp-info-label' }, t('capabilities')),
+          h('span', { className: 'mfp-info-capability' }, t('capabilityReasoning'))));
+      }
       if (context !== '') {
         rows.push(h('div', { key: 'context', className: 'mfp-info-row' },
           h('span', { className: 'mfp-info-label' }, t('contextWindow')),
@@ -510,7 +711,6 @@ window.__ModuleLoader__.load({
         onMouseLeave
       },
         h('div', { className: 'mfp-info-title', title: card.modelName }, card.modelName),
-        h('div', { className: 'mfp-info-provider' }, card.providerName),
         rows,
         tipNode);
     }
@@ -643,7 +843,7 @@ window.__ModuleLoader__.load({
 /* Hover details: the same menu material at tooltip size. One z-index above
    the menu (both portal to body); pointer-events none so it never steals the
    row the pointer is on. */
-.mfp-info{position:fixed;z-index:1101;width:220px;max-width:calc(100vw - 16px);
+.mfp-info{position:fixed;z-index:1101;width:260px;max-width:calc(100vw - 16px);
   padding:10px 12px;border:0;border-radius:var(--dsw-radius-md,12px);
   background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
   color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;pointer-events:auto;
@@ -661,14 +861,16 @@ window.__ModuleLoader__.load({
 .mfp-info[data-side="left"]::before{right:-10px;top:-4px;bottom:-4px;width:10px}
 .mfp-info[data-side="below"]::before{top:-10px;left:-4px;right:-4px;height:10px}
 .mfp-info[data-side="above"]::before{bottom:-10px;left:-4px;right:-4px;height:10px}
-.mfp-info-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+.mfp-info-title{margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:13px;line-height:18px;font-weight:500}
-.mfp-info-provider{margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}
 .mfp-info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px}
 .mfp-info-row + .mfp-info-row{margin-top:2px}
 .mfp-info-label{flex:none;color:var(--dsw-alias-label-secondary)}
-.mfp-info-value{color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.mfp-info-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.mfp-info-provider-name{text-align:right}
+.mfp-info-capability{flex:none;padding:1px 6px;border:0.5px solid var(--dsw-alias-border-l2);
+  border-radius:999px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
 .mfp-info-modalities{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary)}
 .mfp-modality{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px}
 .mfp-modality svg{display:block;width:16px;height:16px}
@@ -678,10 +880,33 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-tooltip-label,#fff);font-size:11px;line-height:16px;white-space:nowrap;
   pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.14);
   animation:mfp-tip-in 80ms var(--ds-ease-in-out,ease)}
-.mfp-section-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfp-section-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
+.mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
   opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
+/* Drag affordances: visible on hover or keyboard focus, not on touch. */
+.mfp-drag-handle{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+  width:18px;height:20px;padding:0;border:0;border-radius:var(--dsw-radius-xs,4px);
+  background:transparent;color:var(--dsw-alias-label-tertiary);cursor:grab;opacity:0;
+  transition:opacity 90ms ease,background-color 90ms ease,color 90ms ease}
+.mfp-drag-handle:active{cursor:grabbing}
+.mfp-row:hover .mfp-drag-handle,.mfp-row:focus-within .mfp-drag-handle,
+.mfp-section-button:hover .mfp-drag-handle,.mfp-section-button:focus-within .mfp-drag-handle,
+.mfp-drag-handle:focus-visible{opacity:1}
+.mfp-drag-handle:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  color:var(--dsw-alias-label-primary)}
+.mfp-section-drop{background-image:linear-gradient(var(--dsw-alias-brand-primary),var(--dsw-alias-brand-primary));
+  background-size:100% 2px;background-position:bottom;background-repeat:no-repeat;background-color:transparent}
+.mfp-row-drop{box-shadow:inset 0 -2px 0 var(--dsw-alias-brand-primary)}
+.mfp-row-context{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.mfp-row-thinking{flex:0 1 auto;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:1px 6px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:999px;
+  background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;
+  line-height:16px;text-align:center;cursor:pointer}
+.mfp-row-thinking:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  color:var(--dsw-alias-label-primary)}
 .mfp-section:hover .mfp-section-chevron,.mfp-section-button:focus-visible .mfp-section-chevron,
 .mfp-section-button[aria-expanded="false"] .mfp-section-chevron{opacity:1}
 /* Selection is the trailing check, not weight: DSH menu rows keep 400. */
@@ -704,6 +929,13 @@ window.__ModuleLoader__.load({
 .mfp-star:hover{color:var(--dsw-alias-brand-primary)}
 .mfp-star:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-star[aria-pressed="true"]{color:var(--dsw-alias-brand-primary)}
+/* A touch screen has no hover, so the star must be visible and tappable without
+   one. 28px is the smallest comfortable target inside the 34px row. */
+@media (hover:none),(pointer:coarse){
+  .mfp-star{opacity:1;width:28px;height:28px}
+  .mfp-row{min-height:36px}
+  .mfp-drag-handle{display:none}
+}
 .mfp-status{display:flex;align-items:center;gap:8px;padding:8px;
   color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .mfp-status-error{color:var(--dsw-alias-state-error-primary)}
@@ -790,6 +1022,14 @@ window.__ModuleLoader__.load({
       return React.useSyncExternalStore(favorites.subscribe, favorites.getSnapshot);
     }
 
+    function useRecent() {
+      return React.useSyncExternalStore(recent.subscribe, recent.getSnapshot);
+    }
+
+    function useProviderOrder() {
+      return React.useSyncExternalStore(providerOrder.subscribe, providerOrder.getSnapshot);
+    }
+
     function useDirectoryState(directory) {
       const subscribe = React.useCallback(
         listener => (directory ? directory.store.subscribe(listener) : () => {}),
@@ -816,6 +1056,8 @@ window.__ModuleLoader__.load({
       const directory = React.useMemo(() => directoryOf(sessionId), [sessionId]);
       const state = useDirectoryState(directory);
       const favoriteList = useFavorites();
+      const recentList = useRecent();
+      const providerOrderList = useProviderOrder();
       const collapsedMap = React.useSyncExternalStore(collapsedStore.subscribe, collapsedStore.getSnapshot);
       const projection = typeof useProjection === 'function' ? useProjection('modelSelection') : undefined;
       const modelInfo = React.useSyncExternalStore(modelInfoStore.subscribe, modelInfoStore.getSnapshot);
@@ -832,8 +1074,19 @@ window.__ModuleLoader__.load({
       const menuRef = React.useRef(null);
       const searchRef = React.useRef(null);
       const [infoCard, setInfoCard] = React.useState(null);
+      const [effortTarget, setEffortTarget] = React.useState(null);
+      const [dragFavorite, setDragFavorite] = React.useState(null);
+      const [dragProvider, setDragProvider] = React.useState(null);
+      const [dropTarget, setDropTarget] = React.useState(null);
       const infoTimer = React.useRef(null);
       const infoHideTimer = React.useRef(null);
+      const keyboardNavRef = React.useRef(false);
+      const suppressClickRef = React.useRef(false);
+      const touchTimerRef = React.useRef(null);
+      const touchStartRef = React.useRef(null);
+      const touchOpenedRef = React.useRef(false);
+      const previousRecentRef = React.useRef(recentList);
+      const recentCurrentRef = React.useRef(null);
       // A favorite toggle inserts/removes the Favorites section, so the row
       // indices shift. Drop the JS highlight instead of letting it land on a
       // different row; the pointer's CSS :hover keeps the row under the cursor.
@@ -843,6 +1096,12 @@ window.__ModuleLoader__.load({
         previousFavoritesRef.current = favoriteList;
         if (open) setHighlight(-1);
       }, [favoriteList, open]);
+
+      React.useEffect(() => {
+        if (previousRecentRef.current === recentList) return;
+        previousRecentRef.current = recentList;
+        if (open) setHighlight(-1);
+      }, [recentList, open]);
 
       const cancelInfoCardHide = React.useCallback(() => {
         if (infoHideTimer.current !== null) { clearTimeout(infoHideTimer.current); infoHideTimer.current = null; }
@@ -864,39 +1123,85 @@ window.__ModuleLoader__.load({
         }, 220);
       }, [cancelInfoCardHide]);
 
-      // Hovering a row asks the cards data only after a short dwell. The timer is
-      // keyed to the row element so a re-rendered list cannot show a stale card.
-      const scheduleInfoCard = React.useCallback((entry, element) => {
+      // A row asks for its details card after a delay; pointer keeps the dwell,
+      // keyboard needs a shorter pause, and a long press opens it immediately.
+      const showInfoCard = React.useCallback((entry, element, delay, source) => {
         cancelInfoCardHide();
         if (infoTimer.current !== null) { clearTimeout(infoTimer.current); infoTimer.current = null; }
         setInfoCard(null);
-        if (typeof window.matchMedia === 'function' && !window.matchMedia('(hover: hover)').matches) return;
+        if (source === 'pointer'
+          && typeof window.matchMedia === 'function'
+          && !window.matchMedia('(hover: hover)').matches) return;
         const info = modelInfo.byKey?.get(modelInfoKey(entry.provider, entry.model.id));
         if (!hasModelInfo(info)) return;
-        infoTimer.current = setTimeout(() => {
+        const paint = () => {
           infoTimer.current = null;
           if (!element.isConnected) return;
           setInfoCard({
             providerName: entry.providerName,
             modelName: entry.model.name ?? entry.model.id,
+            reasoning: Boolean(entry.model.reasoning),
             info,
             rect: element.getBoundingClientRect()
           });
-        }, 450);
+        };
+        if (delay <= 0) paint();
+        else infoTimer.current = setTimeout(paint, delay);
       }, [modelInfo, cancelInfoCardHide]);
 
+      const scheduleInfoCard = React.useCallback((entry, element) => {
+        showInfoCard(entry, element, CARD_POINTER_DELAY_MS, 'pointer');
+      }, [showInfoCard]);
+
+      const openInfoCard = React.useCallback((entry, element) => {
+        showInfoCard(entry, element, 0, 'touch');
+      }, [showInfoCard]);
+
       const groups = Array.isArray(state.groups) ? state.groups : [];
+      const orderedGroups = React.useMemo(() => {
+        if (providerOrderList.length === 0) return groups;
+        const positions = new Map(providerOrderList.map((id, index) => [id, index]));
+        const original = new Map(groups.map((group, index) => [group.id, index]));
+        return [...groups].sort((left, right) => {
+          const leftPosition = positions.get(left.id);
+          const rightPosition = positions.get(right.id);
+          if (leftPosition !== undefined && rightPosition !== undefined) return leftPosition - rightPosition;
+          if (leftPosition !== undefined) return -1;
+          if (rightPosition !== undefined) return 1;
+          return (original.get(left.id) ?? 0) - (original.get(right.id) ?? 0);
+        });
+      }, [groups, providerOrderList]);
       const current = state.current ?? projectionSelection(projection);
       const models = React.useMemo(() => {
         const out = [];
-        for (const group of groups) {
+        for (const group of orderedGroups) {
           for (const model of group.models ?? []) out.push({ provider: group.id, providerName: group.name ?? group.id, model });
         }
         return out;
-      }, [groups]);
+      }, [orderedGroups]);
       const currentEntry = current === null
         ? null
         : models.find(entry => entry.provider === current.provider && entry.model.id === current.model) ?? null;
+
+      // Record selections that happen outside this picker as well, but skip the
+      // initial current model so merely opening the app does not fill Recent.
+      React.useEffect(() => {
+        const provider = current?.provider;
+        const model = current?.model;
+        if (typeof provider !== 'string' || typeof model !== 'string') {
+          recentCurrentRef.current = null;
+          return;
+        }
+        const key = `${provider}\u0000${model}`;
+        if (recentCurrentRef.current === null) {
+          recentCurrentRef.current = key;
+          return;
+        }
+        if (recentCurrentRef.current !== key) {
+          recentCurrentRef.current = key;
+          recent.record(provider, model);
+        }
+      }, [current?.provider, current?.model]);
 
       const modelName = currentEntry?.model?.name
         ?? current?.model
@@ -1049,6 +1354,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => () => {
         if (infoTimer.current !== null) clearTimeout(infoTimer.current);
         if (infoHideTimer.current !== null) clearTimeout(infoHideTimer.current);
+        if (touchTimerRef.current !== null) clearTimeout(touchTimerRef.current);
       }, []);
 
       React.useEffect(() => {
@@ -1056,12 +1362,27 @@ window.__ModuleLoader__.load({
           setQuery('');
           setError(null);
           setPane('models');
+          setEffortTarget(null);
+          keyboardNavRef.current = false;
+          setDragFavorite(null);
+          setDragProvider(null);
+          setDropTarget(null);
+          if (touchTimerRef.current !== null) {
+            clearTimeout(touchTimerRef.current);
+            touchTimerRef.current = null;
+          }
           // A new open must measure again instead of reusing the last height.
           setMenuHeight(null);
         }
       }, [open]);
 
       React.useEffect(() => { if (open) setHighlight(0); }, [query, pane, open]);
+
+      React.useEffect(() => {
+        if (!open) return;
+        keyboardNavRef.current = false;
+        clearInfoCard();
+      }, [clearInfoCard, open, query]);
 
       React.useEffect(() => {
         if (!open || pane !== 'models') return;
@@ -1072,14 +1393,9 @@ window.__ModuleLoader__.load({
         }
       }, [highlight, open, pane]);
 
-      const filtered = React.useMemo(() => {
-        const needle = query.trim().toLowerCase();
-        if (needle === '') return models;
-        return models.filter(entry =>
-          entry.model.name.toLowerCase().includes(needle)
-          || entry.model.id.toLowerCase().includes(needle)
-          || entry.providerName.toLowerCase().includes(needle));
-      }, [models, query]);
+      const filtered = React.useMemo(() => (
+        query.trim() === '' ? models : models.filter(entry => matchesModelQuery(entry, query))
+      ), [models, query]);
 
       const favoriteEntries = React.useMemo(() => {
         const byKey = new Map(models.map(entry => [`${entry.provider}\u0000${entry.model.id}`, entry]));
@@ -1093,8 +1409,24 @@ window.__ModuleLoader__.load({
         return found;
       }, [favoriteList, models, filtered, query]);
 
+      const recentEntries = React.useMemo(() => {
+        const byKey = new Map(models.map(entry => [`${entry.provider}\u0000${entry.model.id}`, entry]));
+        const favoriteKeys = new Set(favoriteList.map(fav => `${fav.provider}\u0000${fav.model}`));
+        const found = [];
+        for (const item of recentList) {
+          const key = `${item.provider}\u0000${item.model}`;
+          if (favoriteKeys.has(key)) continue;
+          const entry = byKey.get(key);
+          if (entry === undefined) continue;
+          if (query.trim() !== '' && !filtered.includes(entry)) continue;
+          found.push(entry);
+        }
+        return found;
+      }, [favoriteList, filtered, models, query, recentList]);
+
       const close = React.useCallback(() => {
         setOpen(false);
+        setEffortTarget(null);
         try { triggerRef.current?.focus(); } catch { /* ignore */ }
       }, []);
 
@@ -1109,6 +1441,7 @@ window.__ModuleLoader__.load({
             setError(String(translate('selectFailed')).replace('{message}', detail));
             return;
           }
+          recent.record(selection.provider, selection.model);
           close();
         } catch (thrown) {
           const detail = String(thrown?.message ?? thrown);
@@ -1139,20 +1472,45 @@ window.__ModuleLoader__.load({
         } catch { return fallback; }
       };
 
+      const effortEntry = React.useMemo(() => {
+        if (effortTarget === null) return currentEntry;
+        return models.find(entry => entry.provider === effortTarget.provider && entry.model.id === effortTarget.model)
+          ?? currentEntry;
+      }, [currentEntry, effortTarget, models]);
+
+      const effortActive = React.useMemo(() => {
+        if (effortEntry === null) return undefined;
+        if (current !== null
+          && current.provider === effortEntry.provider
+          && current.model === effortEntry.model.id) {
+          return current.reasoningEffort ?? effortEntry.model.reasoning?.defaultEffort;
+        }
+        return effortEntry.model.reasoning?.defaultEffort;
+      }, [current, effortEntry]);
+
+      const effortNameFor = (entry, effortId) => {
+        if (effortId === undefined) return translate('effortDefault');
+        return entry.model.reasoning?.efforts?.find(level => level.id === effortId)?.name
+          ?? String(effortId);
+      };
+
       const effortChoices = React.useMemo(() => {
-        const reasoning = currentEntry?.model?.reasoning;
+        const reasoning = effortEntry?.model?.reasoning;
         if (reasoning === undefined) return [];
         const choices = [];
         if (reasoning.defaultEffort === undefined) choices.push({ id: undefined, label: translate('effortDefault') });
         for (const level of reasoning.efforts ?? []) choices.push({ id: level.id, label: level.name ?? level.id });
         return choices;
-      }, [currentEntry, translate]);
+      }, [effortEntry, translate]);
 
       const onMenuKeyDown = event => {
         if (pane !== 'models') return;
         // A focused control (section header, footer rows) handles Enter and the
         // arrows itself; the list navigation must not also fire for it.
         if (event.target instanceof HTMLButtonElement) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+          keyboardNavRef.current = true;
+        }
         if (event.key === 'ArrowDown') {
           event.preventDefault();
           setHighlight(index => Math.min(index + 1, navigation.selectable.length - 1));
@@ -1192,6 +1550,14 @@ window.__ModuleLoader__.load({
             collapsed: collapsedFor('favorites')
           });
         }
+        if (recentEntries.length > 0) {
+          out.push({
+            key: 'recent',
+            kind: 'recent',
+            entries: recentEntries.map(entry => ({ entry, index: -1 })),
+            collapsed: collapsedFor('recent')
+          });
+        }
         const byProvider = new Map();
         for (const entry of filtered) {
           const bucket = byProvider.get(entry.provider);
@@ -1206,7 +1572,9 @@ window.__ModuleLoader__.load({
             bucket.entries.push({ entry, index: -1 });
           }
         }
-        for (const bucket of byProvider.values()) {
+        for (const group of orderedGroups) {
+          const bucket = byProvider.get(group.id);
+          if (bucket === undefined) continue;
           bucket.collapsed = collapsedFor(`provider:${bucket.provider}`);
           out.push(bucket);
         }
@@ -1217,7 +1585,7 @@ window.__ModuleLoader__.load({
           }
         }
         return out;
-      }, [favoriteEntries, filtered, collapsedMap, query]);
+      }, [collapsedMap, favoriteEntries, filtered, orderedGroups, query, recentEntries]);
 
       const navigation = React.useMemo(() => {
         // Navigation covers only the rows that are actually rendered: entries
@@ -1228,27 +1596,106 @@ window.__ModuleLoader__.load({
         return { selectable };
       }, [sections]);
 
-      const renderRow = (entry, index) => {
+      // Keyboard navigation opens the same card the pointer gets, but after a
+      // shorter pause so arrowing through rows does not wait like a hover.
+      React.useEffect(() => {
+        if (!open || pane !== 'models' || !keyboardNavRef.current) return;
+        const entry = navigation.selectable[highlight];
+        if (entry === undefined) {
+          clearInfoCard();
+          return;
+        }
+        const row = menuRef.current?.querySelector('.mfp-row[data-hl="1"]');
+        if (!row) return;
+        showInfoCard(entry, row, CARD_KEYBOARD_DELAY_MS, 'keyboard');
+      }, [clearInfoCard, highlight, open, pane, showInfoCard]);
+
+      const renderRow = (entry, index, sectionKind) => {
         const key = `${entry.provider}\u0000${entry.model.id}`;
         const selected = current !== null && current.provider === entry.provider && current.model === entry.model.id;
         const isFavorite = favorites.has(entry.provider, entry.model.id);
         const pendingThis = state.pending !== null && state.pending?.provider === entry.provider
           && state.pending?.model === entry.model.id;
-        // Once the capability card can explain the row, a native title tooltip
-        // would compete with it; keep the fallback only when there is no card.
         const info = modelInfo.byKey?.get(key);
+        const contextLabel = info?.contextWindow === undefined ? '' : formatContextWindow(info.contextWindow);
+        const reasoning = entry.model.reasoning;
+        const hasThinking = Array.isArray(reasoning?.efforts) && reasoning.efforts.length > 0;
+        const showThinking = hasThinking && (selected || index === highlight);
+        const thinkingLabel = selected
+          ? (effortLabel ?? translate('effortDefault'))
+          : effortNameFor(entry, reasoning?.defaultEffort);
+        const isFavoriteSection = sectionKind === 'favorites' && query.trim() === '';
+        const dropClass = dropTarget === key ? ' mfp-row-drop' : '';
+        const cancelTouch = () => {
+          if (touchTimerRef.current !== null) {
+            clearTimeout(touchTimerRef.current);
+            touchTimerRef.current = null;
+          }
+          touchStartRef.current = null;
+        };
         return h('div', {
           key,
-          className: 'mfp-row',
+          className: `mfp-row${dropClass}`,
           role: 'option',
           'aria-selected': selected,
           'aria-disabled': locked || busy || undefined,
           'data-hl': index === highlight ? '1' : undefined,
+          'data-row-key': key,
           title: hasModelInfo(info) ? undefined : `${entry.provider}/${entry.model.id}`,
           tabIndex: -1,
-          onClick: () => { if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id }); },
-          onMouseMove: () => setHighlight(index),
+          onDragOver: event => {
+            if (dragFavorite === null || sectionKind !== 'favorites') return;
+            event.preventDefault();
+            try { event.dataTransfer.dropEffect = 'move'; } catch { /* ignore */ }
+            setDropTarget(key);
+          },
+          onDrop: event => {
+            if (dragFavorite === null || sectionKind !== 'favorites') return;
+            event.preventDefault();
+            favorites.reorder(dragFavorite, { provider: entry.provider, model: entry.model.id });
+            setDragFavorite(null);
+            setDropTarget(null);
+            setHighlight(-1);
+          },
+          onDragLeave: () => {
+            if (sectionKind !== 'favorites') return;
+            setDropTarget(current => (current === key ? null : current));
+          },
+          onPointerDown: event => {
+            if (event.pointerType !== 'touch') return;
+            cancelTouch();
+            const element = event.currentTarget;
+            touchOpenedRef.current = false;
+            touchStartRef.current = { x: event.clientX, y: event.clientY };
+            touchTimerRef.current = setTimeout(() => {
+              touchTimerRef.current = null;
+              touchOpenedRef.current = true;
+              openInfoCard(entry, element);
+            }, CARD_TOUCH_DELAY_MS);
+          },
+          onPointerMove: event => {
+            const start = touchStartRef.current;
+            if (start === null) return;
+            if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancelTouch();
+          },
+          onPointerUp: cancelTouch,
+          onPointerCancel: cancelTouch,
+          onContextMenu: event => {
+            event.preventDefault();
+            cancelTouch();
+            openInfoCard(entry, event.currentTarget);
+          },
+          onClick: () => {
+            if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+            if (touchOpenedRef.current) { touchOpenedRef.current = false; return; }
+            if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id });
+          },
+          onMouseMove: () => {
+            keyboardNavRef.current = false;
+            setHighlight(index);
+          },
           onMouseEnter: event => {
+            keyboardNavRef.current = false;
             setHighlight(index);
             scheduleInfoCard(entry, event.currentTarget);
           },
@@ -1259,7 +1706,57 @@ window.__ModuleLoader__.load({
             setHighlight(current => (current === index ? -1 : current));
           }
         },
+          isFavoriteSection
+            ? h('button', {
+              type: 'button',
+              className: 'mfp-drag-handle',
+              draggable: true,
+              'aria-label': translate('reorder'),
+              title: translate('reorder'),
+              onMouseDown: event => event.stopPropagation(),
+              onClick: event => { event.preventDefault(); event.stopPropagation(); },
+              onDragStart: event => {
+                event.stopPropagation();
+                setDragFavorite({ provider: entry.provider, model: entry.model.id });
+                setDropTarget(null);
+                try {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', key);
+                  const row = event.currentTarget.closest('.mfp-row');
+                  if (row !== null) event.dataTransfer.setDragImage(row, 12, 12);
+                } catch { /* ignore */ }
+              },
+              onDragEnd: () => { setDragFavorite(null); setDropTarget(null); },
+              onKeyDown: event => {
+                if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+                const at = favoriteEntries.findIndex(item => item.provider === entry.provider && item.model.id === entry.model.id);
+                const target = favoriteEntries[event.key === 'ArrowUp' ? at - 1 : at + 1];
+                if (at < 0 || target === undefined) return;
+                event.preventDefault();
+                event.stopPropagation();
+                favorites.reorder(entry, target);
+                setHighlight(-1);
+              }
+            }, h(DragHandleIcon))
+            : null,
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
+          contextLabel === ''
+            ? null
+            : h('span', { className: 'mfp-row-context' }, contextLabel),
+          showThinking
+            ? h('button', {
+              type: 'button',
+              className: 'mfp-row-thinking',
+              title: `${translate('effort')}: ${thinkingLabel}`,
+              'aria-label': `${translate('effort')}: ${thinkingLabel}`,
+              onClick: event => {
+                event.preventDefault();
+                event.stopPropagation();
+                setEffortTarget({ provider: entry.provider, model: entry.model.id });
+                setPane('effort');
+              }
+            }, thinkingLabel)
+            : null,
           selected
             ? h('span', { className: 'mfp-row-check' }, pendingThis ? h('span', { className: 'mfp-dot' }) : h(CheckIcon))
             : null,
@@ -1285,7 +1782,7 @@ window.__ModuleLoader__.load({
         if (pane === 'effort') {
           return h('div', { className: 'mfp-body', role: 'menu' },
             effortChoices.map(choice => {
-              const active = (current?.reasoningEffort ?? currentEntry?.model?.reasoning?.defaultEffort) === choice.id;
+              const active = effortActive === choice.id;
               return h('button', {
                 key: choice.id ?? 'default',
                 type: 'button',
@@ -1294,10 +1791,10 @@ window.__ModuleLoader__.load({
                 className: 'mfp-effort-row',
                 disabled: locked || busy,
                 onClick: () => {
-                  if (current === null) return;
+                  if (effortEntry === null) return;
                   void choose({
-                    provider: current.provider,
-                    model: current.model,
+                    provider: effortEntry.provider,
+                    model: effortEntry.model.id,
                     ...(choice.id === undefined ? {} : { reasoningEffort: choice.id })
                   });
                 }
@@ -1309,7 +1806,7 @@ window.__ModuleLoader__.load({
               type: 'button',
               role: 'menuitem',
               className: 'mfp-effort-row',
-              onClick: () => setPane('models')
+              onClick: () => { setEffortTarget(null); setPane('models'); }
             }, h('span', {}, translate('effortBack')))
           );
         }
@@ -1330,30 +1827,88 @@ window.__ModuleLoader__.load({
         }
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
           sections.map(section => {
-            const sectionKey = section.kind === 'favorites' ? 'favorites' : `provider:${section.provider}`;
+            const sectionKey = section.kind === 'favorites'
+              ? 'favorites'
+              : section.kind === 'recent' ? 'recent' : `provider:${section.provider}`;
+            const dropKey = section.kind === 'provider' ? `provider:${section.provider}` : null;
             return h('div', { key: sectionKey, className: 'mfp-group' },
               h('div', { className: 'mfp-section' },
                 h('button', {
                   type: 'button',
-                  className: 'mfp-section-button',
+                  className: `mfp-section-button${dropKey !== null && dropTarget === dropKey ? ' mfp-section-drop' : ''}`,
+                  'data-provider-id': dropKey === null ? undefined : section.provider,
                   'aria-expanded': !section.collapsed,
                   // Mouse clicks must not leave the header focused: a focused
-                  // band tint after expanding read as a permanent shadow.
-                  onMouseDown: event => event.preventDefault(),
+                  // band tint after expanding read as a permanent shadow. A
+                  // provider header is the drag handle itself, so it must keep
+                  // its native mousedown to start HTML5 drag.
+                  draggable: section.kind === 'provider' && query.trim() === '',
+                  onMouseDown: event => {
+                    if (section.kind === 'provider' && query.trim() === '') return;
+                    event.preventDefault();
+                  },
+                  onDragStart: event => {
+                    if (section.kind !== 'provider' || query.trim() !== '') return;
+                    event.stopPropagation();
+                    setDragProvider(section.provider);
+                    setDropTarget(null);
+                    try {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', section.provider);
+                      event.dataTransfer.setDragImage(event.currentTarget, 12, 12);
+                    } catch { /* ignore */ }
+                  },
+                  onDragEnd: () => { setDragProvider(null); setDropTarget(null); },
+                  onKeyDown: event => {
+                    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+                    const ids = orderedGroups.map(group => group.id);
+                    const at = ids.indexOf(section.provider);
+                    const target = ids[event.key === 'ArrowUp' ? at - 1 : at + 1];
+                    if (at < 0 || target === undefined) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    providerOrder.reorder(section.provider, target, ids);
+                    setHighlight(-1);
+                  },
+                  onDragOver: event => {
+                    if (dragProvider === null || dropKey === null) return;
+                    event.preventDefault();
+                    try { event.dataTransfer.dropEffect = 'move'; } catch { /* ignore */ }
+                    setDropTarget(dropKey);
+                  },
+                  onDragLeave: () => {
+                    setDropTarget(current => (current === dropKey ? null : current));
+                  },
+                  onDrop: event => {
+                    if (dragProvider === null || dropKey === null) return;
+                    event.preventDefault();
+                    providerOrder.reorder(
+                      dragProvider,
+                      section.provider,
+                      orderedGroups.map(group => group.id)
+                    );
+                    setDragProvider(null);
+                    setDropTarget(null);
+                    setHighlight(-1);
+                  },
                   onClick: () => collapsedStore.toggle(sectionKey)
                 },
                   section.kind === 'favorites'
                     ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
-                    : null,
+                    : section.kind === 'recent'
+                      ? h('span', { className: 'mfp-section-clock' }, h(ClockIcon))
+                      : null,
                   h('span', { className: 'mfp-section-name' },
-                    section.kind === 'favorites' ? translate('favorites') : section.providerName),
+                    section.kind === 'favorites'
+                      ? translate('favorites')
+                      : section.kind === 'recent' ? translate('recent') : section.providerName),
                   h('span', {
                     className: 'mfp-section-chevron',
                     style: { transform: section.collapsed ? 'rotate(-90deg)' : 'none' }
                   }, h(ChevronIcon, { open: false })))),
               section.collapsed ? null : [
                 h('div', { key: 'rule', className: 'mfp-group-rule' }),
-                ...section.entries.map(item => renderRow(item.entry, item.index))
+                ...section.entries.map(item => renderRow(item.entry, item.index, section.kind))
               ]);
           }));
       })();
@@ -1364,7 +1919,10 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'mfp-effort-row',
             disabled: locked || busy,
-            onClick: () => setPane(pane === 'effort' ? 'models' : 'effort')
+            onClick: () => {
+              setEffortTarget(null);
+              setPane(pane === 'effort' ? 'models' : 'effort');
+            }
           },
             h('span', {}, translate('effort')),
             h('span', { className: 'mfp-effort-value' }, effortLabel ?? translate('effortDefault')))
@@ -1403,7 +1961,10 @@ window.__ModuleLoader__.load({
                 placeholder: translate('searchPlaceholder'),
                 'aria-label': translate('searchPlaceholder'),
                 autoFocus: true,
-                onChange: event => setQuery(event.target.value)
+                onChange: event => {
+                  keyboardNavRef.current = false;
+                  setQuery(event.target.value);
+                }
               }),
               query === ''
                 ? null
@@ -1542,8 +2103,14 @@ window.__ModuleLoader__.load({
         }, 'model-favorites: font family');
 
         const onStorage = event => {
-          if (event.key === null) { favorites.reload(); collapsedStore.reload(); }
-          else if (event.key === STORAGE_KEY) favorites.reload();
+          if (event.key === null) {
+            favorites.reload();
+            recent.reload();
+            providerOrder.reload();
+            collapsedStore.reload();
+          } else if (event.key === STORAGE_KEY) favorites.reload();
+          else if (event.key === RECENT_STORAGE_KEY) recent.reload();
+          else if (event.key === PROVIDER_ORDER_STORAGE_KEY) providerOrder.reload();
           else if (event.key === SECTION_STORAGE_KEY) collapsedStore.reload();
         };
         try { window.addEventListener('storage', onStorage); } catch { /* no cross-tab sync here */ }

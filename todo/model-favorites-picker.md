@@ -70,3 +70,7 @@ related:
 - 2026-12-05 —— 2.2.7：README 与详情页截图换成最终英文界面截图（收藏区、
   provider 分组、Context / Input 悬停卡、Thinking / Default 底栏）；
   重新打包安装，tag `dsh-model-favorites-v2.2.7`。
+- 2026-12-05 —— 2.3.0：实现最近使用（8 条、收藏不重复）、收藏与提供商拖拽排序、
+  分词/模糊搜索、行内上下文、详情卡提供商/能力/上下文/输入、键盘/触屏详情卡、
+  触屏星标、思考档位行内 chip；不包含 provider logo，工具调用因 DSH 不披露而
+  不显示。重新打包安装，tag `dsh-model-favorites-v2.3.0`。
