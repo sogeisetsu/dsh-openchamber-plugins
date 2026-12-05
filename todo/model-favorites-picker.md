@@ -56,3 +56,6 @@ related:
 - 2026-12-05 —— 2.2.3：悬停卡片的 `contextWindow` / `inputSupport` 改用插件自己的
   locale 绑定（不再用只包含席位声明标签的 slot `t`），标签与输入类型名称跟随界面语言；
   重新打包安装并打 bundle tag。
+- 2026-12-05 —— 2.2.4：席位 locale 快照缺少新 key 时，`services.translate` 仍会回落
+  英文；卡片改为先从 `favorites` 推断界面语言（zh/en），再直接读插件 `DICTS`，
+  中文界面显示「上下文 / 输入」。重新打包安装，tag `dsh-model-favorites-v2.2.4`。

@@ -806,6 +806,15 @@ window.__ModuleLoader__.load({
 
     function ModelPicker({ sessionId, locked, t, renderSlot, useProjection }) {
       const translate = typeof t === 'function' ? t : fallbackTranslate;
+      // The seat's t can be bound to a locale snapshot taken before newer card
+      // keys existed (it then falls back to English for them). Infer the active
+      // language from a key the seat already translates and read the plugin's
+      // own dictionary directly for the capability card.
+      const cardLanguage = translate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
+      const cardTranslate = React.useMemo(
+        () => key => DICTS[cardLanguage]?.[key] ?? fallbackTranslate(key),
+        [cardLanguage]
+      );
       const directory = React.useMemo(() => directoryOf(sessionId), [sessionId]);
       const state = useDirectoryState(directory);
       const favoriteList = useFavorites();
@@ -1418,10 +1427,9 @@ window.__ModuleLoader__.load({
           const position = placeInfoCard(infoCard.rect);
           const card = h(ModelInfoCard, {
             card: infoCard,
-            // The slot's t only covers labels declared at seat registration;
-            // the capability keys are plugin-local, so use the plugin's own
-            // locale binding (it also has the English fallback).
-            t: services.translate,
+            // Read from the plugin dictionary using the inferred UI language;
+            // the seat t/services binding may predate these keys.
+            t: cardTranslate,
             side: position.side,
             style: { left: position.left, top: position.top },
             onMouseEnter: cancelInfoCardHide,
