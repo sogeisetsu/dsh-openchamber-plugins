@@ -59,3 +59,7 @@ related:
 - 2026-12-05 —— 2.2.4：席位 locale 快照缺少新 key 时，`services.translate` 仍会回落
   英文；卡片改为先从 `favorites` 推断界面语言（zh/en），再直接读插件 `DICTS`，
   中文界面显示「上下文 / 输入」。重新打包安装，tag `dsh-model-favorites-v2.2.4`。
+- 2026-12-05 —— 2.2.5：按 OpenChamber 的 `chat.modelControls.*` 术语统一中英文：
+  思考 / Thinking、默认 / Default、上下文 / Context、输入 / Input、文本 / Text、
+  图像 / Image、收藏 / 取消收藏、搜索模型、未找到模型、最近 / Recent；中文文档中的
+  provider 改为「提供商」。重新打包安装，tag `dsh-model-favorites-v2.2.5`。
