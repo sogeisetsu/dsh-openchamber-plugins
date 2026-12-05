@@ -63,3 +63,7 @@ related:
   思考 / Thinking、默认 / Default、上下文 / Context、输入 / Input、文本 / Text、
   图像 / Image、收藏 / 取消收藏、搜索模型、未找到模型、最近 / Recent；中文文档中的
   provider 改为「提供商」。重新打包安装，tag `dsh-model-favorites-v2.2.5`。
+- 2026-12-05 —— 2.2.6：菜单/底部/星标/搜索也改用插件字典（此前只有卡片用，
+  座位 `t` 的旧快照会让底部继续显示「推理等级」）；删除未实现的 `recent` /
+  「最近」键；把「减少动态效果」说明改为浏览器/OS 的 `prefers-reduced-motion`，
+  明确 DSH 没有这个开关。重新打包安装，tag `dsh-model-favorites-v2.2.6`。

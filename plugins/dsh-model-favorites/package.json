@@ -1,7 +1,7 @@
 {
   "name": "dsh-model-favorites",
   "description": "OpenChamber-style model picker: a replacement for the DSH composer model selector with stars/favorites, search, collapsible groups, thinking, context/input hover details and DSH-matched UI.",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "private": true,
   "type": "module",
   "main": "index.js",

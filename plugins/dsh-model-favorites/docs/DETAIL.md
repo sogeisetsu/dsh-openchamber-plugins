@@ -10,7 +10,7 @@ The menu uses DSH's own material: the translucent surface and backdrop blur of t
 
 Hover a model row for a moment and a small details card appears with the model's maximum context window and the input kinds it accepts — text, image, audio, video and PDF — drawn as icons. The labels and input-kind names follow the interface language. The card stays open when the pointer moves onto it, and each icon shows its own tiny label tooltip. The data is read from DSH's resolved model info by the plugin's Host half; providers that do not disclose it show no card rather than an invented value.
 
-The family defaults to **Source Han Sans** while DSH's text font is untouched, and follows the font selected in DSH Settings or set by a beautification plugin. Sizes and weights stay as designed. Menu and card entries fade in briefly, and the short transitions are disabled when the system asks for reduced motion.
+The family defaults to **Source Han Sans** while DSH's text font is untouched, and follows the font selected in DSH Settings or set by a beautification plugin. Sizes and weights stay as designed. Menu and card entries fade in briefly, and the short transitions are disabled when the OS or browser enables `prefers-reduced-motion`.
 
 ## What it does
 

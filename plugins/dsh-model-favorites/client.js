@@ -49,7 +49,6 @@ window.__ModuleLoader__.load({
         searchPlaceholder: 'Search models',
         searchClear: 'Clear search',
         favorites: 'Favorites',
-        recent: 'Recent',
         effort: 'Thinking',
         effortDefault: 'Default',
         effortBack: 'Back to models',
@@ -80,7 +79,6 @@ window.__ModuleLoader__.load({
         searchPlaceholder: '搜索模型',
         searchClear: '清除搜索',
         favorites: '收藏',
-        recent: '最近',
         effort: '思考',
         effortDefault: '默认',
         effortBack: '返回模型列表',
@@ -805,15 +803,15 @@ window.__ModuleLoader__.load({
     }
 
     function ModelPicker({ sessionId, locked, t, renderSlot, useProjection }) {
-      const translate = typeof t === 'function' ? t : fallbackTranslate;
-      // The seat's t can be bound to a locale snapshot taken before newer card
-      // keys existed (it then falls back to English for them). Infer the active
-      // language from a key the seat already translates and read the plugin's
-      // own dictionary directly for the capability card.
-      const cardLanguage = translate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
-      const cardTranslate = React.useMemo(
-        () => key => DICTS[cardLanguage]?.[key] ?? fallbackTranslate(key),
-        [cardLanguage]
+      const slotTranslate = typeof t === 'function' ? t : fallbackTranslate;
+      // The seat's t can be bound to a locale snapshot taken before newer keys
+      // or changed values existed. Infer the active language from a key the seat
+      // already translates, then read the plugin's own dictionary for every
+      // label (including the capability card).
+      const uiLanguage = slotTranslate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
+      const translate = React.useMemo(
+        () => key => DICTS[uiLanguage]?.[key] ?? fallbackTranslate(key),
+        [uiLanguage]
       );
       const directory = React.useMemo(() => directoryOf(sessionId), [sessionId]);
       const state = useDirectoryState(directory);
@@ -1427,9 +1425,9 @@ window.__ModuleLoader__.load({
           const position = placeInfoCard(infoCard.rect);
           const card = h(ModelInfoCard, {
             card: infoCard,
-            // Read from the plugin dictionary using the inferred UI language;
-            // the seat t/services binding may predate these keys.
-            t: cardTranslate,
+            // Every label uses the plugin dictionary and inferred UI language;
+            // the seat t/services binding may predate new keys or values.
+            t: translate,
             side: position.side,
             style: { left: position.left, top: position.top },
             onMouseEnter: cancelInfoCardHide,
