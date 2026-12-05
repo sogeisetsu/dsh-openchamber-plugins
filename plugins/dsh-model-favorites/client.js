@@ -1418,7 +1418,10 @@ window.__ModuleLoader__.load({
           const position = placeInfoCard(infoCard.rect);
           const card = h(ModelInfoCard, {
             card: infoCard,
-            t: translate,
+            // The slot's t only covers labels declared at seat registration;
+            // the capability keys are plugin-local, so use the plugin's own
+            // locale binding (it also has the English fallback).
+            t: services.translate,
             side: position.side,
             style: { left: position.left, top: position.top },
             onMouseEnter: cancelInfoCardHide,

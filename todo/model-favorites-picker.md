@@ -53,3 +53,6 @@ related:
   详情页标题「可以期待」改为「功能与行为」，并重新打包安装（`file:` tarball）。
 - 2026-12-05 —— 2.2.2：同一张截图也放进 Plugin Manager 详情页（`assets/model-picker.png`
   相对 `docs/DETAIL*.md`），并重绘图标为「模型行 + 收藏星标」的简洁版本；重新打包安装。
+- 2026-12-05 —— 2.2.3：悬停卡片的 `contextWindow` / `inputSupport` 改用插件自己的
+  locale 绑定（不再用只包含席位声明标签的 slot `t`），标签与输入类型名称跟随界面语言；
+  重新打包安装并打 bundle tag。
