@@ -1,5 +1,5 @@
 /**
- * dsh-model-favorites — OpenChamber-style model picker for the DSH composer.
+ * dsh-model-favorites — an OpenChamber-style replacement for the DSH composer model selector.
  *
  * DSH's composer model seat (`conversation.input.model`) is a *single* slot: a
  * dynamic registration shadows the shipped `ModelSelect` (the renderer assigns

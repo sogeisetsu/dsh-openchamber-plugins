@@ -20,7 +20,7 @@ is not committed.
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment instead of filling the composer; an Ask / Attach / Inline preference lives in General settings, a sent pasted-text attachment previews when clicked, and a General toggle keeps unsent pasted files and images across conversation switches. | delivered — packed install |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a localized `/summary [topic]` row to the composer's slash menu (icon, `总结` / `Summary`, description) that asks the current session for a non-destructive, hand-off-ready summary without touching the draft. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — packed install |
 | [`dsh-ai-rename`](plugins/dsh-ai-rename) | Adds **AI rename** to the sidebar session menu (right-click and `⋯`): title from the last three completed turns plus two random older turns, with a measured token ladder so reasoning models actually produce text, and the output language matched to the session. An inline spinner / check / cross beside the sidebar title reports progress and failures. | delivered — packed install |
-| [`dsh-model-favorites`](plugins/dsh-model-favorites) | Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group on top, collapsible provider groups, search and reasoning effort, and the trigger caption showing the current provider group. The shipped label seat (OpenCode Go quota multipliers) and options seat (Agent Teams) are re-rendered so they keep working. | delivered — packed install |
+| [`dsh-model-favorites`](plugins/dsh-model-favorites) | An OpenChamber-style replacement for the composer's model selector: a star on every row; favorites get a top shortcut while staying in their provider group; search, collapsible groups, reasoning effort, context/input hover cards, and DSH-matched menu material and typography. The shipped label seat (OpenCode Go quota multipliers) and options seat (Agent Teams) keep working. | delivered — dev-linked install; packed install pending |
 | [`dsh-selection-reader`](plugins/dsh-selection-reader) | Translates text selected in a conversation. One word opens a card with US/UK IPA, Chinese meanings grouped by part of speech and pronunciation; a sentence is translated in chunks with progress, retry and a target-language switch, and an offline ECDICT/ipa-dict word list makes the word card work without a network. Optional AI translation goes through the model the conversation already uses, sends the word's surrounding sentence as context, and reports the tokens it spent. | delivered — dev-linked install; packed install pending |
 
 ## Paused work
@@ -129,7 +129,7 @@ plugins/
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
-  dsh-model-favorites/  # model-row stars + favorites group (client half)
+  dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
   dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
@@ -160,7 +160,7 @@ git-ignored and is not part of this repository.
   `packages/ui/src/lib/magicPrompts.ts` (`session.summary.*`), MIT licensed.
 - The `handoff-review` skill and `dsh-ai-rename` title prompt adapt OpenChamber's
   `session.review*` and `sessionTitle` prompts, MIT licensed.
-- `dsh-model-favorites` follows the layout of OpenChamber's model picker, MIT
+- `dsh-model-favorites` is inspired by OpenChamber's model picker, MIT
   licensed; no OpenChamber code is copied.
 - `grilling` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT licensed.
 - `reflect` is adapted from [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim), MIT licensed.

@@ -27,7 +27,7 @@ plugins/
   dsh-ai-rename/        # session-menu AI rename (host route + client action)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
-  dsh-model-favorites/  # model picker with stars, favorites group and collapsible providers
+  dsh-model-favorites/  # OpenChamber-style model picker: row stars, favorites shortcut + provider groups, capability hover card
   dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/

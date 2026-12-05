@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Model picker with favorites",
-    "description": "Replaces the composer model selector with an OpenChamber-style picker: a star on every model row, a Favorites group at the top, search, reasoning effort, DSH-native menu material, and a hover card with each model's context window and input kinds. Existing inline labels (such as OpenCode Go quota multipliers) keep working.",
+    "title": "OpenChamber-style Model Picker",
+    "description": "An OpenChamber-style replacement for the DSH composer model selector: star any row for a top Favorites shortcut while the model stays in its provider group. Search, collapsible groups, reasoning effort, context/input details and DSH-matched menu and typography are built in.",
     "detail": "docs/DETAIL.md"
   }
 }

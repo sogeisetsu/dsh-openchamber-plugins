@@ -1,14 +1,14 @@
 ---
-title: 模型选择器收藏（dsh-model-favorites）
+title: OpenChamber 风格模型选择器（dsh-model-favorites）
 status: done
 created: 2026-11-29
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-05
 owner: 我
 related:
   - plugins/dsh-model-favorites/
 ---
 
-# 模型选择器收藏（dsh-model-favorites）
+# OpenChamber 风格模型选择器（dsh-model-favorites）
 
 ## 想法
 
@@ -44,3 +44,8 @@ related:
   星标被裁、ⓘ 气泡被盖、分组不可折叠、触发按钮缺分组名四个问题 → 按 asar 实查
   的层级表与 box-sizing 根因修复 → 用户验收通过。图标按 DSH 规范重画
   （36 viewBox、无底板、扁平三色系）。
+- 2026-12-05 —— 2.2.0 完成整体 UI/交互与文档重做：贴合 DSH 的菜单材质与字阶、
+  粘性分组条带、收藏保留在 provider 分组、模型能力悬停卡（Host 只读路由）、
+  行高亮即时跟随、思源黑体默认并跟随 DSH/美化字体。Plugin Manager 中文名定为
+  「OpenChamber 风格模型选择器」，简介、详情页与 README 中英双语；开发期 link
+  安装，最终打包安装待做。
