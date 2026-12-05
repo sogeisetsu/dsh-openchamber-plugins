@@ -15,6 +15,7 @@ same commit.
 | [`dsh-calling-a-model-from-a-plugin.md`](dsh-calling-a-model-from-a-plugin.md) | How a plugin streams the conversation's own model through `ctx.llm` without an Agent turn, how to resolve the current selection, and why Harness packages cannot be imported from a profile plugin | DSH 0.2.2-rc.5, installed sources (call path not yet exercised in a running app) |
 | [`dsh-composer-model-seat-and-menu-material.md`](dsh-composer-model-seat-and-menu-material.md) | How the composer sizes and collapses the model seat, which variables and container breakpoints an occupant must honour, and which tokens make a plugin dropdown read as a DSH menu | DSH 0.2.2-rc.5, installed sources |
 | [`dsh-model-capabilities-route.md`](dsh-model-capabilities-route.md) | Why the browser model catalog drops context capacity and input modalities, and how a Host route reaches `ctx.llm.resolveModelInfo` and serves the values to a Client plugin | DSH 0.2.2-rc.5, installed sources |
+| [`dsh-font-family-defaults.md`](dsh-font-family-defaults.md) | How to default a plugin to its own font (Source Han Sans) while still following the DSH font setting and beautification fonts, using the theme's font variables | DSH 0.2.2-rc.5, installed sources |
 
 ## What does not belong here
 

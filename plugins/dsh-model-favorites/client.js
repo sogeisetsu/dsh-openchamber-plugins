@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
     const STORAGE_KEY = 'dsh.model-favorites.v1';
     const MAX_FAVORITES = 64;
     const CSS_ID = 'dsh-model-favorites/picker.v2.css';
+    // Used only while DSH's text font is untouched; a user/beautifier font wins.
+    const SOURCE_HAN_STACK = "'Source Han Sans SC', 'Source Han Sans', 'Source Han Sans CN', 'Noto Sans CJK SC', 'Noto Sans SC', '思源黑体'";
 
     // -------------------------------------------------------------------------
     // Locale
@@ -583,7 +585,9 @@ window.__ModuleLoader__.load({
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
   --dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2));
   --dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,var(--dsw-alias-border-l3));
-  box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
+  box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));
+  animation:mfp-menu-in 120ms var(--ds-ease-in-out,ease);
+  transition:height 120ms var(--ds-ease-in-out,ease)}
 /* No bottom margin here: the sticky group band must sit flush against the
    search's border, otherwise the 2px gap shows rows sliding through it. */
 .mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 8px 6px;margin:0;
@@ -625,12 +629,13 @@ window.__ModuleLoader__.load({
   border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
-/* Tint over the opaque band so a hovered sticky header does not become
-   see-through. */
-.mfp-section:hover,.mfp-section:focus-within{
+/* Tint over the opaque band so a hovered/focused sticky header does not become
+   see-through. The tint sits on the button, not on the parent: a parent
+   :focus-within tint stayed dark after a mouse click (read as a permanent
+   shadow), whereas :focus-visible only follows keyboard focus. */
+.mfp-section-button:hover,.mfp-section-button:focus-visible{
   background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover))}
-.mfp-section-button:focus-visible{outline:none;
-  box-shadow:inset 0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
+.mfp-section-button:focus-visible{outline:none}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
 .mfp-group + .mfp-group{margin-top:2px;border-top:0.5px solid var(--dsw-alias-border-l2)}
@@ -647,7 +652,10 @@ window.__ModuleLoader__.load({
   -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
-  box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05))}
+  /* Softer than a menu: a hover card that appears while moving across rows
+     should not feel like a second dialog. */
+  box-shadow:var(--dsw-elevation-panel,0 2px 8px rgba(0,0,0,.08));
+  animation:mfp-card-in 120ms var(--ds-ease-in-out,ease)}
 /* Extend the card's hover area back to the row across the placement gap, so
    the pointer can leave the row for the card without a dead zone. */
 .mfp-info::before{content:'';position:absolute;pointer-events:auto}
@@ -670,19 +678,22 @@ window.__ModuleLoader__.load({
 .mfp-tip{position:fixed;z-index:1102;transform:translate(-50%,-100%);padding:4px 8px;
   border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-tooltip-bg,#2c2c2e);
   color:var(--dsw-alias-tooltip-label,#fff);font-size:11px;line-height:16px;white-space:nowrap;
-  pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.14);
+  animation:mfp-tip-in 80ms var(--ds-ease-in-out,ease)}
 .mfp-section-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
   opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
-.mfp-section:hover .mfp-section-chevron,.mfp-section:focus-within .mfp-section-chevron,
+.mfp-section:hover .mfp-section-chevron,.mfp-section-button:focus-visible .mfp-section-chevron,
 .mfp-section-button[aria-expanded="false"] .mfp-section-chevron{opacity:1}
 /* Selection is the trailing check, not weight: DSH menu rows keep 400. */
+/* Pointer highlight is a CSS :hover with no transition: a row fill that fades
+   in behind the cursor reads as lag. [data-hl] remains for keyboard navigation. */
 .mfp-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
-  font-size:13px;line-height:20px;text-align:left;cursor:pointer;
-  transition:background-color 100ms var(--ds-ease-in-out,ease)}
-.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+  font-size:13px;line-height:20px;text-align:left;cursor:pointer;box-shadow:none;
+  transition:none}
+.mfp-row:hover,.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-row-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
 .mfp-row-check{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
   width:14px;height:14px;color:var(--dsw-alias-label-primary)}
@@ -715,11 +726,52 @@ window.__ModuleLoader__.load({
 .mfp-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);
   animation:mfp-pulse 1s ease-in-out infinite}
 @keyframes mfp-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes mfp-menu-in{from{opacity:0;transform:translateY(2px) scale(.995)}to{opacity:1;transform:none}}
+@keyframes mfp-card-in{from{opacity:0;transform:translateY(2px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes mfp-tip-in{from{opacity:0;transform:translate(-50%,-100%) translateY(2px)}to{opacity:1;transform:translate(-50%,-100%)}}
 @media (prefers-reduced-motion:reduce){
   .mfp-dot{animation:none;opacity:1}
+  .mfp-menu,.mfp-info,.mfp-tip{animation:none;transition:none}
   .mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-star{transition:none}
 }
+/* Typography: Source Han Sans is the default when DSH's text font is untouched;
+   the component syncs --mfp-font-family from DSH's font setting and the resolved
+   body font, so a user or beautification font wins. Sizes and weights above are
+   unchanged. */
+.mfp-trigger,.mfp-menu,.mfp-info,.mfp-tip{
+  font-family:var(--mfp-font-family,var(--dsh-font-family-text,"Source Han Sans SC","Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Noto Sans SC","思源黑体",var(--dsw-font-family)))}
 `;
+
+    /**
+     * Keep the plugin's font defaulting to Source Han Sans while still following
+     * DSH's font setting and any beautification font. DSH writes the user's text
+     * font to --dsh-font-family-text on body and keeps the built-in stack in
+     * --dsh-font-family-text-default; a beautifier may instead replace the
+     * resolved body font. We therefore use the user list when present, otherwise
+     * prepend Source Han Sans only while the resolved body font is still the
+     * built-in one.
+     */
+    function syncFontFamily() {
+      if (typeof document === 'undefined' || document.body === null) return;
+      try {
+        const bodyStyle = getComputedStyle(document.body);
+        const configured = bodyStyle.getPropertyValue('--dsh-font-family-text').trim();
+        const defaultStack = bodyStyle.getPropertyValue('--dsh-font-family-text-default').trim();
+        const computed = bodyStyle.fontFamily.trim();
+        const defaultFirst = defaultStack.split(',')[0].trim();
+        const isDefault = configured === ''
+          && (computed === '' || defaultFirst === '' || computed.startsWith(defaultFirst));
+        const family = isDefault
+          ? `${SOURCE_HAN_STACK}, ${computed === '' ? 'sans-serif' : computed}`
+          : (computed !== '' ? computed : (configured !== '' ? configured : SOURCE_HAN_STACK));
+        const rootStyle = document.documentElement.style;
+        // Do not rewrite an identical value: the sync observes <html>'s style
+        // attribute, and an unconditional write would schedule itself forever.
+        if (rootStyle.getPropertyValue('--mfp-font-family') !== family) {
+          rootStyle.setProperty('--mfp-font-family', family);
+        }
+      } catch { /* the stylesheet's fallback stack still applies */ }
+    }
 
     function installStyles() {
       if (typeof document === 'undefined') return () => {};
@@ -775,6 +827,15 @@ window.__ModuleLoader__.load({
       const [infoCard, setInfoCard] = React.useState(null);
       const infoTimer = React.useRef(null);
       const infoHideTimer = React.useRef(null);
+      // A favorite toggle inserts/removes the Favorites section, so the row
+      // indices shift. Drop the JS highlight instead of letting it land on a
+      // different row; the pointer's CSS :hover keeps the row under the cursor.
+      const previousFavoritesRef = React.useRef(favoriteList);
+      React.useEffect(() => {
+        if (previousFavoritesRef.current === favoriteList) return;
+        previousFavoritesRef.current = favoriteList;
+        if (open) setHighlight(-1);
+      }, [favoriteList, open]);
 
       const cancelInfoCardHide = React.useCallback(() => {
         if (infoHideTimer.current !== null) { clearTimeout(infoHideTimer.current); infoHideTimer.current = null; }
@@ -1025,12 +1086,6 @@ window.__ModuleLoader__.load({
         return found;
       }, [favoriteList, models, filtered, query]);
 
-      const visible = React.useMemo(() => {
-        const favKeys = new Set(favoriteEntries.map(entry => `${entry.provider}\u0000${entry.model.id}`));
-        const rest = filtered.filter(entry => !favKeys.has(`${entry.provider}\u0000${entry.model.id}`));
-        return [...favoriteEntries, ...rest];
-      }, [favoriteEntries, filtered]);
-
       const close = React.useCallback(() => {
         setOpen(false);
         try { triggerRef.current?.focus(); } catch { /* ignore */ }
@@ -1117,37 +1172,57 @@ window.__ModuleLoader__.load({
       const collapsedFor = key => query.trim() === '' && collapsedMap[key] === true;
 
       const sections = React.useMemo(() => {
+        // A favorite is a shortcut, not a move: the Favorites section lists the
+        // starred models first, and every provider group still contains all of
+        // its models, favorites included. Rows carry their own navigation index
+        // because the same model can now be rendered twice.
         const out = [];
-        if (favoriteEntries.length > 0) out.push({ key: 'favorites', kind: 'favorites', entries: favoriteEntries, collapsed: collapsedFor('favorites') });
-        let index = favoriteEntries.length;
-        const rest = visible.slice(favoriteEntries.length);
+        if (favoriteEntries.length > 0) {
+          out.push({
+            key: 'favorites',
+            kind: 'favorites',
+            entries: favoriteEntries.map(entry => ({ entry, index: -1 })),
+            collapsed: collapsedFor('favorites')
+          });
+        }
         const byProvider = new Map();
-        for (const entry of rest) {
+        for (const entry of filtered) {
           const bucket = byProvider.get(entry.provider);
-          if (bucket === undefined) byProvider.set(entry.provider, { kind: 'provider', provider: entry.provider, providerName: entry.providerName, entries: [entry], start: index });
-          else bucket.entries.push(entry);
-          index += 1;
+          if (bucket === undefined) {
+            byProvider.set(entry.provider, {
+              kind: 'provider',
+              provider: entry.provider,
+              providerName: entry.providerName,
+              entries: [{ entry, index: -1 }]
+            });
+          } else {
+            bucket.entries.push({ entry, index: -1 });
+          }
         }
         for (const bucket of byProvider.values()) {
           bucket.collapsed = collapsedFor(`provider:${bucket.provider}`);
           out.push(bucket);
         }
+        let visibleIndex = 0;
+        for (const section of out) {
+          for (const item of section.entries) {
+            item.index = section.collapsed ? -1 : visibleIndex++;
+          }
+        }
         return out;
-      }, [favoriteEntries, visible, collapsedMap, query]);
+      }, [favoriteEntries, filtered, collapsedMap, query]);
 
       const navigation = React.useMemo(() => {
         // Navigation covers only the rows that are actually rendered: entries
         // inside a collapsed section are skipped by arrows and by Enter.
-        const selectable = sections.flatMap(section => (section.collapsed ? [] : section.entries));
-        const map = new Map();
-        selectable.forEach((entry, index) => map.set(`${entry.provider}\u0000${entry.model.id}`, index));
-        return { selectable, indexByRow: map };
+        const selectable = sections.flatMap(section => (
+          section.collapsed ? [] : section.entries.map(item => item.entry)
+        ));
+        return { selectable };
       }, [sections]);
-      const rowIndex = navigation.indexByRow;
 
-      const renderRow = entry => {
+      const renderRow = (entry, index) => {
         const key = `${entry.provider}\u0000${entry.model.id}`;
-        const index = rowIndex.get(key) ?? -1;
         const selected = current !== null && current.provider === entry.provider && current.model === entry.model.id;
         const isFavorite = favorites.has(entry.provider, entry.model.id);
         const pendingThis = state.pending !== null && state.pending?.provider === entry.provider
@@ -1166,8 +1241,16 @@ window.__ModuleLoader__.load({
           tabIndex: -1,
           onClick: () => { if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id }); },
           onMouseMove: () => setHighlight(index),
-          onMouseEnter: event => scheduleInfoCard(entry, event.currentTarget),
-          onMouseLeave: hideInfoCardSoon
+          onMouseEnter: event => {
+            setHighlight(index);
+            scheduleInfoCard(entry, event.currentTarget);
+          },
+          onMouseLeave: () => {
+            hideInfoCardSoon();
+            // Clear the pointer-driven fill so it cannot linger on the last row
+            // after the cursor leaves the list; CSS :hover still follows instantly.
+            setHighlight(current => (current === index ? -1 : current));
+          }
         },
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
           selected
@@ -1235,7 +1318,7 @@ window.__ModuleLoader__.load({
               onClick: () => { try { directory.load(); } catch { setError(translate('loadFailed')); } }
             }, translate('retry')));
         }
-        if (visible.length === 0) {
+        if (filtered.length === 0) {
           return h('div', { className: 'mfp-status' }, translate(query.trim() === '' ? 'empty' : 'emptySearch'));
         }
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
@@ -1247,6 +1330,9 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'mfp-section-button',
                   'aria-expanded': !section.collapsed,
+                  // Mouse clicks must not leave the header focused: a focused
+                  // band tint after expanding read as a permanent shadow.
+                  onMouseDown: event => event.preventDefault(),
                   onClick: () => collapsedStore.toggle(sectionKey)
                 },
                   section.kind === 'favorites'
@@ -1260,7 +1346,7 @@ window.__ModuleLoader__.load({
                   }, h(ChevronIcon, { open: false })))),
               section.collapsed ? null : [
                 h('div', { key: 'rule', className: 'mfp-group-rule' }),
-                ...section.entries.map(renderRow)
+                ...section.entries.map(item => renderRow(item.entry, item.index))
               ]);
           }));
       })();
@@ -1403,6 +1489,48 @@ window.__ModuleLoader__.load({
         } catch { services.translate = fallbackTranslate; }
 
         ctx.effect(() => installStyles(), 'model-favorites: styles');
+
+        // Typography follows DSH's text font; Source Han Sans is only the
+        // no-user-font default. Re-sync when the theme/body/head changes, since
+        // the font setting is written as body CSS variables or a stylesheet.
+        let fontRaf = 0;
+        let fontObserver = null;
+        const scheduleFontSync = () => {
+          if (typeof requestAnimationFrame !== 'function') { syncFontFamily(); return; }
+          if (fontRaf !== 0) return;
+          fontRaf = requestAnimationFrame(() => { fontRaf = 0; syncFontFamily(); });
+        };
+        try {
+          syncFontFamily();
+          if (typeof MutationObserver === 'function') {
+            fontObserver = new MutationObserver(scheduleFontSync);
+            if (document.documentElement !== null) {
+              // Do not observe <html style>: syncFontFamily writes there; the
+              // style guard would normally stop a loop, but keeping the write
+              // target out of the observer is simpler. The font itself is set
+              // on body or through a stylesheet.
+              fontObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+            }
+            if (document.body !== null) {
+              fontObserver.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
+            }
+            if (document.head !== null) {
+              fontObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+            }
+          }
+          if (typeof document.fonts?.addEventListener === 'function') {
+            document.fonts.addEventListener('loadingdone', scheduleFontSync);
+          }
+        } catch { /* the stylesheet's fallback stack still applies */ }
+        ctx.effect(() => () => {
+          try { fontObserver?.disconnect(); } catch { /* ignore */ }
+          try { document.fonts?.removeEventListener('loadingdone', scheduleFontSync); } catch { /* ignore */ }
+          if (fontRaf !== 0) {
+            try { cancelAnimationFrame(fontRaf); } catch { /* ignore */ }
+            fontRaf = 0;
+          }
+          try { document.documentElement.style.removeProperty('--mfp-font-family'); } catch { /* ignore */ }
+        }, 'model-favorites: font family');
 
         const onStorage = event => {
           if (event.key === null) { favorites.reload(); collapsedStore.reload(); }
