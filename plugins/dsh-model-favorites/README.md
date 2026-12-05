@@ -100,10 +100,11 @@ band and its light rules, the sticky header under the search, the hover card wit
 context and input-modality icons, the trigger's width stages, and the font
 fallback on this machine (Noto Sans SC, the same design as Source Han Sans).
 2.3.0 adds Recent, inline context, fuzzy search, drag reordering, the richer
-details card, keyboard/touch card triggers and the row thinking chip. Static
-checks: `node --check`, JSON parsing, CSS brace balance and `git diff --check`.
-The release tarball is built from this tree; re-verify the new interactions in a
-live install after a DSH upgrade.
+details card, keyboard/touch card triggers and the row thinking chip. It is
+installed from a packed `file:` tarball in the desktop profile and the model-seat
+occupant is active. Static checks: `node --check`, JSON parsing, CSS brace
+balance and `git diff --check`; the fuzzy helper was exercised separately. The
+new interactions still need a live visual pass after a DSH upgrade.
 
 ## Provenance
 
