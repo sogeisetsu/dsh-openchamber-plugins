@@ -10,7 +10,7 @@ Hover a model row for a moment and a small details card appears with the model's
 
 The family defaults to **Source Han Sans** while DSH's text font is untouched, and follows the font selected in DSH Settings or set by a beautification plugin. Sizes and weights stay as designed. Menu and card entries fade in briefly, and the short transitions are disabled when the system asks for reduced motion.
 
-## What to expect
+## What it does
 
 - Favorites are saved in this browser profile and survive page reloads and DSH restarts.
 - Clicking a star never switches models; clicking the row does. Favoriting adds the top shortcut and leaves the model in its provider group.

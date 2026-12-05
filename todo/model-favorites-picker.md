@@ -49,3 +49,5 @@ related:
   行高亮即时跟随、思源黑体默认并跟随 DSH/美化字体。Plugin Manager 中文名定为
   「OpenChamber 风格模型选择器」，简介、详情页与 README 中英双语。2.2.0 已用
   tarball 打包安装（profile 依赖为 `file:` tarball，`node_modules` 为真实目录）。
+- 2026-12-05 —— 2.2.1：README 加入模型选择器截图（`docs/assets/model-picker.png`），
+  详情页标题「可以期待」改为「功能与行为」，并重新打包安装（`file:` tarball）。

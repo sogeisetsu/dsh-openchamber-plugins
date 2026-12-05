@@ -6,6 +6,10 @@
 
 OpenChamber 风格模型选择器是 DSH 输入框官方模型选择器的替代品。每个模型行右侧都有星标；收藏的模型会在顶部获得一个 **收藏** 快捷区，同时仍保留在所属 provider 分组中。选择器内置搜索、分组折叠、当前模型勾选、推理等级、上下文与输入类型的悬停卡片，以及贴合 DSH 的菜单材质与字体。
 
+![模型选择器：收藏快捷区与悬停详情卡](docs/assets/model-picker.png)
+
+*模型选择器：顶部收藏快捷区，以及显示上下文与输入类型的悬停卡片。*
+
 需要 DSH `0.2.2-rc.5` 或更新版本（composer 宽度契约、菜单材质 token 与 Host 模型能力路由均在该版本核实）。
 
 ## 为什么由这个插件接管模型席位
@@ -66,6 +70,7 @@ pnpm pack          # 在本目录执行
 | `cordis.patch.yml` | 只插入自身行的 bundle patch。 |
 | `locale/en.json`、`locale/zh.json` | 本地化的 Plugin Manager 标题、简介与详情页路径。 |
 | `docs/DETAIL.md`、`docs/DETAIL.zh.md` | 英文与中文详情页文案。 |
+| `docs/assets/model-picker.png` | 两个 README 共用的模型选择器截图。 |
 | `README.md`、`README.zh.md` | 英文与中文项目文档。 |
 | `icon.svg` | 原始图标。 |
 

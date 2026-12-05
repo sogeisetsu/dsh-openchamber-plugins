@@ -6,6 +6,10 @@ English | [简体中文](README.zh.md)
 
 OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group. Search, collapsible groups, the current-model check mark, reasoning effort, a context/input capability card, and DSH-matched menu material and typography are built in.
 
+![Model picker with the Favorites shortcut and the hover details card](docs/assets/model-picker.png)
+
+*The picker with a Favorites shortcut and the hover card showing context and input kinds.*
+
 Requires DSH `0.2.2-rc.5` or newer (the composer width contract, the menu surface tokens and the Host capability route are verified there).
 
 ## Why this plugin owns the model seat
@@ -80,6 +84,7 @@ release install must use a packed tarball.
 | `cordis.patch.yml` | Insert-only bundle row. |
 | `locale/en.json`, `locale/zh.json` | Localized Plugin Manager title, description and detail path. |
 | `docs/DETAIL.md`, `docs/DETAIL.zh.md` | English and Chinese detail-page copy. |
+| `docs/assets/model-picker.png` | Picker screenshot used by both READMEs. |
 | `README.md`, `README.zh.md` | English and Chinese project documentation. |
 | `icon.svg` | Original icon. |
 
