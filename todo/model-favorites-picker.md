@@ -51,3 +51,5 @@ related:
   tarball 打包安装（profile 依赖为 `file:` tarball，`node_modules` 为真实目录）。
 - 2026-12-05 —— 2.2.1：README 加入模型选择器截图（`docs/assets/model-picker.png`），
   详情页标题「可以期待」改为「功能与行为」，并重新打包安装（`file:` tarball）。
+- 2026-12-05 —— 2.2.2：同一张截图也放进 Plugin Manager 详情页（`assets/model-picker.png`
+  相对 `docs/DETAIL*.md`），并重绘图标为「模型行 + 收藏星标」的简洁版本；重新打包安装。
