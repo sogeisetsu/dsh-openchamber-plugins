@@ -87,3 +87,7 @@ related:
 - 2026-12-11 —— 2.3.4：原生滚动条导致出现/消失时右侧仍留 gutter，改为隐藏原生 scrollbar
   + 自定义 overlay thumb；收藏行的拖拽把手与其它行共用 18px leading 槽位，模型名左对齐。
   重新打包安装，tag `dsh-model-favorites-v2.3.4`。
+- 2026-12-11 —— 2.3.5：收藏拖拽增加与分组一致的发光插入线（按指针在行的
+  上半/下半决定 before/after），源行变暗，原生整行 ghost 换成小型模型名 chip；
+  修复拖到自身/重复行时指示线出现在 provider 副本上的问题。重新打包安装，
+  tag `dsh-model-favorites-v2.3.5`。

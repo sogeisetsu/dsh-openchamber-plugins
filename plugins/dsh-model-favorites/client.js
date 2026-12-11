@@ -240,6 +240,20 @@ window.__ModuleLoader__.load({
         catch { /* in-memory for this page; the UI stays consistent */ }
         notify();
       },
+      reorderTo(active, over, after) {
+        const from = snapshot.findIndex(item => item.provider === active.provider && item.model === active.model);
+        const target = snapshot.findIndex(item => item.provider === over.provider && item.model === over.model);
+        if (from < 0 || target < 0 || from === target) return;
+        const next = snapshot.filter((item, index) => index !== from);
+        const at = next.findIndex(item => item.provider === over.provider && item.model === over.model);
+        if (at < 0) return;
+        const moved = snapshot[from];
+        next.splice(at + (after ? 1 : 0), 0, moved);
+        snapshot = next;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        notify();
+      },
       reload() {
         const next = parse(readRaw());
         if (sameList(next, snapshot)) return;
@@ -1030,12 +1044,28 @@ window.__ModuleLoader__.load({
 /* Selection is the trailing check, not weight: DSH menu rows keep 400. */
 /* Pointer highlight is a CSS :hover with no transition: a row fill that fades
    in behind the cursor reads as lag. [data-hl] remains for keyboard navigation. */
-.mfp-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;
+.mfp-row{position:relative;display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;
   padding:6px 8px;border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;
   font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;box-shadow:none;
   transition:none}
+.mfp-row-dragging{opacity:.42}
+/* A single glowing insertion line, matching the provider drag affordance. */
+.mfp-row-drop-before::before,.mfp-row-drop-after::after{content:'';position:absolute;left:-4px;right:-4px;
+  z-index:3;height:2px;border-radius:2px;background:var(--dsw-alias-brand-primary);
+  box-shadow:0 0 8px var(--dsw-alias-brand-primary);pointer-events:none}
+.mfp-row-drop-before::before{top:-2px}
+.mfp-row-drop-after::after{bottom:-2px}
 .mfp-row:hover,.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-row-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px}
+/* A small floating chip, not a duplicate full row: the insertion line carries
+   the vertical intent while this follows the pointer. */
+.mfp-drag-ghost{position:fixed;left:-1000px;top:-1000px;display:inline-flex;align-items:center;gap:6px;
+  max-width:220px;padding:5px 9px;border:0.5px solid var(--dsw-alias-border-l2);
+  border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
+  color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;box-shadow:var(--dsw-elevation-panel,0 2px 8px rgba(0,0,0,.12));
+  pointer-events:none}
+.mfp-drag-ghost::before{content:'⋮⋮';letter-spacing:-2px;color:var(--dsw-alias-label-tertiary)}
 .mfp-row-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
 .mfp-row-check{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
   width:14px;height:14px;color:var(--dsw-alias-label-primary)}
@@ -1104,7 +1134,7 @@ window.__ModuleLoader__.load({
    the component syncs --mfp-font-family from DSH's font setting and the resolved
    body font, so a user or beautification font wins. Sizes and weights above are
    unchanged. */
-.mfp-trigger,.mfp-menu,.mfp-info,.mfp-tip,.mfp-setting{
+.mfp-trigger,.mfp-menu,.mfp-info,.mfp-tip,.mfp-setting,.mfp-drag-ghost{
   font-family:var(--mfp-font-family,var(--dsh-font-family-text,"Source Han Sans SC","Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Noto Sans SC","思源黑体",var(--dsw-font-family)))}
 `;
 
@@ -1235,6 +1265,7 @@ window.__ModuleLoader__.load({
       const [dragFavorite, setDragFavorite] = React.useState(null);
       const [dragProvider, setDragProvider] = React.useState(null);
       const [dropTarget, setDropTarget] = React.useState(null);
+      const [favoriteDrop, setFavoriteDrop] = React.useState(null);
       const infoTimer = React.useRef(null);
       const infoHideTimer = React.useRef(null);
       const keyboardNavRef = React.useRef(false);
@@ -1571,6 +1602,7 @@ window.__ModuleLoader__.load({
           setDragFavorite(null);
           setDragProvider(null);
           setDropTarget(null);
+          setFavoriteDrop(null);
           if (touchTimerRef.current !== null) {
             clearTimeout(touchTimerRef.current);
             touchTimerRef.current = null;
@@ -1945,7 +1977,12 @@ window.__ModuleLoader__.load({
           ? (effortLabel ?? translate('effortDefault'))
           : effortNameFor(entry, remembered ?? reasoning?.defaultEffort);
         const isFavoriteSection = sectionKind === 'favorites' && query.trim() === '';
-        const dropClass = dropTarget === key ? ' mfp-row-drop' : '';
+        const favoriteKey = dragFavorite === null ? null : `${dragFavorite.provider}\u0000${dragFavorite.model}`;
+        const draggingThis = sectionKind === 'favorites' && favoriteKey === key;
+        const dropClass = sectionKind === 'favorites' && favoriteDrop !== null && favoriteDrop.key === key
+          ? (favoriteDrop.after ? ' mfp-row-drop-after' : ' mfp-row-drop-before')
+          : '';
+        const rowClassName = `mfp-row${dropClass}${draggingThis ? ' mfp-row-dragging' : ''}`;
         const cancelTouch = () => {
           if (touchTimerRef.current !== null) {
             clearTimeout(touchTimerRef.current);
@@ -1955,7 +1992,7 @@ window.__ModuleLoader__.load({
         };
         return h('div', {
           key,
-          className: `mfp-row${dropClass}`,
+          className: rowClassName,
           role: 'option',
           'aria-selected': selected,
           'aria-disabled': locked || busy || undefined,
@@ -1967,19 +2004,31 @@ window.__ModuleLoader__.load({
             if (dragFavorite === null || sectionKind !== 'favorites') return;
             event.preventDefault();
             try { event.dataTransfer.dropEffect = 'move'; } catch { /* ignore */ }
-            setDropTarget(key);
+            const rect = event.currentTarget.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            setFavoriteDrop(current => (
+              current !== null && current.key === key && current.after === after
+                ? current
+                : { key, after }
+            ));
           },
           onDrop: event => {
             if (dragFavorite === null || sectionKind !== 'favorites') return;
             event.preventDefault();
-            favorites.reorder(dragFavorite, { provider: entry.provider, model: entry.model.id });
+            const rect = event.currentTarget.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            favorites.reorderTo(
+              dragFavorite,
+              { provider: entry.provider, model: entry.model.id },
+              after
+            );
             setDragFavorite(null);
-            setDropTarget(null);
+            setFavoriteDrop(null);
             setHighlight(-1);
           },
           onDragLeave: () => {
             if (sectionKind !== 'favorites') return;
-            setDropTarget(current => (current === key ? null : current));
+            setFavoriteDrop(current => (current !== null && current.key === key ? null : current));
           },
           onPointerDown: event => {
             if (event.pointerType !== 'touch') return;
@@ -2044,15 +2093,20 @@ window.__ModuleLoader__.load({
                 onDragStart: event => {
                   event.stopPropagation();
                   setDragFavorite({ provider: entry.provider, model: entry.model.id });
-                  setDropTarget(null);
+                  setFavoriteDrop(null);
+                  let ghost = null;
                   try {
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData('text/plain', key);
-                    const row = event.currentTarget.closest('.mfp-row');
-                    if (row !== null) event.dataTransfer.setDragImage(row, 12, 12);
-                  } catch { /* ignore */ }
+                    ghost = document.createElement('div');
+                    ghost.className = 'mfp-drag-ghost';
+                    ghost.textContent = entry.model.name ?? entry.model.id;
+                    document.body.appendChild(ghost);
+                    event.dataTransfer.setDragImage(ghost, 12, 12);
+                  } catch { /* keep the native row image if this fails */ }
+                  if (ghost !== null) window.setTimeout(() => ghost.remove(), 0);
                 },
-                onDragEnd: () => { setDragFavorite(null); setDropTarget(null); }
+                onDragEnd: () => { setDragFavorite(null); setFavoriteDrop(null); }
               }, h(DragHandleIcon))
               : h('span', { className: 'mfp-row-leading', 'aria-hidden': true }),
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
