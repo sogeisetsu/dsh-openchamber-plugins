@@ -362,6 +362,47 @@ Start from the DSH-generated docs and inspection, never from guesswork:
 - Never append a new Session event type, and never require a specific
   Harness-internal module by deep path.
 
+## Decoupling philosophy — every bundle in this repository
+
+This governs **every** bundle under `plugins/` (and anything that comes back
+from `archive/`), not one favourite plugin. A boundary is judged by its
+**deletion radius**, not by its deployment unit. Splitting a feature into its
+own bundle does not decouple it: if the bundle cannot be removed without
+touching its neighbours, it is coupling with extra packaging.
+
+- **One capability, one unit.** Each bundle owns exactly one user-facing
+  capability, together with the Host rows, Client chunks, settings, locales and
+  assets that capability needs. Do not split one capability across bundles, and
+  do not bundle two unrelated capabilities because they ship at the same time.
+- **Units meet only at host contracts.** Bundles reach DSH through documented
+  services, slots, routes and events. They never import one another, share a
+  module, read another bundle's files, or style another bundle's DOM. Copying a
+  pattern is allowed; depending on the other bundle is not.
+- **Deleting a unit may only break its own feature.** Remove any bundle and the
+  rest of the profile must still install, load and behave as though that
+  capability never existed. If adding or removing a unit requires editing a
+  neighbouring unit, the boundary is wrong: move the boundary, not the
+  neighbour.
+- **Shared state has exactly one owner.** When two units need the same value,
+  one owns it and publishes it through a host contract; the other reads from
+  that contract. Two writers to one piece of state is a defect even while it
+  happens to work.
+- **Unavoidable coupling must be registered.** Some coupling cannot be removed —
+  a Client half still depends on a slot's shape, a chunk still depends on a Host
+  route. Write it down where the next agent will look (the plugin README or
+  `docs/`) together with its **failure mode** and its **mitigation**. An
+  unregistered coupling is a defect: nobody can say what breaks when the other
+  side changes.
+- **Composition inserts, never rewrites.** A bundle patch adds its own rows and
+  slots; it does not replace another bundle's declaration, re-point a shared
+  seat, or rely on being composed before or after a specific neighbour.
+  Deployment-level overrides belong in the profile patch, never in a plugin.
+
+Test the rule instead of asserting it: `plugin_manager` `remove_bundle` one
+plugin, confirm the profile still starts and every other bundle still registers,
+then install it again. A removal that leaves a neighbour broken, or an install
+that needs a neighbour edited first, is the boundary failing this section.
+
 ## Verify before claiming a plugin works
 
 1. Syntax: `node --check` on every JS file; parse every JSON file.
