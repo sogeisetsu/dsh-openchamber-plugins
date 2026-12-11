@@ -881,20 +881,22 @@ window.__ModuleLoader__.load({
    portaled-menu layer; tooltip portals stay above it.
    ========================================================================= */
 .mfp-menu{position:fixed;z-index:1100;display:flex;flex-direction:column;overflow:hidden;
-  padding:4px;border:0;border-radius:var(--dsw-radius-lg,16px);
+  padding:4px 0;border:0;border-radius:var(--dsw-radius-lg,16px);
   background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;
   -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
-  --dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2));
+  /* The scrollbar is an overlay affordance: no thumb until the pointer is in
+     the list. The themed hover pair is used while it is visible. */
+  --dsh-scrollbar-thumb:transparent;
   --dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,var(--dsw-alias-border-l3));
   box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));
   animation:mfp-menu-in 120ms var(--ds-ease-in-out,ease);
   transition:height 120ms var(--ds-ease-in-out,ease)}
 /* No bottom margin here: the sticky group band must sit flush against the
    search's border, otherwise the 2px gap shows rows sliding through it. */
-.mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 8px 6px;margin:0;
+.mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 12px 6px;margin:0;
   border-bottom:0.5px solid var(--dsw-alias-border-l1)}
 .mfp-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;
   font:inherit;font-size:12px;line-height:18px;outline:none}
@@ -916,6 +918,7 @@ window.__ModuleLoader__.load({
    the first 9px and must sit flush under the search border. */
 .mfp-body{flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;
   padding:0;overscroll-behavior:contain}
+.mfp-body:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2))}
 /* Keep the sticky header's containing block explicit (DSH's MenuGroup does the
    same with position:relative). */
 .mfp-group{position:relative}
@@ -932,7 +935,7 @@ window.__ModuleLoader__.load({
      model rows before the pointer enters it. */
   background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover,transparent),var(--dsw-alias-interactive-bg-hover,transparent));
   color:var(--dsw-alias-label-primary)}
-.mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;
+.mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 12px 3px;
   border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
@@ -950,7 +953,7 @@ window.__ModuleLoader__.load({
 .mfp-group + .mfp-group{margin-top:0;border-top:1px solid var(--dsw-alias-border-l2)}
 /* Lighter than the group-to-group rule: the heading and its rows belong
    together, but the rows still need a clear start. */
-.mfp-group-rule{height:0;margin:0 8px;border-top:0.5px solid var(--dsw-alias-border-l1)}
+.mfp-group-rule{height:0;margin:0 12px;border-top:0.5px solid var(--dsw-alias-border-l1)}
 /* Hover details: the same menu material at tooltip size. One z-index above
    the menu (both portal to body); pointer-events none so it never steals the
    row the pointer is on. */
@@ -1023,9 +1026,9 @@ window.__ModuleLoader__.load({
 /* Selection is the trailing check, not weight: DSH menu rows keep 400. */
 /* Pointer highlight is a CSS :hover with no transition: a row fill that fades
    in behind the cursor reads as lag. [data-hl] remains for keyboard navigation. */
-.mfp-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
-  border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
-  font-size:13px;line-height:20px;text-align:left;cursor:pointer;box-shadow:none;
+.mfp-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;
+  padding:6px 8px;border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;
+  font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;box-shadow:none;
   transition:none}
 .mfp-row:hover,.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .mfp-row-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
@@ -1063,7 +1066,7 @@ window.__ModuleLoader__.load({
   transition:transform 120ms var(--ds-ease-in-out,ease)}
 .mfp-switch[aria-checked="true"] .mfp-switch-thumb{transform:translateX(16px)}
 .mfp-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
-.mfp-status{display:flex;align-items:center;gap:8px;padding:8px;
+.mfp-status{display:flex;align-items:center;gap:8px;padding:8px 12px;
   color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .mfp-status-error{color:var(--dsw-alias-state-error-primary)}
 .mfp-retry{flex:0 0 auto;padding:2px 8px;border:0.5px solid var(--dsw-alias-border-l2);
@@ -1072,7 +1075,7 @@ window.__ModuleLoader__.load({
 .mfp-retry:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-foot{flex:none;margin-top:0;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .mfp-foot:empty{display:none}
-.mfp-effort-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
+.mfp-effort-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
   font-size:13px;line-height:20px;text-align:left;cursor:pointer;
   transition:background-color 100ms var(--ds-ease-in-out,ease)}
