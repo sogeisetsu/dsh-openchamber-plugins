@@ -104,3 +104,6 @@ related:
   `dsh-model-favorites-v2.3.8`。
 - 2026-12-11 —— 2.3.9：分组标题的上下 padding 从 9/3 改为对称的 6/6，
   让组名在横条内垂直居中。重新打包安装，tag `dsh-model-favorites-v2.3.9`。
+- 2026-12-11 —— 2.3.10：提供商标题不再是整条可拖拽，只有左侧拖拽点可抓取；
+  标题其余部分恢复普通 pointer，点击仍然折叠/展开。重新打包安装，tag
+  `dsh-model-favorites-v2.3.10`。

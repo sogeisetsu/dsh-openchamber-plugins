@@ -958,8 +958,6 @@ window.__ModuleLoader__.load({
   border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
-.mfp-section-button[draggable="true"]{cursor:grab}
-.mfp-section-button[draggable="true"]:active{cursor:grabbing}
 /* Tint over the opaque band so a hovered/focused sticky header does not become
    see-through. The tint sits on the button, not on the parent: a parent
    :focus-within tint stayed dark after a mouse click (read as a permanent
@@ -1018,7 +1016,8 @@ window.__ModuleLoader__.load({
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .mfp-section-grip{display:inline-flex;color:var(--dsw-alias-label-tertiary);opacity:0;
-  transition:opacity 120ms var(--ds-ease-in-out,ease)}
+  cursor:grab;user-select:none;transition:opacity 120ms var(--ds-ease-in-out,ease)}
+.mfp-section-grip:active{cursor:grabbing}
 .mfp-section-button:hover .mfp-section-grip,.mfp-section-button:focus-visible .mfp-section-grip{opacity:1}
 .mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
   opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
@@ -2245,27 +2244,9 @@ window.__ModuleLoader__.load({
                   className: `mfp-section-button${dropKey !== null && dropTarget === dropKey ? ' mfp-section-drop' : ''}`,
                   'data-provider-id': dropKey === null ? undefined : section.provider,
                   'aria-expanded': !section.collapsed,
-                  // Mouse clicks must not leave the header focused: a focused
-                  // band tint after expanding read as a permanent shadow. A
-                  // provider header is the drag handle itself, so it must keep
-                  // its native mousedown to start HTML5 drag.
-                  draggable: section.kind === 'provider' && query.trim() === '',
-                  onMouseDown: event => {
-                    if (section.kind === 'provider' && query.trim() === '') return;
-                    event.preventDefault();
-                  },
-                  onDragStart: event => {
-                    if (section.kind !== 'provider' || query.trim() !== '') return;
-                    event.stopPropagation();
-                    setDragProvider(section.provider);
-                    setDropTarget(null);
-                    try {
-                      event.dataTransfer.effectAllowed = 'move';
-                      event.dataTransfer.setData('text/plain', section.provider);
-                      event.dataTransfer.setDragImage(event.currentTarget, 12, 12);
-                    } catch { /* ignore */ }
-                  },
-                  onDragEnd: () => { setDragProvider(null); setDropTarget(null); },
+                  // The band is a click target, not a drag handle. Prevent the
+                  // click from leaving a focus tint behind; the grip owns drag.
+                  onMouseDown: event => event.preventDefault(),
                   onDragOver: event => {
                     if (dragProvider === null || dropKey === null) return;
                     event.preventDefault();
@@ -2294,7 +2275,29 @@ window.__ModuleLoader__.load({
                       ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
                       : section.kind === 'recent'
                         ? h('span', { className: 'mfp-section-clock' }, h(ClockIcon))
-                        : h('span', { className: 'mfp-section-grip', 'aria-hidden': true }, h(DragHandleIcon))),
+                        : h('span', {
+                          className: 'mfp-section-grip',
+                          'aria-hidden': true,
+                          draggable: query.trim() === '',
+                          onMouseDown: event => event.stopPropagation(),
+                          onClick: event => { event.preventDefault(); event.stopPropagation(); },
+                          onDragStart: event => {
+                            if (query.trim() !== '') {
+                              event.preventDefault();
+                              return;
+                            }
+                            event.stopPropagation();
+                            setDragProvider(section.provider);
+                            setDropTarget(null);
+                            try {
+                              event.dataTransfer.effectAllowed = 'move';
+                              event.dataTransfer.setData('text/plain', section.provider);
+                              const header = event.currentTarget.closest('.mfp-section-button');
+                              if (header !== null) event.dataTransfer.setDragImage(header, 12, 12);
+                            } catch { /* ignore */ }
+                          },
+                          onDragEnd: () => { setDragProvider(null); setDropTarget(null); }
+                        }, h(DragHandleIcon))),
                   h('span', { className: 'mfp-section-name' },
                     section.kind === 'favorites'
                       ? translate('favorites')
