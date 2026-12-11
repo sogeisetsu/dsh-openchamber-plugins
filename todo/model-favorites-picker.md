@@ -102,3 +102,5 @@ related:
   不再用忽略 overlay 的 scrollIntoView；末行继续按 ↓ 时活动行保持可见且不钻到
   条带后面；粘性条带加不透明底层，滚动行不会透出。重新打包安装，tag
   `dsh-model-favorites-v2.3.8`。
+- 2026-12-11 —— 2.3.9：分组标题的上下 padding 从 9/3 改为对称的 6/6，
+  让组名在横条内垂直居中。重新打包安装，tag `dsh-model-favorites-v2.3.9`。

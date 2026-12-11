@@ -954,7 +954,7 @@ window.__ModuleLoader__.load({
   background-image:linear-gradient(var(--dsw-alias-menu-group-header-fill,transparent),var(--dsw-alias-menu-group-header-fill,transparent)),
     linear-gradient(var(--dsw-alias-interactive-bg-hover,transparent),var(--dsw-alias-interactive-bg-hover,transparent));
   color:var(--dsw-alias-label-primary)}
-.mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 12px 3px;
+.mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:6px 12px;
   border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
