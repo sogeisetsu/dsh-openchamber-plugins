@@ -948,10 +948,11 @@ window.__ModuleLoader__.load({
    clickable control is a full-width button inside it. Keeping sticky
    positioning on a button was the fragile part of the previous attempt. */
 .mfp-section{position:sticky;top:0;z-index:1;width:100%;border:0;border-radius:0;
-  background-color:var(--dsw-alias-menu-group-header-fill,var(--dsw-alias-bg-layer-1));
-  /* A token-based tint at rest, so the group band reads a step darker than the
-     model rows before the pointer enters it. */
-  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover,transparent),var(--dsw-alias-interactive-bg-hover,transparent));
+  /* Solid surface first: rows scrolling behind the sticky band must not show
+     through it. The group fill and hover tint are layered on top. */
+  background-color:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));
+  background-image:linear-gradient(var(--dsw-alias-menu-group-header-fill,transparent),var(--dsw-alias-menu-group-header-fill,transparent)),
+    linear-gradient(var(--dsw-alias-interactive-bg-hover,transparent),var(--dsw-alias-interactive-bg-hover,transparent));
   color:var(--dsw-alias-label-primary)}
 .mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 12px 3px;
   border:0;border-radius:0;background:transparent;color:inherit;
@@ -1633,12 +1634,24 @@ window.__ModuleLoader__.load({
         clearInfoCard();
       }, [clearInfoCard, open, query]);
 
-      React.useEffect(() => {
+      // Keep the keyboard row visible without aligning it under the sticky group
+      // band. scrollIntoView({block:'nearest'}) ignored that overlay, so moving
+      // to the next row at the bottom could park the ring behind the band.
+      React.useLayoutEffect(() => {
         if (!open || pane !== 'models') return;
-        const node = menuRef.current?.querySelector('.mfp-body');
-        const active = node?.querySelector('.mfp-row[data-hl="1"]');
-        if (active !== null && active !== undefined && typeof active.scrollIntoView === 'function') {
-          active.scrollIntoView({ block: 'nearest' });
+        const body = menuRef.current?.querySelector('.mfp-body');
+        const active = body?.querySelector('.mfp-row[data-hl="1"]');
+        if (body === null || body === undefined || active === null || active === undefined) return;
+        const group = active.closest('.mfp-group');
+        const band = group === null ? null : group.querySelector('.mfp-section');
+        const bandHeight = band === null ? 0 : band.getBoundingClientRect().height;
+        const bodyRect = body.getBoundingClientRect();
+        const rowRect = active.getBoundingClientRect();
+        const topBound = bodyRect.top + bandHeight;
+        if (rowRect.top < topBound) {
+          body.scrollTop -= topBound - rowRect.top;
+        } else if (rowRect.bottom > bodyRect.bottom) {
+          body.scrollTop += rowRect.bottom - bodyRect.bottom;
         }
       }, [highlight, open, pane]);
 

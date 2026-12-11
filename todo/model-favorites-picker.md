@@ -98,3 +98,7 @@ related:
 - 2026-12-11 —— 2.3.7：修复指针离开行/移到详情卡时把 highlight 重置为 -1，导致
   键盘在末行再按 ↓ 回到顶部；hover 底色改为 55% 主题 hover token，避免看起来像
   选中；键盘 ring 保留。重新打包安装，tag `dsh-model-favorites-v2.3.7`。
+- 2026-12-11 —— 2.3.8：键盘行滚动改为按 body 可视区 + 粘性分组条带高度计算，
+  不再用忽略 overlay 的 scrollIntoView；末行继续按 ↓ 时活动行保持可见且不钻到
+  条带后面；粘性条带加不透明底层，滚动行不会透出。重新打包安装，tag
+  `dsh-model-favorites-v2.3.8`。
