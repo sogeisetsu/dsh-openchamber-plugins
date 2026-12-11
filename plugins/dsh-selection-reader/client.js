@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
 			aiTranslate: 'selection-reader/ai-translate',
 			aiTranslateStream: 'selection-reader/ai-translate/stream',
 		};
-		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false };
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
 
 		const DICTS = {
 			en: {
@@ -53,14 +53,13 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNone': 'this route exposes no thinking level, so none was sent',
 				'card.aiEffortNoService': 'the llm service is not mounted, so no level could be queried',
 				'card.aiEffortFailed': 'thinking-level lookup failed',
-				'card.aiEffortBaseline': 'A/B baseline: no thinking level sent',
-				'card.aiCompare': 'Compare', 'card.aiCompareTitle': 'Clear the card, then re-run the same selection twice: this button omits the thinking level while the other button sends the lowest one; compare the token lines',
 				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
+				'settings.aiModel': 'AI model', 'settings.aiModelNote': 'Leave empty to follow the conversation model. Format: provider/model, e.g. dsh-opencode-go/hy4-flash. Pick a model whose lowest thinking level is off to avoid paying for reasoning.',
 				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
 			},
 			zh: {
@@ -93,14 +92,13 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNone': '该模型路由未提供可调思考档，未下发档位',
 				'card.aiEffortNoService': 'llm 服务未挂载，无法查询思考档',
 				'card.aiEffortFailed': '思考档查询失败',
-				'card.aiEffortBaseline': 'A/B 对照：本次未下发思考档',
-				'card.aiCompare': '对照', 'card.aiCompareTitle': '清空卡片后，把同一段选中文字跑两次：本按钮不传思考档，另一个按钮下发最低档；对比两行的 token 数',
 				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
+				'settings.aiModel': 'AI 模型', 'settings.aiModelNote': '留空则跟随当前对话的模型。格式：提供方/模型，如 dsh-opencode-go/hy4-flash。选一个最低思考档为 off 的模型，可避免为推理付费。',
 				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
 			},
 		};
@@ -164,6 +162,7 @@ window.__ModuleLoader__.load({
 						? parsed.targetLanguage : 'zh',
 					offlineDict: parsed.offlineDict !== false,
 					aiTranslate: parsed.aiTranslate === true,
+					aiModel: typeof parsed.aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(parsed.aiModel.trim()) ? parsed.aiModel.trim() : '',
 				};
 			} catch {
 				return { ...DEFAULTS };

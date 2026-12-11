@@ -138,11 +138,7 @@ window.__ModuleLoader__.load({
 							h('span', null, line[1]))),
 					h('div', { style: sourceLine }, api.t('card.sourceDict')),
 					aiEnabled ? h('div', { style: footer }, h('span', { style: { flex: 1 } }),
-						h(AiButton, {
-							ai: answer,
-							onClick: () => runAi(api.settings().targetLanguage),
-							onCompare: () => runAi(api.settings().targetLanguage, true),
-						})) : null,
+						h(AiButton, { ai: answer, onClick: () => runAi(api.settings().targetLanguage) })) : null,
 					h(AiSection, { ai: answer, splitNote: true }));
 			}
 
@@ -268,12 +264,8 @@ window.__ModuleLoader__.load({
 					h('div', { style: footer },
 						h('span', { style: muted }, status),
 						h('span', { style: { flex: 1 } }),
-						aiEnabled
-							? h(AiButton, {
-								ai: answer,
-								onClick: () => runAi(target),
-								onCompare: () => runAi(target, true),
-							})
+						aiEnabled && answer.state !== 'done'
+							? h(AiButton, { ai: answer, onClick: () => runAi(target) })
 							: null,
 						h('button', {
 							type: 'button', className: 'sr-btn sr-text-btn',

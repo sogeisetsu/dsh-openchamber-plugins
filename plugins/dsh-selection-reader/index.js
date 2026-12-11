@@ -192,7 +192,7 @@ export const inject = ['webServer', 'connection']
  * @returns the normalized request, or null when the body is not admissible.
  */
 function parseAiRequest(body) {
-  const { text, targetLanguage, sessionId, context, abNoEffort } = body
+  const { text, targetLanguage, sessionId, context, aiModel } = body
   if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_TEXT_CHARS) return null
   if (typeof targetLanguage !== 'string' || !LANGUAGE_TAG.test(targetLanguage)) return null
   return {
@@ -202,10 +202,21 @@ function parseAiRequest(body) {
     context: typeof context === 'string' && context.trim() !== ''
       ? context.slice(0, MAX_CONTEXT_CHARS)
       : null,
-    // A/B only: skip the effort lookup so the identical request goes out with
-    // no reasoningEffort field at all. Never affects the default path.
-    abNoEffort: abNoEffort === true,
+    aiModel: typeof aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(aiModel.trim())
+      ? aiModel.trim()
+      : null,
   }
+}
+
+/**
+ * Route the AI translation through the user's pinned model, when set. The
+ * value is a provider/model string saved in the Client settings; anything
+ * malformed is rejected by parseAiRequest and never reaches here.
+ */
+function pinnedModelOf(request) {
+  if (request.aiModel === null) return null
+  const slash = request.aiModel.indexOf('/')
+  return { provider: request.aiModel.slice(0, slash), model: request.aiModel.slice(slash + 1) }
 }
 
 /**
@@ -304,13 +315,11 @@ async function runAiTranslation(ctx, request, signal) {
   if (llm === undefined) {
     return { ok: false, error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } }
   }
-  const selection = modelSelectionOf(ctx, request.sessionId)
+  const selection = pinnedModelOf(request) ?? modelSelectionOf(ctx, request.sessionId)
   if (selection === null) {
     return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode, reason, detail } = request.abNoEffort
-    ? { effort: undefined, mode: 'baseline', reason: 'ab-baseline', detail: undefined }
-    : await resolveMinEffort(llm, selection.provider, selection.model, signal)
+  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
   const options = {
     provider: selection.provider,
     model: selection.model,
@@ -454,14 +463,12 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } })
           return
         }
-        const selection = modelSelectionOf(ctx, request.sessionId)
+        const selection = pinnedModelOf(request) ?? modelSelectionOf(ctx, request.sessionId)
         if (selection === null) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
           return
         }
-        const { effort, mode, reason, detail } = request.abNoEffort
-          ? { effort: undefined, mode: 'baseline', reason: 'ab-baseline', detail: undefined }
-          : await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
+        const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
         const options = {
           provider: selection.provider,
           model: selection.model,

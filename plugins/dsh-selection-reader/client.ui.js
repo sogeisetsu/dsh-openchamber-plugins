@@ -139,14 +139,14 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
-				function AiInfo() {
+				function Info({ note, id }) {
 					// Floating ⓘ bubble, not a native title: hover/focus previews it,
 					// click pins it for touch. No `title` so tooltips never double.
 					const [hover, setHover] = React.useState(false);
 					const [pinned, setPinned] = React.useState(false);
 					const wrap = React.useRef(null);
 					const visible = hover || pinned;
-					const tipId = 'sr-ai-note-tip';
+					const tipId = id;
 					React.useEffect(() => {
 						if (!visible) return undefined;
 						const onKey = (event) => {
@@ -167,7 +167,7 @@ window.__ModuleLoader__.load({
 					return h('span', { className: 'sr-info-wrap', ref: wrap },
 						h('button', {
 							type: 'button', className: 'sr-btn sr-info',
-							'aria-label': api.t('settings.aiNote'),
+							'aria-label': api.t(note),
 							'aria-expanded': visible ? 'true' : 'false',
 							'aria-describedby': visible ? tipId : undefined,
 							onMouseEnter: () => setHover(true),
@@ -176,7 +176,7 @@ window.__ModuleLoader__.load({
 							onBlur: () => setHover(false),
 							onClick: () => { setPinned(p => !p); setHover(true); },
 						}, 'i'),
-						visible ? h('div', { className: 'sr-tip', role: 'tooltip', id: tipId }, api.t('settings.aiNote')) : null);
+						visible ? h('div', { className: 'sr-tip', role: 'tooltip', id: tipId }, api.t(note)) : null);
 				}
 				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
@@ -188,7 +188,15 @@ window.__ModuleLoader__.load({
 					h('div', { key: 'aiTranslate', style: rowStyle },
 						label('settings.ai'),
 						h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
-						h(AiInfo, null)));
+						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
+					h('div', { key: 'aiModel', style: rowStyle },
+						label('settings.aiModel'),
+						h('input', {
+							className: 'sr-select', type: 'text', spellCheck: false,
+							style: { flex: 1, minWidth: 0 }, placeholder: 'provider/model',
+							value: settings.aiModel ?? '', onChange: change('aiModel'),
+						}),
+						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
 			}
 
 			return { SelectionAction, SettingsSection };
