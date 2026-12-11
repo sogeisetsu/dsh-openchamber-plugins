@@ -142,6 +142,7 @@ window.__ModuleLoader__.load({
 				if (ai.effortMode === 'min' && typeof ai.effort === 'string' && ai.effort !== '') {
 					return api.t('card.aiEffortMin').replace('{effort}', ai.effort);
 				}
+				if (ai.effortReason === 'ab-baseline') return api.t('card.aiEffortBaseline');
 				if (ai.effortReason === 'no-service') return api.t('card.aiEffortNoService');
 				if (ai.effortReason === 'error') {
 					return api.t('card.aiEffortFailed')
@@ -161,7 +162,7 @@ window.__ModuleLoader__.load({
 				const controller = React.useRef(null);
 				React.useEffect(() => () => controller.current?.abort(), []);
 				const enabled = api.settings().aiTranslate;
-				const run = async (language) => {
+				const run = async (language, abNoEffort = false) => {
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
@@ -173,11 +174,12 @@ window.__ModuleLoader__.load({
 						let value;
 						try {
 							value = await api.net.aiTranslateStream(
-								{ ...request, targetLanguage: language }, abort.signal, setPhase);
+								{ ...request, targetLanguage: language, abNoEffort }, abort.signal, setPhase);
 						} catch (streamFailure) {
 							if (abort.signal.aborted) return;
 							if (streamFailure?.code !== 'ROUTE_UNAVAILABLE') throw streamFailure;
-							value = await api.net.aiTranslate({ ...request, targetLanguage: language }, abort.signal);
+							value = await api.net.aiTranslate(
+								{ ...request, targetLanguage: language, abNoEffort }, abort.signal);
 						}
 						if (abort.signal.aborted) return;
 						setAi({
@@ -198,22 +200,31 @@ window.__ModuleLoader__.load({
 				return { ai, enabled, run, reset };
 			}
 
-			/** The trigger, labelled by its own state. */
-			function AiButton({ ai, onClick }) {
-				if (ai.state === 'running') {
-					const phase = ai.phase === 'thinking' ? 'thinking' : ai.phase === 'outputting' ? 'outputting' : 'connecting';
-					const label = phase === 'thinking' ? api.t('card.aiThinking')
-						: phase === 'outputting' ? api.t('card.aiOutputting') : api.t('card.aiConnecting');
-					return h('button', {
-						type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: true, 'aria-live': 'polite',
-					},
-					h('span', { className: 'sr-spin sr-spin-' + phase, 'aria-hidden': 'true' }),
-					' ' + label);
-				}
-				const label = ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai');
-				return h('button', {
-					type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: false,
-				}, label);
+			/** The trigger, labelled by its own state, plus the A/B compare action. */
+			function AiButton({ ai, onClick, onCompare }) {
+				const button = ai.state === 'running'
+					? (() => {
+						const phase = ai.phase === 'thinking' ? 'thinking' : ai.phase === 'outputting' ? 'outputting' : 'connecting';
+						const label = phase === 'thinking' ? api.t('card.aiThinking')
+							: phase === 'outputting' ? api.t('card.aiOutputting') : api.t('card.aiConnecting');
+						return h('button', {
+							type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: true, 'aria-live': 'polite',
+						},
+						h('span', { className: 'sr-spin sr-spin-' + phase, 'aria-hidden': 'true' }),
+						' ' + label);
+					})()
+					: h('button', {
+						type: 'button', className: 'sr-btn sr-text-btn', onClick, disabled: false,
+					}, ai.state === 'failed' ? api.t('card.aiRetry') : api.t('card.ai'));
+				if (typeof onCompare !== 'function') return button;
+				return h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+					button,
+					h('button', {
+						type: 'button', className: 'sr-btn sr-text-btn',
+						title: api.t('card.aiCompareTitle'),
+						onClick: onCompare,
+						disabled: ai.state === 'running',
+					}, api.t('card.aiCompare')));
 			}
 
 			/**

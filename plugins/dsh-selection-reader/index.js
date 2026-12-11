@@ -192,7 +192,7 @@ export const inject = ['webServer', 'connection']
  * @returns the normalized request, or null when the body is not admissible.
  */
 function parseAiRequest(body) {
-  const { text, targetLanguage, sessionId, context } = body
+  const { text, targetLanguage, sessionId, context, abNoEffort } = body
   if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_TEXT_CHARS) return null
   if (typeof targetLanguage !== 'string' || !LANGUAGE_TAG.test(targetLanguage)) return null
   return {
@@ -202,6 +202,9 @@ function parseAiRequest(body) {
     context: typeof context === 'string' && context.trim() !== ''
       ? context.slice(0, MAX_CONTEXT_CHARS)
       : null,
+    // A/B only: skip the effort lookup so the identical request goes out with
+    // no reasoningEffort field at all. Never affects the default path.
+    abNoEffort: abNoEffort === true,
   }
 }
 
@@ -305,7 +308,9 @@ async function runAiTranslation(ctx, request, signal) {
   if (selection === null) {
     return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
+  const { effort, mode, reason, detail } = request.abNoEffort
+    ? { effort: undefined, mode: 'baseline', reason: 'ab-baseline', detail: undefined }
+    : await resolveMinEffort(llm, selection.provider, selection.model, signal)
   const options = {
     provider: selection.provider,
     model: selection.model,
@@ -454,7 +459,9 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
           return
         }
-        const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
+        const { effort, mode, reason, detail } = request.abNoEffort
+          ? { effort: undefined, mode: 'baseline', reason: 'ab-baseline', detail: undefined }
+          : await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
         const options = {
           provider: selection.provider,
           model: selection.model,
