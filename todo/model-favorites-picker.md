@@ -91,3 +91,7 @@ related:
   上半/下半决定 before/after），源行变暗，原生整行 ghost 换成小型模型名 chip；
   修复拖到自身/重复行时指示线出现在 provider 副本上的问题。重新打包安装，
   tag `dsh-model-favorites-v2.3.5`。
+- 2026-12-11 —— 2.3.6：采纳 UI 审计中影响最大的四项——菜单最小宽度 352，
+  思考 chip 不再被压缩成 `M…`；分组标题/行统一 18px leading（provider 标题
+  悬停显示拖拽点），左侧对齐；键盘高亮改为内描边、与指针 hover 区分，打开时
+  首行不再像选中。重新打包安装，tag `dsh-model-favorites-v2.3.6`。

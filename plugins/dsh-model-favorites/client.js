@@ -1012,9 +1012,13 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-tooltip-label,#fff);font-size:11px;line-height:16px;white-space:nowrap;
   pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.14);
   animation:mfp-tip-in 80ms var(--ds-ease-in-out,ease)}
+.mfp-section-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px;align-items:center;justify-content:center}
 .mfp-section-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.mfp-section-grip{display:inline-flex;color:var(--dsw-alias-label-tertiary);opacity:0;
+  transition:opacity 120ms var(--ds-ease-in-out,ease)}
+.mfp-section-button:hover .mfp-section-grip,.mfp-section-button:focus-visible .mfp-section-grip{opacity:1}
 .mfp-section-chevron{margin-left:auto;display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);
   opacity:.35;transition:opacity 90ms ease,transform 120ms ease}
 /* Drag affordances: visible on hover or keyboard focus, not on touch. */
@@ -1033,7 +1037,7 @@ window.__ModuleLoader__.load({
 .mfp-row-drop{box-shadow:inset 0 -2px 0 var(--dsw-alias-brand-primary)}
 .mfp-row-context{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;
   font-variant-numeric:tabular-nums;white-space:nowrap}
-.mfp-row-thinking{flex:0 1 auto;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+.mfp-row-thinking{flex:0 0 auto;min-width:3.5em;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   padding:1px 6px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:999px;
   background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;
   line-height:16px;text-align:center;cursor:pointer}
@@ -1055,7 +1059,10 @@ window.__ModuleLoader__.load({
   box-shadow:0 0 8px var(--dsw-alias-brand-primary);pointer-events:none}
 .mfp-row-drop-before::before{top:-2px}
 .mfp-row-drop-after::after{bottom:-2px}
-.mfp-row:hover,.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-row:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+/* Keyboard highlight is a distinct ring, not the same fill as pointer hover. */
+.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  box-shadow:inset 0 0 0 1.5px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-row-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px}
 /* A small floating chip, not a duplicate full row: the insertion line carries
    the vertical intent while this follows the pointer. */
@@ -1083,8 +1090,7 @@ window.__ModuleLoader__.load({
 @media (hover:none),(pointer:coarse){
   .mfp-star{opacity:1;width:28px;height:28px}
   .mfp-row{min-height:36px}
-  .mfp-drag-handle{display:none}
-  .mfp-row-leading{display:none}
+  .mfp-drag-handle{visibility:hidden;pointer-events:none}
 }
 /* General settings row: owns its label and switch. */
 .mfp-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;
@@ -1252,6 +1258,7 @@ window.__ModuleLoader__.load({
       const [pane, setPane] = React.useState('models');
       const [query, setQuery] = React.useState('');
       const [highlight, setHighlight] = React.useState(0);
+      const [highlightMode, setHighlightMode] = React.useState('pointer');
       const [error, setError] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [anchor, setAnchor] = React.useState(null);
@@ -1421,7 +1428,7 @@ window.__ModuleLoader__.load({
         const trigger = triggerRef.current;
         if (trigger === null) return;
         const rect = trigger.getBoundingClientRect();
-        const width = Math.min(Math.max(rect.width, 280), Math.min(420, window.innerWidth - 16));
+        const width = Math.min(Math.max(rect.width, 352), Math.min(420, window.innerWidth - 16));
         const below = window.innerHeight - rect.bottom - 8;
         const above = rect.top - 8;
         const openUp = below < 260 && above > below;
@@ -1612,7 +1619,11 @@ window.__ModuleLoader__.load({
         }
       }, [open]);
 
-      React.useEffect(() => { if (open) setHighlight(0); }, [query, pane, open]);
+      React.useEffect(() => {
+        if (!open) return;
+        setHighlight(0);
+        setHighlightMode('pointer');
+      }, [query, pane, open]);
 
       React.useEffect(() => {
         if (!open) return;
@@ -1760,6 +1771,7 @@ window.__ModuleLoader__.load({
         if (event.altKey && arrow && !inFooter) {
           event.preventDefault();
           event.stopPropagation();
+          setHighlightMode('keyboard');
           if (query.trim() !== '') return;
           const header = target instanceof Element ? target.closest('.mfp-section-button') : null;
           const headerProviderId = header === null ? null : header.getAttribute('data-provider-id');
@@ -1845,6 +1857,7 @@ window.__ModuleLoader__.load({
           } catch { /* ignore */ }
         }
         keyboardNavRef.current = true;
+        setHighlightMode('keyboard');
         if (event.key === 'ArrowDown') {
           event.preventDefault();
           setHighlight(index => Math.min(index + 1, navigation.selectable.length - 1));
@@ -1996,7 +2009,7 @@ window.__ModuleLoader__.load({
           role: 'option',
           'aria-selected': selected,
           'aria-disabled': locked || busy || undefined,
-          'data-hl': index === highlight ? '1' : undefined,
+          'data-hl': highlightMode === 'keyboard' && index === highlight ? '1' : undefined,
           'data-row-key': key,
           title: hasModelInfo(info) ? undefined : `${entry.provider}/${entry.model.id}`,
           tabIndex: -1,
@@ -2061,14 +2074,17 @@ window.__ModuleLoader__.load({
           },
           onFocusCapture: () => {
             keyboardNavRef.current = true;
+            setHighlightMode('keyboard');
             setHighlight(index);
           },
           onMouseMove: () => {
             keyboardNavRef.current = false;
+            setHighlightMode('pointer');
             setHighlight(index);
           },
           onMouseEnter: event => {
             keyboardNavRef.current = false;
+            setHighlightMode('pointer');
             setHighlight(index);
             scheduleInfoCard(entry, event.currentTarget);
           },
@@ -2079,10 +2095,8 @@ window.__ModuleLoader__.load({
             setHighlight(current => (current === index ? -1 : current));
           }
         },
-          favoriteList.length === 0
-            ? null
-            : isFavoriteSection
-              ? h('button', {
+          isFavoriteSection
+            ? h('button', {
                 type: 'button',
                 className: 'mfp-drag-handle',
                 draggable: true,
@@ -2259,11 +2273,12 @@ window.__ModuleLoader__.load({
                   },
                   onClick: () => collapsedStore.toggle(sectionKey)
                 },
-                  section.kind === 'favorites'
-                    ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
-                    : section.kind === 'recent'
-                      ? h('span', { className: 'mfp-section-clock' }, h(ClockIcon))
-                      : null,
+                  h('span', { className: 'mfp-section-leading' },
+                    section.kind === 'favorites'
+                      ? h('span', { className: 'mfp-section-star' }, h(StarIcon, { filled: true }))
+                      : section.kind === 'recent'
+                        ? h('span', { className: 'mfp-section-clock' }, h(ClockIcon))
+                        : h('span', { className: 'mfp-section-grip', 'aria-hidden': true }, h(DragHandleIcon))),
                   h('span', { className: 'mfp-section-name' },
                     section.kind === 'favorites'
                       ? translate('favorites')
