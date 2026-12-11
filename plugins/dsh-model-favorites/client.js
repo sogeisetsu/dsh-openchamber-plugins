@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
     const MAX_RECENT = 8;
     const PROVIDER_ORDER_STORAGE_KEY = 'dsh.model-favorites.provider-order.v1';
     const EFFORT_STORAGE_KEY = 'dsh.model-favorites.effort.v1';
+    const EFFORT_MEMORY_ENABLED_KEY = 'dsh.model-favorites.remember-effort.v1';
     const CARD_POINTER_DELAY_MS = 450;
     const CARD_KEYBOARD_DELAY_MS = 120;
     const CARD_TOUCH_DELAY_MS = 500;
@@ -57,6 +58,8 @@ window.__ModuleLoader__.load({
         searchClear: 'Clear search',
         favorites: 'Favorites',
         recent: 'Recent',
+        rememberEffort: 'Remember thinking levels',
+        rememberEffortDescription: 'Keep each model’s last chosen thinking level and restore it when you select the model again. Turning it off stops recording and restoring.',
         provider: 'Provider',
         capabilities: 'Capabilities',
         capabilityReasoning: 'Reasoning',
@@ -93,6 +96,8 @@ window.__ModuleLoader__.load({
         searchClear: '清除搜索',
         favorites: '收藏',
         recent: '最近',
+        rememberEffort: '记住思考档位',
+        rememberEffortDescription: '记住每个模型上次选择的思考档位，再次选中该模型时恢复；关闭后不再记录或恢复。',
         provider: '提供商',
         capabilities: '能力',
         capabilityReasoning: '推理',
@@ -123,6 +128,14 @@ window.__ModuleLoader__.load({
     };
     const fallbackTranslate = key => DICTS.en[key] ?? key;
     const services = { translate: fallbackTranslate, ctx: null };
+
+    // Settings rows are rendered outside the picker, so they infer the UI
+    // language from an already-translated key and read the plugin dictionary
+    // directly rather than depending on the seat locale snapshot.
+    function pluginText(key) {
+      const language = services.translate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
+      return DICTS[language]?.[key] ?? DICTS.en[key] ?? key;
+    }
 
     // -------------------------------------------------------------------------
     // Search: every token must match a model field; a short token gets a
@@ -398,6 +411,39 @@ window.__ModuleLoader__.load({
         if (JSON.stringify(next) === JSON.stringify(effortMemorySnapshot)) return;
         effortMemorySnapshot = next;
         for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Whether the per-model thinking memory is enabled (General setting row)
+    // -------------------------------------------------------------------------
+    function parseEffortMemoryEnabled(raw) {
+      return !(raw === '0' || raw === 'false' || raw === 'off');
+    }
+
+    let effortMemoryEnabledSnapshot = parseEffortMemoryEnabled(readRaw(EFFORT_MEMORY_ENABLED_KEY));
+    const effortMemoryEnabledListeners = new Set();
+
+    const effortMemoryEnabled = {
+      subscribe(listener) {
+        effortMemoryEnabledListeners.add(listener);
+        return () => { effortMemoryEnabledListeners.delete(listener); };
+      },
+      getSnapshot() { return effortMemoryEnabledSnapshot; },
+      isEnabled() { return effortMemoryEnabledSnapshot; },
+      setEnabled(enabled) {
+        const next = Boolean(enabled);
+        if (next === effortMemoryEnabledSnapshot) return;
+        effortMemoryEnabledSnapshot = next;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_MEMORY_ENABLED_KEY, next ? '1' : '0'); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        for (const listener of effortMemoryEnabledListeners) { try { listener(); } catch { /* ignore */ } }
+      },
+      reload() {
+        const next = parseEffortMemoryEnabled(readRaw(EFFORT_MEMORY_ENABLED_KEY));
+        if (next === effortMemoryEnabledSnapshot) return;
+        effortMemoryEnabledSnapshot = next;
+        for (const listener of effortMemoryEnabledListeners) { try { listener(); } catch { /* ignore */ } }
       }
     };
 
@@ -869,7 +915,7 @@ window.__ModuleLoader__.load({
    size children from content in Chromium. No top padding: the header band owns
    the first 9px and must sit flush under the search border. */
 .mfp-body{flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;
-  padding:0 0 4px;overscroll-behavior:contain}
+  padding:0;overscroll-behavior:contain}
 /* Keep the sticky header's containing block explicit (DSH's MenuGroup does the
    same with position:relative). */
 .mfp-group{position:relative}
@@ -901,7 +947,7 @@ window.__ModuleLoader__.load({
 .mfp-section-button:focus-visible{outline:none}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
-.mfp-group + .mfp-group{margin-top:0;border-top:0.5px solid var(--dsw-alias-border-l2)}
+.mfp-group + .mfp-group{margin-top:0;border-top:1px solid var(--dsw-alias-border-l2)}
 /* Lighter than the group-to-group rule: the heading and its rows belong
    together, but the rows still need a clear start. */
 .mfp-group-rule{height:0;margin:0 8px;border-top:0.5px solid var(--dsw-alias-border-l1)}
@@ -1001,6 +1047,22 @@ window.__ModuleLoader__.load({
   .mfp-row{min-height:36px}
   .mfp-drag-handle{display:none}
 }
+/* General settings row: owns its label and switch. */
+.mfp-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:10px 0;color:var(--dsw-alias-label-primary)}
+.mfp-setting-copy{min-width:0}
+.mfp-setting-title{font-size:13px;line-height:20px;font-weight:500}
+.mfp-setting-description{margin-top:2px;color:var(--dsw-alias-label-tertiary);
+  font-size:11px;line-height:16px}
+.mfp-switch{position:relative;flex:0 0 auto;width:36px;height:20px;padding:0;border:0;
+  border-radius:999px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;
+  transition:background-color 120ms var(--ds-ease-in-out,ease)}
+.mfp-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
+.mfp-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);
+  transition:transform 120ms var(--ds-ease-in-out,ease)}
+.mfp-switch[aria-checked="true"] .mfp-switch-thumb{transform:translateX(16px)}
+.mfp-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-status{display:flex;align-items:center;gap:8px;padding:8px;
   color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .mfp-status-error{color:var(--dsw-alias-state-error-primary)}
@@ -1008,7 +1070,7 @@ window.__ModuleLoader__.load({
   border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);
   font:inherit;font-size:12px;line-height:18px;cursor:pointer}
 .mfp-retry:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
-.mfp-foot{flex:none;margin-top:2px;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
+.mfp-foot{flex:none;margin-top:0;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .mfp-foot:empty{display:none}
 .mfp-effort-row{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
@@ -1033,7 +1095,7 @@ window.__ModuleLoader__.load({
    the component syncs --mfp-font-family from DSH's font setting and the resolved
    body font, so a user or beautification font wins. Sizes and weights above are
    unchanged. */
-.mfp-trigger,.mfp-menu,.mfp-info,.mfp-tip{
+.mfp-trigger,.mfp-menu,.mfp-info,.mfp-tip,.mfp-setting{
   font-family:var(--mfp-font-family,var(--dsh-font-family-text,"Source Han Sans SC","Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Noto Sans SC","思源黑体",var(--dsw-font-family)))}
 `;
 
@@ -1099,6 +1161,10 @@ window.__ModuleLoader__.load({
       return React.useSyncExternalStore(effortMemory.subscribe, effortMemory.getSnapshot);
     }
 
+    function useEffortMemoryEnabled() {
+      return React.useSyncExternalStore(effortMemoryEnabled.subscribe, effortMemoryEnabled.getSnapshot);
+    }
+
     function useDirectoryState(directory) {
       const subscribe = React.useCallback(
         listener => (directory ? directory.store.subscribe(listener) : () => {}),
@@ -1128,7 +1194,9 @@ window.__ModuleLoader__.load({
       const recentList = useRecent();
       const providerOrderList = useProviderOrder();
       const effortMemoryMap = useEffortMemory();
+      const effortMemoryEnabledValue = useEffortMemoryEnabled();
       const rememberedEffortFor = React.useCallback(entry => {
+        if (!effortMemoryEnabledValue) return undefined;
         if (entry === null || entry === undefined) return undefined;
         const remembered = effortMemory.get(entry.provider, entry.model.id);
         if (remembered === undefined) return undefined;
@@ -1136,7 +1204,7 @@ window.__ModuleLoader__.load({
         return Array.isArray(efforts) && efforts.some(level => level.id === remembered)
           ? remembered
           : undefined;
-      }, [effortMemoryMap]);
+      }, [effortMemoryEnabledValue, effortMemoryMap]);
       const collapsedMap = React.useSyncExternalStore(collapsedStore.subscribe, collapsedStore.getSnapshot);
       const projection = typeof useProjection === 'function' ? useProjection('modelSelection') : undefined;
       const modelInfo = React.useSyncExternalStore(modelInfoStore.subscribe, modelInfoStore.getSnapshot);
@@ -1166,6 +1234,7 @@ window.__ModuleLoader__.load({
       const touchOpenedRef = React.useRef(false);
       const previousRecentRef = React.useRef(recentList);
       const recentCurrentRef = React.useRef(null);
+      const pendingFocusRef = React.useRef(null);
       // A favorite toggle inserts/removes the Favorites section, so the row
       // indices shift. Drop the JS highlight instead of letting it land on a
       // different row; the pointer's CSS :hover keeps the row under the cursor.
@@ -1443,6 +1512,7 @@ window.__ModuleLoader__.load({
           setPane('models');
           setEffortTarget(null);
           keyboardNavRef.current = false;
+          pendingFocusRef.current = null;
           setDragFavorite(null);
           setDragProvider(null);
           setDropTarget(null);
@@ -1593,12 +1663,101 @@ window.__ModuleLoader__.load({
 
       const onMenuKeyDown = event => {
         if (pane !== 'models') return;
-        // A focused control (section header, footer rows) handles Enter and the
-        // arrows itself; the list navigation must not also fire for it.
-        if (event.target instanceof HTMLButtonElement) return;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        const target = event.target;
+        const inFooter = target instanceof Element && target.closest('.mfp-foot') !== null;
+        const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+
+        // Reordering is deliberately available from the search field as well as
+        // from a focused header/handle; Alt+Arrow must never turn into a plain
+        // selection move.
+        if (event.altKey && arrow && !inFooter) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (query.trim() !== '') return;
+          const header = target instanceof Element ? target.closest('.mfp-section-button') : null;
+          const headerProviderId = header === null ? null : header.getAttribute('data-provider-id');
+          if (headerProviderId !== null) {
+            const headerSection = sections.find(section => section.kind === 'provider' && section.provider === headerProviderId);
+            if (headerSection === undefined) return;
+            const headerOrderedIds = orderedGroups.map(group => group.id);
+            const headerVisibleIds = headerOrderedIds.filter(id => sections.some(section => (
+              section.kind === 'provider' && section.provider === id
+            )));
+            const headerAt = headerVisibleIds.indexOf(headerProviderId);
+            const headerTarget = headerVisibleIds[headerAt + (event.key === 'ArrowUp' ? -1 : 1)];
+            if (headerAt < 0 || headerTarget === undefined) return;
+            const firstEntry = headerSection.entries[0];
+            pendingFocusRef.current = firstEntry === undefined
+              ? null
+              : `${firstEntry.entry.provider}\u0000${firstEntry.entry.model.id}`;
+            keyboardNavRef.current = true;
+            providerOrder.reorder(headerProviderId, headerTarget, headerOrderedIds);
+            return;
+          }
+          const entry = navigation.selectable[highlight];
+          if (entry === undefined) return;
+          const focusKey = `${entry.provider}\u0000${entry.model.id}`;
+          const favoriteIndex = favoriteEntries.findIndex(item => (
+            item.provider === entry.provider && item.model.id === entry.model.id
+          ));
+          if (favoriteIndex >= 0) {
+            const targetEntry = favoriteEntries[favoriteIndex + (event.key === 'ArrowUp' ? -1 : 1)];
+            if (targetEntry === undefined) return;
+            pendingFocusRef.current = focusKey;
+            keyboardNavRef.current = true;
+            favorites.reorder(
+              { provider: entry.provider, model: entry.model.id },
+              { provider: targetEntry.provider, model: targetEntry.model.id }
+            );
+            return;
+          }
+          const providerSection = sections.find(section => section.kind === 'provider'
+            && section.entries.some(item => (
+              item.entry.provider === entry.provider && item.entry.model.id === entry.model.id
+            )));
+          if (providerSection === undefined) return;
+          const orderedIds = orderedGroups.map(group => group.id);
+          const visibleProviderIds = orderedIds.filter(id => sections.some(section => (
+            section.kind === 'provider' && section.provider === id
+          )));
+          const at = visibleProviderIds.indexOf(providerSection.provider);
+          const targetProvider = visibleProviderIds[at + (event.key === 'ArrowUp' ? -1 : 1)];
+          if (at < 0 || targetProvider === undefined) return;
+          pendingFocusRef.current = focusKey;
           keyboardNavRef.current = true;
+          providerOrder.reorder(providerSection.provider, targetProvider, orderedIds);
+          return;
         }
+        if (event.altKey && arrow) {
+          // Do not let Alt+Arrow behave like a normal move at a boundary.
+          event.preventDefault();
+          return;
+        }
+
+        if (!arrow && event.key !== 'Home' && event.key !== 'End' && event.key !== 'Enter') return;
+        if (event.key === 'Enter') {
+          // A focused button owns its Enter (star, section toggle, footer
+          // control); the list must not select a row underneath it.
+          if (target instanceof HTMLButtonElement) return;
+          const entry = navigation.selectable[highlight];
+          if (entry !== undefined) {
+            event.preventDefault();
+            void chooseEntry(entry);
+          }
+          return;
+        }
+
+        // A focused star/header/handle should not let the browser move focus on
+        // its own (that was the "jump to top" symptom). Arrow navigation belongs
+        // to the list; footer controls keep their own keys.
+        if (target instanceof HTMLButtonElement) {
+          if (inFooter) return;
+          try {
+            target.blur();
+            searchRef.current?.focus({ preventScroll: true });
+          } catch { /* ignore */ }
+        }
+        keyboardNavRef.current = true;
         if (event.key === 'ArrowDown') {
           event.preventDefault();
           setHighlight(index => Math.min(index + 1, navigation.selectable.length - 1));
@@ -1611,12 +1770,6 @@ window.__ModuleLoader__.load({
         } else if (event.key === 'End') {
           event.preventDefault();
           setHighlight(Math.max(0, navigation.selectable.length - 1));
-        } else if (event.key === 'Enter') {
-          const entry = navigation.selectable[highlight];
-          if (entry !== undefined) {
-            event.preventDefault();
-            void chooseEntry(entry);
-          }
         }
       };
 
@@ -1683,6 +1836,29 @@ window.__ModuleLoader__.load({
         ));
         return { selectable };
       }, [sections]);
+
+      // After a keyboard reorder, find the moved entry again: its visible row
+      // index changes with the section order.
+      React.useEffect(() => {
+        if (!open) {
+          pendingFocusRef.current = null;
+          return;
+        }
+        const pending = pendingFocusRef.current;
+        if (pending === null) return;
+        pendingFocusRef.current = null;
+        let index = 0;
+        for (const section of sections) {
+          if (section.collapsed) continue;
+          for (const item of section.entries) {
+            if (`${item.entry.provider}\u0000${item.entry.model.id}` === pending) {
+              setHighlight(index);
+              return;
+            }
+            index += 1;
+          }
+        }
+      }, [open, sections]);
 
       // Keyboard navigation opens the same card the pointer gets, but after a
       // shorter pause so arrowing through rows does not wait like a hover.
@@ -1779,6 +1955,10 @@ window.__ModuleLoader__.load({
             if (touchOpenedRef.current) { touchOpenedRef.current = false; return; }
             if (!locked && !busy) void chooseEntry(entry);
           },
+          onFocusCapture: () => {
+            keyboardNavRef.current = true;
+            setHighlight(index);
+          },
           onMouseMove: () => {
             keyboardNavRef.current = false;
             setHighlight(index);
@@ -1815,20 +1995,7 @@ window.__ModuleLoader__.load({
                   if (row !== null) event.dataTransfer.setDragImage(row, 12, 12);
                 } catch { /* ignore */ }
               },
-              onDragEnd: () => { setDragFavorite(null); setDropTarget(null); },
-              onKeyDown: event => {
-                if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-                const at = favoriteEntries.findIndex(item => item.provider === entry.provider && item.model.id === entry.model.id);
-                const target = favoriteEntries[event.key === 'ArrowUp' ? at - 1 : at + 1];
-                if (at < 0 || target === undefined) return;
-                event.preventDefault();
-                event.stopPropagation();
-                favorites.reorder(
-                  { provider: entry.provider, model: entry.model.id },
-                  { provider: target.provider, model: target.model.id }
-                );
-                setHighlight(-1);
-              }
+              onDragEnd: () => { setDragFavorite(null); setDropTarget(null); }
             }, h(DragHandleIcon))
             : null,
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
@@ -1884,10 +2051,12 @@ window.__ModuleLoader__.load({
                 disabled: locked || busy,
                 onClick: () => {
                   if (effortEntry === null) return;
-                  if (choice.id === undefined) {
-                    effortMemory.clear(effortEntry.provider, effortEntry.model.id);
-                  } else {
-                    effortMemory.set(effortEntry.provider, effortEntry.model.id, choice.id);
+                  if (effortMemoryEnabledValue) {
+                    if (choice.id === undefined) {
+                      effortMemory.clear(effortEntry.provider, effortEntry.model.id);
+                    } else {
+                      effortMemory.set(effortEntry.provider, effortEntry.model.id, choice.id);
+                    }
                   }
                   void choose({
                     provider: effortEntry.provider,
@@ -1956,17 +2125,6 @@ window.__ModuleLoader__.load({
                     } catch { /* ignore */ }
                   },
                   onDragEnd: () => { setDragProvider(null); setDropTarget(null); },
-                  onKeyDown: event => {
-                    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-                    const ids = orderedGroups.map(group => group.id);
-                    const at = ids.indexOf(section.provider);
-                    const target = ids[event.key === 'ArrowUp' ? at - 1 : at + 1];
-                    if (at < 0 || target === undefined) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    providerOrder.reorder(section.provider, target, ids);
-                    setHighlight(-1);
-                  },
                   onDragOver: event => {
                     if (dragProvider === null || dropKey === null) return;
                     event.preventDefault();
@@ -2133,6 +2291,24 @@ window.__ModuleLoader__.load({
         infoCardNode);
     }
 
+    // The General-settings row is independent of the picker: one stored switch,
+    // no props from the settings owner, no Host round trip.
+    function EffortMemorySetting() {
+      const enabled = useEffortMemoryEnabled();
+      return h('div', { className: 'mfp-setting' },
+        h('div', { className: 'mfp-setting-copy' },
+          h('div', { className: 'mfp-setting-title' }, pluginText('rememberEffort')),
+          h('div', { className: 'mfp-setting-description' }, pluginText('rememberEffortDescription'))),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'mfp-switch',
+          'aria-checked': enabled,
+          'aria-label': pluginText('rememberEffort'),
+          onClick: () => effortMemoryEnabled.setEnabled(!enabled)
+        }, h('span', { className: 'mfp-switch-thumb' })));
+    }
+
     // -------------------------------------------------------------------------
     // Module wiring
     // -------------------------------------------------------------------------
@@ -2205,11 +2381,13 @@ window.__ModuleLoader__.load({
             recent.reload();
             providerOrder.reload();
             effortMemory.reload();
+            effortMemoryEnabled.reload();
             collapsedStore.reload();
           } else if (event.key === STORAGE_KEY) favorites.reload();
           else if (event.key === RECENT_STORAGE_KEY) recent.reload();
           else if (event.key === PROVIDER_ORDER_STORAGE_KEY) providerOrder.reload();
           else if (event.key === EFFORT_STORAGE_KEY) effortMemory.reload();
+          else if (event.key === EFFORT_MEMORY_ENABLED_KEY) effortMemoryEnabled.reload();
           else if (event.key === SECTION_STORAGE_KEY) collapsedStore.reload();
         };
         try { window.addEventListener('storage', onStorage); } catch { /* no cross-tab sync here */ }
@@ -2251,6 +2429,19 @@ window.__ModuleLoader__.load({
               priority: seatOptions.priority,
               inject: seatOptions.inject
             }, ModelPicker);
+          }
+        });
+
+        ctx.slots.inject('settings.general.item', () => {
+          try {
+            return ctx.slots.register({
+              name: 'settings.general.item',
+              id: 'model-favorites-remember-effort',
+              order: 33
+            }, EffortMemorySetting);
+          } catch (error) {
+            try { console.error('[dsh-model-favorites] settings row registration failed:', error); } catch { /* ignore */ }
+            return () => {};
           }
         });
       }
