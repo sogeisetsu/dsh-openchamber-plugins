@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
 			translate: 'selection-reader/translate',
 			aiTranslate: 'selection-reader/ai-translate',
 			aiTranslateStream: 'selection-reader/ai-translate/stream',
+			models: 'selection-reader/models',
 		};
 		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
 
@@ -59,7 +60,8 @@ window.__ModuleLoader__.load({
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
-				'settings.aiModel': 'AI model', 'settings.aiModelNote': 'Leave empty to follow the conversation model. Format: provider/model, e.g. dsh-opencode-go/hy4-flash. Pick a model whose lowest thinking level is off to avoid paying for reasoning.',
+				'settings.aiModel': 'AI model', 'settings.aiModelFollow': 'Follow the conversation model',
+				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
 				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
 			},
 			zh: {
@@ -98,7 +100,8 @@ window.__ModuleLoader__.load({
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
-				'settings.aiModel': 'AI 模型', 'settings.aiModelNote': '留空则跟随当前对话的模型。格式：提供方/模型，如 dsh-opencode-go/hy4-flash。选一个最低思考档为 off 的模型，可避免为推理付费。',
+				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
+				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
 			},
 		};
@@ -142,11 +145,12 @@ window.__ModuleLoader__.load({
   border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);
   font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .sr-info-wrap{position:relative;display:inline-flex}
-.sr-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
-  z-index:50;width:max-content;max-width:240px;
-  background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
+.sr-tip{position:absolute;bottom:calc(100% + 6px);z-index:50;width:max-content;max-width:240px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
   box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);
   font-size:12px;line-height:18px;padding:8px 10px;user-select:text;white-space:normal}
+.sr-tip-left{left:0}
+.sr-tip-right{right:0}
 `;
 
 		function readSettings() {
@@ -283,6 +287,9 @@ window.__ModuleLoader__.load({
 				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
 				splitText: (text) => [text],
 				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				aiTranslate: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				aiTranslateStream: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				getModels: async () => [],
 				speak: async () => 'unavailable',
 			};
 		}

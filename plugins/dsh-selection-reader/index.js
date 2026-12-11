@@ -10,6 +10,7 @@
  */
 
 const LIMITS_PATH = '/selection-reader/limits'
+const MODELS_PATH = '/selection-reader/models'
 const TRANSLATE_PATH = '/selection-reader/translate'
 const AI_PATH = '/selection-reader/ai-translate'
 const AI_STREAM_PATH = '/selection-reader/ai-translate/stream'
@@ -364,6 +365,40 @@ export function apply(ctx) {
       sendJson(res, 200, { maxTextChars: limit, translatorAvailable: translator !== undefined })
     },
   }), 'selection-reader: GET /selection-reader/limits')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: MODELS_PATH,
+    handler: async (req, res) => {
+      if (rejected(ctx, req, res)) return
+      if (req.method !== 'GET') return sendStatus(res, 405)
+      const llm = ctx.get('llm')
+      if (llm === undefined) return sendJson(res, 200, { ok: true, providers: [] })
+      const deadline = AbortSignal.timeout(8000)
+      const providers = []
+      try {
+        for (const entry of llm.listProviders()) {
+          if (entry === null || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+          let models = []
+          try {
+            models = await llm.listModels(entry.id)
+          } catch {
+            models = []
+          }
+          const listed = models
+            .filter((model) => model !== null && typeof model === 'object' && typeof model.id === 'string')
+            .map((model) => ({ id: model.id, name: typeof model.name === 'string' ? model.name : model.id }))
+          if (listed.length > 0) {
+            providers.push({ provider: entry.id, name: typeof entry.name === 'string' ? entry.name : entry.id, models: listed })
+          }
+          if (deadline.aborted) break
+        }
+      } catch {
+        // A discovery failure narrows the picker; it never fails the settings page.
+      }
+      sendJson(res, 200, { ok: true, providers })
+    },
+  }), 'selection-reader: GET /selection-reader/models')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',

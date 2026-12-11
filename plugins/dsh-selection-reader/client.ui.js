@@ -121,8 +121,17 @@ window.__ModuleLoader__.load({
 
 			function SettingsSection() {
 				const [settings, setSettings] = React.useState(api.settings());
+				const [modelGroups, setModelGroups] = React.useState(null);
 				useLocaleTick();
 				React.useEffect(() => api.subscribe(() => setSettings({ ...api.settings() })), []);
+				React.useEffect(() => {
+					const abort = new AbortController();
+					if (typeof api.net.getModels !== 'function') { setModelGroups([]); return () => abort.abort(); }
+					api.net.getModels(abort.signal).then((groups) => {
+						if (!abort.signal.aborted) setModelGroups(groups);
+					});
+					return () => abort.abort();
+				}, []);
 				const change = (key) => (event) => {
 					const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
 					api.updateSettings({ [key]: value });
@@ -142,11 +151,23 @@ window.__ModuleLoader__.load({
 				function Info({ note, id }) {
 					// Floating ⓘ bubble, not a native title: hover/focus previews it,
 					// click pins it for touch. No `title` so tooltips never double.
+					// The bubble opens upward and picks the side with room, because a
+					// centred bubble near the right edge is clipped by the card.
 					const [hover, setHover] = React.useState(false);
 					const [pinned, setPinned] = React.useState(false);
+					const [side, setSide] = React.useState('left');
 					const wrap = React.useRef(null);
 					const visible = hover || pinned;
 					const tipId = id;
+					const show = () => {
+						const node = wrap.current;
+						if (node !== null && typeof node.getBoundingClientRect === 'function') {
+							const rect = node.getBoundingClientRect();
+							const room = window.innerWidth - rect.right;
+							setSide(room < 260 ? 'right' : 'left');
+						}
+						setHover(true);
+					};
 					React.useEffect(() => {
 						if (!visible) return undefined;
 						const onKey = (event) => {
@@ -170,13 +191,15 @@ window.__ModuleLoader__.load({
 							'aria-label': api.t(note),
 							'aria-expanded': visible ? 'true' : 'false',
 							'aria-describedby': visible ? tipId : undefined,
-							onMouseEnter: () => setHover(true),
+							onMouseEnter: show,
 							onMouseLeave: () => setHover(false),
-							onFocus: () => setHover(true),
+							onFocus: show,
 							onBlur: () => setHover(false),
-							onClick: () => { setPinned(p => !p); setHover(true); },
+							onClick: () => { setPinned(p => !p); show(); },
 						}, 'i'),
-						visible ? h('div', { className: 'sr-tip', role: 'tooltip', id: tipId }, api.t(note)) : null);
+						visible
+							? h('div', { className: 'sr-tip sr-tip-' + side, role: 'tooltip', id: tipId }, api.t(note))
+							: null);
 				}
 				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
@@ -191,11 +214,25 @@ window.__ModuleLoader__.load({
 						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
 					h('div', { key: 'aiModel', style: rowStyle },
 						label('settings.aiModel'),
-						h('input', {
-							className: 'sr-select', type: 'text', spellCheck: false,
-							style: { flex: 1, minWidth: 0 }, placeholder: 'provider/model',
-							value: settings.aiModel ?? '', onChange: change('aiModel'),
-						}),
+						h('select', {
+							className: 'sr-select', style: { flex: 1, minWidth: 0 },
+							value: settings.aiModel ?? '',
+							onChange: change('aiModel'),
+							'aria-label': api.t('settings.aiModel'),
+						},
+						h('option', { value: '' }, api.t('settings.aiModelFollow')),
+						modelGroups === null
+							? null
+							: modelGroups.map((group) => h('optgroup', { key: group.provider, label: group.name },
+								group.models.map((model) => h('option', {
+									key: group.provider + '/' + model.id, value: group.provider + '/' + model.id,
+								}, model.name === model.id ? model.id : model.name + ' — ' + model.id)))),
+						// Keep a previously saved route selectable even when discovery
+						// no longer lists it, so saving never silently rewrites the value.
+						settings.aiModel !== '' && modelGroups !== null
+							&& !modelGroups.some((group) => group.models.some((model) => group.provider + '/' + model.id === settings.aiModel))
+							? h('option', { value: settings.aiModel }, settings.aiModel)
+							: null),
 						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
 			}
 

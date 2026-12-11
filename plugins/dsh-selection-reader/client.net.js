@@ -112,6 +112,33 @@ window.__ModuleLoader__.load({
 			}
 
 			/**
+			 * Model routes the profile can offer for translation: one entry per
+			 * provider with its selectable models. A missing route or an empty
+			 * answer is a normal state (the picker then offers only "follow the
+			 * conversation"), never an error the settings page has to handle.
+			 */
+			async function getModels(signal) {
+				try {
+					const response = await fetch(routes.models, { signal })
+					if (!response.ok) return []
+					const value = await response.json()
+					if (value?.ok !== true || !Array.isArray(value.providers)) return []
+					return value.providers
+						.filter((group) => group && typeof group.provider === 'string' && Array.isArray(group.models))
+						.map((group) => ({
+							provider: group.provider,
+							name: typeof group.name === 'string' ? group.name : group.provider,
+							models: group.models
+								.filter((model) => model && typeof model.id === 'string')
+								.map((model) => ({ id: model.id, name: typeof model.name === 'string' ? model.name : model.id })),
+						}))
+						.filter((group) => group.models.length > 0)
+				} catch {
+					return []
+				}
+			}
+
+			/**
 			 * Same request over the SSE stream route: 'connected' on open,
 			 * 'reasoning' once on the first reasoning chunk, 'text' once on the
 			 * first text chunk, then a terminal 'done' or 'error' event.
@@ -243,7 +270,7 @@ window.__ModuleLoader__.load({
 				throw error
 			}
 
-			return { getLimits, splitText, translateFragment, aiTranslate, aiTranslateStream };
+			return { getLimits, splitText, translateFragment, aiTranslate, aiTranslateStream, getModels };
 		}
 
 		/**
