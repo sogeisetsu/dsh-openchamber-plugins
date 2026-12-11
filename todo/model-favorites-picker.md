@@ -95,3 +95,6 @@ related:
   思考 chip 不再被压缩成 `M…`；分组标题/行统一 18px leading（provider 标题
   悬停显示拖拽点），左侧对齐；键盘高亮改为内描边、与指针 hover 区分，打开时
   首行不再像选中。重新打包安装，tag `dsh-model-favorites-v2.3.6`。
+- 2026-12-11 —— 2.3.7：修复指针离开行/移到详情卡时把 highlight 重置为 -1，导致
+  键盘在末行再按 ↓ 回到顶部；hover 底色改为 55% 主题 hover token，避免看起来像
+  选中；键盘 ring 保留。重新打包安装，tag `dsh-model-favorites-v2.3.7`。

@@ -1059,9 +1059,11 @@ window.__ModuleLoader__.load({
   box-shadow:0 0 8px var(--dsw-alias-brand-primary);pointer-events:none}
 .mfp-row-drop-before::before{top:-2px}
 .mfp-row-drop-after::after{bottom:-2px}
-.mfp-row:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-row:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  background:color-mix(in srgb,var(--dsw-alias-interactive-bg-hover) 55%,transparent)}
 /* Keyboard highlight is a distinct ring, not the same fill as pointer hover. */
 .mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  background:color-mix(in srgb,var(--dsw-alias-interactive-bg-hover) 55%,transparent);
   box-shadow:inset 0 0 0 1.5px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-row-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px}
 /* A small floating chip, not a duplicate full row: the insertion line carries
@@ -2090,9 +2092,10 @@ window.__ModuleLoader__.load({
           },
           onMouseLeave: () => {
             hideInfoCardSoon();
-            // Clear the pointer-driven fill so it cannot linger on the last row
-            // after the cursor leaves the list; CSS :hover still follows instantly.
-            setHighlight(current => (current === index ? -1 : current));
+            // Do not reset the keyboard cursor when the pointer leaves the row.
+            // The card opens outside the row and used to reset highlight to -1,
+            // so a later ArrowDown restarted at the first row ("jump to top").
+            // CSS :hover still removes the pointer fill immediately.
           }
         },
           isFavoriteSection
