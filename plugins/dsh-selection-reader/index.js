@@ -253,11 +253,11 @@ function aiSystemPrompt(request) {
  * `reason` is diagnostic only — the card shows it so a user can tell "this
  * model exposes no level" apart from "the lookup itself failed".
  */
-async function resolveMinEffort(ctx, provider, model, signal) {
+async function resolveMinEffort(llm, provider, model, signal) {
   try {
-    const resolve = ctx.llm?.resolveModelInfo
+    const resolve = llm?.resolveModelInfo
     if (typeof resolve !== 'function') return { effort: undefined, mode: 'none', reason: 'no-service' }
-    const info = await resolve.call(ctx.llm, provider, model, signal)
+    const info = await resolve.call(llm, provider, model, signal)
     const efforts = info?.reasoning?.efforts
     if (!Array.isArray(efforts)) return { effort: undefined, mode: 'none', reason: 'no-metadata' }
     if (efforts.length === 0) return { effort: undefined, mode: 'none', reason: 'empty-efforts' }
@@ -305,7 +305,7 @@ async function runAiTranslation(ctx, request, signal) {
   if (selection === null) {
     return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode, reason, detail } = await resolveMinEffort(ctx, selection.provider, selection.model, signal)
+  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
   const options = {
     provider: selection.provider,
     model: selection.model,
@@ -454,7 +454,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
           return
         }
-        const { effort, mode, reason, detail } = await resolveMinEffort(ctx, selection.provider, selection.model, controller.signal)
+        const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
         const options = {
           provider: selection.provider,
           model: selection.model,

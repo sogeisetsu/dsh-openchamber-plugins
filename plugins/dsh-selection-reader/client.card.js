@@ -66,13 +66,15 @@ window.__ModuleLoader__.load({
 			 */
 			function engineLabel(route) {
 				if (route === null || typeof route !== 'object') return null;
+				const vendor = route.provider === 'bing' ? api.t('card.engineBing')
+					: route.provider === 'google' ? api.t('card.engineGoogle') : null;
 				if (route.kind === 'fallback') {
-					const vendor = route.provider === 'bing' ? api.t('card.engineBing')
-						: route.provider === 'google' ? api.t('card.engineGoogle') : null;
 					if (vendor === null) return null;
 					return api.t('card.engineFromFallback').replace('{engine}', vendor);
 				}
-				return api.t('card.engineService');
+				if (vendor === null) return api.t('card.engineService');
+				// The service is asked for one named provider, so name it here too.
+				return api.t('card.engineServiceVendor').replace('{engine}', vendor);
 			}
 
 			function WordCard({ data }) {

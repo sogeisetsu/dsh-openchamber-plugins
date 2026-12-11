@@ -151,6 +151,25 @@ res.on('error', () => {})          // writes after the socket is gone
 Without this, closing the card leaves the model call running and billed —
 precisely the cost problem a streaming route was meant to make visible.
 
+## Reaching a service: `ctx.get()` works, `ctx.llm` needs `inject`
+
+A plugin that was not declared to depend on `llm` cannot read it as a property.
+`ctx.llm` throws at access time with `cannot get property "llm" without
+inject`, and because the throw happens while building the request it reads like
+a model failure rather than a wiring mistake. `ctx.get('llm')` returns the same
+service without that dependency declaration, so a one-shot caller can stay
+inject-free:
+
+```js
+const llm = ctx.get('llm')                    // undefined when not mounted
+if (llm === undefined) return unavailable()
+const info = await llm.resolveModelInfo(provider, model, signal)
+```
+
+Pass the object around instead of the context. Declaring `export const inject =
+['llm']` is the other option, but then the whole plugin stays inactive in
+profiles without the service — usually the wrong trade for an optional feature.
+
 ## Third-party plugins cannot import these packages
 
 A bundle installed into a profile resolves its own dependencies from
