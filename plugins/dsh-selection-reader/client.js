@@ -159,17 +159,20 @@ window.__ModuleLoader__.load({
   text-align:left;cursor:pointer}
 .sr-picker-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sr-picker-caret{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
-.sr-picker-panel{position:fixed;z-index:200;display:flex;flex-direction:column;max-height:280px;padding:6px;
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
+.sr-picker-panel{position:fixed;z-index:200;display:flex;flex-direction:column;gap:8px;
+  max-height:min(340px,60vh);padding:10px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;
   box-shadow:var(--dsw-elevation-panel)}
-.sr-search{box-sizing:border-box;height:26px;margin-bottom:6px;padding:0 8px;border-radius:6px;
+.sr-search{box-sizing:border-box;flex:0 0 auto;height:34px;padding:0 10px;border-radius:8px;
   border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);
-  color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
-.sr-picker-list{min-height:0;overflow-y:auto}
-.sr-picker-group{padding:6px 8px 2px;color:var(--dsw-alias-label-secondary);font-size:11px}
-.sr-picker-item{display:block;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;
-  color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);text-align:left;cursor:pointer;
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:34px}
+.sr-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.sr-picker-list{min-height:0;overflow-y:auto;padding-right:2px}
+.sr-picker-group{padding:10px 10px 4px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-picker-item{display:block;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-picker-item + .sr-picker-item{margin-top:2px}
 .sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
 .sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
