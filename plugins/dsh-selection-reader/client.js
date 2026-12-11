@@ -61,6 +61,7 @@ window.__ModuleLoader__.load({
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
 				'settings.aiModel': 'AI model', 'settings.aiModelFollow': 'Follow the conversation model',
+				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
 				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
 				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
 			},
@@ -101,6 +102,8 @@ window.__ModuleLoader__.load({
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
 				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
+				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
+				'settings.aiModelSearch': '搜索模型', 'settings.aiModelEmpty': '当前 profile 未发现可用模型',
 				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
 			},
@@ -151,6 +154,25 @@ window.__ModuleLoader__.load({
   font-size:12px;line-height:18px;padding:8px 10px;user-select:text;white-space:normal}
 .sr-tip-left{left:0}
 .sr-tip-right{right:0}
+.sr-picker{position:relative;display:inline-flex}
+.sr-picker-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  text-align:left;cursor:pointer}
+.sr-picker-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-picker-caret{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.sr-picker-panel{position:fixed;z-index:200;display:flex;flex-direction:column;max-height:280px;padding:6px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
+  box-shadow:var(--dsw-elevation-panel)}
+.sr-search{box-sizing:border-box;height:26px;margin-bottom:6px;padding:0 8px;border-radius:6px;
+  border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);
+  color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.sr-picker-list{min-height:0;overflow-y:auto}
+.sr-picker-group{padding:6px 8px 2px;color:var(--dsw-alias-label-secondary);font-size:11px}
+.sr-picker-item{display:block;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;
+  color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);text-align:left;cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
+.sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
+.sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
 `;
 
 		function readSettings() {

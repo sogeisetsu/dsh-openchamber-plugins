@@ -201,6 +201,109 @@ window.__ModuleLoader__.load({
 							? h('div', { className: 'sr-tip sr-tip-' + side, role: 'tooltip', id: tipId }, api.t(note))
 							: null);
 				}
+				/**
+				 * Compact model picker: a button that opens a fixed-position panel
+				 * with a search box and provider groups. Native <select> was both
+				 * huge and clipped by the card; a fixed panel escapes that clip and
+				 * stays readable when a profile registers dozens of models.
+				 */
+				function ModelPicker({ value, groups, disabled, onChange }) {
+					const [open, setOpen] = React.useState(false);
+					const [query, setQuery] = React.useState('');
+					const [rect, setRect] = React.useState(null);
+					const button = React.useRef(null);
+					const panel = React.useRef(null);
+					const close = () => { setOpen(false); setQuery(''); };
+					const entries = React.useMemo(() => {
+						const list = [];
+						for (const group of groups ?? []) {
+							for (const model of group.models) {
+								const id = group.provider + '/' + model.id;
+								list.push({ id, provider: group.provider, providerName: group.name, model, label: model.name === model.id ? model.id : model.name });
+							}
+						}
+						if (value !== '' && !list.some((entry) => entry.id === value)) {
+							list.push({ id: value, provider: '', providerName: '', model: { id: value, name: value }, label: value });
+						}
+						return list;
+					}, [groups, value]);
+					const needle = query.trim().toLowerCase();
+					const visible = needle === ''
+						? entries
+						: entries.filter((entry) => (entry.label + ' ' + entry.id).toLowerCase().includes(needle));
+					const toggle = () => {
+						if (disabled === true) return;
+						if (open) { close(); return; }
+						const node = button.current;
+						if (node !== null && typeof node.getBoundingClientRect === 'function') {
+							const box = node.getBoundingClientRect();
+							setRect({ left: box.left, top: box.bottom + 4, width: box.width });
+						}
+						setOpen(true);
+					};
+					React.useEffect(() => {
+						if (!open) return undefined;
+						const onKey = (event) => { if (event.key === 'Escape') close(); };
+						const onDown = (event) => {
+							const anchor = button.current;
+							const pane = panel.current;
+							if (anchor !== null && anchor.contains(event.target)) return;
+							if (pane !== null && pane.contains(event.target)) return;
+							close();
+						};
+						document.addEventListener('keydown', onKey, true);
+						document.addEventListener('pointerdown', onDown, true);
+						return () => {
+							document.removeEventListener('keydown', onKey, true);
+							document.removeEventListener('pointerdown', onDown, true);
+						};
+					}, [open]);
+					const current = entries.find((entry) => entry.id === value);
+					const caption = value === '' ? api.t('settings.aiModelFollow') : (current?.label ?? value);
+					const pick = (id) => { onChange(id); close(); };
+					return h('span', { className: 'sr-picker', style: { flex: 1, minWidth: 0 } },
+						h('button', {
+							type: 'button', ref: button, className: 'sr-select sr-picker-button',
+							disabled: disabled === true, onClick: toggle,
+							'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false',
+							title: value === '' ? '' : value,
+						},
+						h('span', { className: 'sr-picker-caption' }, caption),
+						h('span', { className: 'sr-picker-caret', 'aria-hidden': 'true' }, '▾')),
+						open && rect !== null
+							? h('div', {
+								ref: panel, className: 'sr-picker-panel', role: 'listbox',
+								style: { left: rect.left, top: rect.top, width: Math.max(rect.width, 260) },
+							},
+							h('input', {
+								className: 'sr-search', type: 'text', spellCheck: false, autoFocus: true,
+								placeholder: api.t('settings.aiModelSearch'), value: query,
+								onChange: (event) => setQuery(event.target.value),
+							}),
+							h('div', { className: 'sr-picker-list' },
+								h('button', {
+									type: 'button', className: 'sr-picker-item' + (value === '' ? ' is-active' : ''),
+									onClick: () => pick(''),
+								}, api.t('settings.aiModelFollow')),
+								visible.length === 0
+									? h('div', { className: 'sr-picker-empty' }, api.t('settings.aiModelEmpty'))
+									: visible.map((entry, index) => {
+										const previous = visible[index - 1];
+										const newGroup = previous === undefined || previous.providerName !== entry.providerName;
+										return h(React.Fragment, { key: entry.id },
+											newGroup && entry.providerName !== ''
+												? h('div', { className: 'sr-picker-group' }, entry.providerName)
+												: null,
+											h('button', {
+												type: 'button', role: 'option',
+												className: 'sr-picker-item' + (entry.id === value ? ' is-active' : ''),
+												title: entry.id,
+												'aria-selected': entry.id === value ? 'true' : 'false',
+												onClick: () => pick(entry.id),
+											}, entry.label));
+									})))
+						: null);
+				}
 				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
 					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
@@ -214,25 +317,11 @@ window.__ModuleLoader__.load({
 						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
 					h('div', { key: 'aiModel', style: rowStyle },
 						label('settings.aiModel'),
-						h('select', {
-							className: 'sr-select', style: { flex: 1, minWidth: 0 },
+						h(ModelPicker, {
 							value: settings.aiModel ?? '',
-							onChange: change('aiModel'),
-							'aria-label': api.t('settings.aiModel'),
-						},
-						h('option', { value: '' }, api.t('settings.aiModelFollow')),
-						modelGroups === null
-							? null
-							: modelGroups.map((group) => h('optgroup', { key: group.provider, label: group.name },
-								group.models.map((model) => h('option', {
-									key: group.provider + '/' + model.id, value: group.provider + '/' + model.id,
-								}, model.name === model.id ? model.id : model.name + ' — ' + model.id)))),
-						// Keep a previously saved route selectable even when discovery
-						// no longer lists it, so saving never silently rewrites the value.
-						settings.aiModel !== '' && modelGroups !== null
-							&& !modelGroups.some((group) => group.models.some((model) => group.provider + '/' + model.id === settings.aiModel))
-							? h('option', { value: settings.aiModel }, settings.aiModel)
-							: null),
+							groups: modelGroups,
+							onChange: (value) => api.updateSettings({ aiModel: value }),
+						}),
 						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
 			}
 
