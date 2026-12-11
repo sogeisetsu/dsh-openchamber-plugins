@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
     const RECENT_STORAGE_KEY = 'dsh.model-favorites.recent.v1';
     const MAX_RECENT = 8;
     const PROVIDER_ORDER_STORAGE_KEY = 'dsh.model-favorites.provider-order.v1';
+    const EFFORT_STORAGE_KEY = 'dsh.model-favorites.effort.v1';
     const CARD_POINTER_DELAY_MS = 450;
     const CARD_KEYBOARD_DELAY_MS = 120;
     const CARD_TOUCH_DELAY_MS = 500;
@@ -338,6 +339,65 @@ window.__ModuleLoader__.load({
         if (sameOrder(next, providerOrderSnapshot)) return;
         providerOrderSnapshot = next;
         for (const listener of providerOrderListeners) { try { listener(); } catch { /* ignore */ } }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Per-model thinking memory (localStorage, provider\0model → effort id)
+    // -------------------------------------------------------------------------
+    function effortMemoryKey(provider, model) {
+      return `${provider}\u0000${model}`;
+    }
+
+    function parseEffortMemory(raw) {
+      if (!raw) return {};
+      try {
+        const value = JSON.parse(raw);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+        const out = {};
+        for (const [key, effort] of Object.entries(value)) {
+          if (typeof effort === 'string' && effort !== '') out[key] = effort;
+        }
+        return out;
+      } catch { return {}; }
+    }
+
+    let effortMemorySnapshot = parseEffortMemory(readRaw(EFFORT_STORAGE_KEY));
+    const effortMemoryListeners = new Set();
+
+    const effortMemory = {
+      subscribe(listener) {
+        effortMemoryListeners.add(listener);
+        return () => { effortMemoryListeners.delete(listener); };
+      },
+      getSnapshot() { return effortMemorySnapshot; },
+      get(provider, model) {
+        return effortMemorySnapshot[effortMemoryKey(provider, model)];
+      },
+      set(provider, model, effort) {
+        if (typeof effort !== 'string' || effort === '') return;
+        const key = effortMemoryKey(provider, model);
+        if (effortMemorySnapshot[key] === effort) return;
+        effortMemorySnapshot = { ...effortMemorySnapshot, [key]: effort };
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+      },
+      clear(provider, model) {
+        const key = effortMemoryKey(provider, model);
+        if (!(key in effortMemorySnapshot)) return;
+        const next = { ...effortMemorySnapshot };
+        delete next[key];
+        effortMemorySnapshot = next;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot)); }
+        catch { /* in-memory for this page; the UI stays consistent */ }
+        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+      },
+      reload() {
+        const next = parseEffortMemory(readRaw(EFFORT_STORAGE_KEY));
+        if (JSON.stringify(next) === JSON.stringify(effortMemorySnapshot)) return;
+        effortMemorySnapshot = next;
+        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
       }
     };
 
@@ -822,11 +882,16 @@ window.__ModuleLoader__.load({
    positioning on a button was the fragile part of the previous attempt. */
 .mfp-section{position:sticky;top:0;z-index:1;width:100%;border:0;border-radius:0;
   background-color:var(--dsw-alias-menu-group-header-fill,var(--dsw-alias-bg-layer-1));
-  background-image:none;color:var(--dsw-alias-label-primary)}
+  /* A token-based tint at rest, so the group band reads a step darker than the
+     model rows before the pointer enters it. */
+  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover,transparent),var(--dsw-alias-interactive-bg-hover,transparent));
+  color:var(--dsw-alias-label-primary)}
 .mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:9px 8px 3px;
   border:0;border-radius:0;background:transparent;color:inherit;
   font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
+.mfp-section-button[draggable="true"]{cursor:grab}
+.mfp-section-button[draggable="true"]:active{cursor:grabbing}
 /* Tint over the opaque band so a hovered/focused sticky header does not become
    see-through. The tint sits on the button, not on the parent: a parent
    :focus-within tint stayed dark after a mouse click (read as a permanent
@@ -836,7 +901,7 @@ window.__ModuleLoader__.load({
 .mfp-section-button:focus-visible{outline:none}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
-.mfp-group + .mfp-group{margin-top:2px;border-top:0.5px solid var(--dsw-alias-border-l2)}
+.mfp-group + .mfp-group{margin-top:0;border-top:0.5px solid var(--dsw-alias-border-l2)}
 /* Lighter than the group-to-group rule: the heading and its rows belong
    together, but the rows still need a clear start. */
 .mfp-group-rule{height:0;margin:0 8px;border-top:0.5px solid var(--dsw-alias-border-l1)}
@@ -1030,6 +1095,10 @@ window.__ModuleLoader__.load({
       return React.useSyncExternalStore(providerOrder.subscribe, providerOrder.getSnapshot);
     }
 
+    function useEffortMemory() {
+      return React.useSyncExternalStore(effortMemory.subscribe, effortMemory.getSnapshot);
+    }
+
     function useDirectoryState(directory) {
       const subscribe = React.useCallback(
         listener => (directory ? directory.store.subscribe(listener) : () => {}),
@@ -1058,6 +1127,16 @@ window.__ModuleLoader__.load({
       const favoriteList = useFavorites();
       const recentList = useRecent();
       const providerOrderList = useProviderOrder();
+      const effortMemoryMap = useEffortMemory();
+      const rememberedEffortFor = React.useCallback(entry => {
+        if (entry === null || entry === undefined) return undefined;
+        const remembered = effortMemory.get(entry.provider, entry.model.id);
+        if (remembered === undefined) return undefined;
+        const efforts = entry.model.reasoning?.efforts;
+        return Array.isArray(efforts) && efforts.some(level => level.id === remembered)
+          ? remembered
+          : undefined;
+      }, [effortMemoryMap]);
       const collapsedMap = React.useSyncExternalStore(collapsedStore.subscribe, collapsedStore.getSnapshot);
       const projection = typeof useProjection === 'function' ? useProjection('modelSelection') : undefined;
       const modelInfo = React.useSyncExternalStore(modelInfoStore.subscribe, modelInfoStore.getSnapshot);
@@ -1451,6 +1530,15 @@ window.__ModuleLoader__.load({
         }
       }, [busy, close, directory, locked, translate]);
 
+      const chooseEntry = React.useCallback(entry => {
+        const remembered = rememberedEffortFor(entry);
+        return choose({
+          provider: entry.provider,
+          model: entry.model.id,
+          ...(remembered === undefined ? {} : { reasoningEffort: remembered })
+        });
+      }, [choose, rememberedEffortFor]);
+
       const toggleFavorite = React.useCallback((provider, model) => {
         try { favorites.toggle(provider, model); }
         catch { setError(translate('saveFailed')); }
@@ -1485,8 +1573,8 @@ window.__ModuleLoader__.load({
           && current.model === effortEntry.model.id) {
           return current.reasoningEffort ?? effortEntry.model.reasoning?.defaultEffort;
         }
-        return effortEntry.model.reasoning?.defaultEffort;
-      }, [current, effortEntry]);
+        return rememberedEffortFor(effortEntry) ?? effortEntry.model.reasoning?.defaultEffort;
+      }, [current, effortEntry, rememberedEffortFor]);
 
       const effortNameFor = (entry, effortId) => {
         if (effortId === undefined) return translate('effortDefault');
@@ -1527,7 +1615,7 @@ window.__ModuleLoader__.load({
           const entry = navigation.selectable[highlight];
           if (entry !== undefined) {
             event.preventDefault();
-            void choose({ provider: entry.provider, model: entry.model.id });
+            void chooseEntry(entry);
           }
         }
       };
@@ -1621,9 +1709,10 @@ window.__ModuleLoader__.load({
         const reasoning = entry.model.reasoning;
         const hasThinking = Array.isArray(reasoning?.efforts) && reasoning.efforts.length > 0;
         const showThinking = hasThinking && (selected || index === highlight);
+        const remembered = rememberedEffortFor(entry);
         const thinkingLabel = selected
           ? (effortLabel ?? translate('effortDefault'))
-          : effortNameFor(entry, reasoning?.defaultEffort);
+          : effortNameFor(entry, remembered ?? reasoning?.defaultEffort);
         const isFavoriteSection = sectionKind === 'favorites' && query.trim() === '';
         const dropClass = dropTarget === key ? ' mfp-row-drop' : '';
         const cancelTouch = () => {
@@ -1688,7 +1777,7 @@ window.__ModuleLoader__.load({
           onClick: () => {
             if (suppressClickRef.current) { suppressClickRef.current = false; return; }
             if (touchOpenedRef.current) { touchOpenedRef.current = false; return; }
-            if (!locked && !busy) void choose({ provider: entry.provider, model: entry.model.id });
+            if (!locked && !busy) void chooseEntry(entry);
           },
           onMouseMove: () => {
             keyboardNavRef.current = false;
@@ -1795,6 +1884,11 @@ window.__ModuleLoader__.load({
                 disabled: locked || busy,
                 onClick: () => {
                   if (effortEntry === null) return;
+                  if (choice.id === undefined) {
+                    effortMemory.clear(effortEntry.provider, effortEntry.model.id);
+                  } else {
+                    effortMemory.set(effortEntry.provider, effortEntry.model.id, choice.id);
+                  }
                   void choose({
                     provider: effortEntry.provider,
                     model: effortEntry.model.id,
@@ -2110,10 +2204,12 @@ window.__ModuleLoader__.load({
             favorites.reload();
             recent.reload();
             providerOrder.reload();
+            effortMemory.reload();
             collapsedStore.reload();
           } else if (event.key === STORAGE_KEY) favorites.reload();
           else if (event.key === RECENT_STORAGE_KEY) recent.reload();
           else if (event.key === PROVIDER_ORDER_STORAGE_KEY) providerOrder.reload();
+          else if (event.key === EFFORT_STORAGE_KEY) effortMemory.reload();
           else if (event.key === SECTION_STORAGE_KEY) collapsedStore.reload();
         };
         try { window.addEventListener('storage', onStorage); } catch { /* no cross-tab sync here */ }

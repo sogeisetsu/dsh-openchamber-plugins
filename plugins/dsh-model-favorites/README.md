@@ -51,11 +51,11 @@ credential is touched.
 - **Hover details** — the model details card opens after 450ms of pointer dwell, after 120ms of keyboard navigation, or immediately on a touch long-press/right-click. It shows the provider, the capabilities the Host actually discloses (reasoning today; tool calling is not exposed by DSH's resolved model info), the context window and input kinds as icons: text, image, audio, video and PDF. The pointer version stays open while the pointer moves onto it (a transparent bridge covers the placement gap, plus a short leave grace); hovering an input icon pops its own tiny label tooltip. It closes when the row and card are left, on scroll, resize, menu close or Escape. A provider that does not disclose context or modalities gets no card rather than an invented value; tool calling is omitted rather than guessed.
 - **Collapsible sections** — every section caption (Favorites included) is a toggle: click it to fold or unfold the group. The collapse chevron sits at low opacity at rest, brightens on caption hover/focus, and stays visible while the section is closed. Collapsed state persists in the browser profile, and an active search always expands every section so matches never hide behind a folded group.
 - **Selection** — clicking a row (or Enter) calls the same per-session `ctx.modelDirectories` controller the `/model` popup uses, so all entries stay in sync. A failed selection shows `code: message` inside the menu and leaves the current model unchanged.
-- **Thinking** — the selected or keyboard-highlighted row carries a compact thinking chip; clicking it opens the thinking levels for that model and applies the level together with the model selection. The footer's **Thinking** row remains the current-model shortcut, and **Default** follows the provider's default. Favorites carry no thinking level, so switching to one applies that model's own default.
+- **Thinking** — the selected or keyboard-highlighted row carries a compact thinking chip; clicking it opens the thinking levels for that model and applies the level together with the model selection. The last explicit level is remembered per provider/model and reapplied when that model is selected again (including from Favorites or Recent); choosing **Default** clears the memory and follows the provider default. The footer's **Thinking** row remains the current-model shortcut.
 - **Keyboard** — ↑/↓ move, Home/End jump, Enter selects, Esc closes and returns focus to the trigger. The highlighted row also opens its details card after a short pause. Enter and the arrows on a focused section caption (or footer control) act on that control only. Entries inside a collapsed section are skipped by navigation. A favorite appears twice (Favorites and its provider group), so arrow navigation visits it twice; both copies select the same model. `Alt+↑/↓` on a favorite drag handle or a provider, with an empty search, reorders that section.
 - **Motion** — the menu and hover card fade/scale in over ~120ms, and the hover card uses a softer elevation than the menu. The row hover fill is intentionally **instant** (no background transition) so it tracks the pointer instead of fading in behind it; star and chevron transitions stay short. Everything is disabled when the OS or browser enables `prefers-reduced-motion` (the standard media query; DSH has no toggle of its own for this).
 - **Stacking** — the menu portals to the document body at DSH's portaled-menu layer (`z-index: 1100`), below the tooltip layer, so hover cards belonging to footer rows (the Agent Teams info card) stay readable while the menu is open.
-- **Persistence** — favorites live in the browser profile's `localStorage` under `dsh.model-favorites.v1` as `{ provider, model }` pairs only; Recent under `dsh.model-favorites.recent.v1`, provider order under `dsh.model-favorites.provider-order.v1`, and collapsed sections under `dsh.model-favorites.collapsed-sections.v1`. Cross-tab changes sync through the `storage` event. No keys, URLs, or credentials are stored.
+- **Persistence** — favorites live in the browser profile's `localStorage` under `dsh.model-favorites.v1` as `{ provider, model }` pairs only; Recent under `dsh.model-favorites.recent.v1`, provider order under `dsh.model-favorites.provider-order.v1`, per-model thinking memory under `dsh.model-favorites.effort.v1`, and collapsed sections under `dsh.model-favorites.collapsed-sections.v1`. Cross-tab changes sync through the `storage` event. No keys, URLs, or credentials are stored.
 
 ## Limitations
 
@@ -99,10 +99,10 @@ top without leaving the provider group, instant pointer highlighting, the group
 band and its light rules, the sticky header under the search, the hover card with
 context and input-modality icons, the trigger's width stages, and the font
 fallback on this machine (Noto Sans SC, the same design as Source Han Sans).
-2.3.0 adds Recent, inline context, fuzzy search, drag reordering, the richer
-details card, keyboard/touch card triggers and the row thinking chip. It is
-installed from a packed `file:` tarball in the desktop profile and the model-seat
-occupant is active. Static checks: `node --check`, JSON parsing, CSS brace
+2.3.x adds Recent, inline context, fuzzy search, drag reordering, the richer
+details card, keyboard/touch card triggers, the row thinking chip and per-model
+thinking memory. It is installed from a packed `file:` tarball in the desktop
+profile and the model-seat occupant is active. Static checks: `node --check`, JSON parsing, CSS brace
 balance and `git diff --check`; the fuzzy helper was exercised separately. The
 new interactions still need a live visual pass after a DSH upgrade.
 

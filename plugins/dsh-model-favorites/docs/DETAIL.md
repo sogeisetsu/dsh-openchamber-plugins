@@ -22,7 +22,7 @@ The family defaults to **Source Han Sans** while DSH's text font is untouched, a
 - Every section caption is a toggle: click it to fold or unfold the group. Collapsed sections are remembered, and a search always expands them.
 - With an empty search, drag a favorite drag handle or a provider header to reorder that section; `Alt+↑/↓` does the same from the keyboard.
 - At full width the model button shows the provider group next to the model name; the provider (then the thinking level, then the name) is dropped as the composer narrows, and hovering the compact icon still names the full selection.
-- The selected or highlighted row has a thinking chip; clicking it opens that model's thinking levels. The footer still opens the current model's list.
+- The selected or highlighted row has a thinking chip; clicking it opens that model's thinking levels. The last explicit level is remembered per model and restored when you select that model again from the picker, Favorites or Recent; choosing Default clears it. The footer still opens the current model's list.
 - Details cards open on pointer dwell, keyboard highlight or a touch long press/right-click; input icons explain themselves on hover.
 - Other plugins that decorate model rows keep working: OpenCode Go's quota multiplier still appears inside each row, and the Agent Teams switch is still in the picker footer — with its info card readable above the menu.
 
