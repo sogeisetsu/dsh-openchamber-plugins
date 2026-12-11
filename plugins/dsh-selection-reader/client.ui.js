@@ -163,8 +163,18 @@ window.__ModuleLoader__.load({
 						const node = wrap.current;
 						if (node !== null && typeof node.getBoundingClientRect === 'function') {
 							const rect = node.getBoundingClientRect();
-							const room = window.innerWidth - rect.right;
-							setSide(room < 260 ? 'right' : 'left');
+							// Measure against the card, not the window: the card is much
+							// narrower, so a "roomy" window still clips the bubble.
+							let edge = window.innerWidth - 8;
+							let parent = node.parentElement;
+							while (parent !== null) {
+								if (typeof parent.classList?.contains === 'function' && parent.classList.contains('sr-settings')) {
+									edge = parent.getBoundingClientRect().right - 10;
+									break;
+								}
+								parent = parent.parentElement;
+							}
+							setSide(edge - rect.right < 250 ? 'right' : 'left');
 						}
 						setHover(true);
 					};
@@ -304,7 +314,7 @@ window.__ModuleLoader__.load({
 									})))
 						: null);
 				}
-				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
+				return h('div', { className: 'sr-settings', style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
 					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
 						label(labelKey),
