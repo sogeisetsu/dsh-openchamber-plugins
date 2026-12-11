@@ -887,10 +887,8 @@ window.__ModuleLoader__.load({
   -webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
-  /* The scrollbar is an overlay affordance: no thumb until the pointer is in
-     the list. The themed hover pair is used while it is visible. */
-  --dsh-scrollbar-thumb:transparent;
-  --dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,var(--dsw-alias-border-l3));
+  /* The native scrollbar is hidden; the list draws its own overlay thumb so it
+     never reserves a gutter (the group band can reach the menu edge). */
   box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));
   animation:mfp-menu-in 120ms var(--ds-ease-in-out,ease);
   transition:height 120ms var(--ds-ease-in-out,ease)}
@@ -916,9 +914,15 @@ window.__ModuleLoader__.load({
    (fitMenu) because a flex column whose only height is a max-height can still
    size children from content in Chromium. No top padding: the header band owns
    the first 9px and must sit flush under the search border. */
+.mfp-scroll-wrap{position:relative;display:flex;flex:1 1 0;flex-direction:column;min-height:0}
 .mfp-body{flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;
-  padding:0;overscroll-behavior:contain}
-.mfp-body:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2))}
+  padding:0;overscroll-behavior:contain;
+  scrollbar-width:none;-ms-overflow-style:none}
+.mfp-body::-webkit-scrollbar{width:0;height:0}
+.mfp-scroll-thumb{position:absolute;top:0;right:2px;z-index:2;width:4px;border-radius:999px;
+  background:var(--dsw-alias-scrollbar-bg-l2,var(--dsw-alias-border-l2));
+  opacity:0;pointer-events:none;transition:opacity 120ms var(--ds-ease-in-out,ease)}
+.mfp-scroll-wrap:hover .mfp-scroll-thumb{opacity:1}
 /* Keep the sticky header's containing block explicit (DSH's MenuGroup does the
    same with position:relative). */
 .mfp-group{position:relative}
@@ -1031,6 +1035,7 @@ window.__ModuleLoader__.load({
   font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;box-shadow:none;
   transition:none}
 .mfp-row:hover,.mfp-row[data-hl="1"]{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-row-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px}
 .mfp-row-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
 .mfp-row-check{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
   width:14px;height:14px;color:var(--dsw-alias-label-primary)}
@@ -1049,6 +1054,7 @@ window.__ModuleLoader__.load({
   .mfp-star{opacity:1;width:28px;height:28px}
   .mfp-row{min-height:36px}
   .mfp-drag-handle{display:none}
+  .mfp-row-leading{display:none}
 }
 /* General settings row: owns its label and switch. */
 .mfp-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;
@@ -1223,6 +1229,7 @@ window.__ModuleLoader__.load({
       const triggerRef = React.useRef(null);
       const menuRef = React.useRef(null);
       const searchRef = React.useRef(null);
+      const thumbRef = React.useRef(null);
       const [infoCard, setInfoCard] = React.useState(null);
       const [effortTarget, setEffortTarget] = React.useState(null);
       const [dragFavorite, setDragFavorite] = React.useState(null);
@@ -1426,7 +1433,7 @@ window.__ModuleLoader__.load({
         for (const child of body.children) bodyContent += outerHeight(child);
         let content = paddingY;
         for (const child of menu.children) {
-          content += child === body ? bodyContent : outerHeight(child);
+          content += child.classList.contains('mfp-scroll-wrap') ? bodyContent : outerHeight(child);
         }
         const height = Math.min(anchor.maxHeight, content);
         if (Number.isFinite(height)) {
@@ -1437,12 +1444,32 @@ window.__ModuleLoader__.load({
         }
       }, [anchor]);
 
+      const updateScrollThumb = React.useCallback(() => {
+        const body = menuRef.current?.querySelector('.mfp-body');
+        const thumb = thumbRef.current;
+        if (body === null || body === undefined || thumb === null) return;
+        const { scrollTop, scrollHeight, clientHeight } = body;
+        const visible = scrollHeight > clientHeight + 1 && clientHeight > 0;
+        if (!visible) {
+          thumb.style.display = 'none';
+          return;
+        }
+        const height = Math.max(20, Math.min(clientHeight, clientHeight * clientHeight / scrollHeight));
+        const maxTop = Math.max(0, clientHeight - height);
+        const top = scrollHeight > clientHeight
+          ? (scrollTop / (scrollHeight - clientHeight)) * maxTop
+          : 0;
+        thumb.style.display = 'block';
+        thumb.style.height = `${height}px`;
+        thumb.style.transform = `translateY(${top}px)`;
+      }, []);
+
       React.useLayoutEffect(() => {
         if (!open || anchor === null) return;
         fitMenu();
       }, [
         open, anchor, pane, error, query, collapsedMap, state.status, state.error,
-        favoriteList.length, models.length, fitMenu
+        favoriteList.length, models.length, recentList.length, fitMenu
       ]);
 
       // The footer slot (Agent Teams and friends) and the conditional search
@@ -1458,6 +1485,31 @@ window.__ModuleLoader__.load({
         if (foot !== null) observer.observe(foot);
         return () => observer.disconnect();
       }, [open, anchor, state.status, models.length, fitMenu]);
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const menu = menuRef.current;
+        if (menu === null) return undefined;
+        const body = menu.querySelector('.mfp-body');
+        if (body === null) {
+          if (thumbRef.current !== null) thumbRef.current.style.display = 'none';
+          return undefined;
+        }
+        updateScrollThumb();
+        body.addEventListener('scroll', updateScrollThumb, { passive: true });
+        let observer = null;
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(updateScrollThumb);
+          observer.observe(body);
+        }
+        return () => {
+          body.removeEventListener('scroll', updateScrollThumb);
+          observer?.disconnect();
+        };
+      }, [
+        collapsedMap, favoriteList.length, menuHeight, models.length, open,
+        pane, query, recentList.length, state.status, updateScrollThumb
+      ]);
 
       React.useEffect(() => {
         if (!open) return undefined;
@@ -1978,29 +2030,31 @@ window.__ModuleLoader__.load({
             setHighlight(current => (current === index ? -1 : current));
           }
         },
-          isFavoriteSection
-            ? h('button', {
-              type: 'button',
-              className: 'mfp-drag-handle',
-              draggable: true,
-              'aria-label': translate('reorder'),
-              title: translate('reorder'),
-              onMouseDown: event => event.stopPropagation(),
-              onClick: event => { event.preventDefault(); event.stopPropagation(); },
-              onDragStart: event => {
-                event.stopPropagation();
-                setDragFavorite({ provider: entry.provider, model: entry.model.id });
-                setDropTarget(null);
-                try {
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData('text/plain', key);
-                  const row = event.currentTarget.closest('.mfp-row');
-                  if (row !== null) event.dataTransfer.setDragImage(row, 12, 12);
-                } catch { /* ignore */ }
-              },
-              onDragEnd: () => { setDragFavorite(null); setDropTarget(null); }
-            }, h(DragHandleIcon))
-            : null,
+          favoriteList.length === 0
+            ? null
+            : isFavoriteSection
+              ? h('button', {
+                type: 'button',
+                className: 'mfp-drag-handle',
+                draggable: true,
+                'aria-label': translate('reorder'),
+                title: translate('reorder'),
+                onMouseDown: event => event.stopPropagation(),
+                onClick: event => { event.preventDefault(); event.stopPropagation(); },
+                onDragStart: event => {
+                  event.stopPropagation();
+                  setDragFavorite({ provider: entry.provider, model: entry.model.id });
+                  setDropTarget(null);
+                  try {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', key);
+                    const row = event.currentTarget.closest('.mfp-row');
+                    if (row !== null) event.dataTransfer.setDragImage(row, 12, 12);
+                  } catch { /* ignore */ }
+                },
+                onDragEnd: () => { setDragFavorite(null); setDropTarget(null); }
+              }, h(DragHandleIcon))
+              : h('span', { className: 'mfp-row-leading', 'aria-hidden': true }),
           h('span', { className: 'mfp-row-label' }, renderLabel(entry, 'option', selected)),
           contextLabel === ''
             ? null
@@ -2234,7 +2288,9 @@ window.__ModuleLoader__.load({
                 }, h(CloseIcon)))
             : null,
           error === null ? null : h('div', { className: 'mfp-status mfp-status-error' }, error),
-          menuBody,
+          h('div', { className: 'mfp-scroll-wrap' },
+            menuBody,
+            h('div', { ref: thumbRef, className: 'mfp-scroll-thumb', 'aria-hidden': true })),
           footer)
         : null;
 

@@ -84,3 +84,6 @@ related:
 - 2026-12-11 —— 2.3.3：菜单改为无水平内边距、分组条带整宽贴边（两侧 4px 间隙
   消失），行/搜索/底部内容以 4px 外边距 + 12px 内边距保持对齐；滚动条 thumb
   默认透明，指针进入列表后才显现。重新打包安装，tag `dsh-model-favorites-v2.3.3`。
+- 2026-12-11 —— 2.3.4：原生滚动条导致出现/消失时右侧仍留 gutter，改为隐藏原生 scrollbar
+  + 自定义 overlay thumb；收藏行的拖拽把手与其它行共用 18px leading 槽位，模型名左对齐。
+  重新打包安装，tag `dsh-model-favorites-v2.3.4`。
