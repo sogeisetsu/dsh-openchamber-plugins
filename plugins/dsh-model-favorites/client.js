@@ -1015,10 +1015,11 @@ window.__ModuleLoader__.load({
   animation:mfp-tip-in 80ms var(--ds-ease-in-out,ease)}
 .mfp-section-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px;align-items:center;justify-content:center}
 .mfp-section-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  /* Accent, not the row colour: the group name must read as a heading above the
-     model rows. DSH's accent text token is --dsw-alias-link (it shifts a step
-     lighter in the dark palette); fall back to the primary label. */
-  color:var(--dsw-alias-link,var(--dsw-alias-label-primary))}
+  /* No fixed hue. A group name is a heading, so emphasis comes from the theme's
+     label ramp plus weight, never from a literal accent: a theme or a styling
+     plugin may recolour links without dragging this heading with it. A theme
+     that wants a tinted heading can set --mfp-group-ink. */
+  color:var(--mfp-group-ink,var(--dsw-alias-label-primary));font-weight:600}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .mfp-section-grip{display:inline-flex;color:var(--dsw-alias-label-tertiary);opacity:0;

@@ -451,9 +451,13 @@ them before reporting a UI change as finished.
    recipe. The `ⓘ` control and the menu material were both re-derived only after
    a hand-made version was rejected. Record what the recipe came from in the
    plugin README or `docs/`.
-2. **Surfaces come from host tokens.** `--dsw-alias-bg-layer-*` are panel
-   surfaces; `--dsw-alias-bg-overlay` is an inset tint, not a card background.
-   Check light and dark before showing the result.
+2. **Surfaces and text emphasis come from host tokens.** `--dsw-alias-bg-layer-*`
+   are panel surfaces; `--dsw-alias-bg-overlay` is an inset tint, not a card
+   background. Never pick a literal hue as an "accent": `--dsw-alias-link` is
+   blue only in the default palette and means "link", so a theme or a styling
+   plugin that recolours links would drag the heading with it. Use the label
+   ramp (primary/secondary/tertiary) plus weight, or a plugin-scoped variable a
+   theme can override. Check light and dark before showing the result.
 3. **Style native controls for both palettes.** A `<select>` needs `background`
    and `color`, repeated on `option`; a transparent control is not "inheriting
    the theme", it is unreadable in dark mode once opened.
