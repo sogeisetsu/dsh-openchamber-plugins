@@ -224,6 +224,9 @@ window.__ModuleLoader__.load({
 					const button = React.useRef(null);
 					const panel = React.useRef(null);
 					const close = () => { setOpen(false); setQuery(''); };
+					// Switching the feature off while the list is open must not leave
+					// a live picker floating over a disabled row.
+					React.useEffect(() => { if (disabled === true) setOpen(false); }, [disabled]);
 					const entries = React.useMemo(() => {
 						const list = [];
 						for (const group of groups ?? []) {
@@ -325,11 +328,17 @@ window.__ModuleLoader__.load({
 						label('settings.ai'),
 						h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
 						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
-					h('div', { key: 'aiModel', style: rowStyle },
+					// Configuring a model for a feature that is switched off is a
+					// contradiction, so the whole row follows the switch.
+					h('div', {
+						key: 'aiModel',
+						style: { ...rowStyle, opacity: settings.aiTranslate ? 1 : 0.45 },
+					},
 						label('settings.aiModel'),
 						h(ModelPicker, {
 							value: settings.aiModel ?? '',
 							groups: modelGroups,
+							disabled: settings.aiTranslate !== true,
 							onChange: (value) => api.updateSettings({ aiModel: value }),
 						}),
 						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
