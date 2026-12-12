@@ -55,6 +55,12 @@ partner per slot and mirrors the three slots the host itself owns into
   - Keeps a code block's fill a visible step away from the page canvas: a look
     whose declared code fill matched its background lost both the block and its
     hairline border. The step is enforced in `modeTokens`, not per look.
+  - Keeps status colours legible at dot size. A status colour also paints 4–6px
+    sidebar dots and the approval panel, so `modeTokens` lifts `warn`, `success`
+    and `error` above 3:1 along their own hue (blend toward black on light, white
+    on dark) instead of letting one fall below the UI floor. Open Code's light
+    warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
+    now uses VS Code's real `editorWarning` gold `#cca700`.
   - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.

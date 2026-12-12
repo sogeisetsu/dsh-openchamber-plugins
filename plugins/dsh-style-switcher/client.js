@@ -82,6 +82,23 @@ window.__ModuleLoader__.load({
       return candidate;
     }
 
+    /**
+     * The same floor for a status colour, but along its own hue: blend toward
+     * black on a light surface and toward white on a dark one, so a warning
+     * stays yellow instead of turning grey.
+     */
+    function ensureStateContrast(color, background, target) {
+      const goal = target === undefined ? 3 : target;
+      if (contrastOn(color, background) >= goal) return color;
+      const towards = luminance(background) > 0.5 ? '#000000' : '#ffffff';
+      let candidate = color;
+      for (let step = 1; step <= 20; step += 1) {
+        candidate = mix(color, towards, step / 20);
+        if (contrastOn(candidate, background) >= goal) return candidate;
+      }
+      return candidate;
+    }
+
     /* ------------------------------------------------------------------ *
      * The nine looks. Each one carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
@@ -284,7 +301,7 @@ window.__ModuleLoader__.load({
           bg: '#232326', surface: '#2b2b2e', surface2: '#333336', surface3: '#3f3f43',
           ink: '#cccccc', ink2: '#b0b0b0', ink3: '#8f8f8f', caption: '#6e6e6e',
           accent: '#007acc', accent2: '#ce9178', link: '#4195ea',
-          success: '#4ec9b0', warn: '#dcdcaa', error: '#f44747', idle: '#4d4d4d',
+          success: '#4ec9b0', warn: '#cca700', error: '#f44747', idle: '#4d4d4d',
           primaryFill: '#0e639c', onPrimary: '#ffffff',
           codeBg: '#1c1c1e', inlineCodeBg: '#313134', module: '#28282a',
           sidebarFill: '#252528',
@@ -662,9 +679,13 @@ window.__ModuleLoader__.load({
       const caption = ensureContrast(mode.caption || mix(ink, bg, 0.52), surface, ink, mode.dark ? 4.5 : 2.15);
       const accent = mode.accent;
       const accent2 = mode.accent2 || mode.accent;
-      const success = mode.success;
-      const warn = mode.warn;
-      const error = mode.error;
+      // Status colours also paint 4-6px dots in the sidebar and the approval
+      // panel, where contrast alone is not enough: a hue that is too dark to
+      // read at that size reads as a grey smudge. Keep them above the 3:1 UI
+      // floor by lightening or darkening along their own hue.
+      const success = ensureStateContrast(mode.success, surface);
+      const warn = ensureStateContrast(mode.warn, surface);
+      const error = ensureStateContrast(mode.error, surface);
       const moduleBg = mode.module || mix(bg, ink, 0.05);
       // A code block whose fill matches the page loses both its shape and its
       // hairline border, which is what happened to Open Code's dark look after
