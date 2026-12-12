@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "模型选择器（收藏置顶）",
-    "description": "把输入框的模型选择器换成 OpenChamber 风格：每个模型行右侧一个星标，收藏分组置顶，支持搜索与推理等级；已有内联标签（如 OpenCode Go 的额度倍率）继续显示。",
-    "detail": "docs/DETAIL.md"
+    "title": "OpenChamber 风格模型选择器",
+    "description": "OpenChamber 风格模型选择器：替换 DSH 输入框官方模型选择器的插件。每个模型行都可星标收藏，收藏会出现在顶部收藏区，同时保留在所属提供商分组中，之后是最近使用。内置模糊搜索、分组折叠、思考、行内上下文、提供商与能力详情、拖拽排序，以及贴合 DSH 的菜单与字体。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }
