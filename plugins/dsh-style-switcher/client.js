@@ -1543,6 +1543,7 @@ window.__ModuleLoader__.load({
       '.dshss-tweaks{display:flex;flex-wrap:wrap;align-items:center;gap:16px}',
       '.dshss-tweak{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.dshss-tweakNote{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-slotHint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
       '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
       '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
@@ -2262,7 +2263,13 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '跟随当前风格',
         'panel.fontFollow': '跟随',
-        'panel.fontCjkNone': '不指定（中文用系统回退字体）',
+        'panel.fontCjkNone': '不单独设置',
+        'panel.fontCjkNoneHint': '不单独选中文字体时，中文优先用西文字体自带的中文字形；没有就回退到系统默认中文字体。',
+        'panel.fontSystemDefault': '系统默认',
+        'panel.fontSyncUi': '同时写入 设置 → 通用 的「正文字体」',
+        'panel.fontSyncCode': '同时写入 设置 → 通用 的「代码字体」',
+        'panel.fontSyncTerminal': '同时写入 设置 → 通用 的「终端字体」',
+        'panel.fontSyncLocal': '只作用于本插件，不写入设置',
         'panel.fontSummaryLatin': '西文',
         'panel.fontSummaryCjk': '中文',
         'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
@@ -2292,7 +2299,13 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Follow the current look',
         'panel.fontFollow': 'Follow',
-        'panel.fontCjkNone': 'Not set (CJK uses system fallback)',
+        'panel.fontCjkNone': 'Not set separately',
+        'panel.fontCjkNoneHint': 'With no separate CJK family, Chinese uses the Latin font’s own glyphs and otherwise falls back to the system CJK font.',
+        'panel.fontSystemDefault': 'System default',
+        'panel.fontSyncUi': 'Also written to Settings → General (body font)',
+        'panel.fontSyncCode': 'Also written to Settings → General (code font)',
+        'panel.fontSyncTerminal': 'Also written to Settings → General (terminal font)',
+        'panel.fontSyncLocal': 'Only affects this plugin; not written to Settings',
         'panel.fontSummaryLatin': 'Latin',
         'panel.fontSummaryCjk': 'CJK',
         'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
@@ -2827,10 +2840,10 @@ window.__ModuleLoader__.load({
         if (needle === '') return true;
         return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
       };
-      const followLabel = props.cjk === true
+      const followText = props.cjk === true
         ? t('panel.fontCjkNone')
-        : t('panel.fontFollowLook') + (props.follow === null || props.follow === undefined ? '' : '\uff08' + props.follow + '\uff09');
-      const entries = [{ value: 'default', label: followLabel, family: null }]
+        : t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
+      const entries = [{ value: 'default', label: followText, family: null }]
         .concat(options.builtin.filter(matches))
         .concat(options.system.filter(matches));
       const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
@@ -2971,12 +2984,15 @@ window.__ModuleLoader__.load({
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
-      if (look !== null && look !== undefined) {
-        const lookStack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
-        const family = firstFamily(lookStack);
-        if (family !== null) return family;
-      }
+      const family = firstFamily(lookStack(slot, look));
+      if (family !== null) return family;
       return firstFamily(nativeFamilies[role]);
+    }
+
+    /** Label for a slot or picker that follows the look, naming the real family. */
+    function followLabel(slot, look, t) {
+      const family = followFamily(slot, look);
+      return family === null ? t('panel.fontSystemDefault') : family;
     }
 
     /** True/false when the family's ligature support is known, null when it is not. */
@@ -2989,7 +3005,17 @@ window.__ModuleLoader__.load({
       if (family === null) return null;
       const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
       if (builtin === undefined) return null;
+      // `undefined` means "we do not know" (a system family we cannot probe),
+      // which must stay distinct from a known "no".
+      if (builtin.ligatures === undefined) return null;
       return builtin.ligatures === true;
+    }
+
+    /** The CSS stack a slot falls back to when it follows the current look. */
+    function lookStack(slot, look) {
+      if (look === null || look === undefined) return null;
+      const stack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
+      return typeof stack === 'string' && stack !== '' ? stack : null;
     }
 
     /** One-line summary of a slot's picks for the collapsed row. */
@@ -2998,8 +3024,7 @@ window.__ModuleLoader__.load({
       const latin = familyOfValue(pick.latin);
       const cjk = familyOfValue(pick.cjk);
       if (latin === null && cjk === null) {
-        const follow = followFamily(slot, look);
-        return t('panel.fontFollowLook') + (follow === null ? '' : '\uff08' + follow + '\uff09');
+        return t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09';
       }
       const latinText = latin === null ? t('panel.fontFollow') : latin;
       const cjkText = cjk === null ? t('panel.fontFollow') : cjk;
@@ -3012,7 +3037,7 @@ window.__ModuleLoader__.load({
       const slot = props.slot;
       const look = props.look;
       const pick = font.slots[slot];
-      const stack = fontStack(slot, pick);
+      const stack = fontStack(slot, pick) || lookStack(slot, look);
       const sampleStyle = { fontFamily: stack || undefined };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
@@ -3047,7 +3072,7 @@ window.__ModuleLoader__.load({
                   cjk: false,
                   label: t('panel.fontLatin'),
                   value: pick.latin,
-                  follow: followFamily(slot, look),
+                  follow: followLabel(slot, look, t),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'latin', value);
@@ -3067,6 +3092,14 @@ window.__ModuleLoader__.load({
                   t: t,
                 })
               ),
+              h(
+                'span',
+                { className: 'dshss-slotHint' },
+                t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
+              ),
+              pick.cjk === 'default'
+                ? h('span', { className: 'dshss-slotHint' }, t('panel.fontCjkNoneHint'))
+                : null,
               slot === 'code'
                 ? h(
                     'div',
