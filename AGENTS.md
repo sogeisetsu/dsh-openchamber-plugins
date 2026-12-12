@@ -453,11 +453,13 @@ them before reporting a UI change as finished.
    plugin README or `docs/`.
 2. **Surfaces and text emphasis come from host tokens.** `--dsw-alias-bg-layer-*`
    are panel surfaces; `--dsw-alias-bg-overlay` is an inset tint, not a card
-   background. Never pick a literal hue as an "accent": `--dsw-alias-link` is
-   blue only in the default palette and means "link", so a theme or a styling
-   plugin that recolours links would drag the heading with it. Use the label
-   ramp (primary/secondary/tertiary) plus weight, or a plugin-scoped variable a
-   theme can override. Check light and dark before showing the result.
+   background. Default to the label ramp (primary/secondary/tertiary) plus
+   weight, but one accent token is allowed by an explicit product decision:
+   `--dsw-alias-link`. It follows the theme, is not a hardcoded hue, and costs
+   that a theme recolouring links also recolours whatever uses it — so use it
+   only for a heading that must not read as a row, record the trade-off in the
+   plugin README or `docs/`, and never invent a plugin-scoped variable to fake
+   a theme hook. Check light and dark before showing the result.
 3. **Style native controls for both palettes.** A `<select>` needs `background`
    and `color`, repeated on `option`; a transparent control is not "inheriting
    the theme", it is unreadable in dark mode once opened.

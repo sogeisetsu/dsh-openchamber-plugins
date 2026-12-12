@@ -1015,10 +1015,12 @@ window.__ModuleLoader__.load({
   animation:mfp-tip-in 80ms var(--ds-ease-in-out,ease)}
 .mfp-section-leading{display:inline-flex;flex:0 0 18px;width:18px;height:20px;align-items:center;justify-content:center}
 .mfp-section-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  /* No fixed hue and no plugin-invented token: a group name is a heading, so
-     emphasis comes from the theme's own label ramp plus weight. A theme that
-     wants to tint it can target this class from its stylesheet. */
-  color:var(--dsw-alias-label-primary);font-weight:600}
+  /* Accent ink, by an explicit product decision: a group name must read as a
+     heading above the rows. --dsw-alias-link is the only accent text token the
+     theme exposes; it follows the theme (no literal hue is hardcoded), at the
+     cost that a theme recolouring links also recolours this heading. Fall back
+     to the primary label when the token is absent. */
+  color:var(--dsw-alias-link,var(--dsw-alias-label-primary));font-weight:500}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .mfp-section-grip{display:inline-flex;color:var(--dsw-alias-label-tertiary);opacity:0;
