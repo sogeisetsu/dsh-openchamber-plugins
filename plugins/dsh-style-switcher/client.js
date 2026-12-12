@@ -2342,6 +2342,13 @@ window.__ModuleLoader__.load({
     /** The look in effect and the host's font families, for the panel's labels. */
     let activeLook = null;
     let nativeFamilies = { text: '', code: '', terminal: '' };
+    /**
+     * What each native role would be without this plugin: the value captured
+     * before the first write, or the host's own value while we do not manage it.
+     * "Follow the look" must resolve against this and never against
+     * `nativeFamilies`, which holds our own write and would feed it back.
+     */
+    const nativeBaseline = { text: '', code: '', terminal: '' };
 
     const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
 
@@ -2986,7 +2993,7 @@ window.__ModuleLoader__.load({
       const role = FONT_NATIVE_ROLES[slot] || 'text';
       const family = firstFamily(lookStack(slot, look));
       if (family !== null) return family;
-      return firstFamily(nativeFamilies[role]);
+      return firstFamily(nativeBaseline[role]);
     }
 
     /** Label for a slot or picker that follows the look, naming the real family. */
@@ -3596,6 +3603,15 @@ window.__ModuleLoader__.load({
           dirty = true;
         }
         if (dirty) writeNativeMemory();
+        // Publish the baseline after the write pass, so a "follow" pick resolves
+        // against the host's own value rather than against the family we just
+        // wrote into that role.
+        for (const role of ['text', 'code', 'terminal']) {
+          const saved = nativeFont.saved === null ? undefined : nativeFont.saved[role];
+          nativeBaseline[role] = nativeFont.overridden[role] === true || typeof saved !== 'string'
+            ? live[role]
+            : saved;
+        }
       };
 
       /**

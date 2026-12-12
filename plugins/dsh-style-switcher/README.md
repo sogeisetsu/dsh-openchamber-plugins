@@ -61,6 +61,12 @@ partner per slot and mirrors the three slots the host itself owns into
     on dark) instead of letting one fall below the UI floor. Open Code's light
     warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
     now uses VS Code's real `editorWarning` gold `#cca700`.
+  - Resolves a slot left on "follow the look" against the host's own **baseline**
+    family — the value captured before the plugin first wrote that role — and
+    never against the live value, which is the plugin's own write. A look that
+    ships no font for a slot (GitHub defines only a code family) therefore
+    releases that role back to the host instead of pinning whatever family the
+    reader picked last.
   - Owns its font families end to end: the override layer no longer carries
     `--dsw-font-family` or `--ds-font-family-code`, so the host's own rebinding to
     the user's setting is what reaches the page and **Settings → General** is the
