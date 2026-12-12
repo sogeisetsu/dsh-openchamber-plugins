@@ -61,6 +61,26 @@ partner per slot and mirrors the three slots the host itself owns into
     on dark) instead of letting one fall below the UI floor. Open Code's light
     warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
     now uses VS Code's real `editorWarning` gold `#cca700`.
+  - Owns its font families end to end: the override layer no longer carries
+    `--dsw-font-family` or `--ds-font-family-code`, so the host's own rebinding to
+    the user's setting is what reaches the page and **Settings → General** is the
+    single source of truth. The look's families and the five slots are written
+    through `setFontFamily` instead.
+  - **Crash containment** (a renderer must never die because of a theme):
+    - `theme/change` is handled through a microtask, and native font writes run
+      under a re-entrancy lock — `setFontFamily` publishes synchronously, so a
+      re-entrant sync would otherwise write again and loop.
+    - A sync storm trips a breaker after 40 calls in one second; the plugin
+      suspends itself for that page load and logs once.
+    - Each sync phase runs in its own `try/catch`, so a failure in one part never
+      escapes to the host and the rest of the interface keeps working.
+    - `localStorage.setItem('dsh-style-switcher.safe', '1')` makes the plugin
+      completely inert for the next load, which is the recovery path for a bad
+      build.
+  - Shiki colours are separated, not just themed: every token is pushed at least
+    ΔE 10 from the other core tokens (14 for keywords), so a code block reads as
+    highlighted instead of one flat hue. GitHub, VS Code, Claude, Open Code and
+    Terminal pin their real syntax palettes; the rest derive from the look.
   - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.

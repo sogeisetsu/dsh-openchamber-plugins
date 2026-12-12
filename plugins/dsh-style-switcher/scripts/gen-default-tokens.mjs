@@ -58,9 +58,6 @@ const KEEP_EXACT = new Set([
   '--dsw-menu-backdrop-filter',
   '--dsw-mask-blur',
   '--dsw-corner-shape',
-  '--dsw-font-family',
-  '--dsw-font-family-brand',
-  '--ds-font-family-code',
 ])
 
 function fail(message) {

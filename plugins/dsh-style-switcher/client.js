@@ -8,6 +8,7 @@ window.__ModuleLoader__.load({
     const SOURCE = '@local/dsh-style-switcher';
     const STORAGE_KEY = 'dsh-style-switcher.active';
     const NATIVE_FONT_KEY = 'dsh-style-switcher.native-fonts';
+    const SAFE_MODE_KEY = 'dsh-style-switcher.safe';
     const STYLE_ATTR = 'data-dsh-style';
     const FONTS_ATTR = 'data-dsh-fonts';
     const PANEL_KEY = 'style-switcher';
@@ -53,6 +54,50 @@ window.__ModuleLoader__.load({
     function luminance(value) {
       const color = parseHex(value);
       return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+    }
+
+    function toLab(value) {
+      const color = parseHex(value);
+      const x = (channel(color.r) * 0.4124564 + channel(color.g) * 0.3575761 + channel(color.b) * 0.1804375) / 0.95047;
+      const y = channel(color.r) * 0.2126729 + channel(color.g) * 0.7151522 + channel(color.b) * 0.072175;
+      const z = (channel(color.r) * 0.0193339 + channel(color.g) * 0.119192 + channel(color.b) * 0.9503041) / 1.08883;
+      const f = function (t) { return t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116; };
+      return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+    }
+
+    function deltaE(a, b) {
+      const left = toLab(a);
+      const right = toLab(b);
+      return Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2]);
+    }
+
+    /**
+     * Syntax colours have to stay apart from each other: two tokens that render
+     * the same colour read as "no highlighting at all". Push a colour along its
+     * own lightness until it clears `minimum` from everything already used.
+     */
+    function distinctColor(color, taken, background, minimum) {
+      const goal = minimum === undefined ? 14 : minimum;
+      const farEnough = function (candidate) {
+        return taken.every(function (other) { return deltaE(candidate, other) >= goal; });
+      };
+      if (farEnough(color)) return color;
+      const towards = luminance(background) > 0.5 ? '#000000' : '#ffffff';
+      let candidate = color;
+      for (let step = 1; step <= 24; step += 1) {
+        candidate = mix(color, towards, step / 24);
+        if (farEnough(candidate)) return candidate;
+      }
+      // A very low-chroma palette can run out of lightness room. Borrow a hue
+      // from a fixed ladder instead of collapsing to pure black.
+      const anchors = ['#e05a5a', '#4fa86a', '#4f7fd8', '#c08a2a', '#a05fc0', '#2f9aa8'];
+      for (let index = 0; index < anchors.length; index += 1) {
+        for (const weight of [0.35, 0.55, 0.75]) {
+          candidate = mix(color, anchors[index], weight);
+          if (farEnough(candidate)) return candidate;
+        }
+      }
+      return mix(color, towards, 0.9);
     }
 
     function readableOn(value) {
@@ -268,6 +313,10 @@ window.__ModuleLoader__.load({
           success: '#1a7f37', warn: '#9a6700', error: '#cf222e', idle: '#d0d7de',
           primaryFill: '#1f883d', onPrimary: '#ffffff',
           codeBg: '#f6f8fa', inlineCodeBg: '#eff1f3', module: '#f6f8fa',
+          syntax: {
+            keyword: '#cf222e', constant: '#0550ae', string: '#0a3069', function: '#8250df',
+            parameter: '#953800', comment: '#6e7781', punctuation: '#24292f',
+          },
         },
         dark: {
           dark: true,
@@ -277,6 +326,10 @@ window.__ModuleLoader__.load({
           success: '#3fb950', warn: '#d29922', error: '#f85149', idle: '#3d4855',
           primaryFill: '#238636', onPrimary: '#ffffff',
           codeBg: '#1b242f', inlineCodeBg: '#2c3744', module: '#252f3b',
+          syntax: {
+            keyword: '#ff7b72', constant: '#79c0ff', string: '#a5d6ff', function: '#d2a8ff',
+            parameter: '#ffa657', comment: '#8b949e', punctuation: '#c9d1d9',
+          },
           sidebarFill: '#1a232e',
         },
       },
@@ -295,6 +348,10 @@ window.__ModuleLoader__.load({
           success: '#17863a', warn: '#b8891b', error: '#c72e2e', idle: '#cfcfcf',
           primaryFill: '#005fb8', onPrimary: '#ffffff',
           codeBg: '#f3f3f3', inlineCodeBg: '#eaeaea', module: '#f3f3f3',
+          syntax: {
+            keyword: '#0000ff', constant: '#0070c1', string: '#a31515', function: '#795e26',
+            parameter: '#001080', comment: '#008000', punctuation: '#000000',
+          },
         },
         dark: {
           dark: true,
@@ -305,6 +362,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#0e639c', onPrimary: '#ffffff',
           codeBg: '#1c1c1e', inlineCodeBg: '#313134', module: '#28282a',
           sidebarFill: '#252528',
+          syntax: {
+            keyword: '#569cd6', constant: '#4fc1ff', string: '#ce9178', function: '#dcdcaa',
+            parameter: '#9cdcfe', comment: '#6a9955', punctuation: '#d4d4d4',
+          },
         },
       },
       {
@@ -523,6 +584,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#d97757', onPrimary: '#ffffff',
           codeBg: '#f7f6f3', inlineCodeBg: '#efeee9', module: '#fbfaf8',
           sidebarFill: '#f9f9f7',
+          syntax: {
+            keyword: '#b85635', constant: '#184f95', string: '#3f8a4f', function: '#c6613f',
+            parameter: '#8a6a12', comment: '#898781', punctuation: '#52514e',
+          },
         },
         dark: {
           dark: true,
@@ -533,6 +598,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#d97757', onPrimary: '#fbfbfb',
           codeBg: '#101010', inlineCodeBg: '#222221', module: '#1a1a19',
           sidebarFill: '#111111',
+          syntax: {
+            keyword: '#d97757', constant: '#8ab4f8', string: '#7cc98a', function: '#e0a087',
+            parameter: '#e0bd72', comment: '#898781', punctuation: '#c3c2b7',
+          },
         },
       },
       {
@@ -551,6 +620,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#3b5cf6', onPrimary: '#ffffff',
           codeBg: '#f7f7f7', inlineCodeBg: '#efefef', module: '#f5f5f5',
           sidebarFill: '#f3f3f3',
+          syntax: {
+            keyword: '#c83d8b', constant: '#5230c2', string: '#198b43', function: '#3b7dd8',
+            parameter: '#007b80', comment: '#5c5c5c', punctuation: '#6f6f6f',
+          },
         },
         dark: {
           dark: true,
@@ -561,6 +634,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#fab283', onPrimary: '#241a12',
           codeBg: '#161616', inlineCodeBg: '#262626', module: '#202020',
           sidebarFill: '#1f1f1f',
+          syntax: {
+            keyword: '#f799c6', constant: '#9e99f7', string: '#96e3a6', function: '#a2bcff',
+            parameter: '#93e9f6', comment: '#aeaeae', punctuation: '#707070',
+          },
         },
       },
       {
@@ -635,6 +712,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#12301c', onPrimary: '#f2f8ee',
           codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
           sidebarFill: '#e7ede0',
+          syntax: {
+            keyword: '#1f7a3a', constant: '#b8862b', string: '#4a9d6a', function: '#2f6f8f',
+            parameter: '#a03a2e', comment: '#516b58', punctuation: '#2f4d38',
+          },
         },
         dark: {
           dark: true,
@@ -645,6 +726,10 @@ window.__ModuleLoader__.load({
           primaryFill: '#33ff66', onPrimary: '#021004',
           codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
           sidebarFill: '#060a06',
+          syntax: {
+            keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
+            parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+          },
         },
       },
     ];
@@ -853,17 +938,26 @@ window.__ModuleLoader__.load({
 
       // Syntax highlighting. The host ships a fixed blue/violet/pink Shiki
       // palette, which reads as a foreign block inside a phosphor or newsprint
-      // look; derive one from the look's own roles instead.
+      // look; derive one from the look's own roles instead. A look may pin the
+      // signature colours of its replica (`syntax`), otherwise they come from
+      // the palette and are pushed apart so no two tokens render the same hue.
+      const syntax = mode.syntax !== null && typeof mode.syntax === 'object' ? mode.syntax : {};
+      const syntaxTaken = [];
+      const syntaxColor = function (seed, minimum) {
+        const value = distinctColor(seed, syntaxTaken, bg, minimum);
+        syntaxTaken.push(value);
+        return value;
+      };
       put('--shiki-background', codeBg);
-      put('--shiki-token-constant', link);
-      put('--shiki-token-string', success);
-      put('--shiki-token-comment', ink3);
-      put('--shiki-token-keyword', accent);
-      put('--shiki-token-parameter', warn);
-      put('--shiki-token-function', accent2);
-      put('--shiki-token-string-expression', mix(success, ink, 0.2));
-      put('--shiki-token-punctuation', ink2);
-      put('--shiki-token-link', link);
+      put('--shiki-token-keyword', syntaxColor(typeof syntax.keyword === 'string' ? syntax.keyword : accent, 14));
+      put('--shiki-token-constant', syntaxColor(typeof syntax.constant === 'string' ? syntax.constant : accent2, 12));
+      put('--shiki-token-string', syntaxColor(typeof syntax.string === 'string' ? syntax.string : success, 12));
+      put('--shiki-token-function', syntaxColor(typeof syntax.function === 'string' ? syntax.function : link, 12));
+      put('--shiki-token-parameter', syntaxColor(typeof syntax.parameter === 'string' ? syntax.parameter : warn, 10));
+      put('--shiki-token-string-expression', syntaxColor(typeof syntax.stringExpression === 'string' ? syntax.stringExpression : mix(success, ink, 0.25), 8));
+      put('--shiki-token-comment', syntaxColor(typeof syntax.comment === 'string' ? syntax.comment : ink3, 6));
+      put('--shiki-token-punctuation', syntaxColor(typeof syntax.punctuation === 'string' ? syntax.punctuation : ink2, 6));
+      put('--shiki-token-link', syntaxColor(typeof syntax.link === 'string' ? syntax.link : link, 10));
       // The shell stylesheet pins the block background on `pre` with
       // !important, so --shiki-background alone cannot move it.
       put('--dsl-code-block-background', codeBg);
@@ -913,7 +1007,6 @@ window.__ModuleLoader__.load({
 
     // GENERATED:BEGIN default-tokens
     const DEFAULT_ALIAS_ROWS = `
---ds-font-family-code|var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)|var(--dsh-font-family-code, var(--dsh-font-family-code-default)), var(--dsh-font-family-code-default)
 --dsw-alias-bg-base|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-preview|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-selection|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)
@@ -1054,8 +1147,6 @@ window.__ModuleLoader__.load({
 --dsw-elevation-stroke|0 0 0 0.5px var(--dsw-elevation-stroke-color)|0 0 0 0.5px var(--dsw-elevation-stroke-color)
 --dsw-elevation-stroke-color|var(--dsw-alias-border-l4)|var(--dsw-alias-border-l3)
 --dsw-focus-ring-width|2px|2px
---dsw-font-family|var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)|var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default)
---dsw-font-family-brand|'Montserrat', var(--dsh-font-family-text-default)|'Montserrat', var(--dsh-font-family-text-default)
 --dsw-linear-gradient-think|linear-gradient(180deg, #fff 20.19%, rgba(255, 255, 255, 0) 100%)|linear-gradient(180deg, #151517 20.19%, rgba(21, 21, 23, 0) 100%)
 --dsw-linear-think-select|linear-gradient(180deg, #f5f6f7 20.19%, rgba(245, 246, 247, 0) 100%)|linear-gradient(180deg, #232325 20.19%, rgba(35, 35, 37, 0) 100%)
 --dsw-mask-blur|none|none
@@ -1126,8 +1217,10 @@ window.__ModuleLoader__.load({
         tokens['--dsw-radius-xl'] = radii.xl + 'px';
         tokens['--dsw-radius-panel'] = radii.panel + 'px';
       }
-      if (style.fontFamily !== undefined) tokens['--dsw-font-family'] = style.fontFamily;
-      if (style.codeFontFamily !== undefined) tokens['--ds-font-family-code'] = style.codeFontFamily;
+      // Font families are deliberately absent: they go through the host's own
+      // font settings (syncNativeFonts) so Settings -> General and the look
+      // agree. Writing --dsw-font-family here would shadow the host's own
+      // rebinding to --dsh-font-family-text and make the native setting inert.
       return tokens;
     }
 
@@ -1178,13 +1271,13 @@ window.__ModuleLoader__.load({
       { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
-      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
-      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'] },
-      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'] },
-      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'] },
-      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
-      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
-      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true, ligatures: false },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
     ];
 
     const FONT_FALLBACKS = {
@@ -1349,10 +1442,21 @@ window.__ModuleLoader__.load({
       const layer = {};
       for (const name of names) {
         const fallback = DEFAULT_TOKENS[name];
-        layer[name] = {
-          light: light !== null && light[name] !== undefined ? light[name] : fallback.light,
-          dark: dark !== null && dark[name] !== undefined ? dark[name] : fallback.dark,
-        };
+        // A token this plugin derives but the host snapshot does not carry (the
+        // Shiki variables, for instance) has no host default: reuse the value of
+        // whichever side is styled instead of reading `undefined.light`.
+        const lightValue = light !== null && light[name] !== undefined
+          ? light[name]
+          : fallback !== undefined
+            ? fallback.light
+            : dark !== null ? dark[name] : undefined;
+        const darkValue = dark !== null && dark[name] !== undefined
+          ? dark[name]
+          : fallback !== undefined
+            ? fallback.dark
+            : light !== null ? light[name] : undefined;
+        if (lightValue === undefined || darkValue === undefined) continue;
+        layer[name] = { light: lightValue, dark: darkValue };
       }
       return layer;
     }
@@ -1438,6 +1542,7 @@ window.__ModuleLoader__.load({
       '.dshss-pickerEmpty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.dshss-tweaks{display:flex;flex-wrap:wrap;align-items:center;gap:16px}',
       '.dshss-tweak{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.dshss-tweakNote{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
       '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
       '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
@@ -2156,6 +2261,12 @@ window.__ModuleLoader__.load({
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // 注释',
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '跟随当前风格',
+        'panel.fontFollow': '跟随',
+        'panel.fontCjkNone': '不单独指定',
+        'panel.fontSummaryLatin': '西文',
+        'panel.fontSummaryCjk': '中文',
+        'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
+        'panel.fontLigaturesUnknown': '是否支持连字取决于该字体',
         'panel.fontLatin': '西文',
         'panel.fontCjk': '中文',
         'panel.fontSearch': '搜索字体',
@@ -2180,6 +2291,12 @@ window.__ModuleLoader__.load({
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comment',
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Follow the current look',
+        'panel.fontFollow': 'Follow',
+        'panel.fontCjkNone': 'No separate CJK family',
+        'panel.fontSummaryLatin': 'Latin',
+        'panel.fontSummaryCjk': 'CJK',
+        'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
+        'panel.fontLigaturesUnknown': 'Ligature support depends on the font',
         'panel.fontLatin': 'Latin',
         'panel.fontCjk': 'CJK',
         'panel.fontSearch': 'Search fonts',
@@ -2207,6 +2324,11 @@ window.__ModuleLoader__.load({
 
     let store = null;
     let applyActive = function () {};
+    /** Cleared by every panel interaction so an explicit choice always wins. */
+    let resetNativeOverrides = function () {};
+    /** The look in effect and the host's font families, for the panel's labels. */
+    let activeLook = null;
+    let nativeFamilies = { text: '', code: '', terminal: '' };
 
     const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
 
@@ -2368,30 +2490,41 @@ window.__ModuleLoader__.load({
 
     function resetStyles() {
       if (store === null) return;
+      resetNativeOverrides();
       store.reset();
       applyActive();
     }
 
     function toggleFonts(nextOn) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setFontOn(nextOn);
       applyActive();
     }
 
     function pickFontSlot(slot, kind, value) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setFontPick(slot, kind, value);
+      if (slot === 'code' && kind === 'latin') {
+        // A family without ligature support cannot honour a ticked box; clear it
+        // rather than leave a setting that silently does nothing.
+        const font = store.getSnapshot().font;
+        if (font.ligatures && ligatureSupport(font, activeLook) === false) store.setFontLigatures(false);
+      }
       applyActive();
     }
 
     function setFontLigatures(nextValue) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setFontLigatures(nextValue);
       applyActive();
     }
 
     function setFontCodeWeight(nextValue) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setFontCodeWeight(nextValue);
       applyActive();
     }
@@ -2694,7 +2827,10 @@ window.__ModuleLoader__.load({
         if (needle === '') return true;
         return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
       };
-      const entries = [{ value: 'default', label: t('panel.fontFollowLook'), family: null }]
+      const followLabel = props.cjk === true
+        ? t('panel.fontCjkNone')
+        : t('panel.fontFollowLook') + (props.follow === null || props.follow === undefined ? '' : '\uff08' + props.follow + '\uff09');
+      const entries = [{ value: 'default', label: followLabel, family: null }]
         .concat(options.builtin.filter(matches))
         .concat(options.system.filter(matches));
       const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
@@ -2825,20 +2961,56 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /** One-line summary of a slot's picks for the collapsed row. */
-    function fontSlotSummary(font, slot, t) {
-      const pick = font.slots[slot];
-      const families = [];
-      for (const family of [familyOfValue(pick.latin), familyOfValue(pick.cjk)]) {
-        if (family !== null && families.indexOf(family) === -1) families.push(family);
+    /** First family of a CSS stack, or null. */
+    function firstFamily(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      const first = stack.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      return first === '' ? null : first;
+    }
+
+    /** The family a slot falls back to when it is left on "follow the look". */
+    function followFamily(slot, look) {
+      const role = FONT_NATIVE_ROLES[slot] || 'text';
+      if (look !== null && look !== undefined) {
+        const lookStack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
+        const family = firstFamily(lookStack);
+        if (family !== null) return family;
       }
-      return families.length === 0 ? t('panel.fontFollowLook') : families.join(' + ');
+      return firstFamily(nativeFamilies[role]);
+    }
+
+    /** True/false when the family's ligature support is known, null when it is not. */
+    function ligatureSupport(font, look) {
+      const picked = familyOfValue(font.slots.code.latin);
+      let family = picked;
+      if (family === null) {
+        family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
+      }
+      if (family === null) return null;
+      const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
+      if (builtin === undefined) return null;
+      return builtin.ligatures === true;
+    }
+
+    /** One-line summary of a slot's picks for the collapsed row. */
+    function fontSlotSummary(font, slot, t, look) {
+      const pick = font.slots[slot];
+      const latin = familyOfValue(pick.latin);
+      const cjk = familyOfValue(pick.cjk);
+      if (latin === null && cjk === null) {
+        const follow = followFamily(slot, look);
+        return t('panel.fontFollowLook') + (follow === null ? '' : '\uff08' + follow + '\uff09');
+      }
+      const latinText = latin === null ? t('panel.fontFollow') : latin;
+      const cjkText = cjk === null ? t('panel.fontFollow') : cjk;
+      return t('panel.fontSummaryLatin') + ' ' + latinText + ' \u00b7 ' + t('panel.fontSummaryCjk') + ' ' + cjkText;
     }
 
     function FontSlotRow(props) {
       const t = props.t;
       const font = props.font;
       const slot = props.slot;
+      const look = props.look;
       const pick = font.slots[slot];
       const stack = fontStack(slot, pick);
       const sampleStyle = { fontFamily: stack || undefined };
@@ -2846,6 +3018,7 @@ window.__ModuleLoader__.load({
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         sampleStyle.fontVariantLigatures = font.ligatures ? 'common-ligatures' : 'none';
       }
+      const ligatures = slot === 'code' ? ligatureSupport(font, look) : null;
       return h(
         'div',
         { className: 'dshss-slot', 'data-open': props.open ? 'true' : 'false' },
@@ -2858,7 +3031,7 @@ window.__ModuleLoader__.load({
             onClick: props.onToggle,
           },
           h('span', { className: 'dshss-slotName' }, t(FONT_SLOT_LABEL[slot])),
-          h('span', { className: 'dshss-slotValue' }, fontSlotSummary(font, slot, t)),
+          h('span', { className: 'dshss-slotValue' }, fontSlotSummary(font, slot, t, look)),
           h(Chevron, { open: props.open })
         ),
         props.open
@@ -2874,6 +3047,7 @@ window.__ModuleLoader__.load({
                   cjk: false,
                   label: t('panel.fontLatin'),
                   value: pick.latin,
+                  follow: followFamily(slot, look),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'latin', value);
@@ -2885,6 +3059,7 @@ window.__ModuleLoader__.load({
                   cjk: true,
                   label: t('panel.fontCjk'),
                   value: pick.cjk,
+                  follow: null,
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'cjk', value);
@@ -2902,13 +3077,19 @@ window.__ModuleLoader__.load({
                       h('input', {
                         type: 'checkbox',
                         className: 'dshss-check',
-                        checked: font.ligatures,
+                        checked: ligatures === false ? false : font.ligatures,
+                        disabled: ligatures === false,
                         onChange: function (event) {
                           props.onLigatures(event.currentTarget.checked);
                         },
                       }),
                       h('span', null, t('panel.fontLigatures'))
                     ),
+                    ligatures === false
+                      ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnsupported'))
+                      : ligatures === null
+                        ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnknown'))
+                        : null,
                     h(
                       'label',
                       { className: 'dshss-tweak' },
@@ -3006,6 +3187,7 @@ window.__ModuleLoader__.load({
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
+      const look = props.look;
       const system = useSystemFonts(font.on);
       const [openSlot, setOpenSlot] = React.useState(null);
       const rows = font.on
@@ -3015,6 +3197,7 @@ window.__ModuleLoader__.load({
               slot: slot,
               t: t,
               font: font,
+              look: look,
               open: openSlot === slot,
               systemFonts: system.families,
               onToggle: function () {
@@ -3061,6 +3244,9 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const closePanel = props.closePanel;
       const selection = useSelection();
+      const look = currentScheme() === 'dark'
+        ? (selection.same ? findStyle(selection.light) : findStyle(selection.dark))
+        : findStyle(selection.light);
       const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
       const grid = STYLES.map(function (style) {
         return h(StyleCard, {
@@ -3137,7 +3323,7 @@ window.__ModuleLoader__.load({
           ),
           sameRow,
           body,
-          h(FontSection, { key: 'fonts', t: t, font: selection.font }),
+          h(FontSection, { key: 'fonts', t: t, font: selection.font, look: look }),
           h(
             'div',
             { className: 'dshss-footer' },
@@ -3166,6 +3352,18 @@ window.__ModuleLoader__.load({
     const inject = ['slots', 'theme', 'locale', 'layout'];
 
     function apply(ctx) {
+      // Emergency switch: `localStorage.setItem('dsh-style-switcher.safe', '1')`
+      // makes the plugin completely inert, so a bad build can be neutralised
+      // from the console without touching files.
+      try {
+        if (window.localStorage.getItem(SAFE_MODE_KEY) === '1') {
+          console.warn('style-switcher: safe mode is on, the plugin stays inactive');
+          return;
+        }
+      } catch (_error) {
+        // Storage unavailable: carry on.
+      }
+
       ctx.effect(function () {
         return ctx.locale.register(NS, DICTS_V14);
       }, 'style-switcher: panel dictionaries');
@@ -3187,7 +3385,29 @@ window.__ModuleLoader__.load({
       let disposeLayer = null;
       let fontStyleElement = null;
       /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { available: false, saved: null, written: {}, overridden: {} };
+      const nativeFont = { available: false, saved: null, written: {}, overridden: {}, pending: {} };
+
+      /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
+      const GENERIC_FAMILIES = [
+        'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
+        'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji',
+        '-apple-system', 'blinkmacsystemfont',
+      ];
+
+      /**
+       * A family list as a comparable set. The host normalises whatever we write
+       * (it re-quotes families and may reorder generic keywords), so comparing
+       * raw strings would report a difference after every write and the plugin
+       * would mistake its own write for a manual edit.
+       */
+      const familySet = function (value) {
+        return String(value === undefined || value === null ? '' : value)
+          .split(',')
+          .map(function (part) { return part.trim().replace(/^["']|["']$/g, '').toLowerCase(); })
+          .filter(function (part) { return part !== '' && GENERIC_FAMILIES.indexOf(part) === -1; })
+          .sort()
+          .join('|');
+      };
 
       /**
        * A page reload does not run the plugin's cleanup, so the originals we
@@ -3253,21 +3473,14 @@ window.__ModuleLoader__.load({
         disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle));
       };
 
-      const simplifyFamily = function (value) {
-        return String(value === undefined || value === null ? '' : value)
-          .replace(/["']/g, '')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .toLowerCase();
-      };
-
       /**
        * Mirror the font slots into the host's own font settings for the roles
        * that have one, so "Settings → General" shows the family the panel shows.
        * A role the reader edits there afterwards wins: the plugin notices the
        * value is no longer the one it wrote and stops touching that role.
        */
-      const syncNativeFonts = function (selection, look) {
+      let writingNativeFonts = false;
+      const applyNativeFonts = function (selection, look) {
         const theme = ctx.theme;
         if (theme === null || typeof theme !== 'object') return;
         if (typeof theme.setFontFamily !== 'function' || typeof theme.getTheme !== 'function') return;
@@ -3309,11 +3522,15 @@ window.__ModuleLoader__.load({
         }
         const live = {};
         for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
+        nativeFamilies = { text: live.text, code: live.code, terminal: live.terminal };
         let dirty = false;
         for (const role of ['text', 'code', 'terminal']) {
           if (nativeFont.overridden[role] === true) continue;
           const written = nativeFont.written[role];
-          if (written !== undefined && simplifyFamily(live[role]) !== simplifyFamily(written)) {
+          const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
+          if (settling) continue;
+          if (written !== undefined && familySet(live[role]) !== familySet(written)) {
+            // Someone changed this role outside the panel; keep their choice.
             nativeFont.overridden[role] = true;
             continue;
           }
@@ -3321,22 +3538,38 @@ window.__ModuleLoader__.load({
           if (stack === null) {
             if (written === undefined) continue;
             theme.setFontFamily(role, nativeFont.saved[role] || '');
+            nativeFont.pending[role] = Date.now();
             delete nativeFont.written[role];
             dirty = true;
             continue;
           }
-          if (simplifyFamily(live[role]) === simplifyFamily(stack)) {
+          if (familySet(live[role]) === familySet(stack)) {
             if (written !== stack) {
               nativeFont.written[role] = stack;
               dirty = true;
             }
             continue;
           }
+          nativeFont.pending[role] = Date.now();
           theme.setFontFamily(role, stack);
           nativeFont.written[role] = stack;
           dirty = true;
         }
         if (dirty) writeNativeMemory();
+      };
+
+      /**
+       * setFontFamily publishes theme/change synchronously, so a re-entrant call
+       * would read the old value, write again, and loop until the renderer died.
+       */
+      const syncNativeFonts = function (selection, look) {
+        if (writingNativeFonts) return;
+        writingNativeFonts = true;
+        try {
+          applyNativeFonts(selection, look);
+        } finally {
+          writingNativeFonts = false;
+        }
       };
 
       const syncFonts = function () {
@@ -3346,6 +3579,7 @@ window.__ModuleLoader__.load({
         const lightLook = findStyle(selection.light);
         const darkLook = selection.same ? lightLook : findStyle(selection.dark);
         const look = scheme === 'dark' ? darkLook : lightLook;
+        activeLook = look;
         if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
         else document.documentElement.removeAttribute(FONTS_ATTR);
         const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"])';
@@ -3368,13 +3602,92 @@ window.__ModuleLoader__.load({
         syncNativeFonts(selection, look);
       };
 
+      /*
+       * Crash containment. Two guarantees:
+       *  - a failure inside one phase never stops the others or escapes to the
+       *    host (fail closed, the interface keeps the host's own look);
+       *  - a sync storm (a listener re-triggering itself) trips a breaker and
+       *    suspends the plugin instead of spinning until the renderer dies.
+       */
+      const breaker = { windowStart: 0, count: 0, halted: false };
+      const reported = {};
+      const reportOnce = function (key, error) {
+        if (reported[key] === true) return;
+        reported[key] = true;
+        try {
+          console.warn('style-switcher: ' + key + ' failed, this part is skipped', error);
+        } catch (_ignored) {
+          // Logging must never throw.
+        }
+      };
+
+      const suspend = function () {
+        if (breaker.halted) return;
+        breaker.halted = true;
+        try {
+          console.warn('style-switcher: sync storm detected, plugin suspended for this page load');
+        } catch (_ignored) {
+          // Logging must never throw.
+        }
+        try {
+          document.documentElement.removeAttribute(STYLE_ATTR);
+          document.documentElement.removeAttribute(FONTS_ATTR);
+        } catch (_ignored) {
+          // A missing document means nothing to clean.
+        }
+      };
+
+      const allowSync = function () {
+        if (breaker.halted) return false;
+        const now = Date.now();
+        if (now - breaker.windowStart > 1000) {
+          breaker.windowStart = now;
+          breaker.count = 0;
+        }
+        breaker.count += 1;
+        if (breaker.count > 40) {
+          suspend();
+          return false;
+        }
+        return true;
+      };
+
       const sync = function () {
-        syncAttribute();
-        syncLayer();
-        syncFonts();
+        if (!allowSync()) return;
+        try {
+          syncAttribute();
+        } catch (error) {
+          reportOnce('attribute', error);
+        }
+        try {
+          syncLayer();
+        } catch (error) {
+          reportOnce('layer', error);
+        }
+        try {
+          syncFonts();
+        } catch (error) {
+          reportOnce('fonts', error);
+        }
+      };
+
+      // theme/change is emitted synchronously by setFontFamily; scheduling the
+      // reaction keeps our own write from re-entering the sync that caused it.
+      let syncScheduled = false;
+      const scheduleSync = function () {
+        if (syncScheduled || breaker.halted) return;
+        syncScheduled = true;
+        queueMicrotask(function () {
+          syncScheduled = false;
+          sync();
+        });
       };
 
       applyActive = sync;
+      resetNativeOverrides = function () {
+        nativeFont.overridden = {};
+        nativeFont.pending = {};
+      };
 
       ctx.effect(function () {
         const element = document.createElement('style');
@@ -3392,15 +3705,15 @@ window.__ModuleLoader__.load({
         sync();
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
-        const onScheme = function () {
-          syncAttribute();
-          syncFonts();
-        };
-        const off = ctx.on('theme/change', onScheme);
+        const off = ctx.on('theme/change', scheduleSync);
         return function () {
           off();
           if (disposeLayer !== null) {
-            disposeLayer();
+            try {
+              disposeLayer();
+            } catch (error) {
+              reportOnce('dispose', error);
+            }
             disposeLayer = null;
           }
           document.documentElement.removeAttribute(STYLE_ATTR);
@@ -3408,7 +3721,11 @@ window.__ModuleLoader__.load({
           if (nativeFont.saved !== null) {
             for (const role of ['text', 'code', 'terminal']) {
               if (nativeFont.written[role] === undefined) continue;
-              ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
+              try {
+                ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
+              } catch (error) {
+                reportOnce('restore', error);
+              }
             }
             try {
               window.localStorage.removeItem(NATIVE_FONT_KEY);
