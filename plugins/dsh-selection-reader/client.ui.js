@@ -148,69 +148,128 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
+				function InfoGlyph() {
+					return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false', fill: 'none' },
+						h('circle', { cx: 8, cy: 8, r: 6.4, stroke: 'currentColor', strokeWidth: 1.3 }),
+						h('path', { d: 'M8 7.2v3.4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
+						h('circle', { cx: 8, cy: 5, r: 0.8, fill: 'currentColor' }));
+				}
+
+				/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
+				const INFO_CLOSE_DELAY_MS = 160;
+
+				/**
+				 * The repository's shared ⓘ control (see AGENTS.md): hover or focus opens
+				 * a fixed-position bubble, a click pins it, Escape / outside press /
+				 * scroll / resize close it. Fixed positioning keeps the settings card from
+				 * clipping the copy.
+				 */
 				function Info({ note, id }) {
-					// Floating ⓘ bubble, not a native title: hover/focus previews it,
-					// click pins it for touch. No `title` so tooltips never double.
-					// The bubble opens upward and picks the side with room, because a
-					// centred bubble near the right edge is clipped by the card.
-					const [hover, setHover] = React.useState(false);
+					const [open, setOpen] = React.useState(false);
 					const [pinned, setPinned] = React.useState(false);
-					const [side, setSide] = React.useState('left');
-					const wrap = React.useRef(null);
-					const visible = hover || pinned;
-					const tipId = id;
-					const show = () => {
-						const node = wrap.current;
-						if (node !== null && typeof node.getBoundingClientRect === 'function') {
-							const rect = node.getBoundingClientRect();
-							// Measure against the card, not the window: the card is much
-							// narrower, so a "roomy" window still clips the bubble.
-							let edge = window.innerWidth - 8;
-							let parent = node.parentElement;
-							while (parent !== null) {
-								if (typeof parent.classList?.contains === 'function' && parent.classList.contains('sr-settings')) {
-									edge = parent.getBoundingClientRect().right - 10;
-									break;
-								}
-								parent = parent.parentElement;
-							}
-							setSide(edge - rect.right < 250 ? 'right' : 'left');
-						}
-						setHover(true);
+					const [placement, setPlacement] = React.useState(null);
+					const buttonRef = React.useRef(null);
+					const tipRef = React.useRef(null);
+					const closeTimer = React.useRef(0);
+
+					const cancelClose = () => {
+						if (closeTimer.current === 0) return;
+						clearTimeout(closeTimer.current);
+						closeTimer.current = 0;
 					};
+
+					const measure = () => {
+						const button = buttonRef.current;
+						if (button === null || typeof window === 'undefined') return;
+						const box = button.getBoundingClientRect();
+						const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+						const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+						if (box.top > 200) setPlacement({ left, width, bottom: window.innerHeight - box.top + 8 });
+						else setPlacement({ left, width, top: box.bottom + 8 });
+					};
+
+					const showTip = () => {
+						cancelClose();
+						measure();
+						setOpen(true);
+					};
+
+					const scheduleClose = () => {
+						if (pinned) return;
+						cancelClose();
+						closeTimer.current = setTimeout(() => {
+							closeTimer.current = 0;
+							setOpen(false);
+						}, INFO_CLOSE_DELAY_MS);
+					};
+
+					const closeTip = () => {
+						setPinned(false);
+						setOpen(false);
+					};
+
 					React.useEffect(() => {
-						if (!visible) return undefined;
-						const onKey = (event) => {
-							if (event.key === 'Escape') { setHover(false); setPinned(false); }
+						if (!open) return undefined;
+						const onKeyDown = (event) => {
+							if (event.key !== 'Escape') return;
+							event.preventDefault();
+							event.stopPropagation();
+							closeTip();
 						};
-						const onDown = (event) => {
-							const node = wrap.current;
-							if (node !== null && node.contains(event.target)) return;
-							setHover(false); setPinned(false);
+						const onPointerDown = (event) => {
+							const target = event.target;
+							if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+							if (tipRef.current !== null && tipRef.current.contains(target)) return;
+							closeTip();
 						};
-						document.addEventListener('keydown', onKey, true);
-						document.addEventListener('pointerdown', onDown, true);
+						const onViewportChange = () => { closeTip(); };
+						document.addEventListener('keydown', onKeyDown, true);
+						document.addEventListener('pointerdown', onPointerDown, true);
+						window.addEventListener('scroll', onViewportChange, true);
+						window.addEventListener('resize', onViewportChange);
 						return () => {
-							document.removeEventListener('keydown', onKey, true);
-							document.removeEventListener('pointerdown', onDown, true);
+							document.removeEventListener('keydown', onKeyDown, true);
+							document.removeEventListener('pointerdown', onPointerDown, true);
+							window.removeEventListener('scroll', onViewportChange, true);
+							window.removeEventListener('resize', onViewportChange);
 						};
-					}, [visible]);
-					return h('span', { className: 'sr-info-wrap', ref: wrap },
+					}, [open]);
+
+					React.useEffect(() => () => {
+						if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+					}, []);
+
+					return h(React.Fragment, null,
 						h('button', {
-							type: 'button', className: 'sr-btn sr-info',
+							ref: buttonRef, type: 'button', className: 'sr-info',
 							'aria-label': api.t(note),
-							'aria-expanded': visible ? 'true' : 'false',
-							'aria-describedby': visible ? tipId : undefined,
-							onMouseEnter: show,
-							onMouseLeave: () => setHover(false),
-							onFocus: show,
-							onBlur: () => setHover(false),
-							onClick: () => { setPinned(p => !p); show(); },
-						}, 'i'),
-						visible
-							? h('div', { className: 'sr-tip sr-tip-' + side, role: 'tooltip', id: tipId }, api.t(note))
+							'aria-expanded': open ? 'true' : 'false',
+							'aria-describedby': open ? id : undefined,
+							onPointerEnter: showTip,
+							onPointerLeave: scheduleClose,
+							onFocus: showTip,
+							onBlur: scheduleClose,
+							onClick: (event) => {
+								event.preventDefault();
+								if (open && pinned) { closeTip(); return; }
+								setPinned(true);
+								showTip();
+							},
+						}, h(InfoGlyph)),
+						open && placement !== null
+							? h('div', {
+								ref: tipRef, id, role: 'tooltip', className: 'sr-tip',
+								style: {
+									left: placement.left + 'px',
+									width: placement.width + 'px',
+									...(placement.top === undefined ? { bottom: placement.bottom + 'px' } : { top: placement.top + 'px' }),
+								},
+								onPointerEnter: showTip,
+								onPointerLeave: scheduleClose,
+							}, h('p', { style: { margin: 0 } }, api.t(note)))
 							: null);
 				}
+
 				/**
 				 * Compact model picker: a button that opens a fixed-position panel
 				 * with a search box and provider groups. Native <select> was both

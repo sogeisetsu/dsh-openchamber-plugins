@@ -573,66 +573,145 @@ window.__ModuleLoader__.load({
 		 * to the viewport and clamped to it, so a narrow settings column cannot
 		 * clip it the way an absolutely positioned bubble would.
 		 */
-		function InfoTip({ label, text }) {
-			const [hovered, setHovered] = useState(false);
-			const [pinned, setPinned] = useState(false);
-			const [pos, setPos] = useState(null);
-			const wrap = useRef(null);
-			const visible = hovered || pinned;
-			const close = () => { setHovered(false); setPinned(false); };
+		function InfoGlyph() {
+			return h(
+				"svg",
+				{ width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false", fill: "none" },
+				h("circle", { cx: 8, cy: 8, r: 6.4, stroke: "currentColor", strokeWidth: 1.3 }),
+				h("path", { d: "M8 7.2v3.4", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
+				h("circle", { cx: 8, cy: 5, r: 0.8, fill: "currentColor" })
+			);
+		}
 
-			const place = () => {
-				const node = wrap.current;
-				if (!node || typeof node.getBoundingClientRect !== "function") return;
-				const rect = node.getBoundingClientRect();
-				const width = 300;
-				const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
-				const below = rect.bottom + 8;
-				// Prefer under the icon, flip above when the viewport is short there.
-				const style = below + 150 <= window.innerHeight
-					? { left, top: below }
-					: { left, bottom: window.innerHeight - rect.top + 8 };
-				setPos({ ...style, width });
+		/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
+		const INFO_CLOSE_DELAY_MS = 160;
+
+		/**
+		 * The repository's shared ⓘ control (see AGENTS.md): hover or focus opens a
+		 * fixed-position bubble, a click pins it, Escape / outside press / scroll /
+		 * resize close it. Fixed positioning keeps a scrolling settings column from
+		 * clipping the copy.
+		 */
+		function InfoTip({ label, text }) {
+			const [open, setOpen] = useState(false);
+			const [pinned, setPinned] = useState(false);
+			const [placement, setPlacement] = useState(null);
+			const buttonRef = useRef(null);
+			const tipRef = useRef(null);
+			const closeTimer = useRef(0);
+
+			const cancelClose = () => {
+				if (closeTimer.current === 0) return;
+				clearTimeout(closeTimer.current);
+				closeTimer.current = 0;
+			};
+
+			const measure = () => {
+				const button = buttonRef.current;
+				if (button === null || typeof window === "undefined") return;
+				const box = button.getBoundingClientRect();
+				const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+				const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+				if (box.top > 200) setPlacement({ left, width, bottom: window.innerHeight - box.top + 8 });
+				else setPlacement({ left, width, top: box.bottom + 8 });
+			};
+
+			const showTip = () => {
+				cancelClose();
+				measure();
+				setOpen(true);
+			};
+
+			const scheduleClose = () => {
+				if (pinned) return;
+				cancelClose();
+				closeTimer.current = setTimeout(() => {
+					closeTimer.current = 0;
+					setOpen(false);
+				}, INFO_CLOSE_DELAY_MS);
+			};
+
+			const closeTip = () => {
+				setPinned(false);
+				setOpen(false);
 			};
 
 			useEffect(() => {
-				if (!visible) return undefined;
-				const onKey = (event) => { if (event.key === "Escape") close(); };
-				const onDown = (event) => {
-					const node = wrap.current;
-					if (node && node.contains(event.target)) return;
-					close();
+				if (!open) return undefined;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					event.stopPropagation();
+					closeTip();
 				};
-				document.addEventListener("keydown", onKey, true);
-				document.addEventListener("pointerdown", onDown, true);
+				const onPointerDown = (event) => {
+					const target = event.target;
+					if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+					if (tipRef.current !== null && tipRef.current.contains(target)) return;
+					closeTip();
+				};
+				const onViewportChange = () => { closeTip(); };
+				document.addEventListener("keydown", onKeyDown, true);
+				document.addEventListener("pointerdown", onPointerDown, true);
+				window.addEventListener("scroll", onViewportChange, true);
+				window.addEventListener("resize", onViewportChange);
 				return () => {
-					document.removeEventListener("keydown", onKey, true);
-					document.removeEventListener("pointerdown", onDown, true);
+					document.removeEventListener("keydown", onKeyDown, true);
+					document.removeEventListener("pointerdown", onPointerDown, true);
+					window.removeEventListener("scroll", onViewportChange, true);
+					window.removeEventListener("resize", onViewportChange);
 				};
-			}, [visible]);
+			}, [open]);
 
-			const show = () => { place(); setHovered(true); };
+			useEffect(() => () => {
+				if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+			}, []);
+
 			return h(
-				"span",
-				{ className: `${STYLE_SCOPE}-infoWrap`, ref: wrap },
+				React.Fragment,
+				null,
 				h(
 					"button",
 					{
+						ref: buttonRef,
 						type: "button",
 						className: `${STYLE_SCOPE}-info`,
 						"aria-label": label,
-						"aria-expanded": visible ? "true" : "false",
-						onMouseEnter: show,
-						onMouseLeave: () => setHovered(false),
-						onFocus: show,
-						onBlur: () => setHovered(false),
-						onClick: () => { setPinned((value) => !value); show(); }
+						"aria-expanded": open ? "true" : "false",
+						"aria-describedby": open ? "dsh-collapse-long-user-messages-info" : undefined,
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose,
+						onFocus: showTip,
+						onBlur: scheduleClose,
+						onClick: (event) => {
+							event.preventDefault();
+							if (open && pinned) {
+								closeTip();
+								return;
+							}
+							setPinned(true);
+							showTip();
+						}
 					},
-					"i"
+					h(InfoGlyph)
 				),
-				visible && pos !== null
-					? h("div", { className: `${STYLE_SCOPE}-tip`, role: "tooltip", style: pos }, text)
-					: null
+				open && placement !== null && h(
+					"div",
+					{
+						ref: tipRef,
+						id: "dsh-collapse-long-user-messages-info",
+						role: "tooltip",
+						className: `${STYLE_SCOPE}-tip`,
+						style: {
+							left: placement.left + "px",
+							width: placement.width + "px",
+							...(placement.top === undefined ? { bottom: placement.bottom + "px" } : { top: placement.top + "px" })
+						},
+						onPointerEnter: showTip,
+						onPointerLeave: scheduleClose
+					},
+					h("p", { style: { margin: 0 } }, text)
+				)
 			);
 		}
 
@@ -767,6 +846,38 @@ window.__ModuleLoader__.load({
 			`.${STYLE_SCOPE}-settingsCheck input{`,
 			"width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer;",
 			"}",
+			`.${STYLE_SCOPE}-settingsField{`,
+			"display:inline-flex;align-items:center;gap:8px;",
+			"font-size:13px;line-height:22px;color:var(--dsw-alias-label-secondary);",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect{`,
+			"flex:none;height:36px;min-width:104px;max-width:180px;padding:0 10px;",
+			"border:0;border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);",
+			"font:inherit;font-size:13px;line-height:22px;cursor:pointer;",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect:disabled{`,
+			"opacity:.55;cursor:not-allowed;",
+			"}",
+			`.${STYLE_SCOPE}-settingsSelect:focus-visible{`,
+			"outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;",
+			"}",
+			`.${STYLE_SCOPE}-info{`,
+			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
+			"width:22px;height:22px;padding:0;border:0;border-radius:50%;",
+			"background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-info:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			"}",
+			`.${STYLE_SCOPE}-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-tip{`,
+			"position:fixed;z-index:9500;box-sizing:border-box;padding:12px 14px;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
+			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
+			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;",
+			"}",
+			`.${STYLE_SCOPE}-tip p{margin:0;}`,
 			`.${STYLE_SCOPE}-settingsField{`,
 			"display:inline-flex;align-items:center;gap:8px;",
 			"font-size:13px;line-height:22px;color:var(--dsw-alias-label-secondary);",

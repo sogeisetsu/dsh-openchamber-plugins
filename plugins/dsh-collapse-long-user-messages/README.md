@@ -21,7 +21,7 @@ what was sent to the model or stored in the Session.
 - Turn the row on or off with **Enable**.
 - Choose **Lines** from 2 to 10. The same number is both the trigger and the
   folded height: a message longer than `N` lines is shown as `N` lines. The
-  default is `2`, which keeps the original behaviour. The small **i** button
+  default is `2`, which keeps the original behaviour. The small **ⓘ** button
   beside the selector explains that rule in place: hover or focus previews it,
   a click pins it, and Escape or an outside press closes it.
 - A durable user message that overflows is shown folded, with `Show more`

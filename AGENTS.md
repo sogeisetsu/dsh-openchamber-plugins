@@ -441,6 +441,36 @@ that needs a neighbour edited first, is the boundary failing this section.
   model-side catalog refreshes on its own. Verify menu changes in a new session
   instead of concluding the edit was ignored.
 
+### The ⓘ info control
+
+When a bundle needs to explain a setting, it uses one shared control shape, so
+two rows from two bundles never look like two different products. The reference
+implementation is `InfoTip` + `InfoGlyph` in
+[`plugins/dsh-large-text-paste/client.js`](plugins/dsh-large-text-paste/client.js);
+copy the pattern into the new bundle (never import it from another bundle).
+
+- **Marker.** A 22×22 round button with no border and a transparent background,
+  containing a 14×14 inline SVG glyph (16 unit viewBox: circle `r=6.4` at
+  `stroke-width 1.3`, a stem, and a 0.8 dot). Colour is
+  `--dsw-alias-label-tertiary`; hover fills with
+  `--dsw-alias-interactive-bg-hover` and moves to `--dsw-alias-label-primary`;
+  keyboard focus uses a `--dsw-alias-brand-primary` outline. Do **not** draw the
+  letter `i` as text and do not wrap the glyph in a bordered circle.
+- **Bubble.** `position: fixed`, `z-index: 9500`, padding `12px 14px`, a
+  `1px solid var(--dsw-alias-border-l2)` border, `var(--dsw-radius-md)` radius,
+  `--dsw-alias-bg-layer-1` background, `--dsw-elevation-panel` shadow, and
+  `12px/18px` text. Width is `min(320px, max(200px, 100vw - 16px))`, clamped
+  horizontally to an 8px viewport margin. It opens above the marker when there
+  is room, otherwise below. Multi-paragraph copy uses an 8px gap between
+  paragraphs. Fixed positioning is mandatory: settings columns scroll and clip.
+- **Behaviour.** Hover or focus opens it; leaving schedules a **160 ms** close so
+  a pointer crossing the gap does not flicker; a click pins it; `Escape`, an
+  outside `pointerdown`, scrolling and resizing close it. The pinned state is
+  cleared together with the bubble.
+- **Accessibility.** `aria-label` names the topic, `aria-expanded` reflects the
+  state, `aria-describedby` points at the bubble while open, and the bubble uses
+  `role="tooltip"`. Never add a native `title` as well — two tooltips fight.
+
 ## Safety
 
 - Never commit secrets, API keys, tokens, or credentials.
