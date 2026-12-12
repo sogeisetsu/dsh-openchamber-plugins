@@ -5,12 +5,12 @@
 超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
 
 设置里打开 **AI 翻译** 后，**单词卡和翻译卡**底部都会多一颗「AI 翻译」按钮：只有你**再次点击**它，
-才会把选中的文字交给**当前对话正在使用的那个模型**再翻一遍，用于对比机器翻译的措辞。
+才会把选中的文字交给一个模型再翻一遍，用于对比机器翻译的措辞；用哪个模型由设置页决定——默认跟随当前对话正在使用的模型，也可以在那里固定一个。
 选中的是单个单词时，会把该词**所在的整段（截断到 2000 字符）一并作为上下文**发给模型，
 让它据此判断这个词在当前语境里的准确意思。默认关闭，不会自动产生模型调用。
 
 设置页新增 **Selection reader / 划词速查** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
-目标语言、离线词典开关、AI 翻译开关。设置通过 `localStorage` 保存，重启 DSH 后仍在；
+目标语言、离线词典开关、AI 翻译开关、AI 模型（跟随对话或固定某个模型）。设置通过 `localStorage` 保存，重启 DSH 后仍在；
 原文和译文不会写盘。
 
 ## 安装
@@ -77,12 +77,12 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   首个文本分片时 `text` → 终态 `done { text, model, usage, hadReasoning, effort }` / `error`），请求关闭即中止模型流；
   旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-reader/ai-translate`。
   按钮运行期显示转圈 + 阶段文案：「正在连接…」（建连等待）、「正在思考…」（模型在推理）、「正在输出…」（译文在生成），
-  `prefers-reduced-motion` 下不转。Host 半用 `ctx.agents.get(sessionId).model.current()`
-  读当前对话选中的模型，读不到再退回 `ctx.agentDefaultModel.currentSelection()`，然后
+  `prefers-reduced-motion` 下不转。Host 半先看设置里是否固定了模型；没有固定时用 `ctx.agents.get(sessionId).model.current()` 读当前对话选中的模型，
+  读不到再退回 `ctx.agentDefaultModel.currentSelection()`，然后
   `ctx.llm.stream({ provider, model, system, messages })`，只收 `text-delta`、只认
   `finish.kind === 'stop'`。请求只带一句系统指令和一段用户文字，**不经过 Agent 轮次**，
   因此不会向 Session 日志追加消息；返回的 `model` 字段会显示在卡片上，让你知道是哪条路线翻的。
-  `ctx.llm` 不在该 profile 里时返回 `AI_UNAVAILABLE`，没有选中模型时返回 `AI_NO_MODEL`。
+  `ctx.get('llm')` 取不到服务时返回 `AI_UNAVAILABLE`，没有可用模型时返回 `AI_NO_MODEL`（`ctx.llm` 属性写法要求插件声明 inject，本插件不声明，故统一走 `ctx.get`）。
   单词卡把选中词**所在段落**（`closest('p, li, blockquote, …')` 的 `innerText`，截断 2000 字符）
   作为 `context` 一并发送，提示词里明确要求「用上下文判断意思，但只翻译选中的文字」。
 - **用量显示**：Host 半读取流里的 `usage` 分片，只保留数值字段（`inputTokens`、`outputTokens`、
