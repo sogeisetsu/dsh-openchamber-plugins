@@ -196,7 +196,9 @@ window.__ModuleLoader__.load({
 				const reader = response.body.getReader()
 				if (signal) {
 					signal.addEventListener('abort', () => {
-						try { reader.cancel() } catch { /* already settled */ }
+						// cancel() rejects asynchronously once the stream is released, and
+						// a try/catch cannot see that rejection; swallow it explicitly.
+						void reader.cancel().catch(() => { /* already settled */ })
 					}, { once: true })
 				}
 				const decoder = new TextDecoder()
