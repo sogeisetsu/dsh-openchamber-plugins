@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
 		/** Values the settings page, the card and the AI block render with. */
 		const SHARED = {
 			card: {
-				background: 'var(--dsw-alias-bg-overlay)', border: '1px solid var(--dsw-alias-border-l1)',
+				background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)',
 				borderRadius: 10, boxShadow: 'var(--dsw-elevation-panel)', boxSizing: 'border-box',
 				color: 'var(--dsw-alias-label-primary)', font: 'var(--dsw-font-sm-14)',
 				overflowX: 'hidden', padding: 12, userSelect: 'text',
@@ -121,8 +121,17 @@ window.__ModuleLoader__.load({
 
 			function SettingsSection() {
 				const [settings, setSettings] = React.useState(api.settings());
+				const [modelGroups, setModelGroups] = React.useState(null);
 				useLocaleTick();
 				React.useEffect(() => api.subscribe(() => setSettings({ ...api.settings() })), []);
+				React.useEffect(() => {
+					const abort = new AbortController();
+					if (typeof api.net.getModels !== 'function') { setModelGroups([]); return () => abort.abort(); }
+					api.net.getModels(abort.signal).then((groups) => {
+						if (!abort.signal.aborted) setModelGroups(groups);
+					});
+					return () => abort.abort();
+				}, []);
 				const change = (key) => (event) => {
 					const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
 					api.updateSettings({ [key]: value });
@@ -139,15 +148,200 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
-				return h('div', { style: { ...card, height: 'auto', userSelect: 'auto' } },
+				function Info({ note, id }) {
+					// Floating ⓘ bubble, not a native title: hover/focus previews it,
+					// click pins it for touch. No `title` so tooltips never double.
+					// The bubble opens upward and picks the side with room, because a
+					// centred bubble near the right edge is clipped by the card.
+					const [hover, setHover] = React.useState(false);
+					const [pinned, setPinned] = React.useState(false);
+					const [side, setSide] = React.useState('left');
+					const wrap = React.useRef(null);
+					const visible = hover || pinned;
+					const tipId = id;
+					const show = () => {
+						const node = wrap.current;
+						if (node !== null && typeof node.getBoundingClientRect === 'function') {
+							const rect = node.getBoundingClientRect();
+							// Measure against the card, not the window: the card is much
+							// narrower, so a "roomy" window still clips the bubble.
+							let edge = window.innerWidth - 8;
+							let parent = node.parentElement;
+							while (parent !== null) {
+								if (typeof parent.classList?.contains === 'function' && parent.classList.contains('sr-settings')) {
+									edge = parent.getBoundingClientRect().right - 10;
+									break;
+								}
+								parent = parent.parentElement;
+							}
+							setSide(edge - rect.right < 250 ? 'right' : 'left');
+						}
+						setHover(true);
+					};
+					React.useEffect(() => {
+						if (!visible) return undefined;
+						const onKey = (event) => {
+							if (event.key === 'Escape') { setHover(false); setPinned(false); }
+						};
+						const onDown = (event) => {
+							const node = wrap.current;
+							if (node !== null && node.contains(event.target)) return;
+							setHover(false); setPinned(false);
+						};
+						document.addEventListener('keydown', onKey, true);
+						document.addEventListener('pointerdown', onDown, true);
+						return () => {
+							document.removeEventListener('keydown', onKey, true);
+							document.removeEventListener('pointerdown', onDown, true);
+						};
+					}, [visible]);
+					return h('span', { className: 'sr-info-wrap', ref: wrap },
+						h('button', {
+							type: 'button', className: 'sr-btn sr-info',
+							'aria-label': api.t(note),
+							'aria-expanded': visible ? 'true' : 'false',
+							'aria-describedby': visible ? tipId : undefined,
+							onMouseEnter: show,
+							onMouseLeave: () => setHover(false),
+							onFocus: show,
+							onBlur: () => setHover(false),
+							onClick: () => { setPinned(p => !p); show(); },
+						}, 'i'),
+						visible
+							? h('div', { className: 'sr-tip sr-tip-' + side, role: 'tooltip', id: tipId }, api.t(note))
+							: null);
+				}
+				/**
+				 * Compact model picker: a button that opens a fixed-position panel
+				 * with a search box and provider groups. Native <select> was both
+				 * huge and clipped by the card; a fixed panel escapes that clip and
+				 * stays readable when a profile registers dozens of models.
+				 */
+				function ModelPicker({ value, groups, disabled, onChange }) {
+					const [open, setOpen] = React.useState(false);
+					const [query, setQuery] = React.useState('');
+					const [rect, setRect] = React.useState(null);
+					const button = React.useRef(null);
+					const panel = React.useRef(null);
+					const close = () => { setOpen(false); setQuery(''); };
+					// Switching the feature off while the list is open must not leave
+					// a live picker floating over a disabled row.
+					React.useEffect(() => { if (disabled === true) setOpen(false); }, [disabled]);
+					const entries = React.useMemo(() => {
+						const list = [];
+						for (const group of groups ?? []) {
+							for (const model of group.models) {
+								const id = group.provider + '/' + model.id;
+								list.push({ id, provider: group.provider, providerName: group.name, model, label: model.name === model.id ? model.id : model.name });
+							}
+						}
+						if (value !== '' && !list.some((entry) => entry.id === value)) {
+							list.push({ id: value, provider: '', providerName: '', model: { id: value, name: value }, label: value });
+						}
+						return list;
+					}, [groups, value]);
+					const needle = query.trim().toLowerCase();
+					const visible = needle === ''
+						? entries
+						: entries.filter((entry) => (entry.label + ' ' + entry.id).toLowerCase().includes(needle));
+					const toggle = () => {
+						if (disabled === true) return;
+						if (open) { close(); return; }
+						const node = button.current;
+						if (node !== null && typeof node.getBoundingClientRect === 'function') {
+							const box = node.getBoundingClientRect();
+							setRect({ left: box.left, top: box.bottom + 4, width: box.width });
+						}
+						setOpen(true);
+					};
+					React.useEffect(() => {
+						if (!open) return undefined;
+						const onKey = (event) => { if (event.key === 'Escape') close(); };
+						const onDown = (event) => {
+							const anchor = button.current;
+							const pane = panel.current;
+							if (anchor !== null && anchor.contains(event.target)) return;
+							if (pane !== null && pane.contains(event.target)) return;
+							close();
+						};
+						document.addEventListener('keydown', onKey, true);
+						document.addEventListener('pointerdown', onDown, true);
+						return () => {
+							document.removeEventListener('keydown', onKey, true);
+							document.removeEventListener('pointerdown', onDown, true);
+						};
+					}, [open]);
+					const current = entries.find((entry) => entry.id === value);
+					const caption = value === '' ? api.t('settings.aiModelFollow') : (current?.label ?? value);
+					const pick = (id) => { onChange(id); close(); };
+					return h('span', { className: 'sr-picker', style: { flex: 1, minWidth: 0 } },
+						h('button', {
+							type: 'button', ref: button, className: 'sr-select sr-picker-button',
+							disabled: disabled === true, onClick: toggle,
+							'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false',
+							title: value === '' ? '' : value,
+						},
+						h('span', { className: 'sr-picker-caption' }, caption),
+						h('span', { className: 'sr-picker-caret', 'aria-hidden': 'true' }, '▾')),
+						open && rect !== null
+							? h('div', {
+								ref: panel, className: 'sr-picker-panel', role: 'listbox',
+								style: { left: rect.left, top: rect.top, width: Math.max(rect.width, 260) },
+							},
+							h('input', {
+								className: 'sr-search', type: 'text', spellCheck: false, autoFocus: true,
+								placeholder: api.t('settings.aiModelSearch'), value: query,
+								onChange: (event) => setQuery(event.target.value),
+							}),
+							h('div', { className: 'sr-picker-list' },
+								h('button', {
+									type: 'button', className: 'sr-picker-item' + (value === '' ? ' is-active' : ''),
+									onClick: () => pick(''),
+								}, api.t('settings.aiModelFollow')),
+								visible.length === 0
+									? h('div', { className: 'sr-picker-empty' }, api.t('settings.aiModelEmpty'))
+									: visible.map((entry, index) => {
+										const previous = visible[index - 1];
+										const newGroup = previous === undefined || previous.providerName !== entry.providerName;
+										return h(React.Fragment, { key: entry.id },
+											newGroup && entry.providerName !== ''
+												? h('div', { className: 'sr-picker-group' }, entry.providerName)
+												: null,
+											h('button', {
+												type: 'button', role: 'option',
+												className: 'sr-picker-item' + (entry.id === value ? ' is-active' : ''),
+												title: entry.id,
+												'aria-selected': entry.id === value ? 'true' : 'false',
+												onClick: () => pick(entry.id),
+											}, entry.label));
+									})))
+						: null);
+				}
+				return h('div', { className: 'sr-settings', style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
 					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
 						label(labelKey),
 						h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
 							options.map(([value, text]) => h('option', { key: value, value }, text))))),
 					toggle('settings.dict', 'offlineDict'),
-					toggle('settings.ai', 'aiTranslate'),
-					h('div', { style: { ...muted, marginTop: 6 } }, api.t('settings.aiNote')));
+					h('div', { key: 'aiTranslate', style: rowStyle },
+						label('settings.ai'),
+						h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
+						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
+					// Configuring a model for a feature that is switched off is a
+					// contradiction, so the whole row follows the switch.
+					h('div', {
+						key: 'aiModel',
+						style: { ...rowStyle, opacity: settings.aiTranslate ? 1 : 0.45 },
+					},
+						label('settings.aiModel'),
+						h(ModelPicker, {
+							value: settings.aiModel ?? '',
+							groups: modelGroups,
+							disabled: settings.aiTranslate !== true,
+							onChange: (value) => api.updateSettings({ aiModel: value }),
+						}),
+						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
 			}
 
 			return { SelectionAction, SettingsSection };

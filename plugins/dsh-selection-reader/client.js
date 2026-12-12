@@ -18,8 +18,10 @@ window.__ModuleLoader__.load({
 			limits: 'selection-reader/limits',
 			translate: 'selection-reader/translate',
 			aiTranslate: 'selection-reader/ai-translate',
+			aiTranslateStream: 'selection-reader/ai-translate/stream',
+			models: 'selection-reader/models',
 		};
-		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false };
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
 
 		const DICTS = {
 			en: {
@@ -31,22 +33,37 @@ window.__ModuleLoader__.load({
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
 				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
 				'card.viaBing': 'via Bing', 'card.viaGoogle': 'via Google',
+				'card.engineService': 'Translation by the built-in service',
+				'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
+				'card.engineFromFallback': 'Translation by {engine} (fallback)',
+				'card.engineServiceVendor': 'Translation by the built-in service ({engine})',
+				'card.sourceDict': 'Meanings from the offline dictionary',
 				'card.sameAsSource': 'Translation is identical to the source text.',
 				'card.error': 'Translation failed', 'card.playing': 'Playing…',
 				'card.voiceSystem': 'System voice', 'card.voiceYoudao': 'Youdao voice', 'card.voiceNone': 'No voice available',
-				'card.ai': 'AI translation', 'card.aiRunning': 'Translating with AI…',
+				'card.ai': 'AI translation',
+				'card.aiConnecting': 'Connecting…', 'card.aiThinking': 'Thinking…', 'card.aiOutputting': 'Writing…',
 				'card.aiFailed': 'AI translation failed', 'card.aiRetry': 'Retry AI',
 				'card.aiModel': 'Model',
 				'card.aiUsage': '{total} tokens · in {input} · out {output}',
 				'card.aiUsageNoTotal': 'in {input} · out {output} tokens',
 				'card.aiCached': '{count} cached',
-				'card.aiUsageTitle': 'Tokens billed for this AI translation; cached input is counted separately',
+				'card.aiReasoning': '{count} reasoning',
+				'card.aiReasoningUnreported': 'thinking included',
+				'card.aiEffortMin': 'thinking level sent: {effort}',
+				'card.aiEffortNone': 'this route exposes no thinking level, so none was sent',
+				'card.aiEffortNoService': 'the llm service is not mounted, so no level could be queried',
+				'card.aiEffortFailed': 'thinking-level lookup failed',
+				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
 				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
-				'settings.aiNote': 'Uses the model selected in this conversation. A selected word is sent with its surrounding sentence.',
+				'settings.aiModel': 'AI model', 'settings.aiModelFollow': 'Follow the conversation model',
+				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
+				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
+				'settings.aiNote': 'Sends the selection to a model for translation; a selected word also carries its surrounding sentence as context. Pick the model in the row below — follow the conversation, or pin one there.',
 			},
 			zh: {
 				'translate.add': '翻译',
@@ -57,22 +74,38 @@ window.__ModuleLoader__.load({
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
 				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
 				'card.viaBing': '经必应翻译', 'card.viaGoogle': '经谷歌翻译',
+				'card.engineService': '译文来自内置翻译服务',
+				'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
+				'card.engineFromFallback': '译文来自{engine}（回落）',
+				'card.engineServiceVendor': '译文来自内置翻译服务（{engine}）',
+				'card.sourceDict': '释义来自离线词典',
 				'card.sameAsSource': '译文与原文相同（这段文字可能不需要翻译）。',
 				'card.error': '翻译失败', 'card.playing': '播放中…',
 				'card.voiceSystem': '系统语音', 'card.voiceYoudao': '有道语音', 'card.voiceNone': '没有可用语音',
-				'card.ai': 'AI 翻译', 'card.aiRunning': 'AI 翻译中…',
+				'card.ai': 'AI 翻译',
+				'card.aiConnecting': '正在连接…', 'card.aiThinking': '正在思考…', 'card.aiOutputting': '正在输出…',
 				'card.aiFailed': 'AI 翻译失败', 'card.aiRetry': '重试 AI',
 				'card.aiModel': '模型',
 				'card.aiUsage': '共 {total} tokens · 输入 {input} · 输出 {output}',
 				'card.aiUsageNoTotal': '输入 {input} · 输出 {output} tokens',
 				'card.aiCached': '缓存 {count}',
-				'card.aiUsageTitle': '本次 AI 翻译计费的 token；缓存命中的输入单独统计',
+				'card.aiReasoning': '其中推理 {count}',
+				'card.aiReasoningUnreported': '含思考',
+				'card.aiEffortMin': '已下发思考档：{effort}',
+				'card.aiEffortNone': '该模型路由未提供可调思考档，未下发档位',
+				'card.aiEffortNoService': 'llm 服务未挂载，无法查询思考档',
+				'card.aiEffortFailed': '思考档查询失败',
+				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
 				'settings.title': '划词速查', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
-				'settings.aiNote': '使用当前对话选中的模型。选中的单词会连同所在句子一起发送。',
+				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
+				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
+				'settings.aiModelSearch': '搜索模型', 'settings.aiModelEmpty': '当前 profile 未发现可用模型',
+				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
+				'settings.aiNote': '把选中文字发给模型翻译；选中单词时还会附带它所在的句子作为语境。用哪个模型在下方选择：跟随当前对话，或固定一个。',
 			},
 		};
 
@@ -95,13 +128,54 @@ window.__ModuleLoader__.load({
   border:1px solid transparent;color:var(--dsw-alias-label-secondary)}
 .sr-chip-on{border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
 .sr-select{box-sizing:border-box;height:28px;padding:0 6px;border-radius:6px;
-  border:1px solid var(--dsw-alias-border-l1);background:transparent;
+  border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);
   color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.sr-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .sr-card{position:relative}
 .sr-close{position:absolute;right:6px;top:6px;z-index:1}
 .sr-card::-webkit-scrollbar{width:10px}
 .sr-card::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:5px;
   border:2px solid transparent;background-clip:content-box}
+.sr-spin{display:inline-block;width:12px;height:12px;border-radius:50%;
+  border:2px solid var(--dsw-alias-border-l2);vertical-align:-2px;margin-right:6px;
+  animation:sr-spin 0.9s linear infinite}
+.sr-spin-connecting{border-top-color:var(--dsw-alias-state-warn-primary)}
+.sr-spin-thinking{border-top-color:var(--dsw-alias-state-business-primary)}
+.sr-spin-outputting{border-top-color:var(--dsw-alias-state-success-primary)}
+@keyframes sr-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.sr-spin{animation:none}}
+.sr-info{width:16px;height:16px;padding:0;border-radius:999px;
+  border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);
+  font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.sr-info-wrap{position:relative;display:inline-flex}
+.sr-tip{position:absolute;bottom:calc(100% + 6px);z-index:50;width:max-content;max-width:240px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;
+  box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);
+  font-size:12px;line-height:18px;padding:8px 10px;user-select:text;white-space:normal}
+.sr-tip-left{left:0}
+.sr-tip-right{right:0}
+.sr-picker{position:relative;display:inline-flex}
+.sr-picker-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  text-align:left;cursor:pointer}
+.sr-picker-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-picker-caret{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.sr-picker-panel{position:fixed;z-index:200;display:flex;flex-direction:column;gap:8px;
+  max-height:min(340px,60vh);padding:10px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;
+  box-shadow:var(--dsw-elevation-panel)}
+.sr-search{box-sizing:border-box;flex:0 0 auto;height:34px;padding:0 10px;border-radius:8px;
+  border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:34px}
+.sr-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.sr-picker-list{min-height:0;overflow-y:auto;padding-right:2px}
+.sr-picker-group{padding:10px 10px 4px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-picker-item{display:block;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-picker-item + .sr-picker-item{margin-top:2px}
+.sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
+.sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
+.sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
 `;
 
 		function readSettings() {
@@ -117,6 +191,7 @@ window.__ModuleLoader__.load({
 						? parsed.targetLanguage : 'zh',
 					offlineDict: parsed.offlineDict !== false,
 					aiTranslate: parsed.aiTranslate === true,
+					aiModel: typeof parsed.aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(parsed.aiModel.trim()) ? parsed.aiModel.trim() : '',
 				};
 			} catch {
 				return { ...DEFAULTS };
@@ -237,6 +312,9 @@ window.__ModuleLoader__.load({
 				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
 				splitText: (text) => [text],
 				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				aiTranslate: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				aiTranslateStream: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				getModels: async () => [],
 				speak: async () => 'unavailable',
 			};
 		}

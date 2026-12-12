@@ -78,6 +78,98 @@ If the result must be durable, it belongs in the log through an ordinary Agent
 turn or the mechanics the owning feature already provides; do not invent a
 Session event type, and do not write request text to disk yourself.
 
+## Reasoning effort belongs to the route, not to the model
+
+`reasoningEffort` is an **adapter-owned opaque id** (`ReasoningEffortId`), not a
+universal on/off switch. What exists, in which order, and what a request does
+when the field is absent all belong to the adapter serving that exact
+`provider/model` route:
+
+- `ctx.llm.resolveModelInfo(provider, model, signal)` returns the route's
+  metadata. When the route exposes levels, `info.reasoning.efforts` lists them
+  **least to greatest** and is accompanied by an optional `defaultEffort`.
+  No `reasoning` field means the model exposes no adjustable level at all.
+- **Omitting** `reasoningEffort` does not disable thinking; it materializes the
+  adapter default or leaves the provider's own behaviour in place. A
+  reasoning model that cannot be switched off keeps thinking, and there is no
+  harness-side way to turn it off.
+- An id the route does not list is **rejected, not clamped or aliased** — so
+  never forward a selection recorded for another model.
+
+```js
+// Minimum spend without guessing per-provider ids: ask the route itself.
+async function minEffort(ctx, provider, model, signal) {
+  try {
+    const info = await ctx.llm.resolveModelInfo(provider, model, signal)
+    const first = info?.reasoning?.efforts?.[0]
+    return typeof first?.id === 'string' ? first.id : undefined
+  } catch {
+    return undefined            // unknown route: omit the field, never throw
+  }
+}
+```
+
+Pass the result as `reasoningEffort` when it is defined; omit the key entirely
+otherwise. A translation of one word is exactly the call that should not inherit
+a conversation's high-effort setting.
+
+## Usage numbers: reasoning is a slice of output
+
+`TokenUsage` counts are disjoint for **input**: `inputTokens` is uncached input
+only, and cached input arrives separately as `cacheReadTokens` /
+`cacheWriteTokens`. Output is different — `reasoningTokens` is a sub-count
+**already included in** `outputTokens`, so a UI may show it as "of which
+reasoning" but must not add it to a total again. That is why a one-line answer
+can report ~1,400 output tokens: the visible text was a handful of them.
+
+`reasoning-delta` chunks are the live signal for that hidden work. A plugin that
+wants to show "thinking" versus "writing" can switch on the first
+`reasoning-delta` versus the first `text-delta`; nothing else in the stream
+distinguishes the two phases.
+
+## A streamed route must watch the response, not the request
+
+When a Host route streams model output (SSE), the abort path exists to stop a
+call whose reader has gone away. The obvious hook is wrong: under Node's
+`http`, a client that hangs up closes the **response**; `req` emits `'close'`
+only once the request message itself settles, which for a fully consumed body
+happens on quite another schedule. Measured on Node 22 with a consumed POST
+body: a mid-stream hang-up fired `res` `'close'` after ~60 ms and `req`
+`'close'` never fired at all.
+
+Listen on the response, and keep the request listener only as a cheap extra:
+
+```js
+let finished = false
+const onClose = () => { if (!finished) controller.abort(new Error('client left')) }
+req.on('close', onClose)
+res.on('close', onClose)
+res.on('error', () => {})          // writes after the socket is gone
+// …finally: finished = true; remove both listeners; res.end() guarded by res.writableEnded
+```
+
+Without this, closing the card leaves the model call running and billed —
+precisely the cost problem a streaming route was meant to make visible.
+
+## Reaching a service: `ctx.get()` works, `ctx.llm` needs `inject`
+
+A plugin that was not declared to depend on `llm` cannot read it as a property.
+`ctx.llm` throws at access time with `cannot get property "llm" without
+inject`, and because the throw happens while building the request it reads like
+a model failure rather than a wiring mistake. `ctx.get('llm')` returns the same
+service without that dependency declaration, so a one-shot caller can stay
+inject-free:
+
+```js
+const llm = ctx.get('llm')                    // undefined when not mounted
+if (llm === undefined) return unavailable()
+const info = await llm.resolveModelInfo(provider, model, signal)
+```
+
+Pass the object around instead of the context. Declaring `export const inject =
+['llm']` is the other option, but then the whole plugin stays inactive in
+profiles without the service — usually the wrong trade for an optional feature.
+
 ## Third-party plugins cannot import these packages
 
 A bundle installed into a profile resolves its own dependencies from
