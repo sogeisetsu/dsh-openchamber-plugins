@@ -112,3 +112,6 @@ related:
   pointerIndexRef + CSS 底色，不再写键盘 highlight；Enter/Alt 在 pointer 模式
   下用 hover 行，键盘模式只认 highlight。重新打包安装，tag
   `dsh-model-favorites-v2.3.11`。
+- 2026-12-12 —— 2.3.12：区分空目录（当前没有可用模型）和搜索无结果（显示查询词
+  + 清除搜索按钮）；错误态增加原因提示，保留重试；加载/空/错误/不可用状态改成
+  居中最小高度面板。重新打包安装，tag `dsh-model-favorites-v2.3.12`。

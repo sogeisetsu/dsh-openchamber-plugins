@@ -77,9 +77,10 @@ window.__ModuleLoader__.load({
         modalityPdf: 'PDF',
         loading: 'Loading models…',
         loadFailed: 'Could not load models',
+        loadFailedHint: 'Check the provider connection, then retry.',
         retry: 'Retry',
-        empty: 'No models found',
-        emptySearch: 'No models found',
+        empty: 'No models in this catalog',
+        emptySearch: 'No models match “{query}”',
         unavailable: 'Model selection is unavailable for this session',
         favorite: 'Favorite',
         unfavorite: 'Unfavorite',
@@ -115,9 +116,10 @@ window.__ModuleLoader__.load({
         modalityPdf: 'PDF',
         loading: '正在加载模型…',
         loadFailed: '模型列表加载失败',
+        loadFailedHint: '请检查提供商连接后重试。',
         retry: '重试',
-        empty: '未找到模型',
-        emptySearch: '未找到模型',
+        empty: '当前没有可用模型',
+        emptySearch: '没有匹配“{query}”的模型',
         unavailable: '当前会话无法选择模型',
         favorite: '收藏',
         unfavorite: '取消收藏',
@@ -1110,13 +1112,20 @@ window.__ModuleLoader__.load({
   transition:transform 120ms var(--ds-ease-in-out,ease)}
 .mfp-switch[aria-checked="true"] .mfp-switch-thumb{transform:translateX(16px)}
 .mfp-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
-.mfp-status{display:flex;align-items:center;gap:8px;padding:8px 12px;
-  color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.mfp-status{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  min-height:120px;padding:16px 12px;color:var(--dsw-alias-label-tertiary);
+  font-size:12px;line-height:18px;text-align:center}
+.mfp-status-title{max-width:100%;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);
+  font-size:13px;line-height:19px;font-weight:500}
+.mfp-status-detail{max-width:260px;overflow-wrap:anywhere;color:var(--dsw-alias-label-tertiary);
+  font-size:11px;line-height:16px}
 .mfp-status-error{color:var(--dsw-alias-state-error-primary)}
-.mfp-retry{flex:0 0 auto;padding:2px 8px;border:0.5px solid var(--dsw-alias-border-l2);
+.mfp-status-error .mfp-status-title{color:inherit}
+.mfp-retry,.mfp-clear-search{flex:0 0 auto;padding:2px 8px;border:0.5px solid var(--dsw-alias-border-l2);
   border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);
   font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-.mfp-retry:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
+.mfp-retry:focus-visible,.mfp-clear-search:focus-visible{outline:none;
+  box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-foot{flex:none;margin-top:0;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .mfp-foot:empty{display:none}
 .mfp-effort-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;padding:6px 8px;border:0;
@@ -2183,7 +2192,7 @@ window.__ModuleLoader__.load({
 
       const menuBody = (() => {
         if (directory === null) {
-          return h('div', { className: 'mfp-status' }, translate('unavailable'));
+          return h('div', { className: 'mfp-status', role: 'status' }, translate('unavailable'));
         }
         if (pane === 'effort') {
           return h('div', { className: 'mfp-body', role: 'menu' },
@@ -2224,11 +2233,13 @@ window.__ModuleLoader__.load({
           );
         }
         if (state.status === 'loading' || (state.status === 'idle' && groups.length === 0)) {
-          return h('div', { className: 'mfp-status' }, h('span', { className: 'mfp-dot' }), translate('loading'));
+          return h('div', { className: 'mfp-status', role: 'status', 'aria-live': 'polite' },
+            h('span', { className: 'mfp-dot' }), translate('loading'));
         }
         if (state.error !== null && groups.length === 0) {
-          return h('div', { className: 'mfp-status mfp-status-error' },
-            h('span', {}, translate('loadFailed')),
+          return h('div', { className: 'mfp-status mfp-status-error', role: 'alert' },
+            h('span', { className: 'mfp-status-title' }, translate('loadFailed')),
+            h('span', { className: 'mfp-status-detail' }, translate('loadFailedHint')),
             h('button', {
               type: 'button',
               className: 'mfp-retry',
@@ -2236,7 +2247,21 @@ window.__ModuleLoader__.load({
             }, translate('retry')));
         }
         if (filtered.length === 0) {
-          return h('div', { className: 'mfp-status' }, translate(query.trim() === '' ? 'empty' : 'emptySearch'));
+          if (query.trim() !== '') {
+            return h('div', { className: 'mfp-status', role: 'status' },
+              h('span', { className: 'mfp-status-title' },
+                String(translate('emptySearch')).replace('{query}', query.trim())),
+              h('button', {
+                type: 'button',
+                className: 'mfp-clear-search',
+                onClick: () => {
+                  setQuery('');
+                  try { searchRef.current?.focus({ preventScroll: true }); } catch { /* ignore */ }
+                }
+              }, translate('searchClear')));
+          }
+          return h('div', { className: 'mfp-status', role: 'status' },
+            h('span', { className: 'mfp-status-title' }, translate('empty')));
         }
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
           sections.map(section => {
