@@ -449,13 +449,13 @@ implementation is `InfoTip` + `InfoGlyph` in
 [`plugins/dsh-large-text-paste/client.js`](plugins/dsh-large-text-paste/client.js);
 copy the pattern into the new bundle (never import it from another bundle).
 
-- **Marker.** A 22×22 round button with no border and a transparent background,
-  containing a 14×14 inline SVG glyph (16 unit viewBox: circle `r=6.4` at
-  `stroke-width 1.3`, a stem, and a 0.8 dot). Colour is
-  `--dsw-alias-label-tertiary`; hover fills with
-  `--dsw-alias-interactive-bg-hover` and moves to `--dsw-alias-label-primary`;
-  keyboard focus uses a `--dsw-alias-brand-primary` outline. Do **not** draw the
-  letter `i` as text and do not wrap the glyph in a bordered circle.
+- **Marker.** Match DSH's own help affordance, not a hand-drawn icon: a 16×16
+  circle, `.5px` `--dsw-alias-border-l3` border, transparent background, 11px/15px
+  centred text glyph `?` in `--dsw-alias-label-tertiary`, and **`cursor: help`**.
+  Hover and keyboard focus move colour and border to `--dsw-alias-label-primary`.
+  Do not substitute a bordered text `i`, a 22px borderless SVG glyph, or a pointer
+  cursor — the shipped settings rows use the recipe above, and a different marker
+  reads as a different product.
 - **Bubble.** `position: fixed`, `z-index: 9500`, padding `12px 14px`, a
   `1px solid var(--dsw-alias-border-l2)` border, `var(--dsw-radius-md)` radius,
   `--dsw-alias-bg-layer-1` background, `--dsw-elevation-panel` shadow, and

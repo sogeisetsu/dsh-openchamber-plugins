@@ -655,19 +655,20 @@ window.__ModuleLoader__.load({
 			"background:var(--dsw-alias-label-primary-foreground);transform:translateX(16px);",
 			"}",
 			`.${STYLE_SCOPE}-info{`,
-			"flex:none;display:inline-flex;align-items:center;justify-content:center;",
-			"width:22px;height:22px;padding:0;border:0;border-radius:50%;",
-			"background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;",
+			"box-sizing:border-box;flex:none;width:16px;height:16px;padding:0;",
+			"border:.5px solid var(--dsw-alias-border-l3);border-radius:50%;",
+			"background:transparent;color:var(--dsw-alias-label-tertiary);",
+			"font:inherit;font-size:11px;line-height:15px;text-align:center;cursor:help;",
 			"}",
 			"@media (hover:hover){",
-			`.${STYLE_SCOPE}-info:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}`,
+			`.${STYLE_SCOPE}-info:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-tertiary);}`,
 			"}",
-			`.${STYLE_SCOPE}-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}`,
+			`.${STYLE_SCOPE}-info:focus-visible{outline:none;color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-tertiary);}`,
 			`.${STYLE_SCOPE}-infoTip{`,
 			"position:fixed;z-index:9500;box-sizing:border-box;",
 			"padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);",
 			"background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);",
-			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;",
+			"color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:default;",
 			"}",
 			`.${STYLE_SCOPE}-infoTip p{margin:0;}`,
 			`.${STYLE_SCOPE}-infoTip p + p{margin-top:8px;}`,
@@ -1423,14 +1424,9 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		// Keep-unsent-attachments row with the cost disclosure
 		// ---------------------------------------------------------------------------
+		/** DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon. */
 		function InfoGlyph() {
-			return h(
-				"svg",
-				{ width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false", fill: "none" },
-				h("circle", { cx: 8, cy: 8, r: 6.4, stroke: "currentColor", strokeWidth: 1.3 }),
-				h("path", { d: "M8 7.2v3.4", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
-				h("circle", { cx: 8, cy: 5, r: 0.8, fill: "currentColor" })
-			);
+			return "?";
 		}
 
 		/** Grace period so a pointer crossing the gap between button and bubble does not close it. */

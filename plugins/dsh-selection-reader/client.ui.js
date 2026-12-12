@@ -148,11 +148,9 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
+				/** DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon. */
 				function InfoGlyph() {
-					return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false', fill: 'none' },
-						h('circle', { cx: 8, cy: 8, r: 6.4, stroke: 'currentColor', strokeWidth: 1.3 }),
-						h('path', { d: 'M8 7.2v3.4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
-						h('circle', { cx: 8, cy: 5, r: 0.8, fill: 'currentColor' }));
+					return '?';
 				}
 
 				/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
