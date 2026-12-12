@@ -1,10 +1,11 @@
 ---
 title: 折叠超长的用户消息气泡
-status: backlog
+status: done
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-11-21
 owner: 我
-related: []
+related:
+  - plugins/dsh-collapse-long-user-messages/
 ---
 
 # 折叠超长的用户消息气泡
@@ -91,3 +92,54 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-11-17 —— 实现为独立插件 `plugins/dsh-collapse-long-user-messages/`：
+  - 入口：在 `conversation.chat.user.before` 链式 slot 挂一个
+    `data-dsh-user-fold` 标记节点；没有替换 `conversation.chat.user.content`
+    Factory（同名 Factory 会被注册器拒绝），也没有重写整个 user 节点。
+  - 折叠：插件样式经渲染器的稳定锚点
+    `[data-slot="conversation.chat.user.before"]` 选中同一行的
+    `[data-message-bubble]`，再选中它直接包裹用户文本的 `span`，用
+    `display:-webkit-box` + `-webkit-line-clamp:2` 折成两行；标记上的
+    `data-expanded` 放开。折文本节点而不是带内边距的气泡本身，避免第三行
+    残影出现在气泡底部 padding 里。
+  - 控件：组件向上找到自己的气泡，再找到文本 `span`，用
+    `scrollHeight > clientHeight` 判断真实溢出，只在溢出时渲染
+    「展开 / 收起」文字控件；`ResizeObserver`、`MutationObserver` 和窗口
+    resize 负责重测，不向气泡写 DOM。控件通过 `order` 排在气泡下方、
+    时间/复制行之前。
+  - 未做（当时）：点击气泡展开、steering / pending echo 行（它们不渲染该 chain
+    seat）。展开状态是组件内存态，行重挂载会回到折叠。
+  - 验证：Desktop 中长用户消息显示「展开」控件，点击后变为「收起」且消息
+    展开；短消息（含正好两行）不出现控件。用同形状的 headless mock 复核了
+    折叠/展开/短消息三种 DOM：折叠文本 span 的 `scrollHeight/clientHeight`
+    为 132/44（判定溢出），短消息为 22/22（不出现控件），展开态恢复
+    `display:contents`；两行截断不会把第三行残影漏在气泡底部 padding 里。
+    live 的收起方向未单独复测（与展开共用同一个 toggle handler）。修改后
+    已重新打包并重装：`<repo>/.tmp/packs/dsh-collapse-long-user-messages-0.1.0.tgz`，
+    profile 记录为 `file:` 依赖且 `node_modules` 是真实目录。
+- 2026-11-19 —— 增加 General 设置（v0.1.1）：
+  - 在 `settings.general.item` 注册「长用户消息折叠」行（id
+    `collapse-long-user-messages`，order 32），提供启用开关和 2–10 行的折叠行数；
+    行本身渲染标题、说明和原生 checkbox/select，不依赖 Harness 内部组件。
+  - 设置保存在浏览器 `localStorage` 的
+    `dsh.collapse-long-user-messages.settings.v1`（`{ enabled, maxLines }`），
+    默认启用、2 行；同窗口直接通过 store 通知，跨窗口通过 `storage` 事件同步。
+  - clamp 样式按设置动态重建：关闭时移除 clamp 和按钮，改变行数时重新
+    `-webkit-line-clamp` 并重测；已展开的消息保持展开，关闭开关时回到无折叠状态。
+  - 行数语义：超过 `N` 行折叠为 `N` 行（`N` 同时是触发阈值和折叠高度）。
+  - `package.json` 注入 `@deepseek-ai/dsh-client-ui-settings-general`，版本升到
+    `0.1.1`；README / ZH README / todo 索引同步。
+- 2026-11-21 —— 修复 `/plan <message>` 不折叠（v0.1.2）：
+  - 根因：`/plan` 命令带文字时走 `agent.steer`，生成的是 **steering** 行；
+    shipped `UserMessageNodeView` 对 steering 行故意不消费
+    `conversation.chat.user.before` 链式座位，所以插件原有的 React 标记不会出现。
+  - 方案：增加一个仅针对 steering 的 DOM 控制器，监听
+    `[data-chat-flow-kind="steering"]` 与 `[data-pending-steering]` 行，在消息
+    stack 后插入 `data-dsh-user-fold="steering"` 标记，复用同一套 clamp、
+    测量、ResizeObserver/MutationObserver、设置和展开/收起逻辑；不替换 shipped
+    renderer。
+  - 样式新增 steering 选择器；关闭设置时同样不 clamp、不显示按钮；steering 的
+    时钟行继续排在控件之后。
+  - 版本升到 `0.1.2`；用 headless mock 实际加载 client.js，验证 steering 行在
+    折叠态 `clientHeight=44`、显示 Show more，点击后 `data-expanded=true` 并恢复
+    全文。README / ZH README / todo 索引同步。

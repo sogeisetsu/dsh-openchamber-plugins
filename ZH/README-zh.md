@@ -16,6 +16,7 @@
 
 | 插件 | 功能 | 状态 |
 | --- | --- | --- |
+| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 把超长的用户消息气泡折叠为可配置的行数（默认两行），下方提供小号 Show more / Show less 控件；也覆盖 `/plan` 这类 steering 提示。可在「设置 → 通用」中启用并选择 2–10 行。 | 已交付 —— 打包安装 |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
@@ -113,6 +114,7 @@ tarball。
 todo/                   # idea backlog; see todo/README.md
 docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
+  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
@@ -166,6 +168,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 - `init` 移植了 OpenCode `/init` 命令的行为（[Rules → Initialize](https://opencode.ai/docs/rules#initialize)），MIT 许可；未复制上游提示词文本。
 - 已归档的侧栏搜索，其行为与命令面板形态参考了 dsh-claude-style 的侧栏搜索和
   OpenChamber 的搜索界面。
+- 长用户消息折叠参考了 OpenChamber 的 `UserTextPart.tsx`（两行 clamp 与溢出检测）
+  和 `MessageBody.tsx`（共享的 Show more / Show less 控件），MIT 许可。
 
 ## 许可
 

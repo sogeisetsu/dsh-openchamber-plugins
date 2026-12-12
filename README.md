@@ -16,6 +16,7 @@ is not committed.
 
 | Plugin | What it does | Status |
 | --- | --- | --- |
+| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | Collapses long user message bubbles to a configurable number of lines (default two) with a small Show more / Show less control underneath. Also covers steering prompts such as `/plan`; enable it and choose 2–10 lines in Settings → General. | delivered — packed install |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | Adds an eye toggle to the right Sidebar's files page header. It shows or hides dotfiles and dot-directories by invoking the file browser's own hidden-entry setting, so the browser keeps ownership of the preference. | delivered — packed install |
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment instead of filling the composer; an Ask / Attach / Inline preference lives in General settings, a sent pasted-text attachment previews when clicked, and a General toggle keeps unsent pasted files and images across conversation switches. | delivered — packed install |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | Adds a localized `/summary [topic]` row to the composer's slash menu (icon, `总结` / `Summary`, description) that asks the current session for a non-destructive, hand-off-ready summary without touching the draft. Prompt text ported from OpenChamber's `/summary` magic prompt. | delivered — packed install |
@@ -125,6 +126,7 @@ Two behaviours worth knowing:
 todo/                   # idea backlog; see todo/README.md
 docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
+  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
@@ -180,6 +182,9 @@ git-ignored and is not part of this repository.
 - `init` ports the behaviour of OpenCode's `/init` command ([Rules → Initialize](https://opencode.ai/docs/rules#initialize)), MIT licensed; no upstream prompt text is copied.
 - The archived sidebar search took its behaviour and palette shape from
   dsh-claude-style's sidebar search and from OpenChamber's search surface.
+- Long user message collapsing is modelled on OpenChamber's `UserTextPart.tsx`
+  (two-line clamp plus overflow detection) and `MessageBody.tsx` (one shared
+  Show more / Show less control), MIT licensed.
 
 ## License
 

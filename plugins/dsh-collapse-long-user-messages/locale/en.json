@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Long user message collapsing",
+    "description": "Collapses long user message bubbles to a configurable number of lines (default two), including steering messages such as /plan prompts, and adds a small Show more / Show less control underneath. Enable it and choose the line count in Settings → General. Short messages and the message's own attachments, references, and copy controls stay unchanged."
+  }
+}
