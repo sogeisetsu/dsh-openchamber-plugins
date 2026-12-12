@@ -38,6 +38,14 @@ partner per slot and mirrors the three slots the host itself owns into
 - **Client half (`client.js`)**:
   - Registers a `sidebar.panellist` launcher (`id: 'style-switcher'`, `order: 60`)
     and a corresponding `main` panel (`key: 'style-switcher'`).
+  - Lays the panel out like GitHub's Appearance page: a unified/separate
+    segmented switch, one appearance card per editable side — the card paints the
+    look's real light or dark palette and owns its own swatch row, `Default`
+    first — and a collapsed "All styles" reference list. Swatches are the only
+    control, so no card depends on a hidden "current side": in separate mode each
+    side is edited inside its own card, and the card matching the live scheme
+    carries the "in use" badge (the panel follows a scheme flip through a
+    read-only `theme/change` listener that never writes back).
   - Expands each look's compact role palette (`bg`, `surface`, `ink`, `accent`,
     an optional separate `link`, status colors, radius scale, elevation style,
     font stacks) into a full `{ light, dark }` token map and applies it through
