@@ -1113,7 +1113,7 @@ window.__ModuleLoader__.load({
 .mfp-switch[aria-checked="true"] .mfp-switch-thumb{transform:translateX(16px)}
 .mfp-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-status{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
-  min-height:120px;padding:16px 12px;color:var(--dsw-alias-label-tertiary);
+  min-height:96px;padding:14px 12px;color:var(--dsw-alias-label-tertiary);
   font-size:12px;line-height:18px;text-align:center}
 .mfp-status-title{max-width:100%;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);
   font-size:13px;line-height:19px;font-weight:500}
@@ -2192,7 +2192,8 @@ window.__ModuleLoader__.load({
 
       const menuBody = (() => {
         if (directory === null) {
-          return h('div', { className: 'mfp-status', role: 'status' }, translate('unavailable'));
+          return h('div', { className: 'mfp-body' },
+            h('div', { className: 'mfp-status', role: 'status' }, translate('unavailable')));
         }
         if (pane === 'effort') {
           return h('div', { className: 'mfp-body', role: 'menu' },
@@ -2233,35 +2234,39 @@ window.__ModuleLoader__.load({
           );
         }
         if (state.status === 'loading' || (state.status === 'idle' && groups.length === 0)) {
-          return h('div', { className: 'mfp-status', role: 'status', 'aria-live': 'polite' },
-            h('span', { className: 'mfp-dot' }), translate('loading'));
+          return h('div', { className: 'mfp-body' },
+            h('div', { className: 'mfp-status', role: 'status', 'aria-live': 'polite' },
+              h('span', { className: 'mfp-dot' }), translate('loading')));
         }
         if (state.error !== null && groups.length === 0) {
-          return h('div', { className: 'mfp-status mfp-status-error', role: 'alert' },
-            h('span', { className: 'mfp-status-title' }, translate('loadFailed')),
-            h('span', { className: 'mfp-status-detail' }, translate('loadFailedHint')),
-            h('button', {
-              type: 'button',
-              className: 'mfp-retry',
-              onClick: () => { try { directory.load(); } catch { setError(translate('loadFailed')); } }
-            }, translate('retry')));
+          return h('div', { className: 'mfp-body' },
+            h('div', { className: 'mfp-status mfp-status-error', role: 'alert' },
+              h('span', { className: 'mfp-status-title' }, translate('loadFailed')),
+              h('span', { className: 'mfp-status-detail' }, translate('loadFailedHint')),
+              h('button', {
+                type: 'button',
+                className: 'mfp-retry',
+                onClick: () => { try { directory.load(); } catch { setError(translate('loadFailed')); } }
+              }, translate('retry'))));
         }
         if (filtered.length === 0) {
           if (query.trim() !== '') {
-            return h('div', { className: 'mfp-status', role: 'status' },
-              h('span', { className: 'mfp-status-title' },
-                String(translate('emptySearch')).replace('{query}', query.trim())),
-              h('button', {
-                type: 'button',
-                className: 'mfp-clear-search',
-                onClick: () => {
-                  setQuery('');
-                  try { searchRef.current?.focus({ preventScroll: true }); } catch { /* ignore */ }
-                }
-              }, translate('searchClear')));
+            return h('div', { className: 'mfp-body' },
+              h('div', { className: 'mfp-status', role: 'status' },
+                h('span', { className: 'mfp-status-title' },
+                  String(translate('emptySearch')).replace('{query}', query.trim())),
+                h('button', {
+                  type: 'button',
+                  className: 'mfp-clear-search',
+                  onClick: () => {
+                    setQuery('');
+                    try { searchRef.current?.focus({ preventScroll: true }); } catch { /* ignore */ }
+                  }
+                }, translate('searchClear'))));
           }
-          return h('div', { className: 'mfp-status', role: 'status' },
-            h('span', { className: 'mfp-status-title' }, translate('empty')));
+          return h('div', { className: 'mfp-body' },
+            h('div', { className: 'mfp-status', role: 'status' },
+              h('span', { className: 'mfp-status-title' }, translate('empty'))));
         }
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
           sections.map(section => {
