@@ -47,7 +47,10 @@ what was sent to the model or stored in the Session.
   stay at their normal height.
 - `localStorage` is optional. When it is unavailable (for example private mode),
   the setting still applies for the current page but resets after reload.
-- Verified against DSH `0.2.2-rc.3`.
+- Verified against DSH `0.2.2-rc.3`. Re-checked on `0.2.2-rc.5` (2026-12-12):
+  settled user rows clamp to the configured lines and the Show more / Show less
+  control renders and toggles. The steering-row DOM path
+  (`[data-chat-flow-kind="steering"]`) was not re-exercised in that check.
 
 ## How it works
 
