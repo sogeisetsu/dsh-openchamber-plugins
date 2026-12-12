@@ -53,6 +53,9 @@ window.__ModuleLoader__.load({
 				"settings.linesLabel": "Lines",
 				"settings.linesOption": "{n} lines",
 				"settings.linesAria": "Lines before collapsing",
+				"settings.linesHelpAria": "What the line count means",
+				"settings.linesHelp":
+					"How many lines a long user message keeps before it folds. The same number is both the folded height and the point where the Show more control appears; a message no longer than this keeps its normal height. It applies to messages longer than the chosen count, including /plan prompts.",
 				"settings.enabledAria": "Enable long user message collapsing"
 			},
 			zh: {
@@ -65,6 +68,9 @@ window.__ModuleLoader__.load({
 				"settings.linesLabel": "折叠行数",
 				"settings.linesOption": "{n} 行",
 				"settings.linesAria": "折叠行数",
+				"settings.linesHelpAria": "折叠行数是什么意思",
+				"settings.linesHelp":
+					"长消息在折叠前保留几行。这个数字既是折叠后的高度，也是出现「展开」控件的阈值；不超过这个行数的消息保持原样。它作用于超过所选行数的消息，/plan 这类提示同样适用。",
 				"settings.enabledAria": "启用长用户消息折叠"
 			}
 		};
@@ -561,6 +567,75 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		// General-settings preference row
 		// ---------------------------------------------------------------------------
+		/**
+		 * The ⓘ bubble for one setting. It opens on hover or focus, pins on click
+		 * for touch, and closes on Escape or an outside press. The popup is fixed
+		 * to the viewport and clamped to it, so a narrow settings column cannot
+		 * clip it the way an absolutely positioned bubble would.
+		 */
+		function InfoTip({ label, text }) {
+			const [hovered, setHovered] = useState(false);
+			const [pinned, setPinned] = useState(false);
+			const [pos, setPos] = useState(null);
+			const wrap = useRef(null);
+			const visible = hovered || pinned;
+			const close = () => { setHovered(false); setPinned(false); };
+
+			const place = () => {
+				const node = wrap.current;
+				if (!node || typeof node.getBoundingClientRect !== "function") return;
+				const rect = node.getBoundingClientRect();
+				const width = 300;
+				const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+				const below = rect.bottom + 8;
+				// Prefer under the icon, flip above when the viewport is short there.
+				const style = below + 150 <= window.innerHeight
+					? { left, top: below }
+					: { left, bottom: window.innerHeight - rect.top + 8 };
+				setPos({ ...style, width });
+			};
+
+			useEffect(() => {
+				if (!visible) return undefined;
+				const onKey = (event) => { if (event.key === "Escape") close(); };
+				const onDown = (event) => {
+					const node = wrap.current;
+					if (node && node.contains(event.target)) return;
+					close();
+				};
+				document.addEventListener("keydown", onKey, true);
+				document.addEventListener("pointerdown", onDown, true);
+				return () => {
+					document.removeEventListener("keydown", onKey, true);
+					document.removeEventListener("pointerdown", onDown, true);
+				};
+			}, [visible]);
+
+			const show = () => { place(); setHovered(true); };
+			return h(
+				"span",
+				{ className: `${STYLE_SCOPE}-infoWrap`, ref: wrap },
+				h(
+					"button",
+					{
+						type: "button",
+						className: `${STYLE_SCOPE}-info`,
+						"aria-label": label,
+						"aria-expanded": visible ? "true" : "false",
+						onMouseEnter: show,
+						onMouseLeave: () => setHovered(false),
+						onFocus: show,
+						onBlur: () => setHovered(false),
+						onClick: () => { setPinned((value) => !value); show(); }
+					},
+					"i"
+				),
+				visible && pos !== null
+					? h("div", { className: `${STYLE_SCOPE}-tip`, role: "tooltip", style: pos }, text)
+					: null
+			);
+		}
+
 		function FoldSettingsRow() {
 			const [settings, setSettings] = useState(getSettings);
 			const [, forceLocaleRender] = useReducer((value) => value + 1, 0);
@@ -621,7 +696,11 @@ window.__ModuleLoader__.load({
 								translate("settings.linesOption", { n: lines })
 							))
 						)
-					)
+					),
+					h(InfoTip, {
+						label: translate("settings.linesHelpAria"),
+						text: translate("settings.linesHelp")
+					})
 				)
 			);
 		}
@@ -703,6 +782,30 @@ window.__ModuleLoader__.load({
 			"}",
 			`.${STYLE_SCOPE}-settingsSelect:focus-visible{`,
 			"outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;",
+			"}",
+			`.${STYLE_SCOPE}-infoWrap{`,
+			"position:relative;display:inline-flex;align-items:center;",
+			"}",
+			`.${STYLE_SCOPE}-info{`,
+			"box-sizing:border-box;width:18px;height:18px;padding:0;",
+			"display:inline-flex;align-items:center;justify-content:center;",
+			"border:1px solid var(--dsw-alias-border-l2);border-radius:999px;",
+			"background:transparent;color:var(--dsw-alias-label-tertiary);",
+			"font:inherit;font-size:11px;line-height:1;cursor:help;",
+			"}",
+			`@media (hover:hover){.${STYLE_SCOPE}-info:hover{`,
+			"border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);",
+			"}}",
+			`.${STYLE_SCOPE}-info:focus-visible{`,
+			"outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;",
+			"}",
+			`.${STYLE_SCOPE}-tip{`,
+			"position:fixed;z-index:1200;box-sizing:border-box;",
+			"padding:10px 12px;border-radius:var(--dsw-radius-md);",
+			"border:1px solid var(--dsw-alias-border-l1);",
+			"background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);",
+			"box-shadow:var(--dsw-elevation-panel);",
+			"font-size:12px;font-weight:400;line-height:18px;white-space:normal;",
 			"}"
 		].join("");
 
