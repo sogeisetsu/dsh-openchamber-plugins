@@ -441,6 +441,31 @@ that needs a neighbour edited first, is the boundary failing this section.
   model-side catalog refreshes on its own. Verify menu changes in a new session
   instead of concluding the edit was ignored.
 
+### UI pass before calling a plugin done
+
+Five checks, each one learned from a round of rework in this repository; run
+them before reporting a UI change as finished.
+
+1. **Read the host before inventing.** Search the installed `app.asar` for the
+   affordance first — a token, a radius, a help marker — and copy the shipped
+   recipe. The `ⓘ` control and the menu material were both re-derived only after
+   a hand-made version was rejected. Record what the recipe came from in the
+   plugin README or `docs/`.
+2. **Surfaces come from host tokens.** `--dsw-alias-bg-layer-*` are panel
+   surfaces; `--dsw-alias-bg-overlay` is an inset tint, not a card background.
+   Check light and dark before showing the result.
+3. **Style native controls for both palettes.** A `<select>` needs `background`
+   and `color`, repeated on `option`; a transparent control is not "inheriting
+   the theme", it is unreadable in dark mode once opened.
+4. **Floating layers are `fixed` and clamped.** A tooltip, menu or popover
+   inside a scrolling settings column must not use `absolute` positioning —
+   measure the marker, clamp to the viewport, open upward when there is no room
+   below, and give pointer-leave a short grace period.
+5. **Explanations use the ⓘ control; progress follows the run.** Setting copy
+   goes behind the shared `ⓘ` (below); progress reporting is driven by run state
+   in a host-styled overlay, not by a fixed-duration toast the plugin cannot
+   dismiss early.
+
 ### The ⓘ info control
 
 When a bundle needs to explain a setting, it uses one shared control shape, so

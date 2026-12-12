@@ -134,6 +134,56 @@ single ancestor or the rebind stops working.
   the body's current flexed height, so a menu sized from it never shrinks after
   a group is collapsed or the search filters the list.
 
+## Native controls must be told about dark mode
+
+A `<select>` left with a transparent background inherits the page's dark
+background, but Chromium draws the **option popup** from the control's computed
+colours. In the dark palette the result was a white popup with white text: the
+control looked fine closed and was unreadable open (observed in
+`dsh-selection-reader` on DSH `0.2.2-rc.5`).
+
+```css
+.sr-select {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+.sr-select option {                /* the popup, not the closed control */
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+```
+
+Rules that follow:
+
+- Set `background` **and** `color` on the control, never `background: transparent`,
+  and repeat both on `option`.
+- Check every native control (`select`, `input[type=date]`, scrollbars) in both
+  palettes before calling a settings row done. The closed control is not the
+  test; open it.
+- Prefer host-native controls, but "native" still means "styled with host
+  tokens". A transparent control is not inheriting the theme, it is missing it.
+
+## Feedback belongs to the run, not to a timer
+
+`ctx.contextMenus.notify` style toasts are fire-and-forget: the host picks a
+fixed duration (three seconds plus a fade) and exposes no dismiss call. A plugin
+that reports work in progress through one cannot clear it when the work finishes
+early, so a fast success leaves a stale "running" toast behind (observed in
+`dsh-ai-rename` on DSH `0.2.2-rc.5`).
+
+For progress that must follow a run:
+
+- Draw the indicator yourself in `shell.overlay`, but reuse the host's material
+  (same tokens, radius, shadow, font size and placement) so it reads as a
+  shipped toast rather than a new visual language.
+- Drive it from the run state, not a timer: show on start, clear on finish, and
+  when several runs overlap clear only after the last one settles.
+- Use a host toast only for terminal outcomes that need no cancellation, such as
+  a failure message, and let the progress banner disappear first so the two do
+  not stack.
+- Give the timer fallback a purpose: cap how long the banner survives a run that
+  never reports completion, and make it a maximum, not a fixed duration.
+
 ## Re-verify checklist after a DSH upgrade
 
 - `data-model-compact` still exists, and the two `--dsh-composer-model-*`
@@ -147,3 +197,7 @@ single ancestor or the rebind stops working.
   tokens still exist (they are used by shipped menus, not only by this plugin).
 - Portaled menus are still at `z-index: 1100` and tooltips still render above
   them.
+- A native `<select>` still needs `background`/`color` on the control and on
+  `option` in both palettes; the dark option popup is the first thing to check.
+- The host still offers no dismiss for its toasts: progress reporting that must
+  clear early still belongs in `shell.overlay`, driven by run state.
