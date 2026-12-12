@@ -3647,18 +3647,21 @@ window.__ModuleLoader__.load({
           if (headingStack !== null) rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
           const codeStack = fontStack('code', font.slots.code);
           if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
-          if (font.ligatures || font.codeWeight > 0) {
-            const parts = [];
-            if (font.ligatures) {
-              parts.push('font-variant-ligatures:common-ligatures');
-              parts.push('font-feature-settings:"liga" 1,"calt" 1');
-            } else {
-              parts.push('font-variant-ligatures:none');
-              parts.push('font-feature-settings:"liga" 0,"calt" 0');
-            }
-            if (font.codeWeight > 0) parts.push('font-weight:' + font.codeWeight);
-            rules.push(scope + ' :is(pre,code){' + parts.join(';') + '}');
+          // Always state the ligature preference. A ligature-capable family (Fira
+          // Code, JetBrains Mono) draws ligatures by default, so "off" has to be
+          // written out; omitting the rule leaves the family's own default on and
+          // the checkbox looks dead in real code blocks while the inline-styled
+          // panel sample still changes.
+          const codeParts = [];
+          if (font.ligatures) {
+            codeParts.push('font-variant-ligatures:common-ligatures');
+            codeParts.push('font-feature-settings:"liga" 1,"calt" 1');
+          } else {
+            codeParts.push('font-variant-ligatures:none');
+            codeParts.push('font-feature-settings:"liga" 0,"calt" 0');
           }
+          if (font.codeWeight > 0) codeParts.push('font-weight:' + font.codeWeight);
+          rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
         }
         if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
         syncNativeFonts(selection, look);
