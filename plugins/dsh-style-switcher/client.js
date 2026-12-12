@@ -1480,54 +1480,38 @@ window.__ModuleLoader__.load({
       '.dshss-checkText{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dshss-checkTitle{font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-checkHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-mode{display:flex;flex-direction:column;gap:8px;margin-top:20px}',
-      '.dshss-seg{display:inline-flex;align-self:flex-start;gap:2px;padding:3px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dshss-segBtn{font:inherit;font-size:12px;line-height:18px;padding:5px 14px;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-      '.dshss-segBtn:hover{color:var(--dsw-alias-label-primary)}',
-      '.dshss-segBtn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-segBtn[data-on="true"]{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:var(--dsw-shadow-lv1)}',
-      '.dshss-modeHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-appearances{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:14px}',
-      '.dshss-appearance{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}',
-      '.dshss-appearance[data-live="true"]{border-color:var(--dsw-alias-border-l3)}',
-      '.dshss-appearanceHead{display:flex;align-items:center;gap:8px;min-height:20px}',
-      '.dshss-appearanceTitle{flex:none;font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
-      '.dshss-appearanceName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;font-weight:600}',
-      '.dshss-shot{display:flex;height:104px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);overflow:hidden}',
-      '.dshss-shot[data-split="true"] .dshss-shotHalf+.dshss-shotHalf{border-left:1px solid rgba(128,128,128,.25)}',
-      '.dshss-shotHalf{display:flex;flex:1;min-width:0}',
-      '.dshss-shotRail{display:flex;flex-direction:column;justify-content:center;gap:6px;width:34%;padding:10px}',
-      '.dshss-shotMain{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:space-between;gap:8px;padding:10px}',
-      '.dshss-shotCard{display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:6px}',
+      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:16px}',
+      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}',
+      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4)}',
+      '.dshss-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
+      '.dshss-card[data-active="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary)}',
+      '.dshss-preview{display:flex;height:86px;width:100%;overflow:hidden}',
+      '.dshss-previewRail{display:flex;flex-direction:column;justify-content:center;gap:6px;width:36%;padding:12px}',
+      '.dshss-previewMain{display:flex;flex:1;flex-direction:column;justify-content:space-between;gap:10px;padding:12px}',
       '.dshss-bar{display:block;height:6px;border-radius:999px}',
-      '.dshss-dots{display:flex;gap:5px}',
-      '.dshss-dot{display:block;width:9px;height:9px;border-radius:50%}',
-      '.dshss-swatchBlock{display:flex;flex-direction:column;gap:6px}',
-      '.dshss-swatchLabel{min-height:16px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-swatches{display:flex;flex-wrap:wrap;gap:8px}',
-      '.dshss-swatchBtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--dsw-alias-border-l3);border-radius:50%;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}',
-      '.dshss-swatchBtn:hover{transform:scale(1.07)}',
-      '.dshss-swatchBtn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
-      '.dshss-swatchBtn[data-on="true"]{box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-1),0 0 0 4px var(--dsw-alias-brand-primary)}',
-      '.dshss-swatchDot{display:block;width:10px;height:10px;border-radius:50%}',
-      '.dshss-gallery{margin-top:22px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}',
-      '.dshss-galleryHead{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
-      '.dshss-galleryHead:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
-      '.dshss-galleryTitle{font-size:13px;line-height:20px;font-weight:600}',
-      '.dshss-galleryCount{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-galleryList{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 20px;margin-top:14px}',
-      '.dshss-entry{display:flex;align-items:flex-start;gap:10px;min-width:0}',
-      '.dshss-entryChip{flex:none;display:block;width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}',
-      '.dshss-entryText{display:flex;flex-direction:column;gap:1px;min-width:0}',
-      '.dshss-entryName{display:flex;align-items:center;gap:6px;font-size:12px;line-height:18px;font-weight:600}',
-      '.dshss-entryDesc{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-bar{display:block;height:6px;border-radius:999px}',
+      '.dshss-swatch{display:block;width:14px;height:14px;border-radius:4px}',
+      '.dshss-cardBody{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}',
+      '.dshss-cardName{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:22px}',
       '.dshss-active{font-size:11px;font-weight:500;line-height:16px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}',
+      '.dshss-cardDesc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.dshss-footer{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:26px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-reset{font:inherit;font-size:13px;line-height:20px;padding:7px 14px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}',
       '.dshss-reset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
       '.dshss-reset:disabled{opacity:.45;cursor:default}',
       '.dshss-note{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '.dshss-splitRow{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);padding:12px 14px 14px}',
+      '.dshss-splitHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}',
+      '.dshss-splitTitle{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-combo{display:inline-flex;gap:4px}',
+      '.dshss-comboDot{display:block;width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}',
+      '.dshss-chips{display:flex;flex-wrap:wrap;gap:8px}',
+      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dshss-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}',
+      '.dshss-chip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-chipDot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}',
+      '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
       '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
       '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
@@ -1836,12 +1820,8 @@ window.__ModuleLoader__.load({
 
     const EXTRA_COPY = {
       zh: {
-        'panel.modeUnified': '统一',
-        'panel.modeSplit': '分别设置',
-        'panel.modeHint': '分别设置时，浅色和深色可以各用一套风格。',
-        'panel.bothModes': '浅色和深色',
-        'panel.gallery': '全部风格',
-        'panel.defaultHint': '使用 Harness 自带外观',
+        'panel.same': '浅色和深色使用同一种风格',
+        'panel.sameHint': '取消勾选后，可以分别给浅色和深色挑选风格。',
         'panel.light': '浅色时',
         'panel.dark': '深色时',
         'panel.defaultOption': '默认',
@@ -1855,12 +1835,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': '以蓝色为主色的单色主题，清澈安静。',
       },
       en: {
-        'panel.modeUnified': 'Unified',
-        'panel.modeSplit': 'Separate',
-        'panel.modeHint': 'With separate styles, light and dark can each use their own look.',
-        'panel.bothModes': 'Light and dark',
-        'panel.gallery': 'All styles',
-        'panel.defaultHint': 'Use the Harness look',
+        'panel.same': 'Use one style for light and dark',
+        'panel.sameHint': 'Uncheck to pick a style for light and dark separately.',
         'panel.light': 'In light mode',
         'panel.dark': 'In dark mode',
         'panel.defaultOption': 'Default',
@@ -1874,12 +1850,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': 'A monochrome blue palette, calm and clear.',
       },
       ja: {
-        'panel.modeUnified': '統一',
-        'panel.modeSplit': '個別設定',
-        'panel.modeHint': '個別に設定すると、ライトとダークで別々のスタイルを使えます。',
-        'panel.bothModes': 'ライトとダーク',
-        'panel.gallery': 'すべてのスタイル',
-        'panel.defaultHint': 'Harness 標準の外観',
+        'panel.same': 'ライトとダークで同じスタイルを使う',
+        'panel.sameHint': 'チェックを外すと、ライトとダークで別々のスタイルを選べます。',
         'panel.light': 'ライト時',
         'panel.dark': 'ダーク時',
         'panel.defaultOption': '既定',
@@ -1893,12 +1865,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': '青を基調にしたモノクロームテーマ。澄んで静か。',
       },
       es: {
-        'panel.modeUnified': 'Unificado',
-        'panel.modeSplit': 'Separado',
-        'panel.modeHint': 'Con estilos separados, claro y oscuro pueden usar su propio aspecto.',
-        'panel.bothModes': 'Claro y oscuro',
-        'panel.gallery': 'Todos los estilos',
-        'panel.defaultHint': 'Aspecto de Harness',
+        'panel.same': 'Un mismo estilo para claro y oscuro',
+        'panel.sameHint': 'Desmarca para elegir un estilo distinto para claro y oscuro.',
         'panel.light': 'En modo claro',
         'panel.dark': 'En modo oscuro',
         'panel.defaultOption': 'Predeterminado',
@@ -1912,12 +1880,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': 'Un tema monocromo azul, sereno y claro.',
       },
       fr: {
-        'panel.modeUnified': 'Unifié',
-        'panel.modeSplit': 'Séparé',
-        'panel.modeHint': 'Avec des styles séparés, clair et sombre peuvent avoir chacun leur aspect.',
-        'panel.bothModes': 'Clair et sombre',
-        'panel.gallery': 'Tous les styles',
-        'panel.defaultHint': 'Aspect de Harness',
+        'panel.same': 'Un seul style pour clair et sombre',
+        'panel.sameHint': 'Décochez pour choisir un style différent en clair et en sombre.',
         'panel.light': 'En mode clair',
         'panel.dark': 'En mode sombre',
         'panel.defaultOption': 'Par défaut',
@@ -1931,12 +1895,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': 'Un thème monochrome bleu, calme et limpide.',
       },
       de: {
-        'panel.modeUnified': 'Einheitlich',
-        'panel.modeSplit': 'Getrennt',
-        'panel.modeHint': 'Mit getrennten Stilen können Hell und Dunkel je ein eigenes Aussehen haben.',
-        'panel.bothModes': 'Hell und dunkel',
-        'panel.gallery': 'Alle Stile',
-        'panel.defaultHint': 'Harness-Aussehen',
+        'panel.same': 'Ein Stil für Hell und Dunkel',
+        'panel.sameHint': 'Häkchen entfernen, um Hell und Dunkel getrennt zu wählen.',
         'panel.light': 'Im hellen Modus',
         'panel.dark': 'Im dunklen Modus',
         'panel.defaultOption': 'Standard',
@@ -1950,12 +1910,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': 'Ein monochromes Blau-Thema, ruhig und klar.',
       },
       ru: {
-        'panel.modeUnified': 'Единый',
-        'panel.modeSplit': 'Раздельно',
-        'panel.modeHint': 'С раздельными стилями светлая и тёмная темы могут иметь своё оформление.',
-        'panel.bothModes': 'Светлая и тёмная',
-        'panel.gallery': 'Все стили',
-        'panel.defaultHint': 'Оформление Harness',
+        'panel.same': 'Один стиль для светлой и тёмной темы',
+        'panel.sameHint': 'Снимите галочку, чтобы выбрать разные стили для светлой и тёмной темы.',
         'panel.light': 'В светлой теме',
         'panel.dark': 'В тёмной теме',
         'panel.defaultOption': 'По умолчанию',
@@ -1969,12 +1925,8 @@ window.__ModuleLoader__.load({
         'style.blue.desc': 'Монохромная синяя тема, спокойная и ясная.',
       },
       pt: {
-        'panel.modeUnified': 'Unificado',
-        'panel.modeSplit': 'Separado',
-        'panel.modeHint': 'Com estilos separados, claro e escuro podem usar um aspecto próprio.',
-        'panel.bothModes': 'Claro e escuro',
-        'panel.gallery': 'Todos os estilos',
-        'panel.defaultHint': 'Aspecto do Harness',
+        'panel.same': 'Um estilo para claro e escuro',
+        'panel.sameHint': 'Desmarque para escolher um estilo diferente para claro e escuro.',
         'panel.light': 'No modo claro',
         'panel.dark': 'No modo escuro',
         'panel.defaultOption': 'Predefinido',
@@ -2635,261 +2587,130 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /* ------------------------------------------------------------------ *
-     * Appearance pieces. A card owns its own swatch row, so light and dark *
-     * stay independently selectable without a hidden "current side" state. *
-     * ------------------------------------------------------------------ */
-
-    /** Host-token stand-in so the "default" entry can render a shot too. */
-    function defaultPalette() {
-      return {
-        bg: 'var(--dsw-alias-bg-base)',
-        surface: 'var(--dsw-alias-bg-layer-1)',
-        surface2: 'var(--dsw-alias-bg-layer-2)',
-        ink: 'var(--dsw-alias-label-primary)',
-        accent: 'var(--dsw-alias-brand-primary)',
-        accent2: 'var(--dsw-alias-label-caption)',
-      };
-    }
-
-    /** The palette a shot paints with: a look's own side, or the live host tokens. */
-    function paletteFor(styleId, side) {
-      const style = findStyle(styleId);
-      if (style === null) return defaultPalette();
-      return side === 'dark' ? style.dark : style.light;
-    }
-
-    /** One half of a shot: the rail, a content card and the look's colour dots. */
-    function ShotHalf(props) {
-      const palette = props.palette;
-      return h(
-        'div',
-        { className: 'dshss-shotHalf', style: { background: palette.bg } },
-        h(
-          'div',
-          { className: 'dshss-shotRail', style: { background: palette.surface } },
-          h('span', { className: 'dshss-bar', style: { background: palette.ink, opacity: 0.72, width: '78%' } }),
-          h('span', { className: 'dshss-bar', style: { background: palette.ink, opacity: 0.32, width: '54%' } }),
-          h('span', { className: 'dshss-bar', style: { background: palette.accent, width: '38%' } })
-        ),
-        h(
-          'div',
-          { className: 'dshss-shotMain' },
-          h(
-            'div',
-            { className: 'dshss-shotCard', style: { background: palette.surface2 } },
-            h('span', { className: 'dshss-bar', style: { background: palette.ink, opacity: 0.8, width: '58%' } }),
-            h('span', { className: 'dshss-bar', style: { background: palette.ink, opacity: 0.3, width: '88%' } }),
-            h('span', { className: 'dshss-bar', style: { background: palette.ink, opacity: 0.3, width: '66%' } })
-          ),
-          h(
-            'div',
-            { className: 'dshss-dots' },
-            h('span', { className: 'dshss-dot', style: { background: palette.accent } }),
-            h('span', { className: 'dshss-dot', style: { background: palette.accent2 } }),
-            h('span', { className: 'dshss-dot', style: { background: palette.ink, opacity: 0.45 } })
-          )
-        )
-      );
-    }
-
-    /** The appearance shot: one side, or both sides side by side. */
-    function StyleShot(props) {
-      const split = props.split === true;
-      const side = props.side === 'dark' ? 'dark' : 'light';
-      return h(
-        'div',
-        { className: 'dshss-shot', 'data-split': split ? 'true' : 'false', 'aria-hidden': 'true' },
-        h(ShotHalf, { palette: paletteFor(props.styleId, side) }),
-        split ? h(ShotHalf, { palette: paletteFor(props.styleId, 'dark') }) : null
-      );
-    }
-
-    /** One swatch: the look's canvas with its accent in the middle. */
-    function StyleSwatch(props) {
-      const t = props.t;
+    function StyleCard(props) {
       const style = props.style;
-      const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      // A side-specific row paints the palette that side will actually use; the
-      // unified row paints the look's curated signature instead.
-      const side = props.side === 'light' || props.side === 'dark' ? props.side : null;
-      const palette = side === null ? null : paletteFor(style === null ? 'default' : style.id, side);
-      const background = palette === null
-        ? style === null ? 'var(--dsw-alias-bg-base)' : style.preview.bg
-        : palette.bg;
-      const dot = palette === null
-        ? style === null ? 'var(--dsw-alias-label-caption)' : style.preview.accent
-        : palette.accent;
+      const active = props.active;
+      const t = props.t;
+      const preview = style.preview;
       return h(
         'button',
         {
           type: 'button',
           role: 'radio',
-          'aria-checked': props.selected,
-          'aria-label': label,
-          title: label,
-          'data-on': props.selected ? 'true' : 'false',
-          className: 'dshss-swatchBtn',
-          style: { background: background },
-          onMouseEnter: function () {
-            props.onHover(label);
-          },
-          onMouseLeave: function () {
-            props.onHover(null);
-          },
-          onFocus: function () {
-            props.onHover(label);
-          },
-          onBlur: function () {
-            props.onHover(null);
-          },
+          'aria-checked': active,
+          'data-active': active ? 'true' : 'false',
+          className: 'dshss-card',
           onClick: function () {
-            props.onPick(style === null ? 'default' : style.id);
+            if (typeof props.onPick === 'function') props.onPick(style.id);
           },
         },
-        h('span', { className: 'dshss-swatchDot', style: { background: dot } })
-      );
-    }
-
-    /** The default entry plus every bundled look, with a live name readout. */
-    function SwatchRow(props) {
-      const t = props.t;
-      const [hover, setHover] = React.useState(null);
-      const selectedStyle = findStyle(props.selectedId);
-      const selectedLabel = selectedStyle === null
-        ? t('panel.defaultOption')
-        : t('style.' + selectedStyle.id + '.name');
-      const items = [null].concat(STYLES);
-      return h(
-        'div',
-        { className: 'dshss-swatchBlock' },
-        h('span', { className: 'dshss-swatchLabel' }, hover === null ? selectedLabel : hover),
         h(
-          'div',
-          { className: 'dshss-swatches', role: 'radiogroup', 'aria-label': props.ariaLabel },
-          items.map(function (style) {
-            const id = style === null ? 'default' : style.id;
-            return h(StyleSwatch, {
-              key: id,
-              t: t,
-              style: style,
-              side: props.side,
-              selected: props.selectedId === id,
-              onHover: setHover,
-              onPick: props.onPick,
-            });
-          })
+          'span',
+          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.bg } },
+          h(
+            'span',
+            { className: 'dshss-previewRail', style: { background: preview.surface } },
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.9, width: '82%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.45, width: '58%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.accent, width: '36%' } })
+          ),
+          h(
+            'span',
+            { className: 'dshss-previewMain' },
+            h(
+              'span',
+              { style: { display: 'flex', gap: '6px' } },
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent2 || preview.ink } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.ink } })
+            ),
+            h(
+              'span',
+              { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.78, width: '70%' } }),
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.34, width: '46%' } })
+            )
+          )
+        ),
+        h(
+          'span',
+          { className: 'dshss-cardBody' },
+          h(
+            'span',
+            { className: 'dshss-cardName' },
+            t('style.' + style.id + '.name'),
+            active && h('span', { className: 'dshss-active' }, t('panel.active'))
+          ),
+          h('span', { className: 'dshss-cardDesc' }, t('style.' + style.id + '.desc'))
         )
       );
     }
 
-    /** A titled preview card with its own swatch row. */
-    function AppearanceCard(props) {
+    function StyleChip(props) {
+      const style = props.style;
+      const selected = props.selected;
       const t = props.t;
-      const style = findStyle(props.selectedId);
-      const name = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      return h(
-        'section',
-        { className: 'dshss-appearance', 'data-live': props.live ? 'true' : 'false' },
-        h(
-          'div',
-          { className: 'dshss-appearanceHead' },
-          h('span', { className: 'dshss-appearanceTitle' }, props.title),
-          h('span', { className: 'dshss-appearanceName' }, name),
-          props.live ? h('span', { className: 'dshss-active' }, t('panel.active')) : null
-        ),
-        h(StyleShot, { styleId: props.selectedId, side: props.side, split: props.split === true }),
-        h(SwatchRow, {
-          t: t,
-          side: props.side,
-          selectedId: props.selectedId,
-          ariaLabel: props.title,
-          onPick: props.onPick,
-        })
-      );
-    }
-
-    /** One segmented-control option. */
-    function SegBtn(props) {
+      const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : style.preview.accent;
       return h(
         'button',
         {
           type: 'button',
           role: 'radio',
-          'aria-checked': props.on,
-          'data-on': props.on ? 'true' : 'false',
-          className: 'dshss-segBtn',
+          'aria-checked': selected,
+          className: 'dshss-chip',
+          'data-on': selected ? 'true' : 'false',
           onClick: function () {
             props.onPick();
           },
         },
-        props.label
+        h('span', { className: 'dshss-chipDot', style: { background: dot } }),
+        h('span', null, label),
+        selected && h('span', { className: 'dshss-chipMark', 'aria-hidden': 'true' }, '\u2713')
       );
     }
 
-    /** The reference list of every bundled look, collapsed by default. */
-    function StyleGallery(props) {
+    function ComboDots(props) {
+      const style = props.style;
+      const colors =
+        style === null
+          ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
+          : [style.preview.bg, style.preview.surface, style.preview.accent];
+      return h(
+        'span',
+        { className: 'dshss-combo', 'aria-hidden': 'true' },
+        colors.map(function (color, index) {
+          return h('span', { key: index, className: 'dshss-comboDot', style: { background: color } });
+        })
+      );
+    }
+
+    function SplitPicker(props) {
       const t = props.t;
-      const [open, setOpen] = React.useState(false);
-      const entries = [null].concat(STYLES).map(function (style) {
-        const name = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-        const desc = style === null ? t('panel.defaultHint') : t('style.' + style.id + '.desc');
-        const gradient = style === null
-          ? 'linear-gradient(180deg,var(--dsw-alias-bg-base) 0 62%,var(--dsw-alias-bg-layer-2) 62% 80%,var(--dsw-alias-label-caption) 80% 100%)'
-          : 'linear-gradient(180deg,' + style.preview.bg + ' 0 62%,' + style.preview.surface + ' 62% 80%,' + style.preview.accent + ' 80% 100%)';
-        return h(
-          'div',
-          { key: style === null ? 'default' : style.id, className: 'dshss-entry' },
-          h('span', { className: 'dshss-entryChip', 'aria-hidden': 'true', style: { background: gradient } }),
-          h(
-            'span',
-            { className: 'dshss-entryText' },
-            h('span', { className: 'dshss-entryName' }, name),
-            h('span', { className: 'dshss-entryDesc' }, desc)
-          )
-        );
+      const options = [null].concat(STYLES);
+      const chips = options.map(function (style) {
+        const id = style === null ? 'default' : style.id;
+        return h(StyleChip, {
+          key: id,
+          style: style,
+          selected: props.selectedId === id,
+          t: t,
+          onPick: function () {
+            props.onPick(id);
+          },
+        });
       });
       return h(
         'section',
-        { className: 'dshss-gallery' },
+        { className: 'dshss-splitRow' },
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'dshss-galleryHead',
-            'aria-expanded': open,
-            onClick: function () {
-              setOpen(!open);
-            },
-          },
-          h(Chevron, { open: open }),
-          h('span', { className: 'dshss-galleryTitle' }, t('panel.gallery')),
-          h('span', { className: 'dshss-galleryCount' }, String(STYLES.length))
+          'div',
+          { className: 'dshss-splitHead' },
+          h('span', { className: 'dshss-splitTitle' }, props.title),
+          h(ComboDots, { style: findStyle(props.selectedId) })
         ),
-        open ? h('div', { className: 'dshss-galleryList' }, entries) : null
+        h('div', { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.title }, chips)
       );
-    }
-
-    /** Panel-side listeners for host scheme flips; read-only, never writes. */
-    const schemeListeners = new Set();
-
-    /** The host's current scheme, re-rendering the panel when it flips. */
-    function useScheme() {
-      const [scheme, setScheme] = React.useState(currentScheme());
-      React.useEffect(function () {
-        const listener = function () {
-          const next = currentScheme();
-          setScheme(function (previous) {
-            return previous === next ? previous : next;
-          });
-        };
-        schemeListeners.add(listener);
-        listener();
-        return function () {
-          schemeListeners.delete(listener);
-        };
-      }, []);
-      return scheme;
     }
 
     /* ------------------------------------------------------------------ *
@@ -3456,65 +3277,44 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const closePanel = props.closePanel;
       const selection = useSelection();
-      const scheme = useScheme();
+      const look = currentScheme() === 'dark'
+        ? (selection.same ? findStyle(selection.light) : findStyle(selection.dark))
+        : findStyle(selection.light);
       const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
-      const mode = h(
-        'div',
-        { className: 'dshss-mode' },
+      const grid = STYLES.map(function (style) {
+        return h(StyleCard, {
+          key: style.id,
+          style: style,
+          active: selection.light === style.id,
+          t: t,
+          onPick: selectBoth,
+        });
+      });
+      const sameRow = h(
+        'label',
+        { className: 'dshss-sameRow' },
+        h('input', {
+          type: 'checkbox',
+          className: 'dshss-check',
+          checked: selection.same,
+          onChange: function (event) {
+            toggleSame(event.currentTarget.checked);
+          },
+        }),
         h(
-          'div',
-          { className: 'dshss-seg', role: 'radiogroup', 'aria-label': t('panel.title') },
-          h(SegBtn, {
-            t: t,
-            label: t('panel.modeUnified'),
-            on: selection.same,
-            onPick: function () {
-              toggleSame(true);
-            },
-          }),
-          h(SegBtn, {
-            t: t,
-            label: t('panel.modeSplit'),
-            on: !selection.same,
-            onPick: function () {
-              toggleSame(false);
-            },
-          })
-        ),
-        h('span', { className: 'dshss-modeHint' }, t('panel.modeHint'))
+          'span',
+          { className: 'dshss-checkText' },
+          h('span', { className: 'dshss-checkTitle' }, t('panel.same')),
+          h('span', { className: 'dshss-checkHint' }, t('panel.sameHint'))
+        )
       );
-      const appearances = selection.same
-        ? h(
-            'div',
-            { className: 'dshss-appearances' },
-            h(AppearanceCard, {
-              t: t,
-              title: t('panel.bothModes'),
-              selectedId: selection.light,
-              split: true,
-              live: true,
-              onPick: selectBoth,
-            })
-          )
+      const body = selection.same
+        ? h('div', { className: 'dshss-grid', role: 'radiogroup', 'aria-label': t('panel.title') }, grid)
         : h(
             'div',
-            { className: 'dshss-appearances' },
-            h(AppearanceCard, {
-              t: t,
-              title: t('panel.light'),
-              side: 'light',
-              selectedId: selection.light,
-              live: scheme === 'light',
-              onPick: selectLight,
-            }),
-            h(AppearanceCard, {
-              t: t,
-              title: t('panel.dark'),
-              side: 'dark',
-              selectedId: selection.dark,
-              live: scheme === 'dark',
-              onPick: selectDark,
-            })
+            { className: 'dshss-split' },
+            h(SplitPicker, { t: t, title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
+            h(SplitPicker, { t: t, title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
           );
       return h(
         'div',
@@ -3554,10 +3354,9 @@ window.__ModuleLoader__.load({
               )
             )
           ),
-          mode,
-          appearances,
-          h(StyleGallery, { t: t }),
-          h(FontSection, { key: 'fonts', t: t, font: selection.font, look: selection.same ? findStyle(selection.light) : findStyle(scheme === 'dark' ? selection.dark : selection.light) }),
+          sameRow,
+          body,
+          h(FontSection, { key: 'fonts', t: t, font: selection.font, look: look }),
           h(
             'div',
             { className: 'dshss-footer' },
@@ -3978,21 +3777,8 @@ window.__ModuleLoader__.load({
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
         const off = ctx.on('theme/change', scheduleSync);
-        // The open panel follows a scheme flip too. This mirror only reads the
-        // attribute, so it can never re-enter a theme write.
-        const offScheme = ctx.on('theme/change', function () {
-          if (schemeListeners.size === 0) return;
-          for (const listener of Array.from(schemeListeners)) {
-            try {
-              listener();
-            } catch (_error) {
-              // One broken panel listener must not stop the others.
-            }
-          }
-        });
         return function () {
           off();
-          offScheme();
           if (disposeLayer !== null) {
             try {
               disposeLayer();
