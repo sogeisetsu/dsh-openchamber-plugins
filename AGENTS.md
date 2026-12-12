@@ -449,13 +449,13 @@ implementation is `InfoTip` + `InfoGlyph` in
 [`plugins/dsh-large-text-paste/client.js`](plugins/dsh-large-text-paste/client.js);
 copy the pattern into the new bundle (never import it from another bundle).
 
-- **Marker.** Match DSH's own help affordance, not a hand-drawn icon: a 16×16
-  circle, `.5px` `--dsw-alias-border-l3` border, transparent background, 11px/15px
-  centred text glyph `?` in `--dsw-alias-label-tertiary`, and **`cursor: help`**.
-  Hover and keyboard focus move colour and border to `--dsw-alias-label-primary`.
-  Do not substitute a bordered text `i`, a 22px borderless SVG glyph, or a pointer
-  cursor — the shipped settings rows use the recipe above, and a different marker
-  reads as a different product.
+- **Marker.** Match DSH's own help-affordance geometry, with an information glyph:
+  a 16×16 circle, `.5px` `--dsw-alias-border-l3` border, transparent background,
+  11px/15px centred text **`i`** in `--dsw-alias-label-tertiary`, and
+  **`cursor: help`**. Hover and keyboard focus move colour and border to
+  `--dsw-alias-label-primary`. Do not draw a `?` (that reads as "help", not
+  "information"), do not substitute a hand-drawn SVG icon, and do not use a
+  pointer cursor.
 - **Bubble.** `position: fixed`, `z-index: 9500`, padding `12px 14px`, a
   `1px solid var(--dsw-alias-border-l2)` border, `var(--dsw-radius-md)` radius,
   `--dsw-alias-bg-layer-1` background, `--dsw-elevation-panel` shadow, and

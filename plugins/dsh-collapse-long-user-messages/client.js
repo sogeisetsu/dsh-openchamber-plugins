@@ -575,7 +575,7 @@ window.__ModuleLoader__.load({
 		 */
 		/** DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon. */
 		function InfoGlyph() {
-			return "?";
+			return "i";
 		}
 
 		/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
