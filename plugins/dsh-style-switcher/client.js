@@ -1276,7 +1276,7 @@ window.__ModuleLoader__.load({
       { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
       { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
       { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
-      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
     ];
 
@@ -2262,7 +2262,7 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '跟随当前风格',
         'panel.fontFollow': '跟随',
-        'panel.fontCjkNone': '不单独指定',
+        'panel.fontCjkNone': '不指定（中文用系统回退字体）',
         'panel.fontSummaryLatin': '西文',
         'panel.fontSummaryCjk': '中文',
         'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
@@ -2292,7 +2292,7 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Follow the current look',
         'panel.fontFollow': 'Follow',
-        'panel.fontCjkNone': 'No separate CJK family',
+        'panel.fontCjkNone': 'Not set (CJK uses system fallback)',
         'panel.fontSummaryLatin': 'Latin',
         'panel.fontSummaryCjk': 'CJK',
         'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
@@ -3457,11 +3457,17 @@ window.__ModuleLoader__.load({
         else document.documentElement.setAttribute(STYLE_ATTR, activeId);
       };
 
+      // overrideTokens publishes theme/change too, so re-registering on every
+      // sync would feed itself. One layer per selection, nothing more.
+      let lastLayerKey = null;
       const syncLayer = function () {
         const selection = store.getSnapshot();
+        const key = selection.light + '\u0000' + selection.dark + '\u0000' + (selection.same ? '1' : '0');
+        if (key === lastLayerKey) return;
         const lightStyle = findStyle(selection.light);
         const darkStyle = selection.same ? lightStyle : findStyle(selection.dark);
         if (lightStyle === null && darkStyle === null) {
+          lastLayerKey = key;
           if (disposeLayer !== null) {
             disposeLayer();
             disposeLayer = null;
@@ -3471,6 +3477,7 @@ window.__ModuleLoader__.load({
         // Re-registering the same source replaces its layer (no flash from
         // dropping the old layer first) and returns the new disposer.
         disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle));
+        lastLayerKey = key;
       };
 
       /**
@@ -3593,7 +3600,13 @@ window.__ModuleLoader__.load({
           if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
           if (font.ligatures || font.codeWeight > 0) {
             const parts = [];
-            if (font.ligatures) parts.push('font-variant-ligatures:common-ligatures');
+            if (font.ligatures) {
+              parts.push('font-variant-ligatures:common-ligatures');
+              parts.push('font-feature-settings:"liga" 1,"calt" 1');
+            } else {
+              parts.push('font-variant-ligatures:none');
+              parts.push('font-feature-settings:"liga" 0,"calt" 0');
+            }
             if (font.codeWeight > 0) parts.push('font-weight:' + font.codeWeight);
             rules.push(scope + ' :is(pre,code){' + parts.join(';') + '}');
           }
@@ -3609,7 +3622,7 @@ window.__ModuleLoader__.load({
        *  - a sync storm (a listener re-triggering itself) trips a breaker and
        *    suspends the plugin instead of spinning until the renderer dies.
        */
-      const breaker = { windowStart: 0, count: 0, halted: false };
+      const breaker = { windowStart: 0, count: 0, trips: 0, lastTrip: 0, halted: false, cooldownUntil: 0 };
       const reported = {};
       const reportOnce = function (key, error) {
         if (reported[key] === true) return;
@@ -3640,16 +3653,28 @@ window.__ModuleLoader__.load({
       const allowSync = function () {
         if (breaker.halted) return false;
         const now = Date.now();
+        if (now < breaker.cooldownUntil) return false;
         if (now - breaker.windowStart > 1000) {
           breaker.windowStart = now;
           breaker.count = 0;
         }
         breaker.count += 1;
-        if (breaker.count > 40) {
-          suspend();
-          return false;
+        if (breaker.count <= 40) return true;
+        // Too many syncs in one second: cool down first, and only give up when
+        // it keeps happening. A one-off burst (page startup, a theme flip) must
+        // not leave the plugin dead for the whole page load.
+        breaker.trips = now - breaker.lastTrip < 60000 ? breaker.trips + 1 : 1;
+        breaker.lastTrip = now;
+        breaker.cooldownUntil = now + 5000;
+        breaker.windowStart = now;
+        breaker.count = 0;
+        try {
+          console.warn('style-switcher: sync storm, cooling down 5s (trip ' + breaker.trips + ')');
+        } catch (_ignored) {
+          // Logging must never throw.
         }
-        return true;
+        if (breaker.trips >= 3) suspend();
+        return false;
       };
 
       const sync = function () {
@@ -3671,15 +3696,28 @@ window.__ModuleLoader__.load({
         }
       };
 
-      // theme/change is emitted synchronously by setFontFamily; scheduling the
-      // reaction keeps our own write from re-entering the sync that caused it.
+      // theme/change is emitted synchronously by setFontFamily and by our own
+      // overrideTokens registration; scheduling the reaction keeps our writes
+      // from re-entering the sync that caused them. Only the scheme-dependent
+      // parts run here — the token layer is scheme-agnostic and is handled by
+      // syncLayer's own signature check.
       let syncScheduled = false;
       const scheduleSync = function () {
-        if (syncScheduled || breaker.halted) return;
+        if (syncScheduled || breaker.halted || Date.now() < breaker.cooldownUntil) return;
         syncScheduled = true;
         queueMicrotask(function () {
           syncScheduled = false;
-          sync();
+          if (breaker.halted) return;
+          try {
+            syncAttribute();
+          } catch (error) {
+            reportOnce('attribute', error);
+          }
+          try {
+            syncFonts();
+          } catch (error) {
+            reportOnce('fonts', error);
+          }
         });
       };
 

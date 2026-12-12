@@ -70,8 +70,13 @@ partner per slot and mirrors the three slots the host itself owns into
     - `theme/change` is handled through a microtask, and native font writes run
       under a re-entrancy lock — `setFontFamily` publishes synchronously, so a
       re-entrant sync would otherwise write again and loop.
-    - A sync storm trips a breaker after 40 calls in one second; the plugin
-      suspends itself for that page load and logs once.
+    - `overrideTokens` publishes `theme/change` as well, so the token layer is
+      registered once per selection signature and the `theme/change` reaction
+      only refreshes the scheme-dependent parts. Without that split the plugin
+      re-registered its own layer forever.
+    - A sync storm cools down for 5 s and only suspends the plugin permanently
+      after three trips within a minute, so a startup burst does not leave the
+      panel visible but inert.
     - Each sync phase runs in its own `try/catch`, so a failure in one part never
       escapes to the host and the rest of the interface keeps working.
     - `localStorage.setItem('dsh-style-switcher.safe', '1')` makes the plugin
