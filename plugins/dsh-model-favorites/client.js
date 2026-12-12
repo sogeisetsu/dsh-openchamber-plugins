@@ -1285,6 +1285,7 @@ window.__ModuleLoader__.load({
       const previousRecentRef = React.useRef(recentList);
       const recentCurrentRef = React.useRef(null);
       const pendingFocusRef = React.useRef(null);
+      const pointerIndexRef = React.useRef(-1);
       // A favorite toggle inserts/removes the Favorites section, so the row
       // indices shift. Drop the JS highlight instead of letting it land on a
       // different row; the pointer's CSS :hover keeps the row under the cursor.
@@ -1608,6 +1609,7 @@ window.__ModuleLoader__.load({
           setEffortTarget(null);
           keyboardNavRef.current = false;
           pendingFocusRef.current = null;
+          pointerIndexRef.current = -1;
           setDragFavorite(null);
           setDragProvider(null);
           setDropTarget(null);
@@ -1778,6 +1780,12 @@ window.__ModuleLoader__.load({
         const target = event.target;
         const inFooter = target instanceof Element && target.closest('.mfp-foot') !== null;
         const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+        // Pointer hover is a ref, not the keyboard cursor. It may seed the next
+        // move, but scrolling under a stationary pointer must not overwrite the
+        // keyboard highlight.
+        const activeIndex = highlightMode === 'pointer' && pointerIndexRef.current >= 0
+          ? pointerIndexRef.current
+          : highlight;
 
         // Reordering is deliberately available from the search field as well as
         // from a focused header/handle; Alt+Arrow must never turn into a plain
@@ -1807,7 +1815,7 @@ window.__ModuleLoader__.load({
             providerOrder.reorder(headerProviderId, headerTarget, headerOrderedIds);
             return;
           }
-          const entry = navigation.selectable[highlight];
+          const entry = navigation.selectable[activeIndex];
           if (entry === undefined) return;
           const focusKey = `${entry.provider}\u0000${entry.model.id}`;
           const favoriteIndex = favoriteEntries.findIndex(item => (
@@ -1852,7 +1860,7 @@ window.__ModuleLoader__.load({
           // A focused button owns its Enter (star, section toggle, footer
           // control); the list must not select a row underneath it.
           if (target instanceof HTMLButtonElement) return;
-          const entry = navigation.selectable[highlight];
+          const entry = navigation.selectable[activeIndex];
           if (entry !== undefined) {
             event.preventDefault();
             void chooseEntry(entry);
@@ -1874,10 +1882,10 @@ window.__ModuleLoader__.load({
         setHighlightMode('keyboard');
         if (event.key === 'ArrowDown') {
           event.preventDefault();
-          setHighlight(index => Math.min(index + 1, navigation.selectable.length - 1));
+          setHighlight(Math.min(activeIndex + 1, navigation.selectable.length - 1));
         } else if (event.key === 'ArrowUp') {
           event.preventDefault();
-          setHighlight(index => Math.max(index - 1, 0));
+          setHighlight(Math.max(activeIndex - 1, 0));
         } else if (event.key === 'Home') {
           event.preventDefault();
           setHighlight(0);
@@ -2093,21 +2101,20 @@ window.__ModuleLoader__.load({
           },
           onMouseMove: () => {
             keyboardNavRef.current = false;
-            setHighlightMode('pointer');
-            setHighlight(index);
+            pointerIndexRef.current = index;
           },
           onMouseEnter: event => {
             keyboardNavRef.current = false;
-            setHighlightMode('pointer');
-            setHighlight(index);
+            pointerIndexRef.current = index;
             scheduleInfoCard(entry, event.currentTarget);
           },
           onMouseLeave: () => {
             hideInfoCardSoon();
-            // Do not reset the keyboard cursor when the pointer leaves the row.
-            // The card opens outside the row and used to reset highlight to -1,
-            // so a later ArrowDown restarted at the first row ("jump to top").
-            // CSS :hover still removes the pointer fill immediately.
+            // Pointer hover owns only the CSS fill. It must never write the
+            // keyboard highlight: scrolling the list under a stationary pointer
+            // fires mouseover on whatever row moves under it, which used to
+            // steal the keyboard cursor ("random model" ring).
+            pointerIndexRef.current = -1;
           }
         },
           isFavoriteSection

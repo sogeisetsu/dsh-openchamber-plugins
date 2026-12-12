@@ -107,3 +107,8 @@ related:
 - 2026-12-11 —— 2.3.10：提供商标题不再是整条可拖拽，只有左侧拖拽点可抓取；
   标题其余部分恢复普通 pointer，点击仍然折叠/展开。重新打包安装，tag
   `dsh-model-favorites-v2.3.10`。
+- 2026-12-12 —— 2.3.11：修复键盘滚动时鼠标停在列表内、列表在指针下滚动触发
+  mouseover，把 highlight/mode 改成 pointer 导致选中框消失；指针 hover 只写
+  pointerIndexRef + CSS 底色，不再写键盘 highlight；Enter/Alt 在 pointer 模式
+  下用 hover 行，键盘模式只认 highlight。重新打包安装，tag
+  `dsh-model-favorites-v2.3.11`。
