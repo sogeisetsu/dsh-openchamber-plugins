@@ -12,3 +12,13 @@ not modified. A failed generation leaves the existing title unchanged.
 
 If several runs are started for the same session, the newest one wins: older
 requests are aborted and their results are discarded.
+
+While a rename is in flight, the sidebar row shows a pulsing brand-coloured
+sparkle — deliberately not the grey rotating ring the row uses for its own
+running state — followed by a green check or a red mark. The mark appears in
+the row's leading cell for quiet rows, in its trailing seat while the row's own
+status dot occupies that cell (for example when the model is still streaming),
+and as a labelled line in the row hover card. The trailing copy is drawn a step
+larger with a soft brand halo. A top banner acknowledges the start and is
+removed as soon as the generation settles (or after four seconds, whichever is
+first).

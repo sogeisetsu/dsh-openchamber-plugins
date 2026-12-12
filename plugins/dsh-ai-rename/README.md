@@ -62,6 +62,8 @@ failure is recorded in `<dshHome>/plugin-data/dsh-ai-rename/last-error.json`
 | Model route | latest assistant/request-header route, then `ctx.get('agentDefaultModel').currentSelection()` | `dsh-agent-default-model/src/index.ts` |
 | Durable rename | live: `ctx.sessionTitle.rename(session, title)`; cold: `ctx.sessionController.rename({ sessionId, title })` (Remote rename resumes the Agent) | Host `Service.listService` catalog, `dsh-api-session-controller/src/commands.ts` |
 | Client → Host | `ctx.connection.fetch.register({ path, methods, requestBody, fetch })` + same-origin `fetch('api/...')` | built-in `dsh-experimental-inspector` host/client sources |
+| Row progress mark | `sidebar.session.row.leading` + `sidebar.session.row.trailing` + `sidebar.session.row.hover` list slots, owner prop `{ sessionId }` | `dsh-client-ui-workspace/src/client/contract/slots.ts`, `.../src/client/rows/Rows.tsx` (row seats) and `dsh-client-ui-schedule/src/client/SessionScheduleMark.tsx` / `SessionScheduleHover.tsx` (occupant patterns) |
+| Run-bound start banner | `shell.overlay` root list slot; the banner positions itself `fixed` with the toast tokens | `dsh-client-ui-layout` slot declaration; `dsh-client-ui-context-menu/src/client/index.ts` registers its `MenuOverlay` in the same slot; `dsh-client-ui-primitives/src/Toast.module.css` for the surface tokens |
 
 ### Why not the other menu slots
 
@@ -73,6 +75,49 @@ slots do not receive the shared right-click/ellipsis target contract. Using the
 data contribution is what makes one registration serve both gestures. This
 plugin still draws its own original glyph by registering a `contextMenu.icon`
 slot entry.
+
+## Progress indicator (why it uses three seats)
+
+DSH's Session row has one 16px leading cell. It shows the row's own status dot —
+a grey rotating ring while the model runs — and **replaces** the
+`sidebar.session.row.leading` slot whenever that dot is active. A rename that is
+in flight exactly then used to be invisible: the old mark spun in the leading
+cell, so it either never mounted (row running) or, when it did mount, reused the
+same rotating-ring motion as the running dot, which made the two states read as
+one.
+
+The mark therefore:
+
+1. Uses a **pulsing, brand-coloured sparkle**, not a ring. DSH's running
+   indicator is a rotating grey ring; the shape, colour and motion differ on
+   every axis, so the two can be told apart at a glance. `prefers-reduced-motion`
+   drops the pulse instead of the mark.
+2. Registers in the **leading seat** for quiet rows and in the **trailing seat**
+   for rows whose status dot occupies the leading cell (model streaming, pending
+   approval/question, unread stop). The trailing copy is drawn one step larger
+   with a soft brand halo behind it, because it is the copy shown while the
+   model streams. A `:has()` rule on the row's `data-row-key` hides the trailing
+   copy while the leading copy is mounted, so only one mark is ever visible.
+3. Adds the same outcome as a **line in the row hover card**, because the
+   trailing seat is hidden while the row is hovered — the pointer position right
+   after picking a menu action. The hover card is the one surface that is
+   visible exactly in that moment.
+4. Shows a **run-bound start banner** (`正在 AI 重命名…`) in the shell overlay,
+   using the same surface tokens as a DSH toast. It is removed the moment the run
+   settles, so a generation that finishes in under a second leaves no stale
+   notice behind; a run that lasts longer drops it after the same four-second
+   window. The menu-service notice (`ctx.contextMenus.notify`) has no dismiss
+   API, which is why this is an overlay entry rather than a built-in toast.
+
+Success stays a green check and failure a red mark; both keep their localized
+tooltip/aria-label, and the hover-card line spells the state out in words.
+
+### Why the seats cannot be merged
+
+- Leading alone: not mounted while the row's own status is active.
+- Trailing alone: hidden on hover/focus/menu-open and sits after the timestamp,
+  so it would disappear precisely when the action was just picked.
+- Hover card alone: only mounted while the card is open (800ms hover delay).
 
 ## Behaviour and limits
 
@@ -87,7 +132,8 @@ slot entry.
   response whose `runId` is no longer current.
 - **Failure**: the title is applied only after a non-empty cleaned title is
   produced. Any earlier failure leaves the original title untouched and shows a
-  localized toast. Pending state is shown as a disabled "AI renaming…" row.
+  localized toast. Pending state is projected onto the row and its hover card as
+  described above, and the menu row reads "AI renaming…" while the menu is open.
 - **Availability**: the status probe runs when the menu opens; if it is slow or
   fails, the action stays enabled rather than disappearing.
 - **Scope**: Web/Desktop only (the feature needs a Client half). Only the title
@@ -107,7 +153,7 @@ slot entry.
 | Path | Purpose |
 | --- | --- |
 | `index.js` | Host routes, turn sampling, title prompt/call/cleanup, rename. |
-| `client.js` | Session menu action, icon, status probe, pending and toasts. |
+| `client.js` | Session menu action, icon, status probe, row/hover progress mark, toasts. |
 | `cordis.patch.yml` | Single insert row. |
 | `locale/en.json`, `locale/zh.json` | Plugin Manager metadata. Visible UI strings live in `client.js` and go through `ctx.locale`. |
 | `icon.svg` | Original bundle artwork. |
