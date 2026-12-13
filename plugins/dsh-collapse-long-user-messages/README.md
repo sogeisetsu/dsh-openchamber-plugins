@@ -32,9 +32,9 @@ what was sent to the model or stored in the Session.
   text sent after `/plan`, which the command handler delivers through
   `agent.steer` rather than through a normal user submission.
 - The bubble that echoes your answer to a Question (`ask_user_question`) is
-  folded too. It lists each question with its answer, so its body is block
-  content rather than one paragraph: the fold caps it at `Lines` rows of the
-  card's own line-height instead of clamping text lines.
+  folded too. It lists each question with its answer in a `<dl>`, so the fold is
+  applied to that body directly: the engine's own line clamp cuts it at `Lines`
+  lines and draws the same `…` a regular folded message shows.
 - Press the control to reveal the complete text; its label becomes `Show less` /
   `收起`. Press it again to collapse.
 - Turning the feature off removes the clamp and every control immediately; all
@@ -108,11 +108,16 @@ The plugin is additive and does not replace any shipped component.
 9. Question replies are the second seam the same controller covers. Their view
    renders `[data-question-reply]` → a width wrapper → a `UserMessageBubble` that
    carries **neither** `data-message-bubble` nor the `conversation.user.text`
-   factory, so every seat- and attribute-based path above misses it. Its body is
-   a `<dl>` of question/answer blocks (or a `<p>` for a free-text reply), which
-   `-webkit-line-clamp` cannot cut into N lines, so the controller caps the body
-   with an inline `max-height` of `Lines × line-height`, re-measures on resize and
-   content change, and removes the cap on expand, on disable and on teardown.
+   factory, so every seat- and attribute-based path above misses it. The body is
+   a `<dl>` of question/answer blocks (or a `<p>` for a free-text reply), and the
+   controller puts the same `-webkit-line-clamp` on that body inline — the clamp
+   does work on block children here (verified in the shipped Chromium against the
+   real structure), so the cut and the `…` match a regular folded message. If a
+   future engine stops clamping block children, the controller measures that and
+   falls back to capping at the top of the first hidden *line box* (measured with
+   `Range.getClientRects()`), which never cuts a glyph in half but draws no
+   ellipsis. The control is mounted inside the bubble's width wrapper so it lands
+   above the shipped time/copy row, right-aligned like that row.
 
 The plugin uses only `--dsw-alias-*` theme tokens and the host's existing
 `--dsh-content-font-*` variables. Visible text is localized through the Client
@@ -151,6 +156,15 @@ locale service (`zh`, `en`).
   is visually clipped without revealing it.
 - Extra structured blocks next to the text (rare in user messages) stay outside
   the clamped span and remain visible; they never get their own control.
+
+## Development check
+
+`node scripts/check-calls.mjs` verifies that every helper call in `client.js`
+whose name follows this bundle's verb-noun convention (`findText`,
+`createBodyCap`, `scheduleMeasure`, …) has a declaration in the same file.
+`node --check` cannot see a half-finished rename, and that failure is silent
+here: the scan pass throws, so folding stops with no message. Run the check
+after touching `client.js`.
 
 ## Uninstall
 

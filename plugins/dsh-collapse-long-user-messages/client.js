@@ -336,7 +336,9 @@ window.__ModuleLoader__.load({
 					if (!button) {
 						button = document.createElement("button");
 						button.type = "button";
-						button.className = `${STYLE_SCOPE}-toggle`;
+						button.className = markerName === REPLY_MARKER
+							? `${STYLE_SCOPE}-toggle ${STYLE_SCOPE}-toggleEnd`
+							: `${STYLE_SCOPE}-toggle`;
 						button.addEventListener("click", toggle);
 						marker.appendChild(button);
 					}
@@ -433,32 +435,91 @@ window.__ModuleLoader__.load({
 		 * @param element - the reply body.
 		 * @returns the cap controller.
 		 */
-		function createHeightCap(element) {
-			let applied = null;
-			const reset = () => {
-				if (applied === null) return;
-				applied = null;
+		function createBodyCap(element) {
+			let mode = null;
+
+			const clear = () => {
+				if (mode === null) return;
+				mode = null;
+				element.style.display = "";
+				element.style.webkitBoxOrient = "";
+				element.style.webkitLineClamp = "";
 				element.style.maxHeight = "";
 				element.style.overflow = "";
 			};
+
+			/**
+			 * Distance from the body's top to the top of the first line that must be
+			 * hidden, measured from the body's own text line boxes. That boundary keeps
+			 * a fallback cut between lines instead of through a glyph.
+			 * @param maxLines - the configured line budget.
+			 * @returns the pixel offset, or null when the body is not over budget.
+			 */
+			const hiddenLineOffset = (maxLines) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const tops = [];
+				for (const rect of range.getClientRects()) {
+					if (rect.height <= 1) continue;
+					const top = Math.round(rect.top);
+					if (!tops.some((known) => Math.abs(known - top) <= 1)) tops.push(top);
+				}
+				if (typeof range.detach === "function") range.detach();
+				if (tops.length <= maxLines) return null;
+				tops.sort((a, b) => a - b);
+				return tops[maxLines] - Math.round(element.getBoundingClientRect().top);
+			};
+
 			const sync = (maxLines, collapsed) => {
 				if (!collapsed) {
-					reset();
+					clear();
 					return;
 				}
-				const computed = window.getComputedStyle(element);
-				const lineHeight = Number.parseFloat(computed.lineHeight);
-				const fontSize = Number.parseFloat(computed.fontSize);
-				const unit = Number.isFinite(lineHeight) && lineHeight > 0
-					? lineHeight
-					: (Number.isFinite(fontSize) && fontSize > 0 ? fontSize * 1.5 : 21);
-				const value = `${Math.round(unit * maxLines)}px`;
-				if (value === applied) return;
-				applied = value;
-				element.style.maxHeight = value;
+				// 1) The engine's own line clamp, which is what draws the ellipsis and
+				// is the mechanism a normal folded user message uses. Whether it also
+				// clamps block children is an engine detail, so the result is measured
+				// instead of assumed.
+				element.style.display = "-webkit-box";
+				element.style.webkitBoxOrient = "vertical";
+				element.style.webkitLineClamp = String(maxLines);
 				element.style.overflow = "hidden";
+				if (isTruncated(element)) {
+					mode = "clamp";
+					return;
+				}
+				// 2) Fallback: no engine clamp for this content. Cap at the first hidden
+				// line so a glyph is never cut in half; this mode draws no ellipsis.
+				element.style.display = "";
+				element.style.webkitBoxOrient = "";
+				element.style.webkitLineClamp = "";
+				const offset = hiddenLineOffset(maxLines);
+				if (offset === null || offset < 4) {
+					clear();
+					return;
+				}
+				element.style.maxHeight = `${offset}px`;
+				element.style.overflow = "hidden";
+				mode = "height";
 			};
-			return { sync, reset };
+
+			return { sync, reset: clear };
+		}
+
+		const domScanFailures = new Set();
+		/**
+		 * Keep one broken row seam from disabling the other. A throw inside a scan
+		 * used to abort the whole pass silently: no clamp, no control, no message.
+		 * @param kind - which seam failed.
+		 * @param error - what it threw.
+		 */
+		function reportDomScanFailure(kind, error) {
+			if (domScanFailures.has(kind)) return;
+			domScanFailures.add(kind);
+			try {
+				console.error(`[${PLUGIN}] ${kind} row scan failed:`, error);
+			} catch {
+				// a failing console must not take the pass down with it
+			}
 		}
 
 		function scanDomRows() {
@@ -470,56 +531,68 @@ window.__ModuleLoader__.load({
 				}
 			}
 			// Steering rows: same bubble and text span as a normal user row.
-			for (const bubble of document.querySelectorAll(STEERING_BUBBLE_SELECTOR)) {
-				const stack = bubble.parentElement;
-				const row = stack?.parentElement;
-				if (!row || !row.isConnected) continue;
-				const previous = domRows.get(row);
-				if (previous) {
-					if (previous.content.isConnected) continue;
-					previous.destroy();
-					domControllers.delete(previous);
-					domRows.delete(row);
+			try {
+				for (const bubble of document.querySelectorAll(STEERING_BUBBLE_SELECTOR)) {
+					const stack = bubble.parentElement;
+					const row = stack?.parentElement;
+					if (!row || !row.isConnected) continue;
+					const previous = domRows.get(row);
+					if (previous) {
+						if (previous.content.isConnected) continue;
+						previous.destroy();
+						domControllers.delete(previous);
+						domRows.delete(row);
+					}
+					const existing = row.querySelector(`:scope > [data-dsh-user-fold="${STEERING_MARKER}"]`);
+					if (existing) existing.remove();
+					const content = findText(bubble);
+					if (!content) continue;
+					const controller = createDomFold({
+						row,
+						mountPoint: stack,
+						content,
+						markerName: STEERING_MARKER
+					});
+					if (!controller) continue;
+					domRows.set(row, controller);
+					domControllers.add(controller);
 				}
-				const existing = row.querySelector(`:scope > [data-dsh-user-fold="${STEERING_MARKER}"]`);
-				if (existing) existing.remove();
-				const content = findText(bubble);
-				if (!content) continue;
-				const controller = createDomFold({
-					row,
-					mountPoint: stack,
-					content,
-					markerName: STEERING_MARKER
-				});
-				if (!controller) continue;
-				domRows.set(row, controller);
-				domControllers.add(controller);
+			} catch (error) {
+				reportDomScanFailure(STEERING_MARKER, error);
 			}
-			// Question replies: block body, capped by height instead of line clamp.
-			for (const row of document.querySelectorAll(REPLY_ROW_SELECTOR)) {
-				if (!row.isConnected) continue;
-				const mountPoint = row.firstElementChild;
-				const content = findReplyContent(row);
-				if (!mountPoint || !content) continue;
-				const previous = domRows.get(row);
-				if (previous) {
-					if (previous.content.isConnected) continue;
-					previous.destroy();
-					domControllers.delete(previous);
-					domRows.delete(row);
+			// Question replies: engine clamp on a block body, height cap as fallback.
+			try {
+				for (const row of document.querySelectorAll(REPLY_ROW_SELECTOR)) {
+					if (!row.isConnected) continue;
+					const wrapper = row.firstElementChild;
+					// Mount inside the width wrapper, directly under the bubble: the row's
+					// own action row (time + copy) stays below the control, matching where
+					// a normal folded message puts it.
+					const mountPoint = wrapper?.firstElementChild ?? wrapper;
+					const content = findReplyContent(row);
+					if (!mountPoint || !content) continue;
+					const previous = domRows.get(row);
+					if (previous) {
+						if (previous.content.isConnected) continue;
+						previous.destroy();
+						domControllers.delete(previous);
+						domRows.delete(row);
+					}
+					const existing = row.querySelector(`[data-dsh-user-fold="${REPLY_MARKER}"]`);
+					if (existing) existing.remove();
+					const controller = createDomFold({
+						row,
+						mountPoint,
+						content,
+						markerName: REPLY_MARKER,
+						cap: createBodyCap(content)
+					});
+					if (!controller) continue;
+					domRows.set(row, controller);
+					domControllers.add(controller);
 				}
-				const existing = row.querySelector(`:scope > [data-dsh-user-fold="${REPLY_MARKER}"]`);
-				if (existing) existing.remove();
-				const controller = createDomFold({
-					row,
-					mountPoint,
-					content,
-					markerName: REPLY_MARKER,
-					cap: createHeightCap(content)
-				});
-				if (!controller) continue;
-				domRows.set(row, controller);
-				domControllers.add(controller);
+			} catch (error) {
+				reportDomScanFailure(REPLY_MARKER, error);
 			}
 		}
 
@@ -920,6 +993,13 @@ window.__ModuleLoader__.load({
 			"line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));",
 			"white-space:nowrap;",
 			"cursor:pointer;",
+			"}",
+			// Question replies mount the control inside the bubble's width wrapper,
+			// which is a plain block, so the flex `align-self` above cannot move it.
+			// Push it to the same right edge the shipped clock/copy row sits on.
+			`.${STYLE_SCOPE}-toggleEnd{`,
+			"display:block;",
+			"margin-left:auto;",
 			"}",
 			"@media (hover:hover){",
 			`.${STYLE_SCOPE}-toggle:hover{`,

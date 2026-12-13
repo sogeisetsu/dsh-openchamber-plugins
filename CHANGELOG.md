@@ -27,8 +27,9 @@ Not in any `v*` tag yet.
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
-  Question answer. That view renders no `data-message-bubble` and a block body
-  (`<dl>`), so neither the seat-based clamp nor a line clamp could reach it.
+  Question answer. That view has no `data-message-bubble` and lists each question
+  with its answer in a `<dl>`, so nothing in the existing paths matched it; the
+  body now takes the same engine line clamp a regular folded message uses.
 - `dsh-git-operations` 1.4.3 and `dsh-mermaid` 1.0.1 are manifest-only:
   `dsh.engines.dsh` is now declared, so a Host below `0.3.0-rc.1` is named in the
   manifest. DSH 0.3.0-rc.1 does not enforce that floor at install time; see the
