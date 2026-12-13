@@ -250,6 +250,18 @@ window.__ModuleLoader__.load({
 		 * acting.
 		 */
 		function createComments({ sessions }) {
+			/** The session-scoped conversation service, for queue steering. */
+			function conversationOf(sessionId) {
+				try {
+					const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined;
+					const conversation = scope && typeof scope.get === 'function' ? scope.get('conversation') : undefined;
+					return conversation !== null && typeof conversation === 'object' && typeof conversation.updateQueue === 'function'
+						? conversation : null;
+				} catch {
+					return null;
+				}
+			}
+
 			/** Insert one comment chip at the composer caret. */
 			async function stage({ sessionId, inputActions, quote, comment }) {
 				const facade = inputFacade(sessions, sessionId);
@@ -303,7 +315,7 @@ window.__ModuleLoader__.load({
 				return 'ok';
 			}
 
-			return { stage, remove, replace };
+			return { stage, remove, replace, conversationOf };
 		}
 
 		function createCommentsUi({ api, shared, sessions, ops, commentStore }) {
@@ -486,6 +498,47 @@ window.__ModuleLoader__.load({
 					clearTimeout(hintTimer.current);
 					hintTimer.current = setTimeout(() => setHint(''), 3200);
 				};
+				// OpenChamber-style second Enter: an empty draft while the session is
+				// running is a host no-op, so the gesture steers the queue instead.
+				// The gates keep every other Enter untouched: focus outside the
+				// composer, a queue row's inline editor, an open trigger menu, typed
+				// text, staged comment chips, or a busy machine all fall through.
+				const queueRows = typeof props.useProjection === 'function' ? props.useProjection('inbox')?.['next-turn'] : null;
+				React.useEffect(() => {
+					const onKey = (event) => {
+						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
+						try {
+							const active = document.activeElement;
+							if (active === null || typeof active.closest !== 'function') return;
+							if (active.closest('[data-composer-input]') === null) return;
+							if (active.closest('[data-queue-dock]') !== null) return;
+							if (document.querySelector('[data-trigger-menu]') !== null) return;
+							const facade = inputFacade(sessions, sessionId);
+							if (facade === null) return;
+							const fresh = facade.state.getSnapshot();
+							if (fresh === null || fresh.phase !== 'plain') return;
+							if (typeof fresh.draft !== 'string' || fresh.draft.trim() !== '') return;
+							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) return;
+							const rows = Array.isArray(queueRows) ? queueRows : [];
+							if (rows.length === 0) return;
+							const conversation = ops.conversationOf(sessionId);
+							if (conversation === null) return;
+							event.preventDefault();
+							event.stopPropagation();
+							void (async () => {
+								for (const row of rows) {
+									if (row === null || typeof row !== 'object' || row.id === undefined) continue;
+									try {
+										await conversation.updateQueue(row.id, { kind: 'steer' });
+									} catch { /* steer-unavailable / item-not-found converge silently, like the host's own flush */ }
+								}
+							})();
+						} catch { /* leave Enter to the host */ }
+					};
+					document.addEventListener('keydown', onKey, true);
+					return () => document.removeEventListener('keydown', onKey, true);
+				}, [sessionId, queueRows]);
 
 				if (state === null) return null;
 				const rows = commentRows(state);

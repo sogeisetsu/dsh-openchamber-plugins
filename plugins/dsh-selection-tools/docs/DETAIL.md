@@ -25,6 +25,12 @@ pill beside the selection — the same select-then-act gesture as the chat bar.
 Clicking the pill opens the same editor, and the staged comment flows into the
 session composer; Escape or clicking elsewhere dismisses the pill.
 
+While the session is running, the input is empty and a queue exists, pressing
+Enter steers the whole queue into the current turn — the same gesture the host
+gives to Ctrl/Cmd+Enter. It stays out of the way whenever the focus is not on
+the composer, a queue row is being edited, a trigger menu is open, or the draft
+holds text or staged comments.
+
 - **One English word** opens a word card: US and UK IPA, the currently selected
   default accent marked, a 🔊 button, and Chinese senses grouped by part of
   speech. Irregular forms such as `ran`, `mice` and `went` are looked up through
