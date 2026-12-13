@@ -20,6 +20,15 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `@sogeisetsu/dsh-mermaid` | 1.0.2 | renamed from `dsh-mermaid` **1.0.1** |
+
+- `@sogeisetsu/dsh-mermaid` 1.0.2 renames the package: the unscoped
+  `dsh-mermaid` name is already published on npm by another author, so it
+  cannot be published from this repository. Existing installs keep working
+  from their tarball; a fresh install uses the scoped name.
+
 ## v0.7.2 — 2026-12-14
 
 Two bundles join the set — the Markdown table copy button and the composer

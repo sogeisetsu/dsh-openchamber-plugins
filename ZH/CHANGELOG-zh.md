@@ -17,6 +17,13 @@
 
 尚未进入任何 `v*` tag。
 
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `@sogeisetsu/dsh-mermaid` | 1.0.2 | 由 `dsh-mermaid` **1.0.1** 改名 |
+
+- `@sogeisetsu/dsh-mermaid` 1.0.2 改了包名：无作用域的 `dsh-mermaid` 已有他人在
+  npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
+
 ## v0.7.2 — 2026-12-14
 
 新增两个 bundle——Markdown 表格复制按钮与输入框草稿优化按钮。折叠插件新增
