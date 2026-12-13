@@ -27,10 +27,13 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dryRun = process.argv.includes('--dry-run');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+// npm is a .cmd shim on Windows; spawning it without a shell fails to
+// launch at all (and the failure is silent unless result.error is read).
+const shell = process.platform === 'win32';
 
 function npmViewExists(spec) {
-  const result = spawnSync(npm, ['view', spec, 'version'], { encoding: 'utf8' });
-  return result.status === 0 && result.stdout.trim().length > 0;
+  const result = spawnSync(npm, ['view', spec, 'version'], { encoding: 'utf8', shell });
+  return result.status === 0 && typeof result.stdout === 'string' && result.stdout.trim().length > 0;
 }
 
 const results = [];
@@ -64,6 +67,7 @@ for (const dir of pluginDirs) {
   const published = spawnSync(npm, publishArgs, {
     cwd: bundleDir,
     stdio: 'inherit',
+    shell,
   });
   results.push({ name, version, status: published.status === 0 ? 'published' : 'FAILED' });
 }
