@@ -244,6 +244,10 @@ window.__ModuleLoader__.load({
 			return inner;
 		}
 
+		/** Last observed submit phase per session: a completed send empties the
+		 * draft on purpose, which must not read as an accidental deletion. */
+		const lastPhase = new Map();
+
 		/**
 		 * Staging behaviour shared by the bubble and the dock. Every destructive
 		 * op runs in the 'plain' phase only; anything else reports instead of
@@ -330,7 +334,9 @@ window.__ModuleLoader__.load({
 				}, []);
 			}
 
-			/** The composer's InputState, read through the facade's snapshot store. */
+			/** The composer's InputState, read through the facade's snapshot store.
+			 * A sending/submitting → plain transition clears the session's caches:
+			 * the staged comments were just sent, so no ghost rows follow them. */
 			function useInputState(sessionId) {
 				const [state, setState] = React.useState(null);
 				React.useEffect(() => {
@@ -339,7 +345,16 @@ window.__ModuleLoader__.load({
 						setState(null);
 						return undefined;
 					}
-					const read = () => setState(facade.state.getSnapshot());
+					const read = () => {
+						const fresh = facade.state.getSnapshot();
+						const previous = lastPhase.get(sessionId) ?? null;
+						lastPhase.set(sessionId, fresh.phase);
+						if ((previous === 'sending' || previous === 'submitting') && fresh.phase === 'plain') {
+							ensureCache(sessionId).clear();
+							dismissedOf(sessionId).clear();
+						}
+						setState(fresh);
+					};
 					read();
 					return facade.state.subscribe(read);
 				}, [sessionId]);
@@ -644,43 +659,55 @@ window.__ModuleLoader__.load({
 				const pillRef = React.useRef(null);
 				React.useEffect(() => {
 					let frame = 0;
-					const update = () => {
+					const qualify = () => {
+						const selection = window.getSelection();
+						if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return null;
+						const range = selection.getRangeAt(0);
+						const node = range.startContainer;
+						const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+						if (element === null || element.closest('[data-document-markdown]') === null) return null;
+						const text = String(selection.toString() ?? '').trim();
+						if (text === '') return null;
+						return { range, selection, text };
+					};
+					/** Place the pill at a pointer point; a keyboard selection falls back to the caret line. */
+					const update = (anchor) => {
 						frame = 0;
 						try {
-							const selection = window.getSelection();
-							if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) { setPill(null); return; }
-							const range = selection.getRangeAt(0);
-							const node = range.startContainer;
-							const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-							if (element === null || element.closest('[data-document-markdown]') === null) { setPill(null); return; }
-							const text = String(selection.toString() ?? '').trim();
-							if (text === '') { setPill(null); return; }
-							// Anchor at the selection's focus point (where the drag ended),
-							// not the union rect: a multi-paragraph selection would
-							// otherwise place the pill at its far bottom-right corner.
-							let box = null;
-							try {
-								const marker = document.createRange();
-								marker.setStart(selection.focusNode, selection.focusOffset);
-								marker.setEnd(selection.focusNode, selection.focusOffset);
-								box = marker.getBoundingClientRect();
-							} catch { box = null; }
-							if (box === null || (box.width === 0 && box.height === 0)) box = range.getBoundingClientRect();
-							if (box.width === 0 && box.height === 0) { setPill(null); return; }
+							const qualified = qualify();
+							if (qualified === null) { setPill(null); return; }
+							let left = null;
+							let top = null;
 							const width = 64;
 							const height = 28;
 							const vw = window.innerWidth;
 							const vh = window.innerHeight;
-							const left = Math.max(8, Math.min(box.right - width, vw - width - 8));
-							const below = box.bottom + 8;
-							const top = below + height <= vh ? below : Math.max(8, box.top - height - 8);
-							setPill({ left, top, text });
+							if (anchor !== null && typeof anchor.x === 'number') {
+								left = Math.max(8, Math.min(anchor.x - width / 2, vw - width - 8));
+								const below = anchor.y + 12;
+								top = below + height <= vh ? below : Math.max(8, anchor.y - height - 12);
+							} else {
+								let box = null;
+								try {
+									const marker = document.createRange();
+									marker.setStart(qualified.selection.focusNode, qualified.selection.focusOffset);
+									marker.setEnd(qualified.selection.focusNode, qualified.selection.focusOffset);
+									box = marker.getBoundingClientRect();
+								} catch { box = null; }
+								if (box === null || (box.width === 0 && box.height === 0)) box = qualified.range.getBoundingClientRect();
+								if (box.width === 0 && box.height === 0) { setPill(null); return; }
+								left = Math.max(8, Math.min(box.right - width, vw - width - 8));
+								const below = box.bottom + 8;
+								top = below + height <= vh ? below : Math.max(8, box.top - height - 8);
+							}
+							setPill({ left, top, text: qualified.text });
 						} catch { setPill(null); }
 					};
 					const schedule = () => {
 						if (frame !== 0) return;
-						frame = requestAnimationFrame(update);
+						frame = requestAnimationFrame(() => update(null));
 					};
+					const onUp = (event) => update({ x: event.clientX, y: event.clientY });
 					const onDown = (event) => {
 						const node = pillRef.current;
 						if (node !== null && node.contains(event.target)) return;
@@ -690,6 +717,7 @@ window.__ModuleLoader__.load({
 						if (event.key === 'Escape') setPill(null);
 					};
 					document.addEventListener('selectionchange', schedule, true);
+					document.addEventListener('pointerup', onUp, true);
 					document.addEventListener('pointerdown', onDown, true);
 					document.addEventListener('keydown', onKey, true);
 					window.addEventListener('scroll', schedule, true);
@@ -697,6 +725,7 @@ window.__ModuleLoader__.load({
 					return () => {
 						if (frame !== 0) cancelAnimationFrame(frame);
 						document.removeEventListener('selectionchange', schedule, true);
+						document.removeEventListener('pointerup', onUp, true);
 						document.removeEventListener('pointerdown', onDown, true);
 						document.removeEventListener('keydown', onKey, true);
 						window.removeEventListener('scroll', schedule, true);
@@ -706,6 +735,9 @@ window.__ModuleLoader__.load({
 				const openEditor = () => {
 					if (pill === null) return;
 					setPill(null);
+					// Clear the page selection so the pill cannot re-qualify behind
+					// the editor on the next selectionchange.
+					try { window.getSelection()?.removeAllRanges(); } catch { /* keep the pill hidden regardless */ }
 					commentStore.open({
 						key: 'file:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
 						quote: pill.text,
