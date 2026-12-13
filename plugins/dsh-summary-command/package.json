@@ -1,7 +1,7 @@
 {
   "name": "dsh-summary-command",
   "description": "Adds a /summary row to the composer's slash menu that asks the current session for a non-destructive, hand-off-ready conversation summary (OpenChamber-style magic prompt).",
-  "version": "2.1.4",
+  "version": "2.1.5",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -34,7 +34,7 @@
   "license": "MIT",
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.3"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
