@@ -607,13 +607,18 @@ window.__ModuleLoader__.load({
 						domControllers.delete(previous);
 						domRows.delete(row);
 					}
-					const existing = row.querySelector(`:scope > [data-dsh-user-fold="${STEERING_MARKER}"]`);
+					const existing = row.querySelector(`[data-dsh-user-fold="${STEERING_MARKER}"]`);
 					if (existing) existing.remove();
 					const content = findText(bubble);
 					if (!content) continue;
+					// Mount directly after the bubble, inside whatever wraps it:
+					// the marker then sits between the bubble and the row's own
+					// clock/copy actions. Mounting after `stack` instead lands
+					// the control after the whole row whenever the bubble is a
+					// direct child of the shipped user row (DSH 0.3.0-rc.1).
 					const controller = createDomFold({
 						row,
-						mountPoint: stack,
+						mountPoint: bubble,
 						content,
 						markerName: STEERING_MARKER
 					});
@@ -1176,8 +1181,9 @@ window.__ModuleLoader__.load({
 				// row after it. The row only has a control while the message overflows,
 				// and `order` on the display:contents wrappers is inert otherwise.
 				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`,
-				// Steering rows have no chain seat. Their marker is a direct child of
-				// the shipped user row; the same clamp and clock placement apply.
+				// Steering rows have no chain seat. Their marker sits directly
+				// under the bubble inside the shipped user row; the same clamp
+				// and clock placement apply.
 				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) ${BUBBLE_SELECTOR} > span{`,
 				"display:-webkit-box !important;",
 				"-webkit-box-orient:vertical;",
