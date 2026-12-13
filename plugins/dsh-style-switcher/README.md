@@ -114,7 +114,12 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       on reset or uninstall, and stops writing a role whose value the reader
       edited by hand.
     - Conversation body and headings have no native role, so they are applied
-      with a scoped rule under `html[data-dsh-fonts]`; the panel says so.
+      with a scoped rule under `html[data-dsh-fonts]`; the panel says so. The
+      heading slot also styles the conversation header's session title, which is
+      shell chrome outside `[data-phase]`: the rule matches the CSS-module local
+      name (`[class*="_titleCluster"]`) because DSH prefixes every class with a
+      per-build hash — see
+      [`docs/dsh-conversation-header-dom.md`](../../docs/dsh-conversation-header-dom.md).
     - Code gets optional ligatures (`=>`, `!==`) and a weight override.
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.

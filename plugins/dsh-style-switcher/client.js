@@ -3662,7 +3662,15 @@ window.__ModuleLoader__.load({
           const bodyStack = fontStack('body', font.slots.body);
           if (bodyStack !== null) rules.push(scope + '{font-family:' + bodyStack + '}');
           const headingStack = fontStack('heading', font.slots.heading);
-          if (headingStack !== null) rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+          if (headingStack !== null) {
+            rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+            // The conversation header's session title is shell chrome, outside
+            // [data-phase]. DSH renders it as `.titleRow > .titleCluster >
+            // .crumbs` in @deepseek-ai/dsh-client-ui-conversation, and every
+            // class carries a per-build hash prefix, so the CSS-module local
+            // name is the only stable part to match.
+            rules.push('html[' + FONTS_ATTR + '] [class*="_titleCluster"]{font-family:' + headingStack + '}');
+          }
           const codeStack = fontStack('code', font.slots.code);
           if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
           // Always state the ligature preference. A ligature-capable family (Fira
