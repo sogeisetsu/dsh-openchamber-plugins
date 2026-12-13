@@ -149,3 +149,5 @@ related:
   `cannot get property "slots" without inject`：Client factory 的 `inject`
   漏声明 `slots`，`apply` 访问 `ctx.slots` 时整块失败。已修（0.1.1）并
   重新打包真装，重启后行为仍待用户亲验。
+- 2026-12-14 —— 用户重启亲验通过：按钮可见、改写好用；运行时槽位
+  occupant `composer-draft-refine`（order 120）为 active。
