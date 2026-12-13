@@ -45,7 +45,8 @@ holds text or staged comments.
 - The result card opens as a stand-alone overlay so its text stays selectable
   and clicking inside it never closes it. Escape or an outside click closes it.
 - **Settings** → **Selection tools** holds the default accent, engine, target
-  language and the offline-dictionary switch. It follows the host theme. The
+  language, quote mode, the offline-dictionary switch and the AI-translation
+  switch plus model choice. It follows the host theme. The
   AI-translation row carries a small ⓘ button instead of a permanent note
   line: hover or focus previews the explanation, a click pins it, and an
   outside click or Escape closes it.
@@ -54,7 +55,7 @@ Translation goes through this bundle's own same-origin Host route, which calls
 `ctx.translator` without a session id. If that service is missing or fails, the
 route uses the anonymous Bing endpoint, then Google, and the card labels the
 answer as a fallback route. No source text or translation is written to disk;
-only the four preferences are persisted in this browser profile.
+only the eight settings are persisted in this browser profile.
 
 ## AI translation
 
@@ -82,6 +83,6 @@ never an Agent turn, so nothing lands in the session log.
   ambiguous, domain-specific, or otherwise unclear from the translation alone;
   the note is a final `NOTE:` line, and the card splits it out only there.
 
-Pronunciation uses the Youdao voice endpoint with a three-second deadline and
+Pronunciation uses the Youdao voice endpoint with a four-second deadline and
 falls back to `speechSynthesis`. Offline, the word card still shows IPA and
 meanings, while sentence translation reports the network failure.

@@ -12,7 +12,7 @@
 让它据此判断这个词在当前语境里的准确意思。默认关闭，不会自动产生模型调用。
 
 设置页新增 **Selection tools / 划词工具** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
-目标语言、离线词典开关、AI 翻译开关、AI 模型（跟随对话或固定某个模型）。设置通过 `localStorage` 保存，重启 DSH 后仍在；
+目标语言、引用方式、离线词典开关、AI 翻译开关、AI 模型（跟随对话或固定某个模型）。设置通过 `localStorage` 保存，重启 DSH 后仍在；
 原文和译文不会写盘。
 
 ## 命名与身份
@@ -35,11 +35,11 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 
 ## 模块划分
 
-五个文件各自只有一个职责，跨文件只靠窄接口通信：
+八个文件各自只有一个职责，跨文件只靠窄接口通信：
 
 | 文件 | 职责 | 依赖 |
 | --- | --- | --- |
-| `index.js`（Host） | 三个同源路由；把「翻译协议」「供应商选择」「模型调用」拆成独立函数 | `ctx.webServer`、`ctx.connection`，可选 `ctx.translator` / `ctx.llm` / `ctx.agents` |
+| `index.js`（Host） | 五个同源路由；把「翻译协议」「供应商选择」「模型调用」拆成独立函数 | `ctx.webServer`、`ctx.connection`，可选 `ctx.translator` / `ctx.llm` / `ctx.agents` |
 | `client.net.js` | 同源 HTTP 与音频播放 | 路由路径由调用方传入，**不写死**任何 URL |
 | `client.dictionary.js` | 生成的数据（词条/音标/变形），唯一的知识是数据结构 | 无 |
 | `client.js` | 组合：样式、i18n、设置、词典查询、卡片状态、slot 注册 | 上述三者 |
@@ -76,7 +76,9 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   视口翻转）与 Esc／点外部关闭，并设 `user-select: text`。卸载时两个槽位 effect 释放，
   内置引用按钮恢复。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
-  `POST selection-tools/translate` 与 `GET selection-tools/limits`。Handler 调用
+  `POST selection-tools/translate` 与 `GET selection-tools/limits`，模型列表与 AI 翻译另走
+  `GET selection-tools/models`、`POST selection-tools/ai-translate` 与流式版
+  `POST selection-tools/ai-translate/stream`。Handler 调用
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
   `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
   付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
@@ -191,15 +193,18 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 
 已验证（真实输出）：
 
-- `node --check` 通过：`index.js`、`client.js`、`client.ui.js`、`client.card.js`、`client.net.js`、
+- `node --check` 通过：`index.js`、`client.js`、`client.ui.js`、`client.card.js`、
+  `client.ai.js`、`client.comments.js`、`client.net.js`、
   `client.dictionary.js`、`scripts/build-dict.mjs`、`scripts/build-chunk.mjs`；全部 JSON 可解析。
 - `plugin_manager install_bundle` → `application: applied`，无 warning；插件行
-  `include:selection-reader` 处于 `enabled: true / fiberPhase: active`。
+  `include:selection-reader`（改名前的旧名，包现名 `dsh-selection-tools`）处于
+  `enabled: true / fiberPhase: active`。
 - 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
   （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
   `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数：`index.js` 362、`client.js` 315、`client.card.js` 299、`client.ai.js` 205、
-  `client.ui.js` 158、`client.net.js` 160，均低于 400 行。
+- 单文件行数（2026-12-14 实测）：`client.comments.js` 818、`index.js` 561、`client.js` 530、
+  `client.ui.js` 454、`client.card.js` 324、`client.net.js` 321、`client.ai.js` 285
+  （生成文件 `client.dictionary.js` 8 行不计）。
 - `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
   空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
 - `postRoute` 用桩跑过四种响应：空 body 404 → `ROUTE_UNAVAILABLE` 且提示重启；
@@ -233,14 +238,15 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 
 - **AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）**
   **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
-  `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后
+  `/selection-reader/ai-translate`（改名前的旧路由名，现为 `/selection-tools/ai-translate`）
+  后未重启，客户端拿到空 404 才报解析错误；此后
   客户端改为先读文本再解析，并把该情形报成 `ROUTE_UNAVAILABLE`。重启后的模型调用
   本身仍未经实测。
 - 8 条界面验收仍未在真实界面逐条跑通。已实测：设置页出现且选项正常（截图确认）；浮条按钮
   此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮。
 - 发音：上一版在媒体 `canplaythrough` 后立刻 `pause()` 并清空 `src`，等于刚就绪就静音；
   已改为「`play()` 成功即保留播放」。**该修复与整轮 UI 重排都尚未经重启后的界面验证。**
-- 同源路由 `selection-reader/limits` 在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
+- 同源路由 `selection-tools/limits`（当时的旧名 `selection-reader/limits`）在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
   未做端到端翻译请求验证。
 - `cordis_inspect_query` 的带 `input` 调用在本会话统一报 `"input" must be an object`，
   无法按原计划用 `Slots.listSubTree({root})` 单独确认 occupant；完整树中该插槽仍显示只有

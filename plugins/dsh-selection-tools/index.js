@@ -1,9 +1,9 @@
 /**
  * Host half of dsh-selection-tools.
  *
- * The browser half cannot call a Host service, so this half owns two
- * same-origin routes: one reporting the current input limit, one translating
- * one bounded fragment. Translation prefers the mounted `ctx.translator`
+ * The browser half cannot call a Host service, so this half owns five
+ * same-origin routes: input limits, the model list, translation, and AI
+ * translation (plain and streamed). Translation prefers the mounted `ctx.translator`
  * service and only falls back to the anonymous Bing/Google endpoints when that
  * service is absent or fails; the answer names its route so the card can say
  * so. No session id is passed, so nothing reaches a Session log or the disk.
