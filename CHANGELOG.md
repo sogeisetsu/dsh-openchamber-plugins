@@ -3,6 +3,8 @@
 Repository-level release history: **which bundles each whole-repository version
 shipped.** It is an index, not the release notes.
 
+Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
+
 - The canonical notes for a release — bilingual, English first — live in that
   tag's GitHub Release body. They are not copied here.
 - Per-bundle detail lives in the bundle's own `CHANGELOG.md` when it has one

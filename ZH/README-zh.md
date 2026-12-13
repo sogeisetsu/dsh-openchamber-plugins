@@ -13,7 +13,8 @@
 不提交到仓库。
 
 版本历史——每个整仓版本发布了哪些插件：
-[`CHANGELOG.md`](../CHANGELOG.md)。它只是索引，完整的双语说明在各次 GitHub Release 正文里。
+[`CHANGELOG.md`](../CHANGELOG.md)，中文版：[`CHANGELOG-zh.md`](CHANGELOG-zh.md)。
+它只是索引，完整的双语说明在各次 GitHub Release 正文里。
 
 ## 插件
 

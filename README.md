@@ -13,8 +13,8 @@ this file. The Chinese `AGENTS.md` (`ZH/AGENTS-zh.md`) is maintained locally and
 is not committed.
 
 Release history — which bundles each whole-repository version shipped:
-[`CHANGELOG.md`](CHANGELOG.md). It is an index; the full bilingual notes live in
-each GitHub Release.
+[`CHANGELOG.md`](CHANGELOG.md), Chinese: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
+It is an index; the full bilingual notes live in each GitHub Release.
 
 ## Plugins
 

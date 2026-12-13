@@ -1,0 +1,129 @@
+# 变更日志
+
+本文件是仓库级的版本历史：**每个整仓版本发布了哪些 bundle。**它是索引，不是发布说明。
+
+中文 | [English](../CHANGELOG.md)
+
+- 某次发布的正式说明——中英双语、英文在前——放在该 tag 的 GitHub Release 正文里，不在这里复制。
+- 单个 bundle 的细节放在它自己的 `CHANGELOG.md`（目前只有
+  [`plugins/dsh-git-operations/CHANGELOG.md`](../plugins/dsh-git-operations/CHANGELOG.md)）。
+- 有两种 tag：`v<major>.<minor>.<patch>` 是整个仓库的快照，`dsh-<bundle>-v<version>`
+  是某个 bundle 自己的版本。
+- 日期取 tag 日期。版本号从 tag 里读（`git show v0.7.1:plugins/<bundle>/package.json`），
+  绝不凭记忆手打。
+- 切发布时在同一个改动里补上条目，并把已经进了 `main` 的改动从**未发布**里挪出去。
+
+## 未发布
+
+尚未进入任何 `v*` tag。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
+| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
+
+两处都只是清单改动：现在声明了 `dsh.engines.dsh`，低于 `0.3.0-rc.1` 的 Host 会被点名。
+DSH 0.3.0-rc.1 在安装时不校验这个下限；详见对应 bundle 的变更日志。
+
+## v0.7.1 — 2026-12-13
+
+DSH 0.3.0 兼容性修复。两处「静默失效」被修好：模型选择器的 Agent Teams 面板
+（遮蔽席位现在声明它遮蔽的全部子席位），以及长用户消息折叠
+（clamp 现在能压过槽位锚点的内联 `display:contents`）。共 11 个附件：每个 bundle 一个
+tarball，外加 `dsh-skills-0.7.1.tar.gz`。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — |
+| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** |
+| `dsh-files-show-hidden` | 0.1.5 | — |
+| `dsh-git-operations` | 1.4.1 | — |
+| `dsh-large-text-paste` | 0.4.8 | — |
+| `dsh-mermaid` | 1.0.0 | — |
+| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** |
+| `dsh-selection-tools` | 0.5.25 | — |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | — |
+
+## v0.7.0 — 2026-12-13
+
+git 插件从 `dsh-git-tool` 改名为 `dsh-git-operations`，同时有三个 bundle 加入：
+`dsh-git-operations`、`dsh-mermaid`、`dsh-selection-tools`。另有五个既有 bundle 前进。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** |
+| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-git-operations` | 1.4.1 | **新增** |
+| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** |
+| `dsh-mermaid` | 1.0.0 | **新增** |
+| `dsh-model-favorites` | 2.3.18 | — |
+| `dsh-selection-tools` | 0.5.25 | **新增** |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** |
+
+## v0.6.3 — 2026-12-13
+
+加入 `dsh-style-switcher`，并回溯性地给每个 bundle 版本打 tag，让每个 bundle 自己的历史可定位。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.8 | — |
+| `dsh-files-show-hidden` | 0.1.4 | — |
+| `dsh-large-text-paste` | 0.4.7 | — |
+| `dsh-model-favorites` | 2.3.18 | — |
+| `dsh-style-switcher` | 1.9.7 | **新增** |
+| `dsh-summary-command` | 2.1.3 | — |
+
+## v0.6.2 — 2026-12-13
+
+共享的 `ⓘ` 信息控件、选择器强调色、`/summary` 引用守卫，以及两个通过审查的 bundle。
+除 `dsh-collapse-long-user-messages` 外还有四个 bundle 前进。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** |
+| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** |
+| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** |
+| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** |
+| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** |
+
+## v0.6.1 — 2026-12-12
+
+加入 `dsh-collapse-long-user-messages`；其他没有变动。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.4 | **新增** |
+| `dsh-files-show-hidden` | 0.1.2 | — |
+| `dsh-large-text-paste` | 0.4.3 | — |
+| `dsh-model-favorites` | 2.3.13 | — |
+| `dsh-summary-command` | 2.0.0 | — |
+
+## v0.6.0 — 2026-12-12
+
+这一版由侧边栏 AI 重命名和模型选择器带动；另外三个 bundle 未变。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** |
+| `dsh-files-show-hidden` | 0.1.2 | — |
+| `dsh-large-text-paste` | 0.4.3 | — |
+| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** |
+| `dsh-summary-command` | 2.0.0 | — |
+
+## v0.5.0 — 2026-12-01
+
+第一个整仓快照：五个 bundle，此前没有仓库级发布。
+
+| Bundle | 版本 | 变更 |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.2 | **新增** |
+| `dsh-files-show-hidden` | 0.1.2 | **新增** |
+| `dsh-large-text-paste` | 0.4.3 | **新增** |
+| `dsh-model-favorites` | 2.1.2 | **新增** |
+| `dsh-summary-command` | 2.0.0 | **新增** |

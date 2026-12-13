@@ -1,6 +1,6 @@
 ---
 name: zh-doc-sync
-description: Keep the Chinese docs in ZH/ in sync with their English sources (README.md → ZH/README-zh.md, AGENTS.md → ZH/AGENTS-zh.md, skills/README.md → ZH/skills-README-zh.md). Use when English docs changed, when asked to 同步中文文档 / 更新中文版 / 中英文对不上 / 翻译过期 / check zh docs, or before committing a change that touches README.md, AGENTS.md, or skills/README.md.
+description: Keep the Chinese docs in ZH/ in sync with their English sources (README.md → ZH/README-zh.md, AGENTS.md → ZH/AGENTS-zh.md, CHANGELOG.md → ZH/CHANGELOG-zh.md, skills/README.md → ZH/skills-README-zh.md). Use when English docs changed, when asked to 同步中文文档 / 更新中文版 / 中英文对不上 / 翻译过期 / check zh docs, or before committing a change that touches README.md, AGENTS.md, CHANGELOG.md, or skills/README.md.
 ---
 
 # zh-doc-sync
@@ -12,6 +12,7 @@ truth; `ZH/` holds translations that must track it:
 | --- | --- | --- |
 | `README.md` | `ZH/README-zh.md` | committed |
 | `AGENTS.md` | `ZH/AGENTS-zh.md` | local only, git-ignored |
+| `CHANGELOG.md` | `ZH/CHANGELOG-zh.md` | committed |
 | `skills/README.md` | `ZH/skills-README-zh.md` | committed |
 
 A source file in a subdirectory gets a `ZH/<dir>-<name>-zh.md` name, so the
@@ -51,7 +52,7 @@ Do not use it to translate unrelated files, plugins, or todo entries.
    git check-ignore -v ZH/AGENTS-zh.md
    ```
 
-   Never commit `ZH/AGENTS-zh.md`; `ZH/README-zh.md` and
+   Never commit `ZH/AGENTS-zh.md`; `ZH/README-zh.md`, `ZH/CHANGELOG-zh.md` and
    `ZH/skills-README-zh.md` are committed with the English change.
 
 3. Update the translation section by section, following the English source.
@@ -64,7 +65,8 @@ Do not use it to translate unrelated files, plugins, or todo entries.
 
 5. Report what changed: which sections were updated, what still needs human
    review (wording, terminology), and whether the tracked `ZH/README-zh.md` /
-   `ZH/skills-README-zh.md` were staged in the same commit as the English change.
+   `ZH/CHANGELOG-zh.md` / `ZH/skills-README-zh.md` were staged in the same
+   commit as the English change.
 
 ## Rules
 

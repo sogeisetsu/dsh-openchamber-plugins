@@ -295,6 +295,11 @@ tag actually ships (read them from the tag, never retype them). Add the entry in
 the same change that cuts the release, and move anything already on `main` out of
 its `Unreleased` section.
 
+**Every release must update `CHANGELOG.md` and `ZH/CHANGELOG-zh.md` in the same
+commit that bumps the versions; a release with no changelog entry is
+incomplete.** Do not invent history either: an entry describes a `v*` tag that
+exists, and anything not yet tagged stays under `Unreleased`.
+
 `git push origin main` does not carry tags, so push the tag explicitly
 (`git push origin v0.5.0`). Build the tarballs into `.tmp/` (git-ignored), never
 into a tracked directory.
@@ -308,7 +313,11 @@ translations live in `ZH/`:
 | --- | --- | --- |
 | `README.md` | `ZH/README-zh.md` | committed |
 | `AGENTS.md` | `ZH/AGENTS-zh.md` | local only, git-ignored |
+| `CHANGELOG.md` | `ZH/CHANGELOG-zh.md` | committed |
 | `skills/README.md` | `ZH/skills-README-zh.md` | committed |
+
+All four pairs are checked by `check-sync.mjs`; a fifth pair means adding it to
+that script's `PAIRS` list in the same change.
 
 Name a nested source's translation after the file plus `-zh`, keeping its
 directory as a prefix (`skills/README.md` → `ZH/skills-README-zh.md`), so it does
