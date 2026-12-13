@@ -78,6 +78,10 @@ window.__ModuleLoader__.load({
 				'comment.errorPolluted': 'The draft contains quote-shaped text, so editing is disabled to protect it.',
 				'comment.errorUnavailable': 'The composer is not available right now.',
 				'comment.broken': 'Unreadable comment',
+				'comment.fileAction': 'Comment',
+				'comment.fileHint': 'Arm selection capture, then select text in the Markdown preview to comment on it',
+				'comment.captureArmed': 'Select text…',
+				'comment.captureCancel': 'Click to cancel capture; Escape also cancels',
 			},
 			zh: {
 				'translate.add': '翻译',
@@ -132,6 +136,10 @@ window.__ModuleLoader__.load({
 				'comment.errorPolluted': '草稿里有引用样式的文字，为保护内容已停用编辑。',
 				'comment.errorUnavailable': '输入框当前不可用。',
 				'comment.broken': '无法读取的评论',
+				'comment.fileAction': '评论',
+				'comment.fileHint': '进入划词模式，在 Markdown 预览里选中要评论的文字',
+				'comment.captureArmed': '选择文字…',
+				'comment.captureCancel': '再点一次取消；按 Esc 也可取消',
 			},
 		};
 
@@ -486,6 +494,10 @@ window.__ModuleLoader__.load({
 					name: 'conversation.input.dock', id: 'selection-comments', order: 65,
 					label: () => i18n.t('comment.dockTitle'),
 				}, comments.CommentsDock));
+				ctx.slots.inject('sidebar.right.tab.document.actions', () => ctx.slots.register({
+					name: 'sidebar.right.tab.document.actions', id: 'selection-tools.file-comment', order: 50,
+					label: () => i18n.t('comment.fileAction'),
+				}, comments.FileCommentAction));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
 					name: 'settings.section', id: 'selection-tools', order: 100,

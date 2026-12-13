@@ -490,7 +490,56 @@ window.__ModuleLoader__.load({
 					}));
 			}
 
-			return { CommentEditor, CommentsDock };
+			/**
+			 * The Markdown preview has no host selection pipeline, so the entry is a
+			 * toolbar button that arms capture: the next selection inside
+			 * `[data-document-markdown]` opens the same editor and stages into the
+			 * session composer. Escape or a second click cancels.
+			 */
+			function FileCommentAction(props) {
+				useLocaleTick();
+				const [armed, setArmed] = React.useState(false);
+				React.useEffect(() => {
+					if (!armed) return undefined;
+					const capture = () => {
+						try {
+							const selection = window.getSelection();
+							if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return;
+							const node = selection.getRangeAt(0).startContainer;
+							const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+							if (element === null || element.closest('[data-document-markdown]') === null) return;
+							const text = String(selection.toString() ?? '').trim();
+							if (text === '') return;
+							setArmed(false);
+							commentStore.open({
+								key: 'file:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+								quote: text,
+								sessionId: props.sessionId,
+								inputActions: props.inputActions,
+								rect: null,
+							});
+						} catch { /* stay armed for the next selection */ }
+					};
+					const onKey = (event) => {
+						if (event.key === 'Escape') setArmed(false);
+					};
+					document.addEventListener('pointerup', capture, true);
+					document.addEventListener('keydown', onKey, true);
+					return () => {
+						document.removeEventListener('pointerup', capture, true);
+						document.removeEventListener('keydown', onKey, true);
+					};
+				}, [armed]);
+				return h('button', {
+					type: 'button',
+					className: 'sr-btn sr-chip' + (armed ? ' sr-chip-on' : ''),
+					onClick: () => setArmed(value => !value),
+					title: api.t(armed ? 'comment.captureCancel' : 'comment.fileHint'),
+					'aria-pressed': armed ? 'true' : 'false',
+				}, api.t(armed ? 'comment.captureArmed' : 'comment.fileAction'));
+			}
+
+			return { CommentEditor, CommentsDock, FileCommentAction };
 		}
 
 		return { createSource, createComments, createCommentsUi };
