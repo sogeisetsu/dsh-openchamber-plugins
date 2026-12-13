@@ -141,7 +141,7 @@
           success: '#8ae0b0', warn: '#e0bd72', error: '#fa6a6a', idle: '#2b4b60',
           primaryFill: '#38bdf8', onPrimary: '#04121a',
           codeBg: '#061722', inlineCodeBg: '#102e40', module: '#0a2231',
-          sidebarFill: '#061620',
+          sidebarFill: '#020f17',
         },
       },
       {
@@ -185,7 +185,7 @@
           ink: '#161616', ink2: '#52514e', ink3: '#898781', caption: '#a9a7a1',
           accent: '#d97757', accent2: '#c6613f', link: '#184f95',
           success: '#3f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8d2c6',
-          primaryFill: '#d97757', onPrimary: '#ffffff',
+          primaryFill: '#b85635', onPrimary: '#ffffff',
           codeBg: '#f7f6f3', inlineCodeBg: '#efeee9', module: '#fbfaf8',
           sidebarFill: '#f9f9f7',
           syntax: {
@@ -199,7 +199,7 @@
           ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
           accent: '#d97757', accent2: '#c6613f', link: '#8ab4f8',
           success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',
-          primaryFill: '#d97757', onPrimary: '#fbfbfb',
+          primaryFill: '#b85635', onPrimary: '#fbfbfb',
           codeBg: '#101010', inlineCodeBg: '#222221', module: '#1a1a19',
           sidebarFill: '#111111',
           syntax: {
@@ -329,7 +329,7 @@
           success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
           primaryFill: '#33ff66', onPrimary: '#021004',
           codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
-          sidebarFill: '#060a06',
+          sidebarFill: '#020402',
           syntax: {
             keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
             parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
