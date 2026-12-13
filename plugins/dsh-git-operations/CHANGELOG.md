@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.2 — 2026-12-13
+
+Widens the read-only batch whitelist using rejections observed in one day of real use.
+
+- **`check-ignore`** is accepted in `queries`. It only reports which `.gitignore` rule matches a path and never opens the file, so at least one path argument is required and `--stdin` stays rejected: the batch runner supplies no stdin, so that form would block instead of failing fast.
+- **`branch --all` / `--remotes`** are accepted in `queries` as listing flags. `branch --list --all <glob>` was rejected before because only the short `-a` form was whitelisted; a bare branch name after them is still a mutation target and stays rejected.
+- Tool suite: 90 → 91 tests. Both new gates were inverted once (drop the command, drop the flag) to watch the suite fail before restoring them.
+
 ## 1.4.1 — 2026-12-13
 
 - **Renamed the bundle from `dsh-git-tool` to `dsh-git-operations`.** The old

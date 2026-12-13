@@ -64,6 +64,7 @@ export const CHAIN_MAX = 4
 const BATCH_COMMANDS = new Set([
   'status', 'log', 'diff', 'show', 'branch', 'remote', 'tag', 'stash',
   'rev-list', 'merge-base', 'rev-parse', 'worktree', 'config', 'ls-files',
+  'check-ignore',
 ])
 
 /** `git config` flags that write, edit, or read an arbitrary file/blob. */
@@ -154,7 +155,8 @@ export function isAllowedBatchQuery(args) {
     // after --list; mutating flags (-D/-d/-m/-M/-c/-C/--set-upstream-to) are
     // not in this set, so they can never pass.
     const BRANCH_READ_FLAGS = new Set([
-      '--show-current', '--list', '-l', '-a', '-r', '-v', '-vv', '-avv', '-rvv',
+      '--show-current', '--list', '-l', '-a', '--all', '-r', '--remotes',
+      '-v', '-vv', '-avv', '-rvv',
       '--verbose', '--no-color', '--sort', '--format', '--merged', '--no-merged',
       '--contains', '--points-at', '--abbrev',
     ])
@@ -182,6 +184,20 @@ export function isAllowedBatchQuery(args) {
       || item.startsWith('--sort=')
       || item.startsWith('--format=')
       || item.startsWith('--points-at='))
+  }
+  if (command === 'check-ignore') {
+    // Reports which .gitignore rule matches a path; it never opens the files, so
+    // bare path arguments are safe. `--stdin` is rejected because the batch
+    // runner supplies no stdin: the query would block instead of failing fast.
+    // `--no-index` is already rejected by hasDeniedOption.
+    const CHECK_IGNORE_FLAGS = new Set([
+      '-q', '--quiet', '-v', '--verbose', '-z', '-n', '--non-matching', '--',
+    ])
+    const rest = args.slice(1)
+    if (rest.includes('--stdin')) return false
+    // A path argument is required: without one Git prints usage and exits 128.
+    if (!rest.some((item) => !item.startsWith('-'))) return false
+    return rest.every((item) => !item.startsWith('-') || CHECK_IGNORE_FLAGS.has(item))
   }
   if (command === 'stash') {
     // `git stash` with no subcommand is a WRITE (push); only list/ls are safe.
@@ -1205,7 +1221,7 @@ export function apply(ctx) {
     text: 'Use the `git` tool for Git commands; it runs Git under the current file policy. '
       + 'When several independent read-only inspections are needed on Windows in one step, pass them as `queries` '
       + '(at most 4; status/log/diff/show/branch/remote/tag/stash-list/rev-list/rev-parse/'
-      + 'worktree-list/config-get/ls-files/merge-base only) '
+      + 'worktree-list/config-get/ls-files/check-ignore/merge-base only) '
       + 'so they share one shell process and finish faster. '
       + 'For dependent local write steps (add then commit, switch then merge), pass them as `chain` '
       + 'so a failed step stops the rest. Keep network commands in `args` one at a time. '
@@ -1238,7 +1254,8 @@ export function apply(ctx) {
           description: 'Up to 4 independent read-only Git commands to run in one shell call on Windows, '
             + 'for example [["status","--short"],["log","--oneline","-3"]]. '
             + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, rev-list, '
-            + 'rev-parse, worktree list, config --get/--list, ls-files, merge-base. '
+            + 'rev-parse, worktree list, config --get/--list, ls-files, check-ignore <path>, merge-base. '
+            + '`branch --list --all <pattern>` and `branch --remotes` are listing forms. '
             + 'No leading global options, stdin, network commands, or write commands; tag creation/deletion '
             + 'and bare branch names are rejected. Results are returned per command with exit codes. '
             + 'Mutually exclusive with args.',

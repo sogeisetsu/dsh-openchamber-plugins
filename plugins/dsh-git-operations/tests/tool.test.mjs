@@ -625,6 +625,13 @@ if (process.platform === 'win32') {
     assert.equal(isAllowedBatchQuery(['ls-files']), true)
     assert.equal(isAllowedBatchQuery(['ls-files', '--', '.agents']), true)
     assert.equal(isAllowedBatchQuery(['ls-files', '-o', '--exclude-standard']), true)
+    assert.equal(isAllowedBatchQuery(['check-ignore', 'x']), true)
+    assert.equal(isAllowedBatchQuery(['check-ignore', '-v', '.tmp/packs/x.tgz']), true)
+    assert.equal(isAllowedBatchQuery(['check-ignore', '--non-matching', '-v', 'a', 'b']), true)
+    assert.equal(isAllowedBatchQuery(['check-ignore', '-q', '--', 'x']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--all']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--list', '--all', '*e21730dd*']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--remotes', '--list', 'feature/*']), true)
   })
 
   test('isAllowedBatchQuery rejects config writes and file escapes', () => {
@@ -649,6 +656,18 @@ if (process.platform === 'win32') {
       ['worktree', 'lock', 'wt'], ['worktree', 'unlock', 'wt'],
       ['rev-parse', '--git-dir=C:\\other'], ['rev-parse', '--output=x'],
       ['ls-files', '--git-dir=C:\\other'], ['ls-files', '--output=x'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('isAllowedBatchQuery rejects check-ignore stdin and branch mutations', () => {
+    for (const q of [
+      ['check-ignore'], ['check-ignore', '--stdin'], ['check-ignore', '--stdin', 'x'],
+      ['check-ignore', '--no-index', 'x'], ['check-ignore', '-v'],
+      ['check-ignore', '--', '-weird-name'], ['check-ignore', 'x', '--output=y'],
+      ['branch', '--all', 'x'], ['branch', '--remotes', 'x'],
+      ['branch', '--delete', 'x'], ['branch', '--all', '--move', 'a', 'b'],
     ]) {
       assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
     }
