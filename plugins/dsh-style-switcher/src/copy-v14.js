@@ -37,6 +37,8 @@
         'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
         'style.terminal.name': '终端',
         'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai 的 ZCode 工作台配色：中性灰画布、纯黑白品牌色、克制的蓝色强调，紧凑且不用装饰渐变。',
       },
       en: {
         'panel.fonts': 'Use custom fonts',
@@ -72,6 +74,8 @@
         'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Z.ai's ZCode workspace palette: neutral grey canvas, a monochrome black/white brand, restrained blue accents, tight and gradient-free.",
       },
       ja: {
         'panel.fonts': 'カスタムフォントを使う',
@@ -107,6 +111,8 @@
         'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
         'style.terminal.name': 'ターミナル',
         'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai の ZCode ワークスペース配色：ニュートラルグレーのキャンバス、モノクロのブランド色、控えめなブルーのアクセント、装飾的なグラデーションなし。',
       },
       es: {
         'panel.fonts': 'Usar fuentes personalizadas',
@@ -142,6 +148,8 @@
         'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta del espacio de trabajo ZCode de Z.ai: lienzo gris neutro, marca monocroma en blanco y negro, acentos azules contenidos, sin degradados decorativos.',
       },
       fr: {
         'panel.fonts': 'Utiliser des polices personnalisées',
@@ -177,6 +185,8 @@
         'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Palette de l'espace de travail ZCode de Z.ai : canevas gris neutre, marque monochrome noir et blanc, accents bleus discrets, sans dégradés décoratifs.",
       },
       de: {
         'panel.fonts': 'Eigene Schriften verwenden',
@@ -212,6 +222,8 @@
         'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Arbeitsbereich-Palette von Z.ai ZCode: neutraler grauer Canvas, monochrome Schwarz-Weiß-Marke, zurückhaltende blaue Akzente, ohne dekorative Verläufe.',
       },
       ru: {
         'panel.fonts': 'Свои шрифты',
@@ -247,6 +259,8 @@
         'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
         'style.terminal.name': 'Терминал',
         'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Палитра рабочего пространства ZCode от Z.ai: нейтральный серый холст, монохромный бренд, сдержанные синие акценты, без декоративных градиентов.',
       },
       pt: {
         'panel.fonts': 'Usar fontes personalizadas',
@@ -282,6 +296,8 @@
         'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta do workspace ZCode da Z.ai: tela cinza neutra, marca monocromática em preto e branco, acentos azuis discretos, sem gradientes decorativos.',
       },
     };
 

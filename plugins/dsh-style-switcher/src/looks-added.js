@@ -1,5 +1,5 @@
     /* ------------------------------------------------------------------ *
-     * The eleven added looks: one comfort palette, five playful ones, two  *
+     * The twelve added looks: one comfort palette, five playful ones, two  *
      * brand homages, two cities and a phosphor terminal.                   *
      * ------------------------------------------------------------------ */
 
@@ -175,7 +175,7 @@
       {
         id: 'claude',
         shadow: 'soft',
-        fontFamily: '"Anthropic Sans", "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif',
+        fontFamily: '"Anthropic Sans", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif',
         codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
         preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
@@ -333,6 +333,42 @@
           syntax: {
             keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
             parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+          },
+        },
+      },
+      {
+        id: 'zcode',
+        shadow: 'soft',
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+        codeFontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
+        preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#f0f0f0', surface3: '#e6e6e6',
+          ink: '#0d0d0d', ink2: '#4f4f4f', ink3: '#8f8f8f', caption: '#aaaaaa',
+          accent: '#000000', accent2: '#4099ff', link: '#0284c7',
+          success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
+          primaryFill: '#000000', onPrimary: '#ffffff',
+          codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
+          sidebarFill: '#f0f0f0',
+          syntax: {
+            keyword: '#7b5ce5', constant: '#0284c7', string: '#1e8a3e', function: '#2563eb',
+            parameter: '#b45309', comment: '#8f8f8f', punctuation: '#5c5c5c',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#161616', surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
+          ink: '#f8f8f8', ink2: '#adadad', ink3: '#8a8a8a', caption: '#6b6b6b',
+          accent: '#ffffff', accent2: '#80beff', link: '#80beff',
+          success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
+          primaryFill: '#ffffff', onPrimary: '#000000',
+          codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
+          sidebarFill: '#161616',
+          syntax: {
+            keyword: '#a888f2', constant: '#80beff', string: '#87d9a4', function: '#ffb26b',
+            parameter: '#ff8a30', comment: '#8a8a8a', punctuation: '#adadad',
           },
         },
       },

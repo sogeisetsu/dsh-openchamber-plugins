@@ -1,6 +1,6 @@
 # dsh-style-switcher
 
-Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty
+Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty-one
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
 and a five-slot font override (interface chrome, conversation body, headings,
@@ -32,6 +32,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
 | `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
 | `terminal` | Terminal / 终端 | CRT phosphor green (`#33ff66`), zero radius, scanlines |
+| `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii |
 
 ## How it works
 
@@ -170,7 +171,7 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | --- | --- | --- |
 | `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
 | `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
-| `src/looks-base.js`, `src/looks-added.js` | the twenty looks' role palettes | ~600 |
+| `src/looks-base.js`, `src/looks-added.js` | the twenty-one looks' role palettes | ~640 |
 | `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~260 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
 | `src/fonts.js` | font model: slots, stacks, options, ligature support | ~250 |

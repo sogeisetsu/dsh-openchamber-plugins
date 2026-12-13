@@ -396,7 +396,7 @@ window.__ModuleLoader__.load({
     ];
 
     /* ------------------------------------------------------------------ *
-     * The eleven added looks: one comfort palette, five playful ones, two  *
+     * The twelve added looks: one comfort palette, five playful ones, two  *
      * brand homages, two cities and a phosphor terminal.                   *
      * ------------------------------------------------------------------ */
 
@@ -572,7 +572,7 @@ window.__ModuleLoader__.load({
       {
         id: 'claude',
         shadow: 'soft',
-        fontFamily: '"Anthropic Sans", "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif',
+        fontFamily: '"Anthropic Sans", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif',
         codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
         preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
@@ -730,6 +730,42 @@ window.__ModuleLoader__.load({
           syntax: {
             keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
             parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+          },
+        },
+      },
+      {
+        id: 'zcode',
+        shadow: 'soft',
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+        codeFontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
+        preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#f0f0f0', surface3: '#e6e6e6',
+          ink: '#0d0d0d', ink2: '#4f4f4f', ink3: '#8f8f8f', caption: '#aaaaaa',
+          accent: '#000000', accent2: '#4099ff', link: '#0284c7',
+          success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
+          primaryFill: '#000000', onPrimary: '#ffffff',
+          codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
+          sidebarFill: '#f0f0f0',
+          syntax: {
+            keyword: '#7b5ce5', constant: '#0284c7', string: '#1e8a3e', function: '#2563eb',
+            parameter: '#b45309', comment: '#8f8f8f', punctuation: '#5c5c5c',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#161616', surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
+          ink: '#f8f8f8', ink2: '#adadad', ink3: '#8a8a8a', caption: '#6b6b6b',
+          accent: '#ffffff', accent2: '#80beff', link: '#80beff',
+          success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
+          primaryFill: '#ffffff', onPrimary: '#000000',
+          codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
+          sidebarFill: '#161616',
+          syntax: {
+            keyword: '#a888f2', constant: '#80beff', string: '#87d9a4', function: '#ffb26b',
+            parameter: '#ff8a30', comment: '#8a8a8a', punctuation: '#adadad',
           },
         },
       },
@@ -1649,8 +1685,8 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
       'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
       'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
-      'html[data-dsh-style="claude"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 36rem at 50% -10%,rgba(217,119,87,.08),transparent 62%)}',
-      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 36rem at 50% -10%,rgba(217,119,87,.07),transparent 62%)}',
+      // No decorative wash for this look: Claude's own canvas is a flat warm
+      // neutral, and a clay-tinted glow read as a dirty band behind the text.
       'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
       'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
@@ -2002,6 +2038,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
         'style.terminal.name': '终端',
         'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai 的 ZCode 工作台配色：中性灰画布、纯黑白品牌色、克制的蓝色强调，紧凑且不用装饰渐变。',
       },
       en: {
         'panel.fonts': 'Use custom fonts',
@@ -2037,6 +2075,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Z.ai's ZCode workspace palette: neutral grey canvas, a monochrome black/white brand, restrained blue accents, tight and gradient-free.",
       },
       ja: {
         'panel.fonts': 'カスタムフォントを使う',
@@ -2072,6 +2112,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
         'style.terminal.name': 'ターミナル',
         'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai の ZCode ワークスペース配色：ニュートラルグレーのキャンバス、モノクロのブランド色、控えめなブルーのアクセント、装飾的なグラデーションなし。',
       },
       es: {
         'panel.fonts': 'Usar fuentes personalizadas',
@@ -2107,6 +2149,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta del espacio de trabajo ZCode de Z.ai: lienzo gris neutro, marca monocroma en blanco y negro, acentos azules contenidos, sin degradados decorativos.',
       },
       fr: {
         'panel.fonts': 'Utiliser des polices personnalisées',
@@ -2142,6 +2186,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Palette de l'espace de travail ZCode de Z.ai : canevas gris neutre, marque monochrome noir et blanc, accents bleus discrets, sans dégradés décoratifs.",
       },
       de: {
         'panel.fonts': 'Eigene Schriften verwenden',
@@ -2177,6 +2223,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Arbeitsbereich-Palette von Z.ai ZCode: neutraler grauer Canvas, monochrome Schwarz-Weiß-Marke, zurückhaltende blaue Akzente, ohne dekorative Verläufe.',
       },
       ru: {
         'panel.fonts': 'Свои шрифты',
@@ -2212,6 +2260,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
         'style.terminal.name': 'Терминал',
         'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Палитра рабочего пространства ZCode от Z.ai: нейтральный серый холст, монохромный бренд, сдержанные синие акценты, без декоративных градиентов.',
       },
       pt: {
         'panel.fonts': 'Usar fontes personalizadas',
@@ -2247,6 +2297,8 @@ window.__ModuleLoader__.load({
         'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
         'style.terminal.name': 'Terminal',
         'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta do workspace ZCode da Z.ai: tela cinza neutra, marca monocromática em preto e branco, acentos azuis discretos, sem gradientes decorativos.',
       },
     };
 
@@ -3426,6 +3478,14 @@ window.__ModuleLoader__.load({
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
+      const look = props.look;
+      // A slot left on "follow the look" has no stack of its own; previewing it
+      // with `undefined` used to fall back to the interface font, so the specimen
+      // showed the chrome face (which has no code ligatures) no matter what the
+      // code row was set to.
+      const sampleStack = function (slot) {
+        return fontStack(slot, font.slots[slot]) || lookStack(slot, look);
+      };
       const row = function (slot, text, extra) {
         return h(
           'div',
@@ -3435,14 +3495,14 @@ window.__ModuleLoader__.load({
             'span',
             {
               className: 'dshss-specimenText',
-              style: Object.assign({ fontFamily: fontStack(slot, font.slots[slot]) || undefined }, extra),
+              style: Object.assign({ fontFamily: sampleStack(slot) || undefined }, extra),
             },
             text
           )
         );
       };
-      const headingStack = fontStack('heading', font.slots.heading);
-      const codeStyle = { fontFamily: fontStack('code', font.slots.code) || undefined };
+      const headingStack = sampleStack('heading');
+      const codeStyle = { fontFamily: sampleStack('code') || undefined };
       if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
       if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
       else if (font.ligatures === false) codeStyle.fontVariantLigatures = 'none';
@@ -3535,7 +3595,7 @@ window.__ModuleLoader__.load({
         ),
         !font.on && custom ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsSaved')) : null,
         font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
-        font.on ? h(FontSpecimen, { t: t, font: font }) : null,
+        font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
         custom

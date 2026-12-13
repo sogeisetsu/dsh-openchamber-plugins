@@ -371,6 +371,14 @@
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
+      const look = props.look;
+      // A slot left on "follow the look" has no stack of its own; previewing it
+      // with `undefined` used to fall back to the interface font, so the specimen
+      // showed the chrome face (which has no code ligatures) no matter what the
+      // code row was set to.
+      const sampleStack = function (slot) {
+        return fontStack(slot, font.slots[slot]) || lookStack(slot, look);
+      };
       const row = function (slot, text, extra) {
         return h(
           'div',
@@ -380,14 +388,14 @@
             'span',
             {
               className: 'dshss-specimenText',
-              style: Object.assign({ fontFamily: fontStack(slot, font.slots[slot]) || undefined }, extra),
+              style: Object.assign({ fontFamily: sampleStack(slot) || undefined }, extra),
             },
             text
           )
         );
       };
-      const headingStack = fontStack('heading', font.slots.heading);
-      const codeStyle = { fontFamily: fontStack('code', font.slots.code) || undefined };
+      const headingStack = sampleStack('heading');
+      const codeStyle = { fontFamily: sampleStack('code') || undefined };
       if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
       if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
       else if (font.ligatures === false) codeStyle.fontVariantLigatures = 'none';
@@ -480,7 +488,7 @@
         ),
         !font.on && custom ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsSaved')) : null,
         font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
-        font.on ? h(FontSpecimen, { t: t, font: font }) : null,
+        font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
         custom
