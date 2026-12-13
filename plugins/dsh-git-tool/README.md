@@ -1,0 +1,185 @@
+# Git tool
+
+Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
+
+Current version: **1.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
+
+This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
+
+## Three call modes
+
+| Mode | What it runs | When to use it |
+|---|---|---|
+| `args` | One Git command | Default for everything: clone, fetch, pull, push, add, commit, log, … |
+| `queries` | Up to 4 independent read-only commands in **one** shell process | Several "what is the state" checks at once. Confined Windows only |
+| `chain` | Up to 4 dependent local write commands, **stop at the first failure** | `add` → `commit`, `switch` → `merge`. Confined Windows only |
+
+`queries` was measured on this machine and repository at 4 commands in 1746 ms versus 3418 ms as 4 separate calls (about 1.96×); `chain` saves the same one-shell startup per multi-step write. Network commands are kept out of both batch modes so a credential is never shared across a batch.
+
+## What problem does it solve
+
+**The problem:** with only workspace-write permission, Git network operations require escalating to `danger-full-access`. Every clone, fetch, pull or push means switching the whole session to full access. This plugin removes that repeated escalation.
+
+In a `workspace-write` session the agent can already edit files and run local Git such as `git add` / `git commit`. What breaks is the network side. On Windows, the sandbox lowers child processes to Low integrity, and three things follow:
+
+1. **HTTPS authentication fails.** Schannel cannot acquire user credentials at that integrity level:
+   ```
+   schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)
+   ```
+2. **The credential helper never runs.** Git for Windows invokes helpers through MSYS2 `sh.exe`, which the sandbox denies a signal pipe (`couldn't create signal pipe`). Git then reports `could not read Username`, which reads like "not signed in" but is not.
+3. **Failures are easy to misread.** A path already inside the workspace can fail with `Permission denied`; `403 denied to <user>` looks like a login problem; a push can exit 0 even when the local tracking ref was not updated; a flaky network connection just fails.
+
+So before this plugin, clone / fetch / pull / push effectively require full access. The plugin keeps the **same** file sandbox and fixes (1) and (2) with the OpenSSL TLS backend and a credential supplied by the Host for that one call. It fixes (3) by classifying failures, annotating partial success, and retrying only safe read-only commands. It never edits file permissions and never moves local writes into the Host process.
+
+## Before and after installing
+
+| Situation | Without this plugin | With this plugin |
+|---|---|---|
+| Local Git operations | The agent can already run `git add` / `git commit` through the shell | Same local operations through the dedicated `git` tool |
+| clone / fetch / pull / push | Require switching the session to `danger-full-access` — repeatedly | Run under `workspace-write`; no escalation for Git network operations |
+| HTTPS in the Windows sandbox | Schannel cannot acquire credentials; HTTPS operations fail | OpenSSL backend selected for that call; HTTPS works with no privilege escalation |
+| Credentials | Helper runs via `sh.exe`, cannot start; misleading `could not read Username` | Host looks up the stored credential and injects a host-scoped `Authorization` header for that call only |
+| Network reliability | A flaky connection just fails | `ls-remote` / `fetch` retry once on transient failure; a failed `push` says it can be retried |
+| Push updates the remote but cannot lock `refs/remotes/*` | Git exits 0; the failure is invisible | Last line reads `[partial success: 远端已更新，本地跟踪引用未更新]` |
+| `<path>: Permission denied` | `Git must write inside the session workspace` — contradicts the facts | `目标路径对沙箱不可写` plus two remedies: switch to full access, or have DSH core repair the path's integrity label / DACL |
+| `403 ... denied to <user>` | Looks like a failed login | Stated as "authenticated but no rights"; no re-login advice |
+| Non-HTTPS remote | No actionable next step | Concrete `git remote set-url --push origin https://…` suggestion |
+| Where writes happen | Often requires switching the whole session to full access | Still inside the sandbox; the plugin neither changes permissions nor bypasses the sandbox |
+| Non-Windows / full-access sessions | Unchanged | Unchanged — all new hints and retries are gated to confined Windows sessions |
+
+## Usage
+
+Ask the agent to use Git. Arguments are everything after `git`:
+
+```json
+{ "args": ["clone", "--depth", "1", "https://example.com/repo.git", "repo"] }
+```
+
+| Field | Meaning |
+|---|---|
+| `args` | One Git command as an array of strings passed to Git, e.g. `["status", "--short"]` |
+| `queries` | Up to 4 independent read-only commands, each an array of strings; mutually exclusive with `args` and `chain`, Windows sessions (any permission mode) |
+| `chain` | Up to 4 dependent local write commands, run in order and **stopped at the first failure**; mutually exclusive with `args` and `queries`, Windows sessions (any permission mode) |
+| `cwd` | Working directory; defaults to the session workspace, must be inside it while the sandbox is confined |
+| `timeoutMs` | Command timeout; the shell executor applies its default and cap |
+| `stdin` | Text written to Git's stdin, then closed; not allowed with `queries` |
+
+Every command goes through the mounted shell executor, so the current file policy still governs writes. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
+
+### Batched read-only queries (Windows)
+
+Independent read-only inspections can share **one shell call**, avoiding repeated shell startup:
+
+```json
+{
+  "queries": [
+    ["status", "--short", "--branch"],
+    ["log", "--oneline", "-3"],
+    ["diff", "--stat", "origin/main..HEAD"]
+  ]
+}
+```
+
+Results are reported per command with individual exit codes:
+
+```text
+[1/3] git status --short --branch (exit 0)
+## main...origin/main
+[2/3] git log --oneline -3 (exit 0)
+abc123 docs: ...
+[3/3] git diff --stat origin/main..HEAD (exit 0)
+ README.md | 2 +-
+[batch: 3 commands, 0 failed]
+```
+
+- Only read-only forms of `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `merge-base` are allowed: `tag` accepts listing forms only (`--list`, `--points-at`, …; `-d`/`-a`/`-f` rejected), `stash` accepts `list`/`ls` only (bare `git stash` is a write), `worktree` accepts `list` only (`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` rejected), `config` requires an explicit read flag (`--get`/`--get-all`/`--get-regexp`/`--list`) and rejects write/edit flags plus `--file`/`--blob`, `branch` accepts `-vv`/`-avv`/`--list <pattern>` but not a bare branch name or `-D/-d/-m/-c/-C`. Leading global options (`-c`, `-C`, `--git-dir`, `--exec-path`, … including inline `--opt=value` forms), `--no-index`, `--output`, `--textconv` (runs repo-configured converters), and `remote set-url/prune/update` are rejected; `remote` only accepts `-v` and `get-url`. Every mode's output is redacted at one boundary, including passwords that contain `@`.
+- Dependent, network, or write commands still use `args` in separate calls. Prefer Git's own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) to remove a call entirely.
+- If marker parsing fails, the raw output plus `[batch: parse desync]` is returned; no exit code is invented. Segments that never ran are marked `[not run: …]` on a whole-batch timeout/abort.
+- Batch modes work in any Windows session, confined or full access. Other platforms use `args`. Measured on the same host/repo: 4 independent shells median 3418ms vs one batched shell 1746ms (about 1.96×).
+
+### Fail-fast command chain (Windows)
+
+Dependent local writes can share **one shell call** and stop at the first non-zero exit:
+
+```json
+{
+  "chain": [
+    ["add", "README.md"],
+    ["commit", "-m", "update"]
+  ]
+}
+```
+
+Later links that never ran are labeled explicitly:
+
+```text
+[1/2] git add README.md (exit 0)
+[2/2] git commit -m update
+[not run: 前一条命令失败，fail-fast 已停止，本条未执行]
+[chain: 2 commands, 1 failed]
+[chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
+```
+
+- Only local write commands are allowed: `add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`, plus `tag` (creation only — `-d`/`-s` rejected) and `stash push`/`pop`/`apply` (bare `stash` is push; `clear`/`drop`/`--patch` rejected). `switch -c <name>` / `switch -C <name>` create a branch and are accepted; `-c`/`-C` as a global config option is still rejected. File-option values (`-F`/`--file`/`-t`/`--template`, inline or separate) are validated as workspace-contained paths.
+- Network commands (`push`/`fetch`/`pull`/`clone`, …) are forbidden in a chain — the credential is scoped to one invocation and cannot be attributed to a segment. Use `args` for those, one call at a time.
+- Leading global options (`-c`, `-C`, `--git-dir`, …), interactive editors (`commit -e`), `commit --no-verify`, `apply --index`/`--3way`, and path arguments resolving outside the workspace are rejected.
+- **Git has no transaction**: steps that succeeded before the failure are kept. Inspect the index/worktree yourself after a failed chain.
+- A marker desync returns the raw output plus `[chain: parse desync]`; no exit code is invented, and unrun links never get one.
+
+## Authentication
+
+- The Host (medium integrity) runs `git credential fill` for the target HTTPS host, outside any repository, with a **temporary copy** of your global Git config so GCM cannot write provider settings into the real `~/.gitconfig`.
+- The result becomes a host-scoped `http.<proto>//<host>/.extraHeader` for that one Git invocation, carried in `GIT_CONFIG_VALUE_n` environment variables — never in argv, never in logs. `credential.helper` is cleared so Git cannot fall back to the helper that cannot start here.
+- The credential must already exist in your Git Credential Manager store. If it does not, store it once under full access or sign in through GCM outside the sandbox. A rejected credential is reported as rejected, not as "not signed in".
+- For `push`, the Host resolves the **push** URL; leading global options (`-c <k=v>`, `-C <dir>`, `--no-pager`, `--git-dir=…`) are skipped when locating the command, so `-c http.proxy=… push …` is still recognized.
+- The credential is visible to the sandboxed Git process and its children during that call. Only use the tool in workspaces you trust. SSH remotes do not use this path. Optional extra sources (`GIT_ASKPASS`, a token from an environment variable) are intentionally not implemented; there is no switch to enable them.
+
+## Failure messages you may see
+
+Only in a confined Windows session does the tool append explanations:
+
+| Symptom | What it means | Appended explanation |
+|---|---|---|
+| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`, with the two remedies above. The plugin only detects and explains; it never edits permissions. |
+| `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
+| `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
+| `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix such as `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`, or `HTTPS_PROXY` |
+| Non-HTTPS remote | The Host cannot inject a credential | A concrete `git remote set-url --push origin https://…` command |
+
+`ls-remote` and `fetch` are retried once automatically after a transient network failure; a successful retry is marked with `[note: …自动重试一次并成功]`. `push` is not retried and says it can be retried. A push that reaches the remote but fails to update `refs/remotes/*` keeps Git's exit code 0 but gets the `[partial success: …]` line last, so 0 cannot hide the error.
+
+## Limits
+
+- Under `workspace-write` or `read-only`, repositories and clone targets must be inside the session workspace; other paths are rejected before Git runs or denied by the sandbox.
+- Writes need `workspace-write`; `read-only` allows only read-only commands.
+- `git config --global` / `--system` writes are outside the sandbox and fail; use `-c` for per-command settings.
+- On Windows the OpenSSL backend is always used. Environments needing Schannel-specific TLS inspection can use shell Git under full access.
+- Local paths and `file://` remotes do not work in the Windows sandbox: Git for Windows runs those transports through `sh.exe`, which cannot start there. Use an HTTPS remote; the tool now says this explicitly instead of blaming credentials.
+- `push` / `pull` without an explicit remote use the current branch's upstream name; the Host resolves it before running.
+- `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
+- `chain` accepts only local write commands; network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
+- Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
+
+## Bundled skill: `git-usage-report`
+
+Installing this package also adds a second plugin row that provides one skill, `git-usage-report`. It answers "how is the git tool actually being used?" from the local DSH session archives:
+
+```pwsh
+node "<base directory>/analyze-git-usage.mjs" --hours 24
+```
+
+The report covers call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by their real message, round-trip latency, and batching adoption — for example how many `add → commit` sequences ran as one chain versus two separate calls.
+
+| Item | Where |
+|---|---|
+| Skill body | `assets/git-usage-report.md` |
+| Analysis script | `assets/analyze-git-usage.mjs` (no dependencies, Node 22.15+ for zstd) |
+| Provider | `skill.js` — registers through `ctx.skills.registerProvider()` |
+
+- **Read-only.** The script opens `~/.dsh/sessions` and never writes to or deletes it. It prints workspace paths, so trim them before sharing a report.
+- **Separate row.** Disabling `git-usage-report` leaves the `git` tool working; a profile without the skills service still gets the tool.
+- **Format dependency.** Parsing relies on the current `session.v4.jsonl.zstd` layout. If DSH changes it, the script reports zero calls instead of guessing.
+
+## Install / uninstall
+
+Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory. The bundle inserts two rows (`git-tool` and `git-usage-report`); each can be disabled independently. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.

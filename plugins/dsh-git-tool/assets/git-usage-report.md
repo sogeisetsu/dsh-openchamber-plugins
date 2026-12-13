@@ -1,0 +1,49 @@
+# Git tool usage report
+
+Answer "how is the `git` tool actually being used?" from the local DSH session archives: call volume, the `args` / `queries` / `chain` split, command mix, errors, round-trip latency, and whether batching is being adopted.
+
+## Run it
+
+The skill's resource base (shown in `<skill_resources>`) contains `analyze-git-usage.mjs`. Run it with a Node 22.15+ runtime:
+
+```pwsh
+node "<base directory>/analyze-git-usage.mjs" --hours 24
+```
+
+On POSIX shells the same command works with forward slashes.
+
+| Option | Meaning |
+|---|---|
+| `--hours <n>` | Look-back window in hours (default 168 = 7 days) |
+| `--since <date>` | Start time instead of `--hours`, e.g. `--since 2026-12-01` |
+| `--home <dir>` | DSH home; default `$DSH_HOME` or `~/.dsh` |
+| `--workspace <text>` | Only sessions whose workspace path contains this text |
+| `--top <n>` | Rows in the "top" tables (default 10) |
+| `--json` | Raw aggregate instead of Markdown |
+
+If `node` on `PATH` is missing or older than 22.15, the script exits 4; when the `load_workspace_dependencies` tool is available it reports a bundled Node.js path that can run the script instead.
+
+## How to read the output
+
+- **Mode split.** `args` is one command per call; `queries` batches up to 4 independent read-only checks; `chain` runs up to 4 dependent local writes and stops on the first failure. Shares show which modes are actually used.
+- **Adoption.** `add→commit in one chain` versus `add→commit as two separate calls` shows whether fail-fast chains replaced the two-call pattern. `read-only units inside queries` shows how many inspections were batched rather than issued one by one.
+- **Errors.** Grouped by the model-facing error text, so causes stay distinct:
+  - `not an allowed read-only Git command` / `not a local write command` means the argument was rejected before git ran — usually a whitelist gap, not a failure.
+  - `invalid arguments: provide exactly one of args, queries, or chain` means two modes were passed at once.
+  - `your current branch ... does not have any commits`, `bad revision`, `pathspec ... did not match` are real git outcomes, not plugin problems.
+  - `unknown tool "git"` means the plugin was disabled at that moment.
+- **Round-trip latency.** Measured from tool call to tool result, so it includes shell and sandbox startup (roughly 0.3–1.2 s on Windows), not git work alone. Compare modes rather than reading absolute numbers as git cost.
+- **By day / by workspace.** Useful for spotting a sudden change or a project where the tool sees heavy use.
+
+## Report it
+
+Lead with the one-sentence answer — volume, which modes dominate, and the largest error class — then show the tables that support it. Summarize instead of pasting the whole script output when a short table answers the question.
+
+The report contains local workspace paths. Keep them for the user's own reading; drop or shorten them when the report will be shared outside the machine.
+
+## Constraints
+
+- **Read-only.** The script opens session archives and never writes to or deletes them.
+- **Not realtime.** Archives are written by the session layer; the newest call may not be on disk yet.
+- **Format dependency.** Parsing depends on the current session archive layout (`session.v4.jsonl.zstd`, `tool/call` and `tool/result` events). If DSH changes that layout, the script reports zero calls instead of guessing — say so rather than inventing numbers.
+- **Git tool only.** The report counts the `git` tool; calls typed directly into a shell are not included.

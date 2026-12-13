@@ -1,0 +1,185 @@
+# Git 工具
+
+新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
+
+当前版本：**1.1.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+
+本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
+
+## 三种调用方式
+
+| 方式 | 跑什么 | 什么时候用 |
+|---|---|---|
+| `args` | 一条 Git 命令 | 默认方式：clone、fetch、pull、push、add、commit、log 等 |
+| `queries` | 最多 4 条互相独立的只读命令，放在**同一次** shell 进程里 | 一次问好几个"现在是什么状态"。仅受限 Windows 会话 |
+| `chain` | 最多 4 条有依赖的本地写命令，**第一条失败就停** | `add` → `commit`、`switch` → `merge`。仅受限 Windows 会话 |
+
+`queries` 在本机同仓库实测：4 条命令一次跑完 1746 ms，分成 4 次调用 3418 ms（约 1.96×）；`chain` 省掉的是同样的多次 shell 启动。两种批量模式都不接受网络命令，凭据不会跨命令共享。
+
+## 它解决什么问题
+
+**它解决的问题就是：只有当前工作区权限时，Git 网络操作反复要求提权。** 每次 clone、fetch、pull、push 都得把整个会话切到 `danger-full-access`。有了这个工具，这些操作在 `workspace-write` 下完成，不必再反复提权。
+
+在 `workspace-write` 会话里，智能体本来就能改工作区文件，也能通过 shell 做 `git add`、`git commit` 这类本地操作；出问题的是网络侧。Windows 沙箱把子进程降到低完整性级别，于是：
+
+1. **HTTPS 认证失败。** Schannel 在该级别下取不到用户凭据：
+   ```
+   schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)
+   ```
+2. **凭据 helper 根本跑不起来。** Git for Windows 通过 MSYS2 `sh.exe` 调用 helper，沙箱拒绝给这个进程创建 signal pipe（`couldn't create signal pipe`）。Git 随后报 `could not read Username`，看起来像“没登录”，其实不是。
+3. **失败原因容易误判。** 路径明明在工作区内却报 `Permission denied`；`403 denied to <user>` 像登录失败；push 在更新本地跟踪引用失败时仍返回 0；网络抖动只会直接失败。
+
+所以安装前，clone / fetch / pull / push 实际上都需要完全权限。本插件保留**同一个文件沙箱**，用 OpenSSL 后端和 Host 为这一次调用提供的凭据解决问题 1 和 2；通过分类失败原因、标注部分成功、只对安全的只读命令重试，解决问题 3。它不修改文件权限，也不把本地写操作搬到 Host 进程。
+
+## 安装前 / 安装后
+
+| 场景 | 安装前 | 安装后 |
+|---|---|---|
+| 本地 Git 操作 | 智能体已能通过 shell 做 `git add`、`git commit` 等 | 通过专用 `git` 工具做同样的本地操作 |
+| clone / fetch / pull / push | 必须把会话切到 `danger-full-access`，而且要反复切 | 在 `workspace-write` 下完成，Git 网络操作不再提权 |
+| Windows 沙箱下的 HTTPS | Schannel 取不到凭据，HTTPS 操作失败 | 该次调用改用 OpenSSL，HTTPS 零提权可用 |
+| 凭据 | helper 经 `sh.exe` 启动不了，报误导性的 `could not read Username` | Host 查询已保存的凭据，只给这一次调用注入 host 限定的 `Authorization` 头 |
+| 网络可靠性 | 网络抖动只会直接失败 | `ls-remote` / `fetch` 遇瞬时失败自动重试一次；`push` 不重试，但会注明可重试 |
+| push 已更新远端、却锁不上 `refs/remotes/*` | Git 退出 0，失败不可见 | 末尾写明 `[partial success: 远端已更新，本地跟踪引用未更新]` |
+| `<路径>: Permission denied` | `Git must write inside the session workspace`，与事实矛盾 | `目标路径对沙箱不可写`，并给出两种处置：切完全权限，或由 DSH 核心修复完整性与 DACL |
+| `403 ... denied to <user>` | 看起来像没登录 | 明确为“认证成功但无权限”，不提示重新登录 |
+| 非 HTTPS 远端 | 没有可执行的下一步 | 给出可直接运行的 `git remote set-url --push origin https://…` |
+| 写操作在哪里发生 | 往往要把整个会话切到完全权限 | 仍在沙箱内；插件既不改权限，也不绕过沙箱 |
+| 非 Windows / 完全权限会话 | 行为不变 | 行为不变——新提示和重试只在受限 Windows 会话生效 |
+
+## 用法
+
+让智能体使用 Git 即可。参数是 `git` 之后的内容：
+
+```json
+{ "args": ["clone", "--depth", "1", "https://example.com/repo.git", "repo"] }
+```
+
+| 字段 | 含义 |
+|---|---|
+| `args` | 一条 Git 命令，字符串数组，原样传给 Git，例如 `["status", "--short"]` |
+| `queries` | 最多 4 条互相独立的只读命令，每条是字符串数组；与 `args`、`chain` 互斥，Windows 任意权限模式可用 |
+| `chain` | 最多 4 条**有依赖的本地写命令**，按顺序执行、**第一条失败即停止**；与 `args`、`queries` 互斥，Windows 任意权限模式可用 |
+| `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内 |
+| `timeoutMs` | 命令超时；shell executor 会应用默认值和上限 |
+| `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用 |
+
+每条命令都经过当前挂载的 shell executor，因此文件策略仍然约束写入。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
+
+### 批量只读查询（Windows）
+
+多条互相独立的只读检查可以在**一次 shell 调用**里跑完，省掉重复的 shell 启动开销：
+
+```json
+{
+  "queries": [
+    ["status", "--short", "--branch"],
+    ["log", "--oneline", "-3"],
+    ["diff", "--stat", "origin/main..HEAD"]
+  ]
+}
+```
+
+返回按命令分段并标出各自的退出码：
+
+```text
+[1/3] git status --short --branch (exit 0)
+## main...origin/main
+[2/3] git log --oneline -3 (exit 0)
+abc123 docs: ...
+[3/3] git diff --stat origin/main..HEAD (exit 0)
+ README.md | 2 +-
+[batch: 3 commands, 0 failed]
+```
+
+- **只允许** `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `merge-base` 的只读形态：`tag` 仅允许列表形式（`--list`、`--points-at` 等，禁止 `-d`/`-a`/`-f`）、`stash` 仅允许 `list`/`ls`（裸 `git stash` 是写操作）、`worktree` 仅允许 `list`（`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` 全部拒绝）、`config` 必须带显式读标志（`--get`/`--get-all`/`--get-regexp`/`--list`），写/编辑标志与 `--file`/`--blob` 一律拒绝、`branch` 允许 `-vv`/`-avv`/`--list <模式>` 但禁止裸分支名与 `-D/-d/-m/-c/-C`。禁止前置全局选项（`-c`、`-C`、`--git-dir`、`--exec-path` 等，含 `--opt=value` 内联形式）、`--no-index`、`--output`、`--textconv`（会执行仓库配置里的转换程序）、`remote set-url/prune/update`，`remote` 仅允许 `-v` 和 `get-url`。所有模式的输出都会在返回前统一打码 URL 中的用户名/密码（含密码里出现 `@` 的情况）。
+- 有依赖关系、需要网络或写操作的命令仍用 `args` 分次调用；优先用 Git 自带组合参数（`status -sb`、`log --stat -n 5`、`diff --stat`）直接省掉一次调用。
+- 标记解析失败时只返回原始输出加 `[batch: parse desync]`，不会伪造退出码；整批超时/取消时未执行的段标 `[not run: …]`。
+- 批量在 Windows 任意会话生效（受限或完全权限均可）；非 Windows 用 `args`。实测同机同仓 4 条只读命令：4 次独立 shell 中位 3418ms，单 shell 批量 1746ms（约 1.96×）。
+
+### 失败即停的命令链（Windows）
+
+有依赖的本地写操作可以在**一次 shell 调用**里顺序执行，任一条失败就停止，后一条绝不执行：
+
+```json
+{
+  "chain": [
+    ["add", "README.md"],
+    ["commit", "-m", "update"]
+  ]
+}
+```
+
+返回同样逐段标号，未执行的段会明确标出：
+
+```text
+[1/2] git add README.md (exit 0)
+[2/2] git commit -m update
+[not run: 前一条命令失败，fail-fast 已停止，本条未执行]
+[chain: 2 commands, 1 failed]
+[chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
+```
+
+- **只允许**本地写命令：`add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`，以及 `tag`（仅创建，拒 `-d`/`-s`）和 `stash push`/`pop`/`apply`（裸 `stash` 等同 push，拒 `clear`/`drop`/`--patch`）。文件选项的值（`-F`/`--file`/`-t`/`--template`，内联或分离形态）一律按工作区内的路径校验。`switch -c <分支名>` / `switch -C <分支名>` 是新建分支，已放行；但 `-c`/`-C` 作为全局配置选项仍被禁止。
+- **禁止**网络命令（`push`/`fetch`/`pull`/`clone` 等）进入链——凭据只注入给单次 Git 调用，链里无法归属；网络命令继续用 `args` 一次一条。
+- 禁止前置全局选项（`-c`/`-C`/`--git-dir`/`--work-tree` 等）、交互式编辑器（`commit -e`）、`commit --no-verify`、`apply --index`/`--3way`，以及会解析到工作区外的路径参数。
+- **Git 没有事务**：链中已成功的步骤不会回滚。失败时要自行检查暂存区和工作区状态。
+- 标记解析失败时只返回原始输出加 `[chain: parse desync]`，不伪造退出码；未执行的段不会被补上 exit code。
+
+## 认证机制
+
+- Host（中完整性）在仓库外对目标 HTTPS 主机执行 `git credential fill`，并使用全局 Git 配置的**临时副本**，这样 GCM 不会把 provider 设置写进真实的 `~/.gitconfig`。
+- 结果变成该次调用专用的 host 限定 `http.<proto>//<host>/.extraHeader`，通过 `GIT_CONFIG_VALUE_n` 环境变量传递——不进 argv、不进日志。同时清空 `credential.helper`，避免 Git 回落到这里跑不起来的 helper。
+- 凭据必须已存在于 Git 凭据管理器中。若没有，先在完全权限下执行一次认证，或在沙箱外通过 GCM 登录。凭据被拒时会说明“被拒”，而不是暗示你没登录。
+- `push` 时 Host 解析的是 **push** URL；定位子命令时会跳过前置全局选项（`-c <k=v>`、`-C <dir>`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
+- 凭据对该次调用中的沙箱 Git 进程及其子进程可见；请只在可信工作区使用。SSH 远端不走这条路径。额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现，也没有配置开关。
+
+## 可能看到的失败提示
+
+只有在受限 Windows 会话下，工具才会追加说明：
+
+| 现象 | 含义 | 追加内容 |
+|---|---|---|
+| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写` 与上述两种处置；插件只检测并说明，绝不改权限 |
+| `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
+| `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
+| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 可复制的前缀，如 `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
+| 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
+
+`ls-remote` 和 `fetch` 遇瞬时网络失败自动重试一次，重试成功会显示 `[note: …自动重试一次并成功]`；`push` 不自动重试，但会注明可重试。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 自身的退出码仍是 0，工具会把 `[partial success: …]` 放在最后一行，不让 0 掩盖错误。
+
+## 限制
+
+- 在 `workspace-write` 或 `read-only` 下，仓库与 clone 目标必须位于会话工作区内；其它路径会在 Git 运行前被拒绝，或被沙箱拦截。
+- 写操作需要 `workspace-write`；`read-only` 只允许不写入的命令。
+- `git config --global` / `--system` 的写操作在沙箱外，会失败；请用 `-c` 传单次配置。
+- Windows 上始终使用 OpenSSL 后端。需要 Schannel 特定 TLS 检查的环境可在完全权限下使用 shell Git。
+- Windows 沙箱下不能用本地路径或 `file://` 远端：Git for Windows 的这类传输依赖 `sh.exe`，沙箱里起不来。请改用 HTTPS 远端；工具现在会明确说明，而不是把它归咎于凭据。
+- 不带显式远端的 `push` / `pull` 依赖当前分支的上游远端名；Host 会先解析该名字。
+- `queries` 与 `chain` 在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
+- `chain` 只含本地写命令；网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
+- 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
+
+## 随包提供的技能：`git-usage-report`
+
+安装本包还会注册第二个插件行，提供一个技能 `git-usage-report`，用本地 DSH 会话档案回答"Git 工具实际是怎么被用的"：
+
+```pwsh
+node "<基础目录>/analyze-git-usage.mjs" --hours 24
+```
+
+报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时，以及批量的采用情况——例如有多少 `add → commit` 走了一次 `chain`、有多少仍是两次独立调用。
+
+| 项 | 位置 |
+|---|---|
+| 技能正文 | `assets/git-usage-report.md` |
+| 分析脚本 | `assets/analyze-git-usage.mjs`（无第三方依赖，zstd 需要 Node 22.15+） |
+| 提供者 | `skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
+
+- **只读**：脚本只打开 `~/.dsh/sessions`，不写入、不删除。报告会包含工作区路径，对外分享前请先删减。
+- **独立插件行**：关掉 `git-usage-report` 不影响 `git` 工具；没有 skills 服务的 profile 仍能使用工具。
+- **依赖档案格式**：解析基于当前的 `session.v4.jsonl.zstd` 结构。DSH 若改格式，脚本会报 0 次调用而不是猜测。
+
+## 安装 / 卸载
+
+通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录。bundle 会插入两行（`git-tool` 与 `git-usage-report`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。

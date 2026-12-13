@@ -1,0 +1,80 @@
+# Changelog
+
+## 1.4.0 — 2026-12-13
+
+Four functional gaps found by a fresh source review, plus one vulnerability that review surfaced.
+
+- **Fixed: separate-form file options escaped path validation.** `commit -F ..\..\secret.txt` (also `--file`, `-t`, `--template`) skipped the workspace fence because only inline values were validated; an out-of-workspace file could be read into a commit message. File-option values are now always validated as paths, inline or separate, and `-F -` (stdin) is rejected.
+- **`chain` accepts `tag` (creation) and `stash push/pop/apply`.** Deleting (`-d`), signing (`-s`), editing, and interactive `--patch` are rejected; `clear`/`drop`/`create`/`branch` never run in a chain.
+- **Batch modes work in any Windows session, including full access.** The speed win comes from sharing one shell process, not from confinement. Under full access, chain paths are validated against the cwd repository instead of the session workspace, so repos outside the workspace keep working.
+- **A hard `timeoutMs` kill now retries once for `fetch`/`ls-remote`.** Previously only git-reported transient signatures (curl 28) retried; a timeout left exitCode null and never retried.
+- **`core.quotepath=false` is set for every invocation**, so non-ASCII paths print literally instead of octal escapes the model cannot copy back.
+- Tool suite: 86 → 90 tests.
+
+## 1.3.0 — 2026-12-13
+
+Closes the last two observed read-only rejections.
+
+- **`ls-files`** is accepted in `queries`; it only reports index and worktree contents.
+- **`config`** is accepted only in query form: an explicit `--get`, `--get-all`, `--get-regexp`, or `--list` flag is required. `--add`, `--unset*`, `--replace-all`, `--rename-section`, `--remove-section`, `--edit`, and `--file`/`--blob` stay rejected, so a bare `git config key value` can never slip through as a write.
+- Tool suite: 85 → 86 tests.
+
+## 1.2.0 — 2026-12-12
+
+Widens the read-only batch whitelist based on observed rejections.
+
+- **`rev-parse`** is accepted in `queries`; it only prints derived values.
+- **`worktree list`** is accepted, including `-v`, `--porcelain`, `-z`, and `--expire`. Every other worktree subcommand (`add`, `remove`, `move`, `prune`, `repair`, `lock`, `unlock`) stays rejected because it mutates the repository or worktree metadata.
+- Tool suite: 84 → 85 tests, covering the new accepted forms and the rejected mutations.
+
+## 1.1.0 — 2026-12-12
+
+Bundles a second plugin row: the `git-usage-report` skill.
+
+- **New skill `git-usage-report`.** Registered by `skill.js` through `ctx.skills.registerProvider()`, with the body and analysis script under `assets/`. It reports call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by real error text, round-trip latency, and batching adoption (for example `add → commit` as one chain versus two separate calls).
+- **Two rows, one package.** `cordis.patch.yml` now inserts both `git-tool` and `git-usage-report`; each can be disabled independently, and a profile without the skills service still gets the git tool.
+- **Read-only analysis.** `assets/analyze-git-usage.mjs` reads DSH session archives and never writes to them. It needs Node 22.15+ for zstd and exits 4 with a clear message on an older runtime.
+- **Tests.** `tests/skill.test.mjs` covers the provider contract, the resource base, and body loading (6 tests); the tool suite is unchanged at 84.
+
+## 1.0.0 — 2026-12-11
+
+First stable release. The model-facing schema (`args` / `queries` / `chain` plus `cwd`, `timeoutMs`, `stdin`) is now frozen; changes to it will be treated as breaking.
+
+### Call modes
+
+- **`args`** — one Git command, unchanged from the first release.
+- **`queries`** — up to 4 independent read-only commands share one shell process on confined Windows sessions. Results are split per command with individual exit codes; a failed command does not stop the others. Measured on one machine and repository: 4 separate invocations 3418 ms median vs one batched invocation 1746 ms, about 1.96×.
+- **`chain`** — up to 4 dependent local write commands in one shell process, stopping at the first non-zero exit. Later commands are reported as `not run` and never receive an invented exit code. Network commands are rejected because a credential is scoped to a single invocation.
+
+### Sandbox and credentials
+
+- Windows: OpenSSL TLS backend so HTTPS works at Low integrity where Schannel cannot acquire credentials.
+- The Host looks up the stored credential for the target HTTPS host and injects a host-scoped `Authorization` header for that one call, carried in `GIT_CONFIG_*` environment variables rather than argv.
+- Credential lookup runs against a temporary copy of the global Git config so Git Credential Manager cannot persist provider settings into the real `~/.gitconfig`.
+- A failed lookup is now reported separately from a missing credential.
+
+### Failure diagnosis
+
+- `403 ... denied to <user>` is stated as "authenticated but no rights", not as a failed login.
+- `<path>: Permission denied` is explained as a sandbox/integrity problem with two concrete remedies, replacing the contradictory "Git must write inside the session workspace" message.
+- Transient network failures retry once for `ls-remote` and `fetch`; `push` is not retried but says it can be retried, and shows a copyable proxy prefix.
+- A push that updates the remote but fails to lock `refs/remotes/*` keeps Git's exit code 0 and gets a `[partial success: …]` line.
+- Local-path and `file://` transports are reported as the `sh.exe` sandbox limitation they are, not as credential failures.
+
+### Read-only whitelist
+
+- `queries` and `chain` accept only explicit read-only or local-write forms. `tag` only in listing form, `stash` only `list`/`ls`, `branch` only listing flags, `remote` only `-v` and `get-url`.
+- Global options that could redirect Git at another repository, config, or executable are rejected in bare and inline (`--opt=value`) form, including `--textconv`.
+- `chain` rejects network commands, interactive editors, `--no-verify`, `--index`/`--3way`, and path arguments (inline or positional) that resolve outside the workspace.
+- `switch -c <name>` is accepted as branch creation rather than mistaken for the global `-c` option.
+
+### Output and test coverage
+
+- One output boundary redacts credentials in remote URLs for every mode, including passwords containing `@` or `/`.
+- Batch output is written to the same exit-code conventions as a single command; a marker desync returns raw output with an explicit marker instead of guessing segment boundaries.
+- 84 unit tests.
+
+## 0.1.0 — initial iteration
+
+- Single `args` mode.
+- Windows sandbox support: OpenSSL backend, Host credential injection, and the first set of failure hints.
