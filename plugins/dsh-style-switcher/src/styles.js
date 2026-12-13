@@ -119,10 +119,16 @@
       // minimal, blue and eyecare keep the untouched ink colour.
       'html[data-dsh-style]{--dshss-brand-tint:currentColor}',
       // The desktop shell rounds the conversation column's top-left corner with
-      // its own `--dsh-windows-content-radius` (16px), so a zero-radius look still
-      // showed a rounded corner inside the window frame. Higher specificity than
-      // the shell's own `.frame` rule, and only while a look is selected.
-      'html[data-dsh-style] [data-windows-titlebar] [class*="_frame"]{--dsh-windows-content-radius:var(--dshss-content-radius,16px)}',
+      // its own `--dsh-windows-content-radius` (16px) on the layout frame, so a
+      // zero-radius look still showed a rounded corner inside the window frame.
+      // That corner follows the look's large radius instead. Both spellings of the
+      // ancestor are listed because the shell may put `data-windows-titlebar` on
+      // <html> (same element as `data-dsh-style`) or on a wrapper below it.
+      'html[data-dsh-style][data-windows-titlebar] [class*="_frame"],html[data-dsh-style] [data-windows-titlebar] [class*="_frame"]{--dsh-windows-content-radius:var(--dsw-radius-lg,16px)}',
+      // Belt and braces: set the variable on the element that *consumes* it, so the
+      // corner no longer depends on winning against the shell's frame rule or on
+      // where the shell puts `data-windows-titlebar`.
+      'html[data-dsh-style] [class*="_centerCol"]{--dsh-windows-content-radius:var(--dsw-radius-lg,16px)}',
       'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
       'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
       'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
