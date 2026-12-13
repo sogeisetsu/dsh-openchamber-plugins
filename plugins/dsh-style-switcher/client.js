@@ -1408,22 +1408,34 @@ window.__ModuleLoader__.load({
       return CJK_FAMILY.test(family);
     }
 
-    /** Families offered for one picker: bundled first, then installed ones. */
+    /**
+     * Families offered for one picker. Both pickers list the same faces: the
+     * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
+     * legitimate primary (it covers Latin as well) and a Latin face is a
+     * legitimate fallback. Only the order prefers one side; the slot kind still
+     * keeps the code and terminal pickers on families built for them.
+     */
     function fontOptions(slot, cjkOnly, systemFonts) {
       const kind = FONT_SLOT_KINDS[slot] || 'text';
+      const rank = function (isCjk) {
+        return cjkOnly ? (isCjk ? 0 : 1) : isCjk ? 1 : 0;
+      };
+      const byRank = function (left, right) {
+        return left.rank - right.rank;
+      };
       const bundled = BUILTIN_FONTS.filter(function (font) {
-        // A CJK partner is about glyph coverage, not about the slot's role:
-        // offer every bundled CJK face so code comments can borrow one too.
-        if (cjkOnly) return font.cjk === true;
-        return font.kinds.indexOf(kind) !== -1 && font.cjk !== true;
+        return font.kinds.indexOf(kind) !== -1 || font.cjk === true;
       }).map(function (font) {
-        return { value: 'builtin:' + font.id, family: font.family, label: fontLabel(font) };
-      });
-      const system = (systemFonts || []).filter(function (family) {
-        return cjkOnly ? looksLikeCjk(family) : !looksLikeCjk(family);
-      }).map(function (family) {
-        return { value: 'system:' + family, family: family, label: family };
-      });
+        return {
+          value: 'builtin:' + font.id,
+          family: font.family,
+          label: fontLabel(font),
+          rank: rank(font.cjk === true),
+        };
+      }).sort(byRank);
+      const system = (systemFonts || []).map(function (family) {
+        return { value: 'system:' + family, family: family, label: family, rank: rank(looksLikeCjk(family)) };
+      }).sort(byRank);
       return { builtin: bundled, system: system };
     }
 
@@ -2263,19 +2275,17 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '跟随当前风格',
         'panel.fontFollow': '跟随',
-        'panel.fontCjkNone': '不单独设置',
-        'panel.fontCjkNoneHint': '不单独选中文字体时，中文优先用西文字体自带的中文字形；没有就回退到系统默认中文字体。',
+        'panel.fontCjkNone': '不设中文补充',
+        'panel.fontCjkNoneHint': '不设中文补充时，中文字形优先用主字体自带的；主字体没有中文字形就回退系统默认中文字体。',
         'panel.fontSystemDefault': '系统默认',
         'panel.fontSyncUi': '同时写入 设置 → 通用 的「正文字体」',
         'panel.fontSyncCode': '同时写入 设置 → 通用 的「代码字体」',
         'panel.fontSyncTerminal': '同时写入 设置 → 通用 的「终端字体」',
         'panel.fontSyncLocal': '只作用于本插件，不写入设置',
-        'panel.fontSummaryLatin': '西文',
-        'panel.fontSummaryCjk': '中文',
         'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
         'panel.fontLigaturesUnknown': '是否支持连字取决于该字体',
-        'panel.fontLatin': '西文',
-        'panel.fontCjk': '中文',
+        'panel.fontLatin': '主字体',
+        'panel.fontCjk': '中文补充',
         'panel.fontSearch': '搜索字体',
         'panel.fontNoMatch': '没有匹配的字体',
         'panel.fontLigatures': '代码连字（=> !== 等）',
@@ -2299,19 +2309,17 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Follow the current look',
         'panel.fontFollow': 'Follow',
-        'panel.fontCjkNone': 'Not set separately',
-        'panel.fontCjkNoneHint': 'With no separate CJK family, Chinese uses the Latin font’s own glyphs and otherwise falls back to the system CJK font.',
+        'panel.fontCjkNone': 'No CJK fallback',
+        'panel.fontCjkNoneHint': 'Left unset, Chinese uses the primary font own glyphs and otherwise falls back to the system CJK font.',
         'panel.fontSystemDefault': 'System default',
         'panel.fontSyncUi': 'Also written to Settings → General (body font)',
         'panel.fontSyncCode': 'Also written to Settings → General (code font)',
         'panel.fontSyncTerminal': 'Also written to Settings → General (terminal font)',
         'panel.fontSyncLocal': 'Only affects this plugin; not written to Settings',
-        'panel.fontSummaryLatin': 'Latin',
-        'panel.fontSummaryCjk': 'CJK',
         'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
         'panel.fontLigaturesUnknown': 'Ligature support depends on the font',
-        'panel.fontLatin': 'Latin',
-        'panel.fontCjk': 'CJK',
+        'panel.fontLatin': 'Primary',
+        'panel.fontCjk': 'CJK fallback',
         'panel.fontSearch': 'Search fonts',
         'panel.fontNoMatch': 'No matching font',
         'panel.fontLigatures': 'Code ligatures (=> !== …)',
@@ -3043,7 +3051,7 @@ window.__ModuleLoader__.load({
       }
       const latinText = latin === null ? t('panel.fontFollow') : latin;
       const cjkText = cjk === null ? t('panel.fontFollow') : cjk;
-      return t('panel.fontSummaryLatin') + ' ' + latinText + ' \u00b7 ' + t('panel.fontSummaryCjk') + ' ' + cjkText;
+      return t('panel.fontLatin') + ' ' + latinText + ' \u00b7 ' + t('panel.fontCjk') + ' ' + cjkText;
     }
 
     function FontSlotRow(props) {

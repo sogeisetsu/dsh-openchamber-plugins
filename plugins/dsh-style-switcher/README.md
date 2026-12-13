@@ -4,8 +4,8 @@ Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
 and a five-slot font override (interface chrome, conversation body, headings,
-code and tools, sidebar terminal) that takes a Latin pick plus an optional CJK
-partner per slot and mirrors the three slots the host itself owns into
+code and tools, sidebar terminal) that takes a primary family plus an optional
+CJK fallback per slot and mirrors the three slots the host itself owns into
 **Settings → General**.
 
 ## Looks
@@ -100,10 +100,13 @@ partner per slot and mirrors the three slots the host itself owns into
     artwork.
   - **Fonts (`v1.4`)**:
     - Five independent slots — interface chrome, conversation body, headings
-      (H1–H4), code & tools, sidebar terminal. Each takes a Latin family plus an
-      optional CJK partner and composes `"Latin", "CJK", fallbacks`, so English
-      glyphs come from the first family and Chinese text falls through to the
-      second.
+      (H1–H4), code & tools, sidebar terminal. Each takes a primary family plus
+      an optional CJK fallback and composes `"Primary", "CJK fallback",
+      fallbacks`, so the primary family serves every glyph it has and Chinese text
+      falls through to the fallback. Both pickers list the same faces — the two
+      roles are not scripts, so a Chinese face is a legitimate primary — and only
+      the ordering prefers one side; code and terminal still filter to families
+      built for that slot.
     - Interface chrome, code and terminal are pushed through
       `ctx.theme.setFontFamily(role, value)`, which is the host's own font
       setting: **Settings → General** then shows the same family and the choice
@@ -119,8 +122,10 @@ partner per slot and mirrors the three slots the host itself owns into
       keyboard navigation) rather than a native `<datalist>`, which cannot scroll
       or be searched and owns an unstyleable arrow.
   - Persists the selection in `localStorage` under
-    `dsh-style-switcher.active` (`{ v: 4, same, light, dark, font }`); a `v2`/`v3`
-    entry is migrated by reading each old role as that slot's Latin pick.
+    `dsh-style-switcher.active` (`{ v: 5, same, light, dark, font }`); a `v2`/`v3`
+    entry is migrated by reading each old role as that slot's primary pick, and a
+    `v4` entry's `ligatures: false` is read as "follow the font" so an upgrade
+    never silently turns code ligatures off.
 - **Host half (`index.js`)**:
   - Serves bundled `.woff2` and `.svg` files from `assets/` at
     `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
