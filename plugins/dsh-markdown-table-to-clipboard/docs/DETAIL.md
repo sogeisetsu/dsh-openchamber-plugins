@@ -9,8 +9,9 @@ or a cross when the clipboard write fails.
 ## Usage
 
 - Hover a table in an assistant reply (or focus it with the keyboard); the
-  copy button appears at the table's top-right corner. On touch devices the
-  button is always visible.
+  copy button appears at the table's top-right corner, and hovering the
+  button itself shows a "Click to copy this table" hint. On touch devices
+  the button is always visible.
 - Click it and paste. Nothing is sent anywhere: the table is serialized from
   the rendered cells in the browser and written straight to the clipboard.
 - Tables in reasoning content, tool results, and product UI (settings,

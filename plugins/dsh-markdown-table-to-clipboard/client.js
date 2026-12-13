@@ -46,13 +46,13 @@ window.__ModuleLoader__.load({
 
 		const DICTS = {
 			en: {
-				copyTable: "Copy table",
+				copyTable: "Click to copy this table",
 				copied: "Copied",
 				copyFailed: "Copy failed",
 				toolbar: "Table actions"
 			},
 			zh: {
-				copyTable: "复制表格",
+				copyTable: "点击复制这张表格",
 				copied: "已复制",
 				copyFailed: "复制失败",
 				toolbar: "表格操作"
@@ -285,11 +285,18 @@ window.__ModuleLoader__.load({
 			return true;
 		}
 
+		/** Keep the accessible name and the hover hint (`title`) in sync. */
+		function syncButtonLabel(button, key) {
+			const text = services.translate(key);
+			button.setAttribute("aria-label", text);
+			button.title = text;
+		}
+
 		function makeButton() {
 			const button = document.createElement("button");
 			button.type = "button";
 			button.className = BTN_CLASS;
-			button.setAttribute("aria-label", services.translate("copyTable"));
+			syncButtonLabel(button, "copyTable");
 			button.innerHTML = ICON_COPY;
 			return button;
 		}
@@ -318,7 +325,7 @@ window.__ModuleLoader__.load({
 		function refreshLabels() {
 			for (const button of document.querySelectorAll(`.${BTN_CLASS}`)) {
 				if (button.dataset.state !== "ok" && button.dataset.state !== "err") {
-					button.setAttribute("aria-label", services.translate("copyTable"));
+					syncButtonLabel(button, "copyTable");
 				}
 			}
 			for (const group of document.querySelectorAll(`.${GROUP_CLASS}`)) {
@@ -333,13 +340,13 @@ window.__ModuleLoader__.load({
 			if (previous !== undefined) clearTimeout(previous);
 			button.dataset.state = ok ? "ok" : "err";
 			button.innerHTML = ok ? ICON_CHECK : ICON_CROSS;
-			button.setAttribute("aria-label", services.translate(ok ? "copied" : "copyFailed"));
+			syncButtonLabel(button, ok ? "copied" : "copyFailed");
 			const timer = setTimeout(() => {
 				flashTimers.delete(button);
 				if (!button.isConnected) return;
 				delete button.dataset.state;
 				button.innerHTML = ICON_COPY;
-				button.setAttribute("aria-label", services.translate("copyTable"));
+				syncButtonLabel(button, "copyTable");
 			}, FLASH_MS);
 			flashTimers.set(button, timer);
 		}
