@@ -655,7 +655,17 @@ window.__ModuleLoader__.load({
 							if (element === null || element.closest('[data-document-markdown]') === null) { setPill(null); return; }
 							const text = String(selection.toString() ?? '').trim();
 							if (text === '') { setPill(null); return; }
-							const box = range.getBoundingClientRect();
+							// Anchor at the selection's focus point (where the drag ended),
+							// not the union rect: a multi-paragraph selection would
+							// otherwise place the pill at its far bottom-right corner.
+							let box = null;
+							try {
+								const marker = document.createRange();
+								marker.setStart(selection.focusNode, selection.focusOffset);
+								marker.setEnd(selection.focusNode, selection.focusOffset);
+								box = marker.getBoundingClientRect();
+							} catch { box = null; }
+							if (box === null || (box.width === 0 && box.height === 0)) box = range.getBoundingClientRect();
 							if (box.width === 0 && box.height === 0) { setPill(null); return; }
 							const width = 64;
 							const height = 28;
