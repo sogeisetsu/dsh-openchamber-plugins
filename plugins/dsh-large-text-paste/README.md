@@ -106,8 +106,8 @@ The plugin writes no profile configuration and needs no Host round-trip.
 
 | Value | Behavior |
 | --- | --- |
-| On | A conversation with unsent paste-created temporary attachments (pasted images and pasted-text `.txt` files) stays loaded in the background, so switching away and back keeps them. |
-| Off | DSH's default: leaving a conversation discards those unsent temporary attachments; files added through the normal attach flow are unaffected, and the typed text is kept either way. |
+| On | A conversation with any unsent attachments stays loaded in the background, so switching away and back keeps them. |
+| Off | DSH's default: leaving a conversation discards those unsent attachments; files added through the normal attach flow are unaffected, and the typed text is kept either way. |
 
 The **Info** button beside the switch explains the trade-off on hover, focus, or
 click: a kept conversation uses some memory until its attachments are sent or
@@ -236,6 +236,17 @@ slot, the paste event, and the public input actions.
 - The preview route serves stored bytes by sha256 capability; it is not a general
   attachment browser. A missing or corrupted stored object answers 404 and the
   dialog shows the unavailable message.
+
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
+```
+
+Or install the release tarball from
+<https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1` (see
+`engines.dsh`); restart DSH once after installing.
 
 ## Uninstall
 
