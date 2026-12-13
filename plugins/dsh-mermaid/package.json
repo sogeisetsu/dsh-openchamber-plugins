@@ -1,6 +1,6 @@
 {
   "name": "dsh-mermaid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Renders Mermaid fences as diagrams in the DSH conversation and in the right sidebar Markdown preview.",
   "type": "module",
@@ -21,6 +21,7 @@
     "icon.svg"
   ],
   "dsh": {
+    "engines": { "dsh": ">=0.3.0-rc.1" },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

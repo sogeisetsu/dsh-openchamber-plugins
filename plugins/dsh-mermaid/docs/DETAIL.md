@@ -4,6 +4,8 @@ Renders Mermaid code fences as diagrams in the conversation and in the
 right-sidebar Markdown preview, themed by DSH tokens, with a source toggle,
 zoom, and SVG / PNG export. Works offline.
 
+Requires DSH `>=0.3.0-rc.1`, declared in `dsh.engines.dsh`. DSH 0.3.0-rc.1 does not enforce that floor at install time, so it states the supported line rather than blocking older Hosts.
+
 ## Features
 
 - **Conversation**: a fenced code block marked `mermaid` (or `mmd`) renders as
