@@ -1,6 +1,6 @@
 {
   "name": "dsh-style-switcher",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "type": "module",
   "description": "Eighteen curated visual styles for the whole Harness interface, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
   "main": "index.js",
@@ -36,7 +36,7 @@
   "license": "MIT",
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.5"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
