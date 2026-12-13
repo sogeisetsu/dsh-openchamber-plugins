@@ -46,8 +46,12 @@ window.__ModuleLoader__.load({
 
 		const fallbackTranslate = (key) => DICTS.en[key] ?? key;
 
-		/** Inline file references serialise to dsh-resource URLs; they are not attachment ids. */
-		const REFERENCE_RE = /dsh-resource:\/\//u;
+		/**
+		 * Inline file references are not attachment ids: an @-reference serialises as
+		 * `@path` / `@"quoted path"` in the draft text, and older shapes use a
+		 * dsh-resource URL. Both must be refused, or they ride into the topic as text.
+		 */
+		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]+)|dsh-resource:\/\//u;
 
 		/** Services captured at apply() time; the claim callbacks close over this record. */
 		const services = {
