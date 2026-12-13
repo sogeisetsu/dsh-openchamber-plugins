@@ -1308,7 +1308,7 @@ window.__ModuleLoader__.load({
         code: DEFAULT_FONT_PICK,
         terminal: DEFAULT_FONT_PICK,
       }),
-      ligatures: false,
+      ligatures: null,
       codeWeight: 0,
     });
 
@@ -1339,7 +1339,7 @@ window.__ModuleLoader__.load({
     /** True when the font override carries no opinion at all. */
     function fontIsDefault(font) {
       const value = normalizeFont(font);
-      if (value.on || value.ligatures || value.codeWeight !== 0) return false;
+      if (value.on || value.ligatures !== null || value.codeWeight !== 0) return false;
       for (const slot of FONT_SLOTS) {
         if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
       }
@@ -1368,7 +1368,7 @@ window.__ModuleLoader__.load({
       return {
         on: source.on === true,
         slots: slots,
-        ligatures: source.ligatures === true,
+        ligatures: source.ligatures === true ? true : source.ligatures === false ? false : null,
         codeWeight: normalizeCodeWeight(source.codeWeight),
       };
     }
@@ -2377,7 +2377,15 @@ window.__ModuleLoader__.load({
           return normalizeSelection({ same: true, light: raw, dark: raw });
         }
         const parsed = JSON.parse(raw);
-        if (parsed !== null && typeof parsed === 'object' && (parsed.v === 2 || parsed.v === 3 || parsed.v === 4)) {
+        const version = parsed !== null && typeof parsed === 'object' ? parsed.v : undefined;
+        if (version === 2 || version === 3 || version === 4 || version === 5) {
+          if (version !== 5) {
+            // v4 and older wrote `ligatures: false` for "never touched"; read it
+            // as "follow the font" so an upgrade does not silently turn code
+            // ligatures off for someone who never opened the checkbox.
+            const legacyFont = parsed.font !== null && typeof parsed.font === 'object' ? parsed.font : null;
+            return normalizeSelection({ same: parsed.same, light: parsed.light, dark: parsed.dark, font: legacyFont === null ? parsed.font : Object.assign({}, legacyFont, { ligatures: null }) });
+          }
           return normalizeSelection(parsed);
         }
       } catch (_error) {
@@ -2400,7 +2408,7 @@ window.__ModuleLoader__.load({
         try {
           window.localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ v: 4, same: state.same, light: state.light, dark: state.dark, font: state.font })
+            JSON.stringify({ v: 5, same: state.same, light: state.light, dark: state.dark, font: state.font })
           );
         } catch (_error) {
           // Storage can be unavailable in restricted contexts; the session keeps working.
@@ -2468,7 +2476,7 @@ window.__ModuleLoader__.load({
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(font) });
         },
         setFontLigatures: function (nextValue) {
-          const ligatures = nextValue === true;
+          const ligatures = nextValue === true ? true : nextValue === false ? false : null;
           if (state.font.ligatures === ligatures) return;
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { ligatures: ligatures })) });
         },
@@ -3048,7 +3056,8 @@ window.__ModuleLoader__.load({
       const sampleStyle = { fontFamily: stack || undefined };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
-        sampleStyle.fontVariantLigatures = font.ligatures ? 'common-ligatures' : 'none';
+        if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
+        else if (font.ligatures === false) sampleStyle.fontVariantLigatures = 'none';
       }
       const ligatures = slot === 'code' ? ligatureSupport(font, look) : null;
       return h(
@@ -3117,7 +3126,7 @@ window.__ModuleLoader__.load({
                       h('input', {
                         type: 'checkbox',
                         className: 'dshss-check',
-                        checked: ligatures === false ? false : font.ligatures,
+                        checked: ligatures === false ? false : font.ligatures !== false,
                         disabled: ligatures === false,
                         onChange: function (event) {
                           props.onLigatures(event.currentTarget.checked);
@@ -3184,7 +3193,8 @@ window.__ModuleLoader__.load({
       const headingStack = fontStack('heading', font.slots.heading);
       const codeStyle = { fontFamily: fontStack('code', font.slots.code) || undefined };
       if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
-      codeStyle.fontVariantLigatures = font.ligatures ? 'common-ligatures' : 'none';
+      if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
+      else if (font.ligatures === false) codeStyle.fontVariantLigatures = 'none';
       return h(
         'div',
         { className: 'dshss-specimen' },
@@ -3652,16 +3662,18 @@ window.__ModuleLoader__.load({
           // written out; omitting the rule leaves the family's own default on and
           // the checkbox looks dead in real code blocks while the inline-styled
           // panel sample still changes.
+          // `ligatures === null` means "follow the font": emitting nothing
+          // keeps each family's own default (Fira Code ligates, Consolas does not).
           const codeParts = [];
-          if (font.ligatures) {
+          if (font.ligatures === true) {
             codeParts.push('font-variant-ligatures:common-ligatures');
             codeParts.push('font-feature-settings:"liga" 1,"calt" 1');
-          } else {
+          } else if (font.ligatures === false) {
             codeParts.push('font-variant-ligatures:none');
             codeParts.push('font-feature-settings:"liga" 0,"calt" 0');
           }
           if (font.codeWeight > 0) codeParts.push('font-weight:' + font.codeWeight);
-          rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
+          if (codeParts.length > 0) rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
         }
         if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
         syncNativeFonts(selection, look);
