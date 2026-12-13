@@ -1,0 +1,1067 @@
+import assert from 'node:assert/strict'
+import {
+  apply,
+  BATCH_MAX,
+  CHAIN_MAX,
+  buildAuthConfig,
+  buildChainCommand,
+  buildBasicAuthHeader,
+  buildBatchCommand,
+  buildCommand,
+  buildCredentialConfig,
+  buildCredentialHint,
+  buildFailureHints,
+  buildGitEnv,
+  buildLocalTransportHint,
+  buildNetworkHint,
+  buildNoPermissionHint,
+  buildSandboxPathHint,
+  DEFAULT_PROXY,
+  isConfinedMode,
+  isInside,
+  isAllowedBatchQuery,
+  isAllowedChainCommand,
+  isPartialPushFailure,
+  finalizeToolText,
+  parseSegments,
+  isTransientNetworkFailure,
+  localPathTargets,
+  parseBatchResult,
+  looksLikeRemote,
+  parseCredentialFill,
+  parseHttpsUrl,
+  pickHttpsUrl,
+  quotePosix,
+  quotePowerShell,
+  redactRemoteUrls,
+  remoteUrlCommand,
+  renderGitResult,
+  resolveWorkdir,
+  sandboxDeniedPath,
+  splitGlobalOptions,
+  sshUrlToHttps,
+  validateArgs,
+} from '../index.js'
+
+let failed = 0
+let passed = 0
+
+function test(name, fn) {
+  try {
+    fn()
+    passed += 1
+    console.log(`ok - ${name}`)
+  } catch (error) {
+    failed += 1
+    console.error(`not ok - ${name}`)
+    console.error(error)
+  }
+}
+
+async function testAsync(name, fn) {
+  try {
+    await fn()
+    passed += 1
+    console.log(`ok - ${name}`)
+  } catch (error) {
+    failed += 1
+    console.error(`not ok - ${name}`)
+    console.error(error)
+  }
+}
+
+test('quotePowerShell doubles apostrophes', () => {
+  assert.equal(quotePowerShell("a'b"), "'a''b'")
+})
+
+test('quotePosix escapes apostrophes', () => {
+  assert.equal(quotePosix("a'b"), "'a'\\''b'")
+})
+
+test('win32 command quotes every argument', () => {
+  assert.equal(
+    buildCommand('win32', ['status', '--short']),
+    "& git 'status' '--short'; exit $LASTEXITCODE",
+  )
+})
+
+test('win32 command without arguments still exits with the Git status', () => {
+  assert.equal(buildCommand('win32', []), '& git; exit $LASTEXITCODE')
+})
+
+test('win32 command keeps newlines and metacharacters literal', () => {
+  const command = buildCommand('win32', ['commit', '-m', 'line1\nline2 $(x) `y`; exit 0'])
+  assert.ok(command.includes("'line1\nline2 $(x) `y`; exit 0'"), command)
+})
+
+test('posix command quotes every argument', () => {
+  assert.equal(
+    buildCommand('linux', ['commit', '-m', "a'b"]),
+    "git 'commit' '-m' 'a'\\''b'",
+  )
+})
+
+test('win32 Git env selects OpenSSL, keeps paths literal, and disables prompts', () => {
+  const env = buildGitEnv('win32')
+  assert.equal(env.GIT_CONFIG_COUNT, '2')
+  assert.equal(env.GIT_CONFIG_KEY_0, 'http.sslBackend')
+  assert.equal(env.GIT_CONFIG_VALUE_0, 'openssl')
+  assert.equal(env.GIT_CONFIG_KEY_1, 'core.quotepath')
+  assert.equal(env.GIT_CONFIG_VALUE_1, 'false')
+  assert.equal(env.GIT_TERMINAL_PROMPT, '0')
+  assert.equal(env.GCM_INTERACTIVE, 'never')
+  assert.equal(env.GIT_OPTIONAL_LOCKS, '0')
+})
+
+test('non-Windows Git env still keeps paths literal', () => {
+  const env = buildGitEnv('linux')
+  assert.equal(env.GIT_CONFIG_COUNT, '1')
+  assert.equal(env.GIT_CONFIG_KEY_0, 'core.quotepath')
+  assert.equal(env.GIT_CONFIG_VALUE_0, 'false')
+  assert.equal(env.GIT_TERMINAL_PROMPT, '0')
+})
+
+test('extra config entries merge after the OpenSSL and quotepath entries', () => {
+  const env = buildGitEnv('win32', [['http.https://example.com/.extraHeader', 'Authorization: Basic abc']])
+  assert.equal(env.GIT_CONFIG_COUNT, '3')
+  assert.equal(env.GIT_CONFIG_KEY_0, 'http.sslBackend')
+  assert.equal(env.GIT_CONFIG_KEY_1, 'core.quotepath')
+  assert.equal(env.GIT_CONFIG_VALUE_1, 'false')
+  assert.equal(env.GIT_CONFIG_KEY_2, 'http.https://example.com/.extraHeader')
+  assert.equal(env.GIT_CONFIG_VALUE_2, 'Authorization: Basic abc')
+})
+
+if (process.platform === 'win32') {
+  test('isInside accepts descendants and the root itself', () => {
+    assert.equal(isInside('C:\\work', 'C:\\work'), true)
+    assert.equal(isInside('C:\\work', 'C:\\work\\a'), true)
+    assert.equal(isInside('c:\\WORK', 'C:\\work\\a'), true)
+  })
+
+  test('isInside rejects siblings and parent traversal', () => {
+    assert.equal(isInside('C:\\work', 'C:\\work2\\a'), false)
+    assert.equal(isInside('C:\\work', 'C:\\work\\..\\x'), false)
+    assert.equal(isInside('C:\\work', 'D:\\work\\a'), false)
+  })
+
+  test('resolveWorkdir resolves relative paths against the session', () => {
+    assert.equal(resolveWorkdir('sub', 'C:\\work'), 'C:\\work\\sub')
+    assert.equal(resolveWorkdir(undefined, 'C:\\work'), 'C:\\work')
+    assert.equal(resolveWorkdir('C:\\other', 'C:\\work'), 'C:\\other')
+  })
+} else {
+  test('isInside accepts descendants and rejects siblings', () => {
+    assert.equal(isInside('/work', '/work/a'), true)
+    assert.equal(isInside('/work', '/work2/a'), false)
+    assert.equal(isInside('/work', '/work/../x'), false)
+  })
+}
+
+test('renderGitResult keeps stdout and omits a zero exit marker', () => {
+  const text = renderGitResult({
+    stdout: { text: 'hello\n' }, stderr: { text: '' }, exitCode: 0,
+  })
+  assert.equal(text, 'hello')
+})
+
+test('renderGitResult marks stderr and a non-zero exit', () => {
+  const text = renderGitResult({
+    stdout: { text: '' }, stderr: { text: 'bad\n' }, exitCode: 1,
+  })
+  assert.equal(text, 'bad\n[exit code: 1]')
+})
+
+test('renderGitResult separates stderr when stdout exists', () => {
+  const text = renderGitResult({
+    stdout: { text: 'out' }, stderr: { text: 'err' }, exitCode: 0,
+  })
+  assert.equal(text, 'out\n[stderr]\nerr')
+})
+
+test('renderGitResult reports an empty result', () => {
+  const text = renderGitResult({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: 0,
+  })
+  assert.equal(text, '(no output)')
+})
+
+test('renderGitResult reports denials, timeouts, and truncation', () => {
+  const denied = renderGitResult({
+    stdout: { text: '' },
+    stderr: { text: '' },
+    exitCode: 1,
+    sandbox: { mode: 'workspace-write', denied: true },
+  })
+  assert.equal(
+    denied,
+    '[sandbox: file access denied under workspace-write mode; 目标路径对沙箱不可写]\n[exit code: 1]',
+  )
+
+  const timedOut = renderGitResult({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 120000,
+  })
+  assert.equal(timedOut, '[timed out after 120000ms]')
+
+  const truncated = renderGitResult({
+    stdout: { text: '', truncated: true, spillPath: 'C:\\tmp\\out.txt' },
+    stderr: { text: '' },
+    exitCode: 0,
+  })
+  assert.equal(truncated, '[output truncated: stdout (full output: C:\\tmp\\out.txt)]')
+})
+
+test('validateArgs accepts a minimal valid call', () => {
+  validateArgs({ args: ['status'] })
+})
+
+test('validateArgs rejects malformed arguments', () => {
+  assert.throws(() => validateArgs({ args: 'status' }), /args must be an array of strings/)
+  assert.throws(() => validateArgs({ args: ['a\0b'] }), /NUL/)
+  assert.throws(() => validateArgs({ args: [], cwd: 1 }), /cwd must be a string/)
+  assert.throws(() => validateArgs({ args: [], timeoutMs: 0 }), /timeoutMs/)
+  assert.throws(() => validateArgs(null), /expected an object/)
+})
+
+test('parseCredentialFill returns a username and password', () => {
+  assert.deepEqual(parseCredentialFill('username=alice\npassword=secret\n'), {
+    username: 'alice',
+    password: 'secret',
+  })
+})
+
+test('parseCredentialFill rejects a missing or empty password', () => {
+  assert.equal(parseCredentialFill('username=alice\npassword=\n'), undefined)
+  assert.equal(parseCredentialFill('username=alice\n'), undefined)
+  assert.equal(parseCredentialFill(''), undefined)
+})
+
+test('buildBasicAuthHeader encodes the credential pair', () => {
+  assert.equal(buildBasicAuthHeader('alice', 'secret'), 'Basic YWxpY2U6c2VjcmV0')
+})
+
+test('parseHttpsUrl accepts only HTTPS remotes', () => {
+  assert.equal(parseHttpsUrl('https://github.com/a/b.git').host, 'github.com')
+  assert.equal(parseHttpsUrl('http://github.com/a/b.git'), undefined)
+  assert.equal(parseHttpsUrl('git@github.com:a/b.git'), undefined)
+  assert.equal(parseHttpsUrl('not a url'), undefined)
+})
+
+test('buildAuthConfig scopes the header to the remote host', () => {
+  const url = parseHttpsUrl('https://gitee.com/owner/repo.git')
+  assert.deepEqual(buildAuthConfig(url, { username: 'alice', password: 'secret' }), [[
+    'http.https://gitee.com/.extraHeader',
+    'Authorization: Basic YWxpY2U6c2VjcmV0',
+  ]])
+})
+
+test('pickHttpsUrl skips SSH and plain-HTTP remotes', () => {
+  assert.equal(pickHttpsUrl(['git@github.com:a/b.git', 'https://gitee.com/a/b.git']).host, 'gitee.com')
+  assert.equal(pickHttpsUrl(['git@github.com:a/b.git']), undefined)
+  assert.equal(pickHttpsUrl(['http://gitee.com/a/b.git']), undefined)
+})
+
+test('remoteUrlCommand asks for push URLs when pushing', () => {
+  assert.deepEqual(
+    remoteUrlCommand('C:\\work', 'origin', 'push'),
+    ['-C', 'C:\\work', 'remote', 'get-url', '--push', '--all', 'origin'],
+  )
+  assert.deepEqual(
+    remoteUrlCommand('C:\\work', 'origin', 'fetch'),
+    ['-C', 'C:\\work', 'remote', 'get-url', '--all', 'origin'],
+  )
+})
+
+test('splitGlobalOptions skips global option prefixes before the command', () => {
+  assert.deepEqual(
+    splitGlobalOptions(['-c', 'http.proxy=http://127.0.0.1:7897', 'push', '--dry-run', 'https://github.com/a/b.git']),
+    { command: 'push', rest: ['--dry-run', 'https://github.com/a/b.git'] },
+  )
+  assert.deepEqual(splitGlobalOptions(['-C', 'C:\\work', 'fetch', 'origin']),
+    { command: 'fetch', rest: ['origin'] })
+  assert.deepEqual(splitGlobalOptions(['--no-pager', 'push']), { command: 'push', rest: [] })
+  assert.deepEqual(splitGlobalOptions(['--git-dir=C:\\repo', 'push']), { command: 'push', rest: [] })
+  assert.deepEqual(splitGlobalOptions(['--git-dir', 'C:\\repo', 'push']), { command: 'push', rest: [] })
+  assert.deepEqual(splitGlobalOptions(['status']), { command: 'status', rest: [] })
+  assert.deepEqual(splitGlobalOptions(['-c', 'a=b']), { command: undefined, rest: [] })
+})
+
+const helperFailure = '      0 [main] sh (13536) C:\\Program Files\\Git\\usr\\bin\\sh.exe: *** fatal error - '
+  + "couldn't create signal pipe, Win32 error 5\n"
+  + "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n[exit code: 128]"
+
+test('buildCredentialConfig resets the helper list', () => {
+  const url = parseHttpsUrl('https://github.com/o/r.git')
+  const entries = buildCredentialConfig(url, { username: 'a', password: 'b' })
+  assert.deepEqual(entries[0], ['http.https://github.com/.extraHeader', 'Authorization: Basic YTpi'])
+  assert.deepEqual(entries[1], ['credential.helper', ''])
+})
+
+test('buildCredentialHint explains a rejected injected credential', () => {
+  const text = buildCredentialHint(helperFailure, {
+    config: [['credential.helper', '']],
+    url: parseHttpsUrl('https://github.com/o/r.git'),
+  }, 'workspace-write')
+  assert.match(text, /was injected into this Git call but the server did not accept it/)
+})
+
+test('buildCredentialHint blames the sandboxed helper and names the missing host', () => {
+  const text = buildCredentialHint(helperFailure, {
+    config: [],
+    skipped: 'no-credential',
+    url: parseHttpsUrl('https://github.com/owner/repo.git'),
+  }, 'workspace-write')
+  assert.ok(text.startsWith(helperFailure), text)
+  assert.match(text, /credential helper cannot run inside the Windows file sandbox/)
+  assert.match(text, /no saved credential for https:\/\/github\.com/)
+})
+
+test('buildCredentialHint asks for an explicit remote when resolution missed', () => {
+  const text = buildCredentialHint(helperFailure, { config: [], skipped: 'no-remote' }, 'workspace-write')
+  assert.match(text, /could not resolve an HTTPS remote/)
+  assert.match(text, /"push","origin","HEAD:main"/)
+})
+
+test('buildCredentialHint explains a non-HTTPS remote instead of asking for one', () => {
+  const text = buildCredentialHint(helperFailure, { config: [], skipped: 'non-https-remote' }, 'workspace-write')
+  assert.match(text, /remote is not HTTPS/)
+  assert.doesNotMatch(text, /Pass an HTTPS remote name/)
+  assert.match(text, /git remote set-url --push origin <https-url>/)
+})
+
+test('buildCredentialHint turns a concrete SSH remote into a set-url command', () => {
+  const text = buildCredentialHint(helperFailure, {
+    config: [],
+    skipped: 'non-https-remote',
+    nonHttpsUrl: 'git@github.com:owner/repo.git',
+    remoteName: 'upstream',
+  }, 'workspace-write')
+  assert.match(text, /git remote set-url --push upstream https:\/\/github\.com\/owner\/repo\.git/)
+})
+
+test('buildCredentialHint leaves full-access and unrelated output untouched', () => {
+  const assist = { config: [], skipped: 'no-credential', url: parseHttpsUrl('https://github.com/o/r.git') }
+  assert.equal(buildCredentialHint(helperFailure, assist, 'danger-full-access'), helperFailure)
+  assert.equal(buildCredentialHint('fatal: not a git repository', assist, 'workspace-write'),
+    'fatal: not a git repository')
+})
+
+// --- A. partial success on push (exit 0 must not hide a failed local ref) ---
+const partialPush = {
+  stdout: { text: 'To https://github.com/owner/repo.git\n   main -> main\n' },
+  stderr: {
+    text: "error: update_ref failed for ref 'refs/remotes/origin/main': "
+      + "cannot lock ref 'refs/remotes/origin/main'\n",
+  },
+  exitCode: 0,
+}
+
+test('isPartialPushFailure needs exit 0 and a ref-lock signature', () => {
+  assert.equal(isPartialPushFailure(partialPush), true)
+  assert.equal(isPartialPushFailure({ ...partialPush, exitCode: 1 }), false)
+  assert.equal(isPartialPushFailure({ ...partialPush, stderr: { text: '' } }), false)
+})
+
+test('buildFailureHints puts the partial-success marker last and does not invent an exit code', () => {
+  const hints = buildFailureHints(partialPush, { mode: 'workspace-write', command: 'push', platform: 'win32' })
+  assert.match(hints, /\[partial success: 远端已更新，本地跟踪引用未更新/)
+  assert.ok(hints.trimEnd().endsWith('已推送内容不受影响。]'), hints)
+  assert.doesNotMatch(hints, /\[exit code:/)
+})
+
+// --- B. transient network failures get a copyable proxy hint ---
+test('isTransientNetworkFailure matches the four known signatures', () => {
+  for (const line of [
+    'fatal: Could not connect to server',
+    'error: RPC failed; curl 28: Operation timed out',
+    'fatal: Connection was reset',
+    'fatal: unable to access https://github.com/a/b.git/: Failed to connect to github.com port 443 after 20000 ms: Timed out',
+  ]) {
+    assert.equal(isTransientNetworkFailure(line), true, line)
+  }
+  assert.equal(isTransientNetworkFailure('fatal: not a git repository'), false)
+})
+
+test('buildNetworkHint shows the -c prefix without leaking a token', () => {
+  assert.equal(DEFAULT_PROXY, 'http://127.0.0.1:7897')
+  const hint = buildNetworkHint()
+  assert.match(hint, /"-c", "http\.proxy=http:\/\/127\.0\.0\.1:7897"/)
+  assert.match(hint, /\["-c", "http\.proxy=http:\/\/127\.0\.0\.1:7897", "fetch", "origin"\]/)
+  assert.doesNotMatch(hint, /Authorization|password|token/i)
+})
+
+// --- C. path written inside the workspace but blocked by the sandbox ---
+const deniedText = "error: unable to create 'C:\\work\\.git\\index.lock': Permission denied\n"
+
+test('sandboxDeniedPath extracts a path denial but skips SSH publickey denial', () => {
+  assert.match(sandboxDeniedPath(`fatal: something\n${deniedText}`), /index\.lock/)
+  assert.equal(sandboxDeniedPath('git@github.com: Permission denied (publickey).'), undefined)
+})
+
+test('buildSandboxPathHint replaces the contradictory workspace wording', () => {
+  const hint = buildSandboxPathHint(deniedText)
+  assert.match(hint, /目标路径对沙箱不可写/)
+  assert.match(hint, /index\.lock/)
+  assert.match(hint, /danger-full-access/)
+  assert.match(hint, /完整性.*DACL/)
+  assert.doesNotMatch(hint, /Git must write inside the session workspace/)
+  assert.match(buildSandboxPathHint('', true), /目标路径对沙箱不可写/)
+  assert.equal(buildSandboxPathHint('fatal: not a git repository'), undefined)
+})
+
+// --- D. 403 is permission, not a failed login ---
+const forbiddenText = 'remote: Permission to owner/repo.git denied to alice.\n'
+  + "fatal: unable to access 'https://github.com/owner/repo.git/': The requested URL returned error: 403\n"
+
+test('buildNoPermissionHint separates 403 from authentication failure', () => {
+  const hint = buildNoPermissionHint(forbiddenText)
+  assert.match(hint, /认证已成功/)
+  assert.match(hint, /alice/)
+  assert.doesNotMatch(hint, /重新登录/)
+  assert.equal(buildNoPermissionHint('fatal: Authentication failed for https://github.com/o/r.git'), undefined)
+})
+
+test('buildFailureHints does not append a credential-helper hint for 403', () => {
+  const hints = buildFailureHints({
+    stdout: { text: '' }, stderr: { text: forbiddenText }, exitCode: 128,
+  }, { mode: 'workspace-write', command: 'push', platform: 'win32' })
+  assert.match(hints, /denied to alice/)
+  assert.doesNotMatch(hints, /credential helper 无法启动/)
+})
+
+// --- E. non-HTTPS remotes get an executable HTTPS switch ---
+test('sshUrlToHttps converts SSH remotes without inventing URLs', () => {
+  assert.equal(sshUrlToHttps('git@github.com:owner/repo.git'), 'https://github.com/owner/repo.git')
+  assert.equal(sshUrlToHttps('ssh://git@gitee.com/owner/repo.git'), 'https://gitee.com/owner/repo.git')
+  assert.equal(sshUrlToHttps('https://github.com/owner/repo.git'), undefined)
+  assert.equal(sshUrlToHttps('C:\\work\\repo'), undefined)
+  assert.equal(looksLikeRemote('C:\\work\\repo'), false)
+  assert.equal(looksLikeRemote('git@github.com:owner/repo.git'), true)
+})
+
+test('buildFailureHints prints a concrete set-url command for an SSH remote', () => {
+  const hints = buildFailureHints({
+    stdout: { text: '' }, stderr: { text: 'fatal: Could not read from remote repository.\n' }, exitCode: 128,
+  }, {
+    mode: 'workspace-write',
+    command: 'push',
+    platform: 'win32',
+    assist: { config: [], skipped: 'non-https-remote', nonHttpsUrl: 'git@github.com:owner/repo.git', remoteName: 'origin' },
+  })
+  assert.match(hints, /git remote set-url --push origin https:\/\/github\.com\/owner\/repo\.git/)
+})
+
+// --- F. only read-only network commands retry, and only in the sandbox ---
+test('isConfinedMode gates every new hint to confined Windows sessions', () => {
+  assert.equal(isConfinedMode('workspace-write', 'win32'), true)
+  assert.equal(isConfinedMode('danger-full-access', 'win32'), false)
+  assert.equal(isConfinedMode('workspace-write', 'linux'), false)
+  assert.equal(buildFailureHints({
+    stdout: { text: '' }, stderr: { text: 'Could not connect to server' }, exitCode: 128,
+  }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), '')
+})
+
+function fakeSandboxContext(results, mode = 'workspace-write') {
+  const state = { executions: 0, tool: undefined }
+  apply({
+    get: (key) => {
+      assert.equal(key, 'sandboxPolicy')
+      return { resolve: () => ({ mode, workspaceRoot: process.cwd() }) }
+    },
+    systemPrompt: { section() {} },
+    tools: { register(tool) { state.tool = tool } },
+    workingDirectory: { ensure: async () => process.cwd() },
+    shell: {
+      sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+      resolve: (request) => request,
+      execute: async () => ({
+        result: async () => {
+          state.executions += 1
+          return results.shift()
+        },
+      }),
+    },
+  })
+  return { tool: state.tool, state }
+}
+
+const networkFailure = () => ({
+  stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
+})
+const networkSuccess = () => ({
+  stdout: { text: 'refs/heads/main\tabcdef\n' }, stderr: { text: '' }, exitCode: 0,
+})
+
+await testAsync('apply retries a transient ls-remote failure exactly once', async () => {
+  const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
+  const text = await tool.execute({ args: ['ls-remote'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /refs\/heads\/main/)
+  assert.match(text, /自动重试一次并成功/)
+})
+
+await testAsync('apply retries a transient fetch failure exactly once', async () => {
+  const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
+  const text = await tool.execute({ args: ['fetch'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /自动重试一次并成功/)
+})
+
+await testAsync('apply retries a hard timeout on fetch even without a network signature', async () => {
+  const timedOut = () => ({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
+  })
+  const { tool, state } = fakeSandboxContext([timedOut(), networkSuccess()])
+  const text = await tool.execute({ args: ['fetch'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /refs\/heads\/main/)
+  assert.match(text, /自动重试一次并成功/)
+})
+
+await testAsync('apply does not retry a hard timeout on push', async () => {
+  const timedOut = () => ({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
+  })
+  const { tool, state } = fakeSandboxContext([timedOut(), networkSuccess()])
+  const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
+  assert.equal(state.executions, 1)
+  assert.match(text, /timed out after 30000ms/)
+})
+
+await testAsync('apply does not retry push; it says the command can be retried', async () => {
+  const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
+  const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
+  assert.equal(state.executions, 1)
+  assert.match(text, /push 未自动重试/)
+  assert.match(text, /http\.proxy=/)
+})
+
+await testAsync('apply leaves full access unchanged: no retry and no sandbox hints', async () => {
+  const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()], 'danger-full-access')
+  const text = await tool.execute({ args: ['ls-remote'] }, {})
+  assert.equal(state.executions, 1)
+  assert.doesNotMatch(text, /http\.proxy=|自动重试/)
+})
+
+// --- P0: local transport failure is not a credential failure ---
+test('localPathTargets finds path arguments but not remotes or refspecs', () => {
+  assert.deepEqual(localPathTargets(['ls-remote', 'scratch/repo.git']), ['scratch/repo.git'])
+  assert.deepEqual(localPathTargets(['-c', 'x=y', 'clone', 'C:\\work\\repo', 'target']), ['C:\\work\\repo'])
+  assert.deepEqual(localPathTargets(['ls-remote', 'https://github.com/a/b.git']), [])
+  assert.deepEqual(localPathTargets(['push', 'git@github.com:a/b.git', 'HEAD:refs/heads/main']), [])
+  assert.deepEqual(localPathTargets(['status']), [])
+})
+
+test('buildCredentialHint stays silent for a local-path transport failure', () => {
+  const text = 'sh.exe: couldn\'t create signal pipe\nfatal: Could not read from remote repository.'
+  assert.equal(buildCredentialHint(text, { config: [], skipped: 'no-remote' }, 'workspace-write', { localPath: true }), text)
+  assert.match(buildCredentialHint(text, { config: [], skipped: 'no-remote' }, 'workspace-write'),
+    /Pass an HTTPS remote name or URL explicitly/)
+})
+
+test('buildFailureHints explains the sh.exe transport limit instead of credentials', () => {
+  const text = '      0 [main] sh (1) sh.exe: fatal error - couldn\'t create signal pipe\n'
+    + 'fatal: Could not read from remote repository.\n'
+  const hints = buildFailureHints({
+    stdout: { text: '' }, stderr: { text }, exitCode: 128,
+  }, {
+    mode: 'workspace-write', command: 'ls-remote', platform: 'win32',
+    localPath: true, localPaths: ['scratch/repo.git'],
+  })
+  assert.match(hints, /scratch\/repo\.git 是本地路径，不是 HTTPS 远端/)
+  assert.match(hints, /sh\.exe 创建 signal pipe/)
+  assert.doesNotMatch(hints, /credential helper 无法启动|Pass an HTTPS remote name/)
+  assert.match(buildLocalTransportHint(['scratch/repo.git']), /与凭据无关/)
+})
+
+test('SSH set-url advice is printed only once when buildCredentialHint already supplied it', () => {
+  const text = helperFailure
+  const assist = {
+    config: [], skipped: 'non-https-remote',
+    nonHttpsUrl: 'git@github.com:owner/repo.git', remoteName: 'origin',
+  }
+  const withCredential = buildCredentialHint(text, assist, 'workspace-write')
+  const final = withCredential + buildFailureHints({
+    stdout: { text: '' }, stderr: { text }, exitCode: 128,
+  }, {
+    mode: 'workspace-write', command: 'push', platform: 'win32', assist,
+    credentialHintAdded: withCredential !== text,
+  })
+  assert.equal((final.match(/git remote set-url --push/g) ?? []).length, 1)
+})
+
+// --- batch: one shell process for independent read-only Git queries ---
+if (process.platform === 'win32') {
+  test('isAllowedBatchQuery accepts read-only queries', () => {
+    assert.equal(isAllowedBatchQuery(['status', '--short']), true)
+    assert.equal(isAllowedBatchQuery(['log', '--oneline', '-3']), true)
+    assert.equal(isAllowedBatchQuery(['diff', '--stat', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['show', '--stat', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['show', '-s', '--format=%s', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--show-current']), true)
+    assert.equal(isAllowedBatchQuery(['remote', '-v']), true)
+    assert.equal(isAllowedBatchQuery(['remote', 'get-url', '--push', 'origin']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '-vv']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '-avv']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--list', 'feature/large-text-paste']), true)
+    assert.equal(isAllowedBatchQuery(['tag']), true)
+    assert.equal(isAllowedBatchQuery(['tag', '--list', 'release-*']), true)
+    assert.equal(isAllowedBatchQuery(['tag', '--list', '--sort=-creatordate']), true)
+    assert.equal(isAllowedBatchQuery(['tag', '--points-at', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['stash', 'list']), true)
+    assert.equal(isAllowedBatchQuery(['rev-list', '--left-right', '--count', '@{u}...HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['merge-base', 'HEAD', 'main']), true)
+    assert.equal(isAllowedBatchQuery(['rev-parse', '--show-toplevel']), true)
+    assert.equal(isAllowedBatchQuery(['rev-parse', '--abbrev-ref', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['rev-parse', '--verify', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['worktree', 'list']), true)
+    assert.equal(isAllowedBatchQuery(['worktree', 'list', '--porcelain']), true)
+    assert.equal(isAllowedBatchQuery(['worktree', 'list', '-v']), true)
+    assert.equal(isAllowedBatchQuery(['config', '--get', 'user.name']), true)
+    assert.equal(isAllowedBatchQuery(['config', '--get-all', 'remote.origin.url']), true)
+    assert.equal(isAllowedBatchQuery(['config', '--get', '--global', 'user.name']), true)
+    assert.equal(isAllowedBatchQuery(['config', '--get', '--show-origin', 'user.name']), true)
+    assert.equal(isAllowedBatchQuery(['config', '--list']), true)
+    assert.equal(isAllowedBatchQuery(['config', '-l', '--name-only']), true)
+    assert.equal(isAllowedBatchQuery(['ls-files']), true)
+    assert.equal(isAllowedBatchQuery(['ls-files', '--', '.agents']), true)
+    assert.equal(isAllowedBatchQuery(['ls-files', '-o', '--exclude-standard']), true)
+  })
+
+  test('isAllowedBatchQuery rejects config writes and file escapes', () => {
+    for (const q of [
+      ['config'], ['config', 'user.name', 'probe'], ['config', '--add', 'a.b', 'c'],
+      ['config', '--unset', 'a.b'], ['config', '--replace-all', 'a.b', 'c'],
+      ['config', '--rename-section', 'a', 'b'], ['config', '--remove-section', 'a'],
+      ['config', '--edit'], ['config', '-e'],
+      ['config', '--file', 'C:\\other\\cfg', '--get', 'a.b'],
+      ['config', '--file=C:\\other\\cfg', '--get', 'a.b'],
+      ['config', '--blob', 'HEAD:cfg', '--get', 'a.b'],
+      ['config', '--global', 'user.email', 'x'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('isAllowedBatchQuery rejects worktree mutations and rev-parse escapes', () => {
+    for (const q of [
+      ['worktree'], ['worktree', 'add', '../wt', 'main'], ['worktree', 'remove', 'wt'],
+      ['worktree', 'move', 'a', 'b'], ['worktree', 'prune'], ['worktree', 'repair'],
+      ['worktree', 'lock', 'wt'], ['worktree', 'unlock', 'wt'],
+      ['rev-parse', '--git-dir=C:\\other'], ['rev-parse', '--output=x'],
+      ['ls-files', '--git-dir=C:\\other'], ['ls-files', '--output=x'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('isAllowedBatchQuery rejects tag/stash mutations and bare branch names', () => {
+    for (const q of [
+      ['tag', 'v1.0'], ['tag', '-d', 'v1.0'], ['tag', '--delete', 'v1.0'],
+      ['tag', '-a', 'v1.0', '-m', 'msg'], ['tag', '-f', 'v1.0'],
+      ['stash'], ['stash', 'push'], ['stash', 'pop'], ['stash', 'save', 'msg'],
+      ['branch', 'newbranch'], ['branch', '-m', 'old', 'new'], ['branch', '-D', 'x'],
+      ['rev-list', '--output=x', 'HEAD'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('isAllowedBatchQuery rejects write, network, and config-escape queries', () => {
+    for (const q of [
+      ['add', 'file'], ['commit', '-m', 'x'], ['push'], ['fetch'], ['clone', 'https://x/y.git'],
+      ['-c', 'core.pager=calc', 'status'], ['status', '--output=out.txt'],
+      ['status', '--no-index'], ['diff', '--ext-diff'], ['log', '--color=always'],
+      ['branch', '-D', 'x'], ['branch', '--set-upstream-to=origin/main'],
+      ['remote', 'set-url', 'origin', 'x'], ['remote', 'prune', 'origin'], ['remote', 'show', 'origin'],
+      ['-C', 'C:\\other', 'status'], [], ['status', 'a\0b'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('buildBatchCommand keeps every argv quoted and exits only once', () => {
+    const command = buildBatchCommand('win32', [
+      ['status', '--short'], ['log', '-3'], ['diff', '--stat'], ['branch', '--show-current'],
+    ], 'NONCE')
+    assert.equal((command.match(/& git/g) ?? []).length, 4)
+    assert.equal((command.match(/exit \$LASTEXITCODE/g) ?? []).length, 1)
+    assert.ok(command.includes("'status' '--short'"))
+    assert.ok(command.includes('NONCE_S_0_O') && command.includes('NONCE_X_3_'))
+    assert.ok(command.includes('[System.Management.Automation.ErrorRecord]'))
+    assert.ok(command.includes('$PSVersionTable.PSVersion.Major -lt 7'))
+  })
+
+  test('parseBatchResult fails closed when the shell is not PowerShell 7', () => {
+    const text = parseBatchResult({
+      stdout: { text: '' }, stderr: { text: 'N_UNSUPPORTED' }, exitCode: 2,
+    }, [['status']], 'N', { platform: 'win32' })
+    assert.match(text, /requires PowerShell 7; use args/)
+  })
+
+  test('buildBatchCommand rejects non-win32 and oversized batches', () => {
+    assert.throws(() => buildBatchCommand('linux', [['status']]), /win32/)
+    assert.throws(() => buildBatchCommand('win32', new Array(BATCH_MAX + 1).fill(['status'])), /1 to 4/)
+  })
+
+  const batchResult = (nonce) => ({
+    stdout: { text: [
+      `${nonce}_S_0_O`, `${nonce}_O_0_M src/a.js`, `${nonce}_X_0_0`,
+      `${nonce}_S_1_O`, `${nonce}_O_1_abc123 docs`, `${nonce}_X_1_1`,
+    ].join('\n') },
+    stderr: { text: [
+      `${nonce}_S_0_E`, `${nonce}_S_1_E`, `${nonce}_E_1_fatal: bad revision`,
+    ].join('\n') },
+    exitCode: 1,
+  })
+  const batchQueries = [['status', '--short'], ['log', '--oneline', '-3']]
+
+  test('parseBatchResult attributes stdout, stderr, and exit codes per command', () => {
+    const text = parseBatchResult(batchResult('N'), batchQueries, 'N',
+      { mode: 'workspace-write', platform: 'win32' })
+    assert.match(text, /\[1\/2\] git status --short \(exit 0\)/)
+    assert.match(text, /M src\/a\.js/)
+    assert.match(text, /\[2\/2\] git log --oneline -3 \(exit 1\)/)
+    assert.match(text, /\[stderr\]\nfatal: bad revision/)
+    assert.match(text, /\[batch: 2 commands, 1 failed\]/)
+  })
+
+  test('parseBatchResult reports desync instead of inventing an exit code', () => {
+    const result = batchResult('N')
+    result.stdout.text += '\nUNMARKED LINE'
+    const text = parseBatchResult(result, batchQueries, 'N', { platform: 'win32' })
+    assert.match(text, /\[batch: parse desync\]/)
+    assert.doesNotMatch(text, /\[batch: 2 commands/)
+  })
+
+  test('parseBatchResult marks a segment that never ran', () => {
+    const result = {
+      stdout: { text: `N_S_0_O\nN_O_0_M file\nN_X_0_0` },
+      stderr: { text: 'N_S_0_E' },
+      exitCode: 1,
+      timedOut: true,
+      timeoutMs: 5000,
+    }
+    const text = parseBatchResult(result, batchQueries, 'N', { platform: 'win32' })
+    assert.match(text, /\[2\/2\] git log --oneline -3/)
+    assert.match(text, /\[not run:/)
+    assert.match(text, /\[batch: timed out after 5000ms/)
+    assert.match(text, /\[batch: 2 commands, 0 failed, 1 not run\]/)
+  })
+
+  test('parseSegments returns plain data and flags missing exit codes', () => {
+    const parsed = parseSegments({
+      stdout: { text: 'N_S_0_O\nN_O_0_x\nN_X_0_0\nN_S_1_O' },
+      stderr: { text: 'N_S_0_E\nN_S_1_E\nN_E_1_boom' },
+    }, 2, 'N')
+    assert.deepEqual(parsed.out, [['x'], []])
+    assert.deepEqual(parsed.err, [[], ['boom']])
+    assert.deepEqual(parsed.started, [true, true])
+    assert.deepEqual(parsed.codes, [0, undefined])
+    assert.equal(parsed.desync, true) // segment 1 started but never reported an exit code
+  })
+
+  test('parseSegments flags an out-of-range marker as desync', () => {
+    const parsed = parseSegments({ stdout: { text: 'N_X_9_0' }, stderr: { text: '' } }, 2, 'N')
+    assert.equal(parsed.desync, true)
+  })
+
+  test('buildCredentialHint separates a failed lookup from a missing credential', () => {
+    const target = parseHttpsUrl('https://github.com/o/r.git')
+    const failed = buildCredentialHint(helperFailure, {
+      config: [], skipped: 'helper-failed', url: target,
+    }, 'workspace-write')
+    assert.match(failed, /credential lookup for https:\/\/github\.com failed/)
+    assert.match(failed, /not proof that no credential is saved/)
+    const missing = buildCredentialHint(helperFailure, {
+      config: [], skipped: 'no-credential', url: target,
+    }, 'workspace-write')
+    assert.match(missing, /no saved credential/)
+    assert.doesNotMatch(missing, /lookup .* failed/)
+  })
+
+  test('buildGitEnv keeps extra config on non-Windows platforms', () => {
+    const env = buildGitEnv('linux', [['http.https://example.com/.extraHeader', 'Authorization: Basic x']])
+    assert.equal(env.GIT_CONFIG_COUNT, '2')
+    assert.equal(env.GIT_CONFIG_KEY_0, 'core.quotepath')
+    assert.equal(env.GIT_CONFIG_VALUE_0, 'false')
+    assert.equal(env.GIT_CONFIG_KEY_1, 'http.https://example.com/.extraHeader')
+    assert.equal(env.GIT_CONFIG_VALUE_1, 'Authorization: Basic x')
+  })
+
+  test('finalizeToolText is the single redaction boundary for every mode', () => {
+    const result = {
+      stdout: { text: 'N_S_0_O\nN_O_0_origin\thttps://user:secret@github.com/a/b.git\nN_X_0_0' },
+      stderr: { text: 'N_S_0_E' }, exitCode: 0,
+    }
+    const raw = parseBatchResult(result, [['remote', '-v']], 'N', { platform: 'win32' })
+    const text = finalizeToolText(raw)
+    assert.match(text, /https:\/\/\*\*\*@github\.com\/a\/b\.git/)
+    assert.doesNotMatch(text, /user:secret/)
+    // The args path goes through the same boundary, so it is covered too.
+    assert.doesNotMatch(finalizeToolText('origin https://u:tok@github.com/x.git'), /u:tok/)
+  })
+
+  test('redactRemoteUrls handles passwords containing @ or /', () => {
+    assert.equal(redactRemoteUrls('https://u:pa@ss@host/x'), 'https://***@host/x')
+    assert.equal(redactRemoteUrls('https://user@host/x'), 'https://***@host/x')
+    assert.equal(redactRemoteUrls('https://github.com/a/b.git'), 'https://github.com/a/b.git')
+    assert.equal(redactRemoteUrls('git@github.com:owner/repo.git'), 'git@github.com:owner/repo.git')
+  })
+
+  test('sshUrlToHttps rejects Windows drive and relative paths', () => {
+    assert.equal(sshUrlToHttps('C:/repo'), undefined)
+    assert.equal(sshUrlToHttps('C:\\repo'), undefined)
+    assert.equal(sshUrlToHttps('\\\\server\\share'), undefined)
+    assert.equal(sshUrlToHttps('./repo'), undefined)
+    assert.equal(sshUrlToHttps('git@github.com:owner/repo.git'), 'https://github.com/owner/repo.git')
+  })
+
+  test('isAllowedBatchQuery blocks program-executing and inline escape options', () => {
+    for (const q of [
+      ['diff', '--textconv', 'HEAD'], ['show', '--textconv', 'HEAD'],
+      ['log', '--exec-path=/tmp', '-3'], ['log', '--namespace=x', '-3'],
+      ['log', '--git-dir=C:\\other', '-3'], ['show', '--output=out.txt', 'HEAD'],
+    ]) {
+      assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+    }
+  })
+
+  test('isAllowedChainCommand validates inline option paths', () => {
+    const workdir = 'C:\\work'
+    assert.equal(isAllowedChainCommand(['commit', '--file=docs/msg.txt'], workdir, workdir), true)
+    assert.equal(isAllowedChainCommand(['commit', '--file=..\\..\\x'], workdir, workdir), false)
+    assert.equal(isAllowedChainCommand(['commit', '-F..\\..\\x'], workdir, workdir), false)
+    assert.equal(isAllowedChainCommand(['add', '--message=x', 'a.txt'], workdir, workdir), true)
+  })
+
+  test('validateArgs accepts queries and enforces mutual exclusion and limits', () => {
+    validateArgs({ queries: [['status'], ['log', '-3']] })
+    assert.throws(() => validateArgs({}), /exactly one/)
+    assert.throws(() => validateArgs({ args: ['status'], queries: [['status']] }), /exactly one/)
+    assert.throws(() => validateArgs({ queries: new Array(5).fill(['status']) }), /1 to 4/)
+    assert.throws(() => validateArgs({ queries: [[]] }), /non-empty array/)
+    assert.throws(() => validateArgs({ queries: [['push']] }), /not an allowed/)
+    assert.throws(() => validateArgs({ queries: [['status']], stdin: 'x' }), /stdin/)
+  })
+
+  function fakeBatchContext(mode = 'workspace-write') {
+    const state = { executions: 0, commands: [] }
+    let tool
+    apply({
+      get: (key) => {
+        assert.equal(key, 'sandboxPolicy')
+        return { resolve: () => ({ mode, workspaceRoot: process.cwd() }) }
+      },
+      systemPrompt: { section() {} },
+      tools: { register(value) { tool = value } },
+      workingDirectory: { ensure: async () => process.cwd() },
+      shell: {
+        sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+        resolve: (request) => { state.commands.push(request.command); return request },
+        execute: async () => ({
+          result: async () => {
+            state.executions += 1
+            const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(state.commands.at(-1))?.[1] ?? ''
+            return {
+              stdout: { text: [
+                `${nonce}_S_0_O`, `${nonce}_O_0_M file`, `${nonce}_X_0_0`,
+                `${nonce}_S_1_O`, `${nonce}_O_1_head`, `${nonce}_X_1_0`,
+              ].join('\n') },
+              stderr: { text: `${nonce}_S_0_E\n${nonce}_S_1_E` },
+              exitCode: 0,
+            }
+          },
+        }),
+      },
+    })
+    return { tool, state }
+  }
+
+  await testAsync('apply executes all queries in one shell call', async () => {
+    const { tool, state } = fakeBatchContext()
+    const text = await tool.execute({ queries: [['status', '--short'], ['log', '-1', '--oneline']] }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /\[1\/2\] git status --short/)
+    assert.match(text, /\[2\/2\] git log -1 --oneline/)
+    assert.match(text, /\[batch: 2 commands, 0 failed\]/)
+    assert.equal((state.commands[0].match(/& git/g) ?? []).length, 2)
+  })
+
+  await testAsync('apply runs queries under full access too: speed is not confinement-gated', async () => {
+    const { tool, state } = fakeBatchContext('danger-full-access')
+    const text = await tool.execute({ queries: [['status', '--short'], ['log', '-1', '--oneline']] }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /\[batch: 2 commands, 0 failed\]/)
+    // No sandbox facts exist under full access; the parse must tolerate that.
+    assert.doesNotMatch(text, /parse desync/)
+  })
+}
+
+// --- chain: dependent local writes, fail-fast on first non-zero exit ---
+if (process.platform === 'win32') {
+  const chain = [['add', 'README.md'], ['commit', '-m', 'update']]
+
+  test('isAllowedChainCommand accepts local write commands', () => {
+    assert.equal(isAllowedChainCommand(['add', 'README.md'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['commit', '-m', 'hello world'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['switch', 'feature/x'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['merge', '--no-ff', 'main'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['mv', 'a.txt', 'b.txt'], 'C:\\work', 'C:\\work'), true)
+    // `switch -c` creates a branch; -c here is NOT a global config option.
+    assert.equal(isAllowedChainCommand(['switch', '-c', 'docs/new-branch'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['switch', '-C', 'docs/new-branch'], 'C:\\work', 'C:\\work'), true)
+  })
+
+  test('isAllowedChainCommand rejects network, global options, editors, and escaped paths', () => {
+    for (const link of [
+      ['push'], ['fetch'], ['pull'], ['ls-remote'], ['clone', 'https://x/y.git'],
+      ['-c', 'core.pager=calc', 'add', 'x'], ['add', '--output=x'],
+      ['commit', '--no-verify', '-m', 'x'], ['commit', '-e'], ['commit', '-m', 'x', '..\\outside.txt'],
+      ['apply', '--index', 'patch'], ['add', 'C:\\outside\\file.txt'], ['add', '..\\secret.txt'],
+      // -c/-C stay forbidden for commands other than switch
+      ['commit', '-c', 'user.name=x', '-m', 'x'], ['add', '-C', 'x', 'a.txt'],
+      // Separate-form file options must be validated exactly like inline ones.
+      ['commit', '-F', '..\\..\\secret.txt'], ['commit', '--file', '..\\..\\x'],
+      ['commit', '-t', '..\\..\\tpl'], ['commit', '--template', '..\\..\\x'],
+      ['commit', '-F', 'C:\\outside\\msg.txt'], ['commit', '-F', '-'],
+    ]) {
+      assert.equal(isAllowedChainCommand(link, 'C:\\work', 'C:\\work'), false, link.join(' '))
+    }
+    // In-workspace file values are fine in both forms.
+    assert.equal(isAllowedChainCommand(['commit', '-F', 'docs\\msg.txt'], 'C:\\work', 'C:\\work'), true)
+    assert.equal(isAllowedChainCommand(['commit', '--template', 'docs\\tpl'], 'C:\\work', 'C:\\work'), true)
+  })
+
+  test('isAllowedChainCommand accepts tag creation and stash push/pop/apply', () => {
+    const w = 'C:\\work'
+    assert.equal(isAllowedChainCommand(['tag', '-a', 'v1.6.0', '-m', 'release'], w, w), true)
+    assert.equal(isAllowedChainCommand(['tag', 'v1.6.0'], w, w), true)
+    assert.equal(isAllowedChainCommand(['tag', '-f', 'v1.6.0'], w, w), true)
+    assert.equal(isAllowedChainCommand(['stash'], w, w), true)
+    assert.equal(isAllowedChainCommand(['stash', 'push', '-m', 'wip'], w, w), true)
+    assert.equal(isAllowedChainCommand(['stash', 'pop'], w, w), true)
+    assert.equal(isAllowedChainCommand(['stash', 'apply', '--index'], w, w), true)
+  })
+
+  test('isAllowedChainCommand rejects destructive and interactive tag/stash forms', () => {
+    const w = 'C:\\work'
+    for (const link of [
+      ['tag', '-d', 'v1.0'], ['tag', '--delete', 'v1.0'], ['tag', '-e'],
+      ['tag', '-s', 'v1.0'], ['tag', '--sign', 'v1.0'],
+      ['stash', 'clear'], ['stash', 'drop'], ['stash', 'create'],
+      ['stash', 'branch', 'tmp'], ['stash', 'push', '-p'], ['stash', 'push', '--patch'],
+    ]) {
+      assert.equal(isAllowedChainCommand(link, w, w), false, link.join(' '))
+    }
+  })
+
+  test('buildChainCommand runs each link once and stops after a failure', () => {
+    const command = buildChainCommand('win32', chain, 'NONCE')
+    assert.equal((command.match(/& git/g) ?? []).length, 2)
+    assert.equal((command.match(/if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/g) ?? []).length, 2)
+    assert.ok(command.includes("'README.md'"))
+    assert.ok(command.includes('NONCE_S_0_O') && command.includes('NONCE_X_1_'))
+    assert.ok(command.includes('$PSVersionTable.PSVersion.Major -lt 7'))
+    assert.ok(command.indexOf('NONCE_S_1_O') > command.indexOf('exit $LASTEXITCODE }'))
+  })
+
+  test('buildChainCommand rejects non-win32 and oversized chains', () => {
+    assert.throws(() => buildChainCommand('linux', chain), /win32/)
+    assert.throws(() => buildChainCommand('win32', new Array(CHAIN_MAX + 1).fill(['status'])), /1 to 4/)
+  })
+
+  test('parseBatchResult with chain kind marks later links not run', () => {
+    const result = {
+      stdout: { text: 'N_S_0_O\nN_O_0_Staged README\nN_X_0_0' },
+      stderr: { text: 'N_S_0_E' },
+      exitCode: 1,
+    }
+    const text = parseBatchResult(result, chain, 'N', { platform: 'win32', kind: 'chain' })
+    assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
+    assert.match(text, /\[2\/2\] git commit -m update/)
+    assert.match(text, /前一条命令失败，fail-fast 已停止/)
+    assert.match(text, /\[chain: 2 commands, 0 failed, 1 not run\]/)
+  })
+
+  test('parseBatchResult with chain kind reports all-success', () => {
+    const result = {
+      stdout: { text: 'N_S_0_O\nN_X_0_0\nN_S_1_O\nN_O_1_[main ok]\nN_X_1_0' },
+      stderr: { text: 'N_S_0_E\nN_S_1_E' },
+      exitCode: 0,
+    }
+    const text = parseBatchResult(result, chain, 'N', { platform: 'win32', kind: 'chain' })
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+    assert.doesNotMatch(text, /not run/)
+  })
+
+  test('validateArgs accepts chain and enforces mutual exclusion', () => {
+    validateArgs({ chain })
+    assert.throws(() => validateArgs({}), /exactly one/)
+    assert.throws(() => validateArgs({ chain, args: ['status'] }), /exactly one/)
+    assert.throws(() => validateArgs({ chain, queries: [['status']] }), /exactly one/)
+    assert.throws(() => validateArgs({ chain: new Array(5).fill(['add', 'x']) }), /1 to 4/)
+    assert.throws(() => validateArgs({ chain: [['push']] }), /not a local write command/)
+    assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
+  })
+
+  function fakeChainContext(mode = 'workspace-write') {
+    const state = { executions: 0, commands: [] }
+    let tool
+    apply({
+      get: (key) => {
+        assert.equal(key, 'sandboxPolicy')
+        return { resolve: () => ({ mode, workspaceRoot: process.cwd() }) }
+      },
+      systemPrompt: { section() {} },
+      tools: { register(value) { tool = value } },
+      workingDirectory: { ensure: async () => process.cwd() },
+      shell: {
+        sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+        resolve: (request) => { state.commands.push(request.command); return request },
+        execute: async () => ({
+          result: async () => {
+            state.executions += 1
+            const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(state.commands.at(-1))?.[1] ?? ''
+            return {
+              stdout: { text: `${nonce}_S_0_O\n${nonce}_X_0_0` },
+              stderr: { text: `${nonce}_S_0_E` },
+              exitCode: 0,
+            }
+          },
+        }),
+      },
+    })
+    return { tool, state }
+  }
+
+  await testAsync('apply executes a chain in one shell call', async () => {
+    const { tool, state } = fakeChainContext()
+    const text = await tool.execute({ chain }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /\[1\/2\] git add README\.md/)
+    assert.match(text, /\[chain: 2 commands, 0 failed, 1 not run\]/)
+  })
+
+  await testAsync('apply runs chain under full access with paths fenced to the cwd repo', async () => {
+    // Full access lets cwd sit outside the session workspace; chain paths are
+    // then validated against the cwd itself, not against a workspace root.
+    const { tool, state } = fakeChainContext('danger-full-access')
+    const text = await tool.execute({ chain: [['add', 'a.txt'], ['commit', '-m', 'ok']] }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /\[chain: 2 commands, 0 failed, 1 not run\]/)
+    // Escaping the cwd repo is still rejected even without a workspace root.
+    await assert.rejects(
+      () => tool.execute({ chain: [['add', '..\\secret.txt']] }, {}),
+      /invalid chain command/,
+    )
+  })
+
+  await testAsync('apply rejects a chain link with an escaped path', async () => {
+    const { tool, state } = fakeChainContext()
+    await assert.rejects(() => tool.execute({ chain: [['add', '..\\secret.txt']] }, {}), /invalid chain command/)
+    assert.equal(state.executions, 0)
+  })
+}
+
+console.log(`\n${passed} passed, ${failed} failed`)
+if (failed > 0) process.exitCode = 1

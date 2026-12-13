@@ -1,0 +1,29 @@
+{
+  "name": "dsh-git-tool",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Adds a git tool that runs clone, fetch, pull, push and local Git under workspace-write with no repeated escalation, batching independent read-only checks into one shell process and running dependent local writes as a fail-fast chain. Bundles a git-usage-report skill that reads session archives to report how the tool is actually used.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./skill": "./skill.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "skill.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

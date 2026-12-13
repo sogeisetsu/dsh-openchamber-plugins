@@ -26,7 +26,9 @@ scripts/                # zero-dependency repository checks (skill frontmatter, 
 plugins/
   dsh-ai-rename/        # session-menu AI rename (host route + client action)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
+  dsh-git-tool/         # workspace-write git tool (clone/fetch/pull/push/local) + git-usage-report skill
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
+  dsh-mermaid/          # mermaid fence renderer for chat and markdown preview (vendored mermaid, built client)
   dsh-model-favorites/  # OpenChamber-style model picker: row stars, favorites shortcut + provider groups, capability hover card
   dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)

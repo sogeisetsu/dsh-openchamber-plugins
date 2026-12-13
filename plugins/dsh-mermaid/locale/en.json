@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mermaid diagrams",
+    "description": "Renders Mermaid fences as diagrams in the conversation and in the right sidebar Markdown preview, themed by DSH tokens, with source toggle, zoom, and SVG/PNG export.",
+    "detail": "docs/DETAIL.md"  }
+}
