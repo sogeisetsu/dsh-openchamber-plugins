@@ -73,7 +73,7 @@ front matter 和表格中使用以下状态：
 | [`grilling-skill.md`](grilling-skill.md) | Matt Pocock 的 grilling 技能：设计树式追问评审，逐字移植归档。 | `done` | 否 | 已交付 |
 | [`install-review-skill.md`](install-review-skill.md) | 合并 skill-vetter 与自建插件审查的安装前审查技能（PASS/WARN/BLOCK，含离线扫描脚本）。 | `done` | 否 | 已交付 |
 | [`summary-command-plugin.md`](summary-command-plugin.md) | OpenChamber `/summary` 移植为斜杠菜单里的客户端命令行（`dsh-summary-command`，图标 + 中文标签，保留 `<topic>` 参数）。 | `done` | 否 | 已交付（tarball 打包安装） |
-| [`style-switcher-plugin.md`](style-switcher-plugin.md) | 左侧栏「视觉风格」面板插件（`dsh-style-switcher`）：20 套精调外观、浅/深色独立选择、12 款内置 OFL 字体，字体拆成 5 个槽位并与宿主原生字体设置双向同步。 | `in-progress` | 否 | 是（[`plugins/dsh-style-switcher/`](../plugins/dsh-style-switcher/)，2026-12 重启开发） |
+| [`style-switcher-plugin.md`](style-switcher-plugin.md) | 左侧栏「视觉风格」面板插件（`dsh-style-switcher`）：20 套精调外观、浅/深色独立选择、12 款内置 OFL 字体，字体拆成 5 个槽位并与宿主原生字体设置双向同步。 | `done` | 否 | 已交付（[`plugins/dsh-style-switcher/`](../plugins/dsh-style-switcher/)，tarball 打包安装） |
 | [`dsh-surface-check-skill.md`](dsh-surface-check-skill.md) | 归档自写的 dsh-surface-check：先判定 Desktop / Web / CLI，再给界面操作建议。 | `done` | 否 | 已交付（[`skills/dsh-surface-check/`](../skills/dsh-surface-check)） |
 | [`dsh-plugin-ui-preview-skill.md`](dsh-plugin-ui-preview-skill.md) | 归档自写的 dsh-plugin-ui-preview：隔离 DSH_HOME + bsk 截图的插件 UI 视觉验证。**开发暂停**：安全性未真实验证，且依赖需要完整权限的 `bsk`；源码已移入 `archive/dsh-plugin-ui-preview/`。 | `blocked` | 否 | 否 |
 | [`external-submission-skill.md`](external-submission-skill.md) | 归档 OpenCode 的 external-submission：对外 issue / PR / 安全报告的提交规则。 | `done` | 否 | 已交付（[`skills/external-submission/`](../skills/external-submission)） |

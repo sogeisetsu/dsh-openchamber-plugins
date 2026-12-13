@@ -106,7 +106,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
   - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
     decorative background rules, so the input box is never tinted or covered by
     artwork.
-  - **Fonts (`v1.4`)**:
+  - **Fonts (`v1.4`, extended through `v1.6`)**:
     - Five independent slots — interface chrome, conversation body, headings
       (H1–H4), code & tools, sidebar terminal. Each takes a primary family plus
       an optional CJK fallback and composes `"Primary", "CJK fallback",
@@ -120,7 +120,9 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       setting: **Settings → General** then shows the same family and the choice
       survives a restart. The plugin remembers the value it replaced, restores it
       on reset or uninstall, and stops writing a role whose value the reader
-      edited by hand.
+      edited by hand — until the reader picks a look (or the scheme flips to a
+      different light/dark pick), which counts as an explicit instruction and
+      re-takes that role.
     - Conversation body and headings have no native role, so they are applied
       with a scoped rule under `html[data-dsh-fonts]`; the panel says so. The
       heading slot also styles the conversation header's session title, which is

@@ -3665,8 +3665,20 @@ window.__ModuleLoader__.load({
         for (const role of ['text', 'code', 'terminal']) {
           if (nativeFont.overridden[role] === true) continue;
           const written = nativeFont.written[role];
+          const previousLive = nativeFont.lastLive[role];
           const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
           const stack = desired[role];
+          // While the plugin does not manage a role, whatever the host shows is
+          // the reader's own choice: adopt it as the baseline a later release
+          // returns to, unless it is one of our own look stacks.
+          if (
+            written === undefined
+            && previousLive !== undefined
+            && familySet(live[role]) !== familySet(previousLive)
+            && !looksOwnedStack(live[role])
+          ) {
+            nativeFont.saved[role] = live[role];
+          }
           // A new pick supersedes a write that is still landing. Comparing the
           // target with what we last wrote separates "the reader changed the
           // selection" from "our own write has not shown up yet", which the
@@ -3681,7 +3693,6 @@ window.__ModuleLoader__.load({
           // observed was edited outside the panel. Without the `lastLive` guard a
           // write that simply had not landed yet looked like a manual edit, which
           // froze that role: no later style switch could touch it.
-          const previousLive = nativeFont.lastLive[role];
           if (
             !settling
             && written !== undefined
@@ -3752,6 +3763,11 @@ window.__ModuleLoader__.load({
         const lightLook = findStyle(selection.light);
         const darkLook = selection.same ? lightLook : findStyle(selection.dark);
         const look = scheme === 'dark' ? darkLook : lightLook;
+        // A scheme flip resolves to a different look when light and dark carry
+        // separate picks. That is a look switch without a panel click, so drop the
+        // same latches a click would: otherwise a stale manual-edit latch keeps the
+        // previous look's font on the side that just became active.
+        if (activeLook !== look) resetNativeOverrides();
         activeLook = look;
         if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
         else document.documentElement.removeAttribute(FONTS_ATTR);
