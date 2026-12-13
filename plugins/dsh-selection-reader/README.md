@@ -170,6 +170,9 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
   只有本地缺键时才问 `ctx.locale`，避免陈旧注册把标签退化成原始 key（如 `card.translation`）。
 - 发音按钮已从卡片标题栏移到音标行右侧，不再与右上角关闭按钮重叠。
 
+已确认（DSH `0.2.2-rc.5` 界面，用户目测）：信息按钮（ⓘ）的形态、悬停/键盘焦点
+表现与可见焦点轮廓正常。
+
 未验证（不冒充通过）：
 
 - AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）

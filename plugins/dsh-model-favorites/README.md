@@ -105,7 +105,8 @@ details card, keyboard/touch card triggers, the row thinking chip and per-model
 thinking memory. It is installed from a packed `file:` tarball in the desktop
 profile and the model-seat occupant is active. Static checks: `node --check`, JSON parsing, CSS brace
 balance and `git diff --check`; the fuzzy helper was exercised separately. The
-new interactions still need a live visual pass after a DSH upgrade.
+interactions above, including the `--dsw-alias-link` tint on group names, were
+verified live on `0.2.2-rc.5`.
 
 ## Provenance
 

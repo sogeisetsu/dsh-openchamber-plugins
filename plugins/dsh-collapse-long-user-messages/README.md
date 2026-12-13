@@ -52,6 +52,7 @@ what was sent to the model or stored in the Session.
 - Verified against DSH `0.2.2-rc.3`. Re-checked on `0.2.2-rc.5` (2026-12-12):
   settled user rows and steering rows (`/plan` prompts) both clamp to the
   configured lines, and the Show more / Show less control renders and toggles.
+  The shared ⓘ marker and its keyboard focus ring were checked live there too.
 
 ## How it works
 
