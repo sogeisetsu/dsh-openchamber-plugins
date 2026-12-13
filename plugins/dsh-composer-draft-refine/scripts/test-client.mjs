@@ -1,0 +1,84 @@
+/**
+ * Plain-Node checks for the Client pure helpers of dsh-composer-draft-refine
+ * plus locale completeness. Lifts the section between the
+ * `BEGIN PURE REFINE` / `END PURE REFINE` markers out of the real
+ * `client.js` (which otherwise needs the DSH page), mirroring the
+ * markdown-table plugin's serializer test. Not shipped in the bundle.
+ *
+ * Run from the repository root:
+ *   node plugins/dsh-composer-draft-refine/scripts/test-client.mjs
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(resolve(scriptDir, '..', 'client.js'), 'utf8');
+
+const BEGIN = '/* BEGIN PURE REFINE */';
+const END = '/* END PURE REFINE */';
+const beginAt = source.indexOf(BEGIN);
+const endAt = source.indexOf(END);
+assert.ok(beginAt !== -1 && endAt > beginAt, 'PURE REFINE markers not found in client.js');
+const build = new Function(
+  `${source.slice(beginAt + BEGIN.length, endAt)}\nreturn { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor }`,
+);
+const { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor } = build();
+
+let passed = 0;
+function check(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`ok ${passed} - ${name}`);
+}
+
+check('plain draft detection: empty/missing occurrences are plain, chips are not', () => {
+  assert.equal(isPlainDraft({ draft: 'hi', occurrences: [] }), true);
+  assert.equal(isPlainDraft({ draft: 'hi' }), true);
+  assert.equal(isPlainDraft({ draft: 'hi', occurrences: [{ offset: 0, length: 1 }] }), false);
+  assert.equal(isPlainDraft(null), false);
+});
+
+check('whole-draft span covers the full text at the captured revision', () => {
+  assert.deepEqual(wholeDraftSpan('héllo', 7), { start: 0, end: 5, draftRev: 7 });
+  assert.equal(wholeDraftSpan('x', undefined), null);
+  assert.equal(wholeDraftSpan(42, 1), null);
+});
+
+check('discard reasons: session switch and any draft/rev change discard', () => {
+  const snap = { sessionId: 's1', draft: 'abc', draftRev: 3 };
+  assert.equal(discardReason(snap, { sessionId: 's1', draft: 'abc', draftRev: 3 }), null);
+  assert.equal(discardReason(snap, { sessionId: 's2', draft: 'abc', draftRev: 3 }), 'session');
+  assert.equal(discardReason(snap, { sessionId: 's1', draft: 'abc!', draftRev: 4 }), 'draft');
+  assert.equal(discardReason(snap, { sessionId: 's1', draft: 'abc', draftRev: 4 }), 'draft');
+  assert.equal(discardReason(snap, null), 'session');
+});
+
+check('every host reason maps to a hint key, unknown falls back to failed', () => {
+  for (const code of ['bad-request', 'empty-draft', 'too-long', 'not-found', 'no-model', 'ai-unavailable', 'empty-output', 'token-limit', 'timeout', 'provider-error']) {
+    assert.match(hintKeyFor(code), /^hint[A-Z]/, code);
+  }
+  assert.equal(hintKeyFor(undefined), 'failed');
+  assert.equal(hintKeyFor('whatever'), 'failed');
+});
+
+check('en and zh dictionaries carry identical keys and cover every used key', () => {
+  const dictStart = source.indexOf('const DICTS = {');
+  const dictEnd = source.indexOf('\n\t\t};', dictStart);
+  assert.ok(dictStart !== -1 && dictEnd > dictStart, 'DICTS block not found');
+  const block = source.slice(dictStart, dictEnd);
+  const enBlock = block.slice(block.indexOf('en: {'), block.indexOf('zh: {'));
+  const zhBlock = block.slice(block.indexOf('zh: {'));
+  const keysOf = (text) => [...text.matchAll(/^\s*(\w+):/gmu)].map((m) => m[1]).filter((k) => k !== 'en' && k !== 'zh').sort();
+  const enKeys = keysOf(enBlock);
+  const zhKeys = keysOf(zhBlock);
+  assert.deepEqual(enKeys, zhKeys);
+  const used = new Set([...source.matchAll(/(?:translate|showStatus)\("(\w+)"/g)].map((m) => m[1]));
+  for (const key of used) assert.ok(enKeys.includes(key), `missing locale key: ${key}`);
+  for (const key of enKeys) {
+    if (key.startsWith('hint')) assert.ok(source.includes(`"${key}"`) || used.has(key) || key === 'failed', key);
+  }
+});
+
+console.log(`\n${passed} client checks passed`);
