@@ -217,6 +217,12 @@
         tokens['--dsw-radius-lg'] = radii.lg + 'px';
         tokens['--dsw-radius-xl'] = radii.xl + 'px';
         tokens['--dsw-radius-panel'] = radii.panel + 'px';
+        // The desktop shell paints the conversation column as a rounded card over
+        // the sidebar, and that corner comes from its own local variable
+        // `--dsh-windows-content-radius` (16px), not from a --dsw-radius-* token.
+        // Publishing the look's radius here lets the plugin's stylesheet square it
+        // off for zero-radius looks.
+        tokens['--dshss-content-radius'] = radii.lg + 'px';
       }
       // Font families are deliberately absent: they go through the host's own
       // font settings (syncNativeFonts) so Settings -> General and the look
