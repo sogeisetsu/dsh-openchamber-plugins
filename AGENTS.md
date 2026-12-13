@@ -232,6 +232,10 @@ Never work directly on `main`. Every task starts from a branch of the current
    plugin release installation still follows *Install model*.
 6. Do not commit or push unless the task asked for it. Never run
    `git reset --hard`, `git clean -fd`, or force-push.
+7. Before reverting a file with `git checkout -- <path>` (or any equivalent
+   restore), read `git diff <path>` first: the revert also discards unrelated
+   uncommitted edits in that file. When a multi-file patch is half-applied,
+   commit or copy the whole change before reverting any of it.
 
 ### Git remote and authentication
 
@@ -375,6 +379,17 @@ Start from the DSH-generated docs and inspection, never from guesswork:
    path (for example: what the UI shows when a Host dependency is unavailable),
    and report anything that stayed unverified — for example when no browser
    control is available.
+6. A new check must be inverted once before it is trusted: break the thing it
+   guards (delete the key, rename the field, empty the file), watch the check
+   fail, then restore. A guard whose failure path was never exercised ships
+   blind spots — a locale check that only compared locales against each other
+   missed keys that were missing from *every* locale, and it then let a
+   user-visible raw key name through.
+7. After moving or renaming a symbol, or changing a count, grep the old name and
+   the old number across `docs/`, the bundle `README.md`, locale files and
+   `todo/` in the same change. Stale references are what a reviewer reliably
+   catches: a version constant documented in the generated bundle, a package
+   description still saying "Twenty" looks, a source-layout table off by 13%.
 
 ## Conventions
 
