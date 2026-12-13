@@ -28,8 +28,10 @@ Not in any `v*` tag yet.
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
   Question answer. That view has no `data-message-bubble` and lists each question
-  with its answer in a `<dl>`, so nothing in the existing paths matched it; the
-  body now takes the same engine line clamp a regular folded message uses.
+  with its answer in a `<dl>`, so nothing in the existing paths matched it. The
+  body is capped at the top of the first hidden line — measured from its
+  text-node line boxes — and the plugin draws its own `…`, because the engine's
+  clamp left that body at its natural height on the shipped card.
 - `dsh-git-operations` 1.4.3 and `dsh-mermaid` 1.0.1 are manifest-only:
   `dsh.engines.dsh` is now declared, so a Host below `0.3.0-rc.1` is named in the
   manifest. DSH 0.3.0-rc.1 does not enforce that floor at install time; see the

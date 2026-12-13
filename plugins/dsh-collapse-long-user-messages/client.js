@@ -44,12 +44,6 @@ window.__ModuleLoader__.load({
 		 */
 		const REPLY_MARKER = "reply";
 		const REPLY_ROW_SELECTOR = "[data-question-reply]";
-		/**
-		 * Temporary diagnosis switch: while true, the reply seam prints its decision
-		 * into the page so a screenshot carries the numbers. Remove once the seam is
-		 * verified in the running app; it is never part of a release.
-		 */
-		const DEBUG_FOLD = true;
 
 		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
 		const MIN_LINES = 2;
@@ -362,8 +356,6 @@ window.__ModuleLoader__.load({
 				if (!currentSettings.enabled || expanded) return;
 				if (cap) cap.sync(currentSettings.maxLines, true);
 				const next = isTruncated(content);
-				debugFold(row, `lines=${currentSettings.maxLines} sh=${content.scrollHeight} ch=${content.clientHeight} `
-					+ `truncated=${next} ${JSON.stringify(cap ? cap.describe() : { mode: "span" })}`);
 				if (next === overflowing) return;
 				overflowing = next;
 				render();
@@ -435,54 +427,17 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Cap block content by height. `-webkit-line-clamp` only clips an inline
-		 * formatting context, so a `<dl>` of question/answer blocks cannot be cut
-		 * into N lines; one line of the row's own line-height per requested line is
-		 * the closest honest equivalent. The cap is inline (this plugin owns the
-		 * element) and is removed again on expand, on disable and on teardown.
+		 * Cap a reply's block body at N measured lines.
+		 *
+		 * The cap is inline (this plugin owns the element) and is removed again on
+		 * expand, on disable and on teardown. The ellipsis is placed by this function
+		 * because the engine draws one only for its own line clamp.
 		 * @param element - the reply body.
-		 * @returns the cap controller.
+		 * @returns the cap controller: `sync(maxLines, collapsed)` and `reset()`.
 		 */
-		const fallbackReported = new WeakSet();
-		/**
-		 * Note once per body when the engine clamp was refused and the height cap had
-		 * to do the work: that path draws no ellipsis, so knowing which one ran is the
-		 * difference between "the cut looks different" and a bug report.
-		 * @param element - the reply body.
-		 * @param info - measured numbers for the report.
-		 */
-		function reportFallbackCap(element, info) {
-			element.dataset.dshFoldMode = "height";
-			if (fallbackReported.has(element)) return;
-			fallbackReported.add(element);
-			try {
-				console.info(`[${PLUGIN}] reply fold used the height fallback (no ellipsis)`, info);
-			} catch {
-				// console trouble must not affect folding
-			}
-		}
-
-		/**
-		 * Render one line of diagnosis inside a reply row (temporary, DEBUG_FOLD).
-		 * @param row - the reply row.
-		 * @param text - what the seam decided.
-		 */
-		function debugFold(row, text) {
-			if (!DEBUG_FOLD || !row || !row.isConnected) return;
-			let node = row.querySelector("[data-dsh-fold-debug]");
-			if (!node) {
-				node = document.createElement("div");
-				node.dataset.dshFoldDebug = "";
-				node.style.cssText = "font:11px/16px ui-monospace,monospace;color:#f0b429;padding:2px 6px;";
-				row.appendChild(node);
-			}
-			node.textContent = `fold-debug: ${text}`;
-		}
-
 		function createBodyCap(element) {
 			let mode = null;
 			let ellipsis = null;
-			const diag = {};
 
 			const dropEllipsis = () => {
 				ellipsis?.remove();
@@ -521,7 +476,6 @@ window.__ModuleLoader__.load({
 				}
 				if (rects.length === 0) return null;
 				rects.sort((a, b) => a.top - b.top);
-				diag.rects = rects.length;
 				const heights = rects.map((rect) => rect.bottom - rect.top).sort((a, b) => a - b);
 				const median = heights[Math.floor(heights.length / 2)];
 				const tolerance = Math.max(2, median * 0.5);
@@ -535,10 +489,8 @@ window.__ModuleLoader__.load({
 					}
 					lines.push({ top: rect.top, bottom: rect.bottom, right: rect.right });
 				}
-				diag.lines = lines.length;
 				const origin = element.getBoundingClientRect().top;
 				if (lines.length > maxLines) {
-					diag.by = "cluster";
 					return {
 						offset: Math.round(lines[maxLines].top - origin),
 						lastTop: Math.round(lines[maxLines - 1].top - origin),
@@ -547,14 +499,12 @@ window.__ModuleLoader__.load({
 				}
 				// Clustering collapsed adjacent lines: fall back to the raw rect order.
 				if (rects.length > maxLines) {
-					diag.by = "rects";
 					return {
 						offset: Math.round(rects[maxLines].top - origin),
 						lastTop: Math.round(rects[maxLines - 1].top - origin),
 						right: rects[maxLines - 1].right,
 					};
 				}
-				diag.by = "none";
 				return null;
 			};
 
@@ -614,10 +564,9 @@ window.__ModuleLoader__.load({
 				placeEllipsis(cut);
 				mode = "height";
 				element.dataset.dshFoldMode = "height";
-				diag.offset = cut.offset;
 			};
 
-			return { sync, reset: clear, mode: () => mode, describe: () => ({ mode, ...diag }) };
+			return { sync, reset: clear };
 		}
 
 		const domScanFailures = new Set();
@@ -685,10 +634,7 @@ window.__ModuleLoader__.load({
 					// a normal folded message puts it.
 					const mountPoint = wrapper?.firstElementChild ?? wrapper;
 					const content = findReplyContent(row);
-					if (!mountPoint || !content) {
-						debugFold(row, `no target mount=${Boolean(mountPoint)} content=${Boolean(content)}`);
-						continue;
-					}
+					if (!mountPoint || !content) continue;
 					const previous = domRows.get(row);
 					if (previous) {
 						if (previous.content.isConnected) continue;
@@ -711,8 +657,6 @@ window.__ModuleLoader__.load({
 				}
 			} catch (error) {
 				reportDomScanFailure(REPLY_MARKER, error);
-				const broken = document.querySelector(REPLY_ROW_SELECTOR);
-				if (broken) debugFold(broken, `threw: ${error && (error.message || String(error))}`);
 			}
 		}
 
