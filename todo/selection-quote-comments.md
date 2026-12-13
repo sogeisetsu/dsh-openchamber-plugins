@@ -39,3 +39,9 @@ related:
 
 - 2026-12-13 —— 创建。用户拍板：放弃独立插件（原 A/B/C/D 中的 D 共享气泡协议），
   改为并入划词插件并重命名；开始于分支 `feature/selection-tools`。
+- 2026-12-13 —— 机制定型：chip 经 `sessions.scope → conversation.input.for(scope).insertReference`
+  插入草稿（DSH 无公开发送钩子，chip + codec 是评论进消息的唯一载体）；
+  源码考据沉淀在 `docs/dsh-reference-chips-from-plugins.md`。已随 0.5.2 交付
+  气泡评论 + dock 评论行 + 编辑器；0.5.2 起支持 Markdown 文件预览的划词评论
+  （工具条按钮 + 插件自管选区捕获，宿主不为预览提供手势管线）。0.5.3 起草稿内
+  chip 收为零宽隐藏（OpenChamber 形态，输入框里不可见）。
