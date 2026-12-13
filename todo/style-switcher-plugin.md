@@ -1,5 +1,5 @@
 ---
-title: 视觉风格切换面板（@local/dsh-style-switcher）
+title: 视觉风格切换面板（dsh-style-switcher）
 status: in-progress
 created: 2026-11-21
 last_reviewed: 2026-12-02
@@ -8,7 +8,7 @@ related:
   - plugins/dsh-style-switcher/
 ---
 
-# 视觉风格切换面板（@local/dsh-style-switcher）
+# 视觉风格切换面板（dsh-style-switcher）
 
 ## 想法
 
@@ -26,7 +26,7 @@ related:
 
 ## 当前进度与关键技术决策（1.2.1 → 1.2.17）
 
-- **已迁入本仓库**：源码位于 `plugins/dsh-style-switcher/`（包名 `@local/dsh-style-switcher`，当前版本 `1.2.17`）；2026-12 重启开发后，desktop profile 重新以开发期 `link:` 指向该目录（分支 `dsh-cbce0330-8c09` 的隔离工作树）。
+- **已迁入本仓库**：源码位于 `plugins/dsh-style-switcher/`（包名 `dsh-style-switcher`，当前版本 `1.6.3`）；2026-12 收尾时已用 `pnpm pack` 产物替换开发期 `link:` 安装，desktop profile 现在记录的是 `file:` tarball，`node_modules/dsh-style-switcher` 是真实目录。
 - **插画与水印**：
   - 统一采用**白线稿 / 简笔画**语言（樱花为实心低透花瓣），大幅下调不透明度，确保不影响正文阅读；
   - 装饰画挂在对话根 `[data-phase]:not([data-phase="plain"])` 的 `background-image`，位于正文之下，不污染侧栏、顶栏；
@@ -87,3 +87,7 @@ related:
 - 2026-12-13 —— `v1.5.1`：字体选择器从"按脚本分家"改成"按角色分工"（方案 A）。原来的西文/中文两个列表靠**字体名关键词表**过滤：`华文姚体` 不含关键词就进了西文列表，`思源宋体` 命中"宋/思源"只能进中文列表——同一张词表给出的结果自相矛盾。现在两个选择器列出同一批字体（只保留"代码/终端只列该槽位适用家族"的类型过滤），仅排序不同（主字体列表把 CJK 排后、中文补充列表把 CJK 排前）；标签改为「主字体」「中文补充」，折叠行摘要沿用同样的词，中文补充为空的提示同步改写。注：V14 字体面板文案本来就只有中英双语、其余语言继承英文，这批新词条也按此办理。
 - 2026-12-13 —— `v1.5.2`：`newsprint` 点阵调淡（浅色 alpha `.09 → .04`、深色 `.06 → .03`），与页面底色的对比从 1.19 / 1.15 降到 1.084 / 1.067，让纸纹存在但不抢正文。
 - 2026-12-13 —— `v1.5.3`：标题槽位并入会话头标题（用户选的方案 B）。会话头的"这个对话的标题"是壳层 chrome，位于 `[data-phase]` 之外，由 `dsh-client-ui-conversation` 渲染为 `.titleRow > .titleCluster > .crumbs`；类名是 CSS Modules 生成、带每构建变化的哈希前缀，所以规则用 `[class*="_titleCluster"]` 按局部名匹配（DSH 升级后需回归一次）。宿主这些类自身不设 `font-family`，只设颜色/字号/字重，所以在 `_titleCluster` 上设字体即可由继承覆盖整条标题。新增笔记 `docs/dsh-conversation-header-dom.md`。
+- 2026-12-13 —— `v1.6.0`：发布形态收口。包名去掉本地 scope（`@local/dsh-style-switcher` → `dsh-style-switcher`，同步 `cordis.patch.yml`、client 模块 id、`SOURCE`、README/资产说明/待办）；先跑 `plugin-name-audit`：npm registry 上 `dsh-style-switcher` 未注册、grep.app 无同名代码命中，生态里只有"主题/外观"类插件属概念重叠，按技能规则保留名字；最后 `pnpm pack` 并在 profile 里用 tarball 真实安装（依赖为 `file:…dsh-style-switcher-1.6.0.tgz`、`node_modules/dsh-style-switcher` 为真实目录、Client/Host 注册在线）。
+- 2026-12-13 —— `v1.6.1`：修"切风格时字体不跟着变"。`applyNativeFonts` 用"最近 2.5 秒内写过就跳过同步"来避免把自己的写入误判成用户手改设置，但这条窗口把**用户紧接着的下一次选择**也一起跳过了：切换后目标字体没写进去，界面停在上一套字体，来回切一次（超过窗口）才生效。现在改为按"目标值是否等于上次写入"判断——只要用户改了选择就立即写入、覆盖在途写入；窗口只用于抑制误判。
+- 2026-12-13 —— `v1.6.2`：修"可能卡在某套字体上下不来"。插件要记住"用户原来的字体"才能在切到不带字体的风格（`minimal` / `neon` / `forest` / `dusk` / `blue`）时还回去；若页面在某套风格字体生效期间重载，可能把插件自己写进去的字体栈记成"原值"，之后每次"还回去"都只是重写同一个值。现在启动时用 `looksOwnedStack()` 检查基线是否等于 20 套风格中任意一套的字体栈，命中即判定污染、回退宿主默认并接管该角色。
+- 2026-12-13 —— `v1.6.3`：把"切风格"路径改成通用实现，不针对个别风格。① 选风格时清掉 `overridden` / `pending` 两个锁存：用户点风格就是明确指令，不该被旧的"疑似手改"标记拦住；② 外部手改检测加入 `lastLive` 比较——只有 live 值**相对上一次观测真的变了**才算外部修改，避免"写入还没落地"被误判成手改而永久冻结该角色；③ 目标值比对保留，任一次选择都立即生效。适用于全部 20 套风格与三个原生角色。

@@ -1,4 +1,4 @@
-# @local/dsh-style-switcher
+# dsh-style-switcher
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty
 curated visual looks for the whole DeepSeek Harness interface, independent light
@@ -41,7 +41,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
   - Expands each look's compact role palette (`bg`, `surface`, `ink`, `accent`,
     an optional separate `link`, status colors, radius scale, elevation style,
     font stacks) into a full `{ light, dark }` token map and applies it through
-    `ctx.theme.overrideTokens('@local/dsh-style-switcher', tokens)`. The map
+    `ctx.theme.overrideTokens('dsh-style-switcher', tokens)`. The map
     covers the host's skin layer: aliases, `--dsw-specific-*` fills, the menu
     surface, radii, shadows, elevation, focus and the Shiki syntax variables, so
     menus, cards and code blocks follow the look instead of staying host blue.
@@ -67,6 +67,14 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     ships no font for a slot (GitHub defines only a code family) therefore
     releases that role back to the host instead of pinning whatever family the
     reader picked last.
+  - Switching a look is an explicit instruction, for every look and every native
+    role: the plugin drops its stale "the reader edited this role by hand" latch
+    and any settling window, writes what the new look wants, and only re-arms the
+    latch when the host's live value actually **moves** away from what it last
+    observed. A look that carries no font of its own releases the role back to the
+    host, and a remembered baseline that turns out to be one of the looks' own
+    stacks is discarded (a reload during a look font can capture the plugin's own
+    write as "the original", which used to pin that font forever).
   - Owns its font families end to end: the override layer no longer carries
     `--dsw-font-family` or `--ds-font-family-code`, so the host's own rebinding to
     the user's setting is what reaches the page and **Settings → General** is the
@@ -121,6 +129,10 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       per-build hash — see
       [`docs/dsh-conversation-header-dom.md`](../../docs/dsh-conversation-header-dom.md).
     - Code gets optional ligatures (`=>`, `!==`) and a weight override.
+    - The switch keeps what you configured: turning custom fonts off only stops
+      applying them, and the section says the picks are still saved. A scoped
+      **Restore default fonts** action clears the font block without touching the
+      selected look (the footer's restore resets both).
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The picker is the plugin's own combobox (search field, scrollable list,

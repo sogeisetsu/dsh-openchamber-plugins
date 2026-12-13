@@ -1,3 +1,3 @@
 - insert:
     - id: dsh-style-switcher
-      name: '@local/dsh-style-switcher'
+      name: dsh-style-switcher

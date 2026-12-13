@@ -1,6 +1,6 @@
 # Bundled assets
 
-Everything in this folder ships with the `@local/dsh-style-switcher` bundle and is
+Everything in this folder ships with the `dsh-style-switcher` bundle and is
 served (to the page only) by the Host half at `/style-switcher/assets/<name>`.
 
 ## Fonts (SIL Open Font License 1.1)

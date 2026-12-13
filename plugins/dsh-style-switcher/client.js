@@ -1,11 +1,11 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-style-switcher',
+  id: 'dsh-style-switcher',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
 
     const NS = 'styleSwitcher';
-    const SOURCE = '@local/dsh-style-switcher';
+    const SOURCE = 'dsh-style-switcher';
     const STORAGE_KEY = 'dsh-style-switcher.active';
     const NATIVE_FONT_KEY = 'dsh-style-switcher.native-fonts';
     const SAFE_MODE_KEY = 'dsh-style-switcher.safe';
@@ -1527,6 +1527,7 @@ window.__ModuleLoader__.load({
       '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
       '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
+      '.dshss-fontActions{display:flex;margin-top:12px}',
       '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
       '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
       '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
@@ -2293,6 +2294,8 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': '自动',
         'panel.specimenTitle': '整体预览',
         'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
+        'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「恢复默认字体」。',
+        'panel.fontReset': '恢复默认字体',
       },
       en: {
         'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, with an optional CJK partner for each.',
@@ -2327,6 +2330,8 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Auto',
         'panel.specimenTitle': 'Full preview',
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
+        'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Restore default fonts below.',
+        'panel.fontReset': 'Restore default fonts',
       },
     };
 
@@ -2497,29 +2502,42 @@ window.__ModuleLoader__.load({
           if (state.same && state.light === 'default' && state.dark === 'default' && fontIsDefault(state.font)) return;
           commit({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
         },
+        resetFonts: function () {
+          if (fontIsDefault(state.font)) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: DEFAULT_FONT });
+        },
       };
     }
 
+    /**
+     * Picking a look is an explicit instruction: drop any stale "the reader
+     * edited this role by hand" latch and any settling window, so every look —
+     * with or without its own fonts — takes effect on the first click.
+     */
     function selectBoth(id) {
       if (store === null) return;
+      resetNativeOverrides();
       store.selectBoth(id);
       applyActive();
     }
 
     function selectLight(id) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setLight(id);
       applyActive();
     }
 
     function selectDark(id) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setDark(id);
       applyActive();
     }
 
     function toggleSame(nextSame) {
       if (store === null) return;
+      resetNativeOverrides();
       store.setSame(nextSame);
       applyActive();
     }
@@ -2528,6 +2546,14 @@ window.__ModuleLoader__.load({
       if (store === null) return;
       resetNativeOverrides();
       store.reset();
+      applyActive();
+    }
+
+    /** Clear the font section only; the look keeps its own fonts again. */
+    function resetFonts() {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.resetFonts();
       applyActive();
     }
 
@@ -3248,6 +3274,8 @@ window.__ModuleLoader__.load({
       const look = props.look;
       const system = useSystemFonts(font.on);
       const [openSlot, setOpenSlot] = React.useState(null);
+      // Saved picks survive the switch being off, so the section can say so.
+      const custom = !fontIsDefault(font);
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
@@ -3288,10 +3316,28 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dshss-checkHint' }, t('panel.fontsHint'))
           )
         ),
+        !font.on && custom ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsSaved')) : null,
         font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
         font.on ? h(FontSpecimen, { t: t, font: font }) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
+        custom
+          ? h(
+              'div',
+              { className: 'dshss-fontActions' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dshss-reset',
+                  onClick: function () {
+                    resetFonts();
+                  },
+                },
+                t('panel.fontReset')
+              )
+            )
+          : null,
         system.status === 'error'
           ? h('span', { className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
           : null
@@ -3443,7 +3489,7 @@ window.__ModuleLoader__.load({
       let disposeLayer = null;
       let fontStyleElement = null;
       /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { available: false, saved: null, written: {}, overridden: {}, pending: {} };
+      const nativeFont = { available: false, saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
 
       /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
       const GENERIC_FAMILIES = [
@@ -3465,6 +3511,22 @@ window.__ModuleLoader__.load({
           .filter(function (part) { return part !== '' && GENERIC_FAMILIES.indexOf(part) === -1; })
           .sort()
           .join('|');
+      };
+
+      /**
+       * True when a stored "original" family is really one of the looks' own
+       * stacks. A page reload while a look font is applied captures the value this
+       * plugin wrote as if the reader had chosen it; remembering that as the
+       * original turns every later release into a no-op ("restore" rewrites the
+       * same stack), which is how the interface got stuck on one look's font.
+       */
+      const looksOwnedStack = function (value) {
+        if (typeof value !== 'string' || value === '') return false;
+        const key = familySet(value);
+        return STYLES.some(function (style) {
+          return (typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key)
+            || (typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key);
+        });
       };
 
       /**
@@ -3566,6 +3628,17 @@ window.__ModuleLoader__.load({
               nativeFont.saved[role] = typeof current[role] === 'string' ? current[role] : '';
             }
           }
+          // Either path can hand us one of our own stacks; fall back to the host
+          // default instead of treating it as the reader's original font. Take the
+          // role over as well, so the next "no look font here" releases it even
+          // when the stored write record was lost with the memory key.
+          for (const role of ['text', 'code', 'terminal']) {
+            if (!looksOwnedStack(nativeFont.saved[role])) continue;
+            nativeFont.saved[role] = '';
+            if (nativeFont.written[role] === undefined && typeof current[role] === 'string' && current[role] !== '') {
+              nativeFont.written[role] = current[role];
+            }
+          }
           nativeFont.available = true;
         }
         const font = selection.font;
@@ -3593,13 +3666,34 @@ window.__ModuleLoader__.load({
           if (nativeFont.overridden[role] === true) continue;
           const written = nativeFont.written[role];
           const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
-          if (settling) continue;
-          if (written !== undefined && familySet(live[role]) !== familySet(written)) {
+          const stack = desired[role];
+          // A new pick supersedes a write that is still landing. Comparing the
+          // target with what we last wrote separates "the reader changed the
+          // selection" from "our own write has not shown up yet", which the
+          // settling window alone cannot do — on its own it swallowed a style
+          // switch made within 2.5 s of the previous write, so the previous
+          // look's font stayed in place until a second round trip.
+          const targetKey = stack === null ? null : familySet(stack);
+          const writtenKey = written === undefined ? null : familySet(written);
+          const changing = targetKey !== writtenKey;
+          if (settling && !changing) continue;
+          // Only a role whose live value actually moved away from what we last
+          // observed was edited outside the panel. Without the `lastLive` guard a
+          // write that simply had not landed yet looked like a manual edit, which
+          // froze that role: no later style switch could touch it.
+          const previousLive = nativeFont.lastLive[role];
+          if (
+            !settling
+            && written !== undefined
+            && previousLive !== undefined
+            && familySet(live[role]) !== familySet(written)
+            && familySet(live[role]) !== familySet(previousLive)
+            && familySet(live[role]) !== familySet(desired[role] === null ? '' : desired[role])
+          ) {
             // Someone changed this role outside the panel; keep their choice.
             nativeFont.overridden[role] = true;
             continue;
           }
-          const stack = desired[role];
           if (stack === null) {
             if (written === undefined) continue;
             theme.setFontFamily(role, nativeFont.saved[role] || '');
@@ -3620,6 +3714,11 @@ window.__ModuleLoader__.load({
           nativeFont.written[role] = stack;
           dirty = true;
         }
+        // What the host showed this pass: the next pass can tell "our write has
+        // not landed yet" (value unchanged) from "the reader edited Settings"
+        // (value moved), instead of treating both as an outside edit and freezing
+        // the role for every later style switch.
+        for (const role of ['text', 'code', 'terminal']) nativeFont.lastLive[role] = live[role];
         if (dirty) writeNativeMemory();
         // Publish the baseline after the write pass, so a "follow" pick resolves
         // against the host's own value rather than against the family we just
