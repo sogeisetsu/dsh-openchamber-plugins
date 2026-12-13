@@ -96,6 +96,17 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 Node, including the DOM walker against fake nodes. Breaking the cell
 escaping flips 3 cases red — keep it that way.
 
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.2
+```
+
+Or install the release tarball from
+<https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
+restart DSH once after installing.
+
 ## Uninstall
 
 Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
