@@ -25,6 +25,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.11 | 0.1.10 → **0.1.11** |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
+| `dsh-markdown-table-to-clipboard` | 0.1.1 | new |
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
   Question answer. That view has no `data-message-bubble` and lists each question
@@ -36,6 +37,11 @@ Not in any `v*` tag yet.
   `dsh.engines.dsh` is now declared, so a Host below `0.3.0-rc.1` is named in the
   manifest. DSH 0.3.0-rc.1 does not enforce that floor at install time; see the
   bundle changelog.
+- `dsh-markdown-table-to-clipboard` 0.1.1 is new: a copy button on Markdown
+  tables in assistant replies, copying only that table as Markdown (links
+  preserved, alignment kept when the renderer marks it). The shipped Chat
+  contracts have no table-level slot, so it decorates rendered tables through
+  a DOM observer; reasoning and tool-result tables stay undecorated.
 
 ## v0.7.1 — 2026-12-13
 
