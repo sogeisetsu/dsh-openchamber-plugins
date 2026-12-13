@@ -548,9 +548,8 @@ window.__ModuleLoader__.load({
 					setDiag(text);
 				};
 				// TEMPORARY self-identifying markers: the mount marker proves which
-				// build the page runs, the Enter marker proves the keydown reaches
-				// this listener at all.
-				const marker = 'selection-tools dock 已挂载 · build 0.5.16';
+				// build the page runs, the keydown marker prints the raw event.
+				const marker = 'selection-tools dock 已挂载 · build 0.5.18';
 				React.useEffect(() => {
 					flashDiag(marker);
 				}, []);
@@ -569,9 +568,10 @@ window.__ModuleLoader__.load({
 					 * itself (setDiag), so nothing can be missed — no console needed.
 					 * Removed once the gesture lands. */
 					const onKey = (event) => {
+						// TEMPORARY: first line of every keydown — the raw event itself.
+						flashDiag('keydown: key=' + String(event.key) + ' composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing) + ' shift=' + String(event.shiftKey));
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
-						flashDiag('Enter 已捕获 · build 0.5.16');
 						let reason = null;
 						let facade = null;
 						let rows = [];
