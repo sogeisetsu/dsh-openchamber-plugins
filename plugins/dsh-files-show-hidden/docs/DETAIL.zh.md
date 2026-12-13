@@ -21,7 +21,7 @@
 
 - DSH `>= 0.3.0-rc.1` 且启用了自带的文件浏览器。纯 Client 插件；Host 半是空的
   `apply()`。
-- 已在 DSH `0.2.2-rc.5` 实测（点文件显示/隐藏，搜索栏保持收起）；`0.3.0` 线尚未复验。
+- 已在 DSH `0.2.2-rc.5` 实测（点文件显示/隐藏，搜索栏保持收起）；`0.3.0-rc.1` 线亦已由用户实测可用。
 - 与浏览器 DOM 锚点（`data-files-page`、`data-files-search-toggle`、
   `data-files-show-hidden`）的耦合是有意为之、但不是公开 API；DSH 升级若改名，
   按钮会走「不支持」路径。

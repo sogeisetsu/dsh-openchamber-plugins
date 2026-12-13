@@ -37,9 +37,10 @@ The button shows the eye glyph while hidden entries are shown, reflects
   it drives (`data-files-page`, `data-files-search-toggle`,
   `data-files-show-hidden`) were also read in the rc.5 build; the eye control
   signals state with `aria-pressed`, the search toggle with `aria-expanded`.
-  That verification predates the 0.3.0 line and has not been re-run there;
-  on a build where the hooks were renamed the button takes its unsupported
-  path (see Known limitations) and messages are unaffected.
+  The toggle has since been confirmed working on the 0.3.0-rc.1 line
+  (user-tested, 2026-12-14); on a build where the hooks were renamed the
+  button takes its unsupported path (see Known limitations) and messages
+  are unaffected.
 
 The plugin is Client-only; its Host half is an empty `apply()`, and it registers
 one entry in the Session-scoped slot `sidebar.right.tab.files.actions` (order
