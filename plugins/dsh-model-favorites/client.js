@@ -68,6 +68,7 @@ window.__ModuleLoader__.load({
         effort: 'Thinking',
         effortDefault: 'Default',
         effortBack: 'Back to models',
+        back: 'Back',
         contextWindow: 'Context',
         inputSupport: 'Input',
         modalityText: 'Text',
@@ -107,6 +108,7 @@ window.__ModuleLoader__.load({
         effort: '思考',
         effortDefault: '默认',
         effortBack: '返回模型列表',
+        back: '返回',
         contextWindow: '上下文',
         inputSupport: '输入',
         modalityText: '文本',
@@ -719,6 +721,12 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M6 9.5l6 6 6-6' }));
     }
 
+    function BackIcon() {
+      return h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('path', { d: 'M14.5 5.5L8 12l6.5 6.5' }));
+    }
+
     // The compact composer seat: DSH's shipped selector swaps the model text for
     // a 16px glyph when the row cannot fit it. This is the plugin's own model
     // catalog glyph, drawn here because plugins cannot import the Harness icon
@@ -931,6 +939,7 @@ window.__ModuleLoader__.load({
    size children from content in Chromium. No top padding: the header band owns
    the first 9px and must sit flush under the search border. */
 .mfp-scroll-wrap{position:relative;display:flex;flex:1 1 0;flex-direction:column;min-height:0}
+.mfp-scroll-wrap-auto{flex:0 0 auto}
 .mfp-body{flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;
   padding:0;overscroll-behavior:contain;
   scrollbar-width:none;-ms-overflow-style:none}
@@ -1134,6 +1143,23 @@ window.__ModuleLoader__.load({
   box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-foot{flex:none;margin-top:0;padding:4px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .mfp-foot:empty{display:none}
+/* Plugin-owned settings pane, opened from a row of the options seat. */
+.mfp-detail{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 4px 4px}
+.mfp-detail>*{flex:0 0 auto}
+.mfp-detail-head{position:sticky;top:0;z-index:1;display:flex;flex:none;align-items:center;
+  gap:6px;padding:2px 2px 6px;
+  background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1))}
+.mfp-back{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+  width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-sm,8px);
+  background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.mfp-back:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  color:var(--dsw-alias-label-primary)}
+.mfp-back:focus-visible{outline:none;
+  box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
+.mfp-detail-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;font-weight:500}
+.mfp-detail-status{padding:2px 8px 6px;color:var(--dsw-alias-state-error-primary);
+  font-size:12px;line-height:18px;overflow-wrap:anywhere}
 .mfp-effort-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
   font-size:13px;line-height:20px;text-align:left;cursor:pointer;
@@ -1273,6 +1299,8 @@ window.__ModuleLoader__.load({
 
       const [open, setOpen] = React.useState(false);
       const [pane, setPane] = React.useState('models');
+      // A plugin-owned settings pane, opened from its row in the options list.
+      const [detailPane, setDetailPane] = React.useState(null);
       const [query, setQuery] = React.useState('');
       const [highlight, setHighlight] = React.useState(0);
       const [highlightMode, setHighlightMode] = React.useState('pointer');
@@ -1282,6 +1310,10 @@ window.__ModuleLoader__.load({
       const [menuHeight, setMenuHeight] = React.useState(null);
       const triggerRef = React.useRef(null);
       const menuRef = React.useRef(null);
+      const backRef = React.useRef(null);
+      // Latest fitMenu for callbacks that outlive the render that created them
+      // (the pane opens asynchronously through the slots renderer).
+      const fitMenuRef = React.useRef(null);
       const searchRef = React.useRef(null);
       const thumbRef = React.useRef(null);
       const [infoCard, setInfoCard] = React.useState(null);
@@ -1468,37 +1500,57 @@ window.__ModuleLoader__.load({
       const fitMenu = React.useCallback(() => {
         const menu = menuRef.current;
         if (menu === null) return;
+        // A plugin pane sizes itself: its body carries its own max-height and
+        // scrolls. Measuring it here is what collapsed it to the header.
+        if (menu.querySelector('.mfp-detail') !== null) {
+          setMenuHeight(null);
+          return;
+        }
         const body = menu.querySelector('.mfp-body');
         if (body === null) {
           // A status/empty pane has no scrollport; let the menu size to it.
           setMenuHeight(null);
           return;
         }
-        const menuStyle = getComputedStyle(menu);
-        const paddingY = parseFloat(menuStyle.paddingTop) + parseFloat(menuStyle.paddingBottom);
-        // Measure intrinsic content, not body.scrollHeight: scrollHeight is at
-        // least the body's current (flexed) clientHeight, so it would never let
-        // the menu shrink after collapsing a group or filtering the search.
-        const outerHeight = node => {
-          const style = getComputedStyle(node);
-          return node.getBoundingClientRect().height
-            + parseFloat(style.marginTop || '0') + parseFloat(style.marginBottom || '0');
-        };
-        const bodyStyle = getComputedStyle(body);
-        let bodyContent = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
-        for (const child of body.children) bodyContent += outerHeight(child);
-        let content = paddingY;
-        for (const child of menu.children) {
-          content += child.classList.contains('mfp-scroll-wrap') ? bodyContent : outerHeight(child);
-        }
-        const height = Math.min(anchor.maxHeight, content);
-        if (Number.isFinite(height)) {
-          // Ceil, not floor: half-pixel hairlines must not turn into a one-pixel
-          // scrollbar (and a sticky band that thinks it has somewhere to stick).
-          const next = Math.ceil(height);
-          setMenuHeight(previous => previous === next ? previous : next);
+        // Measure the intrinsic content with the applied height removed. A
+        // fixed height turns the body into a definite-height flex parent, so
+        // the children report their shrunken heights instead of their natural
+        // ones — which collapsed a plugin pane to its header and locked it
+        // there. `height` is inline from React state, so it is restored before
+        // the browser paints.
+        const appliedHeight = menu.style.height;
+        menu.style.height = 'auto';
+        try {
+          const menuStyle = getComputedStyle(menu);
+          const paddingY = parseFloat(menuStyle.paddingTop) + parseFloat(menuStyle.paddingBottom);
+          // Measure intrinsic content, not body.scrollHeight: scrollHeight is at
+          // least the body's current (flexed) clientHeight, so it would never let
+          // the menu shrink after collapsing a group or filtering the search.
+          const outerHeight = node => {
+            const style = getComputedStyle(node);
+            return node.getBoundingClientRect().height
+              + parseFloat(style.marginTop || '0') + parseFloat(style.marginBottom || '0');
+          };
+          const bodyStyle = getComputedStyle(body);
+          let bodyContent = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+          for (const child of body.children) bodyContent += outerHeight(child);
+          let content = paddingY;
+          for (const child of menu.children) {
+            content += child.classList.contains('mfp-scroll-wrap') ? bodyContent : outerHeight(child);
+          }
+          const height = Math.min(anchor.maxHeight, content);
+          if (Number.isFinite(height)) {
+            // Ceil, not floor: half-pixel hairlines must not turn into a one-pixel
+            // scrollbar (and a sticky band that thinks it has somewhere to stick).
+            const next = Math.ceil(height);
+            setMenuHeight(previous => previous === next ? previous : next);
+          }
+        } finally {
+          menu.style.height = appliedHeight;
         }
       }, [anchor]);
+
+      fitMenuRef.current = fitMenu;
 
       const updateScrollThumb = React.useCallback(() => {
         const body = menuRef.current?.querySelector('.mfp-body');
@@ -1522,11 +1574,25 @@ window.__ModuleLoader__.load({
 
       React.useLayoutEffect(() => {
         if (!open || anchor === null) return;
+        if (detailPane !== null) {
+          // The pane owns its own height; the list's fixed-height model would
+          // crop it to whatever the previous pane measured.
+          setMenuHeight(null);
+          return;
+        }
         fitMenu();
       }, [
-        open, anchor, pane, error, query, collapsedMap, state.status, state.error,
+        open, anchor, pane, detailPane, error, query, collapsedMap, state.status, state.error,
         favoriteList.length, models.length, recentList.length, fitMenu
       ]);
+
+      // A pane is a new surface: start it at its top instead of inheriting the
+      // model list's scroll offset.
+      React.useLayoutEffect(() => {
+        if (!open) return;
+        const body = menuRef.current?.querySelector('.mfp-body');
+        if (body !== null && body !== undefined) body.scrollTop = 0;
+      }, [open, pane, detailPane]);
 
       // The footer slot (Agent Teams and friends) and the conditional search
       // arrive after first paint; re-measure when either changes height.
@@ -1564,7 +1630,7 @@ window.__ModuleLoader__.load({
         };
       }, [
         collapsedMap, favoriteList.length, menuHeight, models.length, open,
-        pane, query, recentList.length, state.status, updateScrollThumb
+        pane, detailPane, query, recentList.length, state.status, updateScrollThumb
       ]);
 
       React.useEffect(() => {
@@ -1575,7 +1641,13 @@ window.__ModuleLoader__.load({
           const insideTrigger = triggerRef.current?.contains(event.target) === true;
           if (!insideMenu && !insideTrigger) setOpen(false);
         };
-        const onKey = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); } };
+        const onKey = event => {
+          if (event.key !== 'Escape') return;
+          // Focus outside the card still backs out of a detail pane first.
+          if (detailPane !== null) { setDetailPane(null); return; }
+          setOpen(false);
+          triggerRef.current?.focus();
+        };
         // A scroll or resize invalidates both the menu anchor and the row rect.
         // Scrolling the menu's own list must not re-anchor the whole menu (that
         // re-rendered the card and re-ran the height fitting on every frame);
@@ -1599,7 +1671,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('resize', onViewportChange);
           window.removeEventListener('scroll', onViewportChange, true);
         };
-      }, [open, place, clearInfoCard]);
+      }, [open, place, clearInfoCard, detailPane]);
 
       // The hover card data arrives from the Host route; fetch once per open.
       React.useEffect(() => {
@@ -1621,6 +1693,7 @@ window.__ModuleLoader__.load({
           setQuery('');
           setError(null);
           setPane('models');
+          setDetailPane(null);
           setEffortTarget(null);
           keyboardNavRef.current = false;
           pendingFocusRef.current = null;
@@ -1791,6 +1864,22 @@ window.__ModuleLoader__.load({
       }, [effortEntry, translate]);
 
       const onMenuKeyDown = event => {
+        // A detail pane is not a menu: Escape and Shift+Tab back out to the
+        // root rows, and Tab leaves the card the way it does in the shell.
+        if (detailPane !== null) {
+          if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
+            event.preventDefault();
+            event.stopPropagation();
+            backFromPane();
+            return;
+          }
+          if (event.key === 'Tab') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+          return;
+        }
         if (pane !== 'models') return;
         const target = event.target;
         const inFooter = target instanceof Element && target.closest('.mfp-foot') !== null;
@@ -2196,7 +2285,82 @@ window.__ModuleLoader__.load({
         );
       };
 
+      // A plugin contributes rows to the options seat and asks for its own
+      // settings pane through `openPane`. The pane renders from the keyed
+      // `conversation.input.model.pane` child seat with the same controls the
+      // shipped selector passes, so a contribution written for the shell works
+      // unchanged here.
+      const backFromPane = React.useCallback(() => {
+        const key = detailPane === null ? null : detailPane.key;
+        setDetailPane(null);
+        if (key === null) return;
+        const focusBack = () => {
+          try {
+            const row = menuRef.current?.querySelector(`[data-model-menu-pane="${key}"]`);
+            row?.focus({ preventScroll: true });
+          } catch { /* the row may be gone after the re-render */ }
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusBack);
+        else focusBack();
+        // The model list is back: re-measure it instead of keeping the pane's
+        // height.
+        const refit = () => { try { fitMenuRef.current?.(); } catch { /* ignore */ } };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refit);
+        else refit();
+      }, [detailPane]);
+
+      const openPane = React.useCallback(target => {
+        if (target === null || target === undefined) return;
+        setDetailPane({ key: String(target.key), title: String(target.title ?? '') });
+        setQuery('');
+        setError(null);
+        if (typeof requestAnimationFrame !== 'function') return;
+        // The pane places its own initial focus (autoFocus); only a pane that
+        // does not must not leave the keyboard on the removed root row.
+        requestAnimationFrame(() => {
+          try {
+            // The pane sizes itself; only a pane without its own initial focus
+            // needs the back control focused.
+            const card = menuRef.current;
+            if (card === null || card.contains(document.activeElement)) return;
+            backRef.current?.focus({ preventScroll: true });
+          } catch { /* ignore */ }
+        });
+      }, []);
+
+      // The pane body owns its height: `flex: none` keeps the wrapper out of
+      // the list's flex sizing, and its own max-height lets a long pane scroll
+      // instead of pushing the menu past the viewport cap.
+      const detailPaneStyle = {
+        flex: '0 0 auto',
+        maxHeight: anchor === null ? undefined : Math.max(160, anchor.maxHeight - 12)
+      };
+      const detailPaneBody = detailPane === null ? null : h('div', {
+        className: 'mfp-body mfp-detail',
+        style: detailPaneStyle
+      },
+        h('div', { className: 'mfp-detail-head' },
+          h('button', {
+            ref: backRef,
+            type: 'button',
+            className: 'mfp-back',
+            'aria-label': translate('back'),
+            onClick: backFromPane
+          }, h(BackIcon)),
+          h('span', { className: 'mfp-detail-title' }, detailPane.title)),
+        // A pane reports its own failures through reportFailure; the menu-level
+        // status panel is hidden in this mode, so keep a compact line here.
+        error === null ? null : h('div', { className: 'mfp-detail-status', role: 'alert' }, String(error)),
+        typeof renderSlot === 'function'
+          ? renderSlot('conversation.input.model.pane', {
+            locked: locked || busy,
+            dismiss: close,
+            reportFailure: message => setError(message)
+          }, { entryKey: detailPane.key })
+          : null);
+
       const menuBody = (() => {
+        if (detailPane !== null) return detailPaneBody;
         if (directory === null) {
           return h('div', { className: 'mfp-body' },
             h('div', { className: 'mfp-status', role: 'status' }, translate('unavailable')));
@@ -2356,7 +2520,7 @@ window.__ModuleLoader__.load({
           }));
       })();
 
-      const footer = directory === null ? null : h('div', { className: 'mfp-foot' },
+      const footer = directory === null || detailPane !== null ? null : h('div', { className: 'mfp-foot' },
         currentEntry !== null && effortChoices.length > 0
           ? h('button', {
             type: 'button',
@@ -2374,7 +2538,8 @@ window.__ModuleLoader__.load({
           ? renderSlot('conversation.input.model.options', {
             locked: locked || busy,
             dismiss: close,
-            reportFailure: message => setError(message)
+            reportFailure: message => setError(message),
+            openPane
           })
           : null);
 
@@ -2391,11 +2556,11 @@ window.__ModuleLoader__.load({
             maxHeight: anchor.maxHeight,
             height: menuHeight ?? undefined
           },
-          role: 'dialog',
-          'aria-label': translate('menuAria'),
+          role: detailPane === null ? 'dialog' : 'group',
+          'aria-label': detailPane === null ? translate('menuAria') : detailPane.title,
           onKeyDown: onMenuKeyDown
         },
-          models.length > 8
+          detailPane === null && models.length > 8
             ? h('div', { className: 'mfp-search' },
               h('input', {
                 ref: searchRef,
@@ -2418,8 +2583,8 @@ window.__ModuleLoader__.load({
                   onClick: () => { setQuery(''); try { searchRef.current?.focus(); } catch { /* ignore */ } }
                 }, h(CloseIcon)))
             : null,
-          error === null ? null : h('div', { className: 'mfp-status mfp-status-error' }, error),
-          h('div', { className: 'mfp-scroll-wrap' },
+          detailPane !== null || error === null ? null : h('div', { className: 'mfp-status mfp-status-error' }, error),
+          h('div', { className: detailPane === null ? 'mfp-scroll-wrap' : 'mfp-scroll-wrap mfp-scroll-wrap-auto' },
             menuBody,
             h('div', { ref: thumbRef, className: 'mfp-scroll-thumb', 'aria-hidden': true })),
           footer)
@@ -2472,6 +2637,7 @@ window.__ModuleLoader__.load({
             if (open) { setOpen(false); return; }
             ensureLoaded();
             setPane('models');
+            setDetailPane(null);
             setOpen(true);
           }
         }, triggerBody),
@@ -2592,6 +2758,10 @@ window.__ModuleLoader__.load({
         // registrant owns its children, so other plugins' contributions — such as
         // dsh-opencode-go's quota multiplier on the inline label and the Agent
         // Teams switch in the options list — keep rendering through our tree.
+        // Every child the shipped occupant declares must be declared here too.
+        // `pane` is the one that is easy to miss: an options row opens its own
+        // settings pane through `openPane`, and without this keyed child seat the
+        // click has nowhere to land (DSH 0.3.0 "智能体协作" / Agent Teams row).
         const seatOptions = {
           name: 'conversation.input.model',
           locale: NS,
@@ -2601,7 +2771,8 @@ window.__ModuleLoader__.load({
           priority: -1,
           children: {
             'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
-            'conversation.input.model.options': { kind: 'list', scope: 'session' }
+            'conversation.input.model.options': { kind: 'list', scope: 'session' },
+            'conversation.input.model.pane': { kind: 'keyed', scope: 'session' }
           },
           inject: () => ({ translate: services.translate })
         };

@@ -10,7 +10,7 @@ OpenChamber-style Model Picker is a replacement for the DSH composer's model sel
 
 *The picker with a Favorites shortcut and the hover card showing context and input kinds.*
 
-Requires DSH `0.2.2-rc.5` or newer (the composer width contract, the menu surface tokens and the Host capability route are verified there).
+Requires DSH `0.3.0-rc.1` or newer (the model menu's keyed `pane` child seat and the `openPane` owner prop are verified there).
 
 ## Why this plugin owns the model seat
 
@@ -21,16 +21,25 @@ That is the supported way to own the model rows, and it is the only way to put a
 independent, clickable star on every row — the shipped list has no per-row
 extension point.
 
-Two child seats are rendered by this component exactly as the shipped selector
-does, so existing contributions keep working:
+Three child seats are declared and rendered by this component exactly as the
+shipped selector does, so existing contributions keep working:
 
 | Seat | Rendered where | Who else uses it |
 | --- | --- | --- |
 | `conversation.input.model.label` (inline) | trigger caption and every row | `dsh-opencode-go` quota multiplier (`8.40×`, `Free`) |
 | `conversation.input.model.options` (list) | picker footer | Agent Teams switch |
+| `conversation.input.model.pane` (keyed) | a drill-in settings pane inside the picker | Agent Teams settings pane (`agent-team`) |
 
 The label seat is rendered with the platform `fallback` option, so when no other
 plugin contributes, the row shows the model name exactly as before.
+
+A row in the options seat may ask the menu owner for its own settings pane by
+calling `openPane({ key, title })`; the pane body is that keyed child seat and it
+receives the same `locked` / `dismiss` / `reportFailure` controls. **Every child
+seat the shipped occupant declares must also be declared here.** A seat owner that
+declares only the children it renders makes the missing ones disappear for every
+other plugin: before this registration declared `pane`, the Agent Teams row
+dispatched `openPane` into nothing and the setting never opened.
 
 The browser catalog projection carries only `id`, `name`, `description`,
 `reasoning` and `badge`; a model's context capacity and input modalities live on
@@ -53,7 +62,7 @@ credential is touched.
 - **Selection** — clicking a row (or Enter) calls the same per-session `ctx.modelDirectories` controller the `/model` popup uses, so all entries stay in sync. A failed selection shows `code: message` inside the menu and leaves the current model unchanged.
 - **Thinking** — the selected or keyboard-highlighted row carries a compact thinking chip; clicking it opens the thinking levels for that model and applies the level together with the model selection. The last explicit level is remembered per provider/model and reapplied when that model is selected again (including from Favorites or Recent); choosing **Default** clears the memory and follows the provider default. A **Remember thinking levels** row in General settings turns this memory on or off (on by default); off stops recording and restoring. The footer's **Thinking** row remains the current-model shortcut.
 - **Empty and error states** — a search miss names the query and offers **Clear search**; a catalog load failure explains the failure and keeps **Retry**; loading, empty and unavailable states use a minimum-height centered panel instead of collapsing to a one-line popup.
-- **Keyboard** — ↑/↓ move, Home/End jump, Enter selects, Esc closes and returns focus to the trigger. The highlighted row also opens its details card after a short pause. Keyboard highlight is an inset focus ring; pointer hover uses the normal row fill, so reopening the menu does not leave the first row looking selected. Pointer hover never moves the keyboard cursor: scrolling rows under a stationary pointer cannot steal it. The active row is kept below the sticky group band, never parked behind it. Entries inside a collapsed section are skipped by navigation. A favorite appears twice (Favorites and its provider group), so arrow navigation visits it twice; both copies select the same model. `Alt+↑/↓` reorders the highlighted model within Favorites, or its whole provider group, when the search is empty; it works from the search field and from a focused row/header. Footer controls keep their own keys, and arrow navigation from a focused section header moves back to the search field instead of letting the browser wrap focus.
+- **Keyboard** — ↑/↓ move, Home/End jump, Enter selects, Esc closes and returns focus to the trigger. Inside a plugin pane, Esc and Shift+Tab back out to the model rows first and Tab leaves the card, matching the shipped selector; the focused row of the pane is refocused on the way back. The highlighted row also opens its details card after a short pause. Keyboard highlight is an inset focus ring; pointer hover uses the normal row fill, so reopening the menu does not leave the first row looking selected. Pointer hover never moves the keyboard cursor: scrolling rows under a stationary pointer cannot steal it. The active row is kept below the sticky group band, never parked behind it. Entries inside a collapsed section are skipped by navigation. A favorite appears twice (Favorites and its provider group), so arrow navigation visits it twice; both copies select the same model. `Alt+↑/↓` reorders the highlighted model within Favorites, or its whole provider group, when the search is empty; it works from the search field and from a focused row/header. Footer controls keep their own keys, and arrow navigation from a focused section header moves back to the search field instead of letting the browser wrap focus.
 - **Motion** — the menu and hover card fade/scale in over ~120ms, and the hover card uses a softer elevation than the menu. The row hover fill is intentionally **instant** (no background transition) so it tracks the pointer instead of fading in behind it; star and chevron transitions stay short. Everything is disabled when the OS or browser enables `prefers-reduced-motion` (the standard media query; DSH has no toggle of its own for this).
 - **Stacking** — the menu portals to the document body at DSH's portaled-menu layer (`z-index: 1100`), below the tooltip layer, so hover cards belonging to footer rows (the Agent Teams info card) stay readable while the menu is open.
 - **Persistence** — favorites live in the browser profile's `localStorage` under `dsh.model-favorites.v1` as `{ provider, model }` pairs only; Recent under `dsh.model-favorites.recent.v1`, provider order under `dsh.model-favorites.provider-order.v1`, per-model thinking memory under `dsh.model-favorites.effort.v1`, the memory on/off setting under `dsh.model-favorites.remember-effort.v1`, and collapsed sections under `dsh.model-favorites.collapsed-sections.v1`. Cross-tab changes sync through the `storage` event. No keys, URLs, or credentials are stored.
@@ -69,6 +78,7 @@ credential is touched.
 7. The hover card depends on the provider adapter disclosing `context` and/or `inputModalities` through the Host LLM registry. Providers that disclose neither (or a Host half that was not reloaded after an upgrade) produce no card rather than a guessed value. The route is cached for 60 seconds in the Host and five minutes in the Client.
 8. DSH's resolved model info exposes reasoning metadata but not a tool-calling capability, so the card shows "Reasoning" only. The "Tool calling" label exists for a future source and is not displayed unless the Host actually supplies it.
 9. Recent keeps at most eight entries and intentionally does not repeat favorites. Provider logos are not bundled; provider identity is text in the card.
+10. Because this plugin replaces the seat, it must declare every child seat the shipped selector declares. A DSH release that adds another child to `conversation.input.model` needs that declaration extended here, or the contribution silently loses its home.
 
 ## Install
 
@@ -106,7 +116,11 @@ thinking memory. It is installed from a packed `file:` tarball in the desktop
 profile and the model-seat occupant is active. Static checks: `node --check`, JSON parsing, CSS brace
 balance and `git diff --check`; the fuzzy helper was exercised separately. The
 interactions above, including the `--dsw-alias-link` tint on group names, were
-verified live on `0.2.2-rc.5`.
+verified live on `0.2.2-rc.5`. 2.4.x adds the keyed `pane` child seat and the
+drill-in pane itself; it is verified against `0.3.0-rc.1` by live slot inspection
+(the seat reports the `pane` child and the `agent-team` pane occupant), and the
+pane's height is measured from its own scroll height because the menu carries an
+explicit height while it is open.
 
 ## Provenance
 
