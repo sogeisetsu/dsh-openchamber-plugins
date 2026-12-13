@@ -545,9 +545,18 @@ window.__ModuleLoader__.load({
 							if (typeof fresh.draft !== 'string' || fresh.draft.trim() !== '') return;
 							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) return;
 							const rows = Array.isArray(queueRows) ? queueRows : [];
-							if (rows.length === 0) return;
+							if (rows.length === 0) {
+								// TEMPORARY DIAGNOSTIC: report why the steer gesture did not
+								// run, so a failed interception is observable in the composer.
+								try { facade.notify('info', 'selection-tools: ' + (Array.isArray(queueRows)
+									? 'queue projection is empty' : 'queue projection missing: ' + typeof queueRows)); } catch { /* diagnostics only */ }
+								return;
+							}
 							const conversation = ops.conversationOf(sessionId);
-							if (conversation === null) return;
+							if (conversation === null) {
+								try { facade.notify('info', 'selection-tools: updateQueue face unavailable'); } catch { /* diagnostics only */ }
+								return;
+							}
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
@@ -568,12 +577,22 @@ window.__ModuleLoader__.load({
 				const rows = commentRows(state);
 				const dismissed = dismissedOf(sessionId);
 				const cache = ensureCache(sessionId);
-				for (const row of rows) {
-					if (row.decoded !== undefined && row.decoded.id !== '') {
-						cache.set(row.decoded.id, { quote: row.decoded.quote, comment: row.decoded.comment });
+				// A completely empty draft means the chips left on purpose — a send
+				// cleared it, or the user wiped it. Only a deletion that leaves other
+				// content behind is an accidental loss worth a ghost row.
+				const draftEmpty = typeof state.draft === 'string' && state.draft.trim() === ''
+					&& Array.isArray(state.occurrences) && state.occurrences.length === 0;
+				if (draftEmpty) {
+					cache.clear();
+					dismissed.clear();
+				} else {
+					for (const row of rows) {
+						if (row.decoded !== undefined && row.decoded.id !== '') {
+							cache.set(row.decoded.id, { quote: row.decoded.quote, comment: row.decoded.comment });
+						}
 					}
 				}
-				const ghosts = [...cache.entries()]
+				const ghosts = draftEmpty ? [] : [...cache.entries()]
 					.filter(([id]) => !rows.some((row) => row.decoded !== undefined && row.decoded.id === id) && !dismissed.has(id));
 				if (rows.length === 0 && ghosts.length === 0 && hint === '') return null;
 
@@ -705,11 +724,21 @@ window.__ModuleLoader__.load({
 						} catch { setPill(null); }
 					};
 					const schedule = () => {
+						// While a pointer drag is extending the selection the pill stays
+						// hidden — the union rect keeps moving and the pill would jump.
+						// It appears when the drag ends (pointerup anchors it at the
+						// mouse) or for keyboard selections, which are discrete.
+						if (dragging) return;
 						if (frame !== 0) return;
 						frame = requestAnimationFrame(() => update(null));
 					};
-					const onUp = (event) => update({ x: event.clientX, y: event.clientY });
+					let dragging = false;
+					const onUp = (event) => {
+						dragging = false;
+						update({ x: event.clientX, y: event.clientY });
+					};
 					const onDown = (event) => {
+						dragging = true;
 						const node = pillRef.current;
 						if (node !== null && node.contains(event.target)) return;
 						setPill(null);
