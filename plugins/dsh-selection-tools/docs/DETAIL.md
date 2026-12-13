@@ -1,8 +1,7 @@
 # Selection tools
 
-Select text in a settled chat message: the floating bar shows **Quote text**,
-**Comment** and **Translate** side by side. Nothing is translated until you
-click Translate.
+Select text in a settled chat message: the floating bar shows **Comment** and
+**Translate** side by side. Nothing is translated until you click Translate.
 
 ## Quote comments
 

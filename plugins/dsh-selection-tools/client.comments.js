@@ -232,7 +232,7 @@ window.__ModuleLoader__.load({
 				const span = inputActions.captureInsertion();
 				if (!span || typeof span.draftRev !== 'number') return 'unavailable';
 				const ref = encodeRef({ id: freshId(), quote: String(quote ?? ''), comment: String(comment ?? ''), at: Date.now() });
-				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), clipboardText: clipboardFor(ref) };
+				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
 				return facade.insertReference(insert, span) === true ? 'ok' : 'phase';
 			}
 
@@ -256,7 +256,7 @@ window.__ModuleLoader__.load({
 					comment: String(comment ?? ''),
 					at: Date.now(),
 				});
-				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), clipboardText: clipboardFor(ref) };
+				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
 				return facade.insertReference(insert, detectSpanOf(state, target)) === true ? 'ok' : 'phase';
 			}
 
@@ -442,7 +442,12 @@ window.__ModuleLoader__.load({
 				const rows = commentRows(state);
 				if (rows.length === 0 && hint === '') return null;
 
-				const editRow = (row) => {
+				const editRow = (row, anchor) => {
+					let rect = null;
+					try {
+						const box = anchor.getBoundingClientRect();
+						rect = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+					} catch { /* placement falls back to centre */ }
 					commentStore.open({
 						key: row.ref + ':edit',
 						id: row.decoded?.id ?? null,
@@ -450,7 +455,7 @@ window.__ModuleLoader__.load({
 						comment: row.decoded?.comment ?? '',
 						sessionId,
 						inputActions: props.inputActions,
-						rect: null,
+						rect,
 					});
 				};
 				const removeRow = (row) => {
@@ -475,7 +480,7 @@ window.__ModuleLoader__.load({
 							decoded === undefined ? null : h('button', {
 								type: 'button', className: 'sr-btn sr-icon-btn',
 								title: api.t('comment.edit'), 'aria-label': api.t('comment.edit'),
-								onClick: () => editRow(row),
+								onClick: (event) => editRow(row, event.currentTarget),
 							}, '✎'),
 							decoded === undefined ? null : h('button', {
 								type: 'button', className: 'sr-btn sr-icon-btn',

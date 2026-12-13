@@ -63,7 +63,12 @@ window.__ModuleLoader__.load({
 				}, []);
 			}
 
-			/** Two native-looking actions; the Quote action keeps the host behaviour. */
+			/**
+			 * Two native-looking actions. The component still occupies the 'quote'
+			 * key so the built-in quote surface never renders instead of it; the
+			 * quote action itself is folded into Comment, which stages the quote
+			 * together with the user's comment.
+			 */
 			function SelectionAction({ readText, dismiss, clearSelection, inputActions, useSession, sessionId, t }) {
 				useLocaleTick();
 				const enabled = typeof useSession === 'function'
@@ -72,14 +77,6 @@ window.__ModuleLoader__.load({
 				React.useEffect(() => { if (!enabled) dismiss(); }, [enabled, dismiss]);
 				if (!enabled) return null;
 
-				const quote = () => {
-					const text = readText();
-					if (typeof text !== 'string' || text === '') { dismiss(); return; }
-					if (typeof inputActions?.insertQuote !== 'function') return;
-					if (!inputActions.insertQuote(text)) return;
-					clearSelection();
-					dismiss();
-				};
 				const commentAction = () => {
 					const text = readText();
 					if (typeof text !== 'string' || text.trim() === '') { dismiss(); return; }
@@ -127,10 +124,6 @@ window.__ModuleLoader__.load({
 					dismiss();
 				};
 				return h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
-					h('button', {
-						type: 'button', className: 'sr-btn sr-floating',
-						onPointerDown: event => event.preventDefault(), onClick: quote,
-					}, typeof t === 'function' ? t('quote.add') : 'Quote text'),
 					h('button', {
 						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: commentAction,
@@ -398,6 +391,7 @@ window.__ModuleLoader__.load({
 				}
 				return h('div', { className: 'sr-settings', style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
+					h('div', { style: { ...muted, fontSize: 11, fontWeight: 600, marginBottom: 2 } }, api.t('settings.groupTranslate')),
 					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
 						label(labelKey),
 						h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
