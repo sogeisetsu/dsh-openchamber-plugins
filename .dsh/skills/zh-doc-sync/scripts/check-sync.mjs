@@ -24,6 +24,7 @@ const defaultRoot = resolve(scriptDir, '..', '..', '..', '..');
 const PAIRS = [
   { name: 'README', source: 'README.md', translation: 'ZH/README-zh.md' },
   { name: 'AGENTS', source: 'AGENTS.md', translation: 'ZH/AGENTS-zh.md', localOnly: true },
+  { name: 'CHANGELOG', source: 'CHANGELOG.md', translation: 'ZH/CHANGELOG-zh.md' },
   {
     name: 'SKILLS_README',
     source: 'skills/README.md',
@@ -90,6 +91,7 @@ function normalizeTarget(raw, base = '') {
   if (base && !escaped && !target.startsWith('/')) target = `${base}/${target}`;
   if (/^(?:ZH\/)?README(?:-zh)?\.md$/i.test(target)) target = 'README.md';
   if (/^(?:ZH\/)?AGENTS(?:-zh)?\.md$/i.test(target)) target = 'AGENTS.md';
+  if (/^(?:ZH\/)?CHANGELOG(?:-zh)?\.md$/i.test(target)) target = 'CHANGELOG.md';
   return target;
 }
 

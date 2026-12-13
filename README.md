@@ -12,6 +12,10 @@ Chinese docs: [ZH/README-zh.md](ZH/README-zh.md) — the Chinese translation of
 this file. The Chinese `AGENTS.md` (`ZH/AGENTS-zh.md`) is maintained locally and
 is not committed.
 
+Release history — which bundles each whole-repository version shipped:
+[`CHANGELOG.md`](CHANGELOG.md), Chinese: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
+It is an index; the full bilingual notes live in each GitHub Release.
+
 ## Plugins
 
 | Plugin | What it does | Status |
