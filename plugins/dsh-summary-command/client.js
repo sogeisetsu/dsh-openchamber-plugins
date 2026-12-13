@@ -51,7 +51,7 @@ window.__ModuleLoader__.load({
 		 * `@path` / `@"quoted path"` in the draft text, and older shapes use a
 		 * dsh-resource URL. Both must be refused, or they ride into the topic as text.
 		 */
-		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]+)|dsh-resource:\/\//u;
+		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]*[.\\][^\s@]*)|dsh-resource:\/\//u;
 
 		/** Services captured at apply() time; the claim callbacks close over this record. */
 		const services = {

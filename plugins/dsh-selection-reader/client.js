@@ -150,8 +150,8 @@ window.__ModuleLoader__.load({
   text-align:center;cursor:help}
 @media (hover:hover){.sr-info:hover{color:var(--dsw-alias-label-primary);
   border-color:var(--dsw-alias-label-tertiary)}}
-.sr-info:focus-visible{outline:none;color:var(--dsw-alias-label-primary);
-  border-color:var(--dsw-alias-label-tertiary)}
+.sr-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;
+  color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-tertiary)}
 .sr-tip{position:fixed;z-index:9500;box-sizing:border-box;padding:12px 14px;
   border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);
   background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);

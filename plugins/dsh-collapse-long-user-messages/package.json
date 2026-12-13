@@ -1,7 +1,7 @@
 {
   "name": "dsh-collapse-long-user-messages",
   "description": "Collapses long user message bubbles to a configurable number of lines (default two), including steering messages such as /plan prompts, and adds a small Show more / Show less control underneath. Enabled and line count are configurable in General settings.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "main": "index.js",

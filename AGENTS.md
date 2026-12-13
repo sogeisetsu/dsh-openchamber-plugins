@@ -483,8 +483,10 @@ copy the pattern into the new bundle (never import it from another bundle).
 - **Marker.** Match DSH's own help-affordance geometry, with an information glyph:
   a 16×16 circle, `.5px` `--dsw-alias-border-l3` border, transparent background,
   11px/15px centred text **`i`** in `--dsw-alias-label-tertiary`, and
-  **`cursor: help`**. Hover and keyboard focus move colour and border to
-  `--dsw-alias-label-primary`. Do not draw a `?` (that reads as "help", not
+  **`cursor: help`**. Hover and keyboard focus move the text colour to
+  `--dsw-alias-label-primary` and the border to `--dsw-alias-label-tertiary`;
+  keyboard focus additionally keeps a visible `2px` `--dsw-alias-brand-primary`
+  outline — never `outline: none`. Do not draw a `?` (that reads as "help", not
   "information"), do not substitute a hand-drawn SVG icon, and do not use a
   pointer cursor.
 - **Bubble.** `position: fixed`, `z-index: 9500`, padding `12px 14px`, a
