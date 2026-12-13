@@ -86,6 +86,7 @@ window.__ModuleLoader__.load({
 				'comment.errorUnavailable': 'The composer is not available right now.',
 				'comment.broken': 'Unreadable comment',
 				'comment.ghost': 'Removed from the input', 'comment.restore': 'Restore',
+				'comment.steerFailed': 'Steering the queue failed — use a queue row\'s send button instead',
 				'comment.fileAction': 'Comment',
 			},
 			zh: {
@@ -148,6 +149,7 @@ window.__ModuleLoader__.load({
 				'comment.errorUnavailable': '输入框当前不可用。',
 				'comment.broken': '无法读取的评论',
 				'comment.ghost': '已从输入框移除', 'comment.restore': '恢复',
+				'comment.steerFailed': '整队插话失败，可改用队列行右侧的发送按钮',
 				'comment.fileAction': '评论',
 			},
 		};

@@ -535,23 +535,8 @@ window.__ModuleLoader__.load({
 					: true;
 				const state = useInputState(sessionId);
 				const [hint, setHint] = React.useState('');
-				const [diag, setDiag] = React.useState('');
 				const hintTimer = React.useRef(0);
-				const diagTimer = React.useRef(0);
-				React.useEffect(() => () => {
-					clearTimeout(hintTimer.current);
-					clearTimeout(diagTimer.current);
-				}, []);
-				/** TEMPORARY: the diagnostic persists until the next Enter replaces
-				 * it, so nothing is missed while reading. */
-				const flashDiag = (text) => {
-					setDiag(text);
-				};
-				// TEMPORARY self-identifying marker: proves which build the page runs.
-				const marker = 'selection-tools dock 已挂载 · build 0.5.20';
-				React.useEffect(() => {
-					flashDiag(marker);
-				}, []);
+				React.useEffect(() => () => clearTimeout(hintTimer.current), []);
 				const flash = (key) => {
 					setHint(api.t(key));
 					clearTimeout(hintTimer.current);
@@ -562,64 +547,29 @@ window.__ModuleLoader__.load({
 				// The gates keep every other Enter untouched: focus outside the
 				// composer, a queue row's inline editor, an open trigger menu, typed
 				// text, staged comment chips, or a busy machine all fall through.
+				// The keydown here is a NATIVE event: `event.isComposing` is the
+				// right read — `event.nativeEvent` does not exist on it.
 				React.useEffect(() => {
-					/** TEMPORARY DIAGNOSTIC: every failed gate renders in the dock
-					 * itself (setDiag), so nothing can be missed — no console needed.
-					 * Removed once the gesture lands. */
 					const onKey = (event) => {
-						// TEMPORARY: one line per Enter keydown — the raw event plus the
-						// verdict (which filter/gate stopped it, or steering ran). Other
-						// keys no longer overwrite the strip.
-						if (event.key !== 'Enter') return;
-						const parts = [
-							'composing=' + String(event.isComposing),
-							'shift=' + String(event.shiftKey),
-							'ctrl=' + String(event.ctrlKey),
-							'alt=' + String(event.altKey),
-							'meta=' + String(event.metaKey),
-						];
-						let verdict = null;
-						let facade = null;
-						let rows = [];
-						let conversation = null;
+						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+						if (event.isComposing === true) return;
 						try {
-							if (event.shiftKey === true) verdict = '被过滤：shift';
-							else if (event.ctrlKey === true || event.altKey === true || event.metaKey === true) verdict = '被过滤：修饰键';
-							else if (event.isComposing === true) verdict = '被过滤：composing';
-							else {
-								facade = inputFacade(sessions, sessionId);
-								if (facade === null) verdict = '无法访问输入框门面';
-								else {
-									const fresh = facade.state.getSnapshot();
-									rows = Array.isArray(fresh?.queue) ? fresh.queue : [];
-									const active = document.activeElement;
-									const activeTag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
-									const inComposer = active !== null && typeof active.closest === 'function'
-										&& active.closest('[data-composer-input]') !== null;
-									const inQueueDock = active !== null && typeof active.closest === 'function'
-										&& active.closest('[data-queue-dock]') !== null;
-									const menuOpen = document.querySelector('[data-trigger-menu]') !== null;
-									if (fresh === null) verdict = '输入快照不可用';
-									else if (fresh.phase !== 'plain') verdict = '相位是 ' + String(fresh.phase);
-									else if (typeof fresh.draft !== 'string') verdict = '草稿不是字符串';
-									else if (fresh.draft.trim() !== '') verdict = '草稿非空（长度 ' + fresh.draft.length + '）';
-									else if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) verdict = '存在已暂存评论 ' + fresh.occurrences.length + ' 条';
-									else if (rows.length === 0) verdict = '队列投影' + (Array.isArray(fresh.queue) ? '为空' : '缺失: ' + typeof fresh.queue);
-									else {
-										conversation = ops.conversationOf(sessionId);
-										if (conversation === null) verdict = 'updateQueue 面不可用';
-										else if (!inComposer) verdict = '焦点不在输入框（' + activeTag + '）';
-										else if (inQueueDock) verdict = '焦点在队列行内';
-										else if (menuOpen) verdict = '触发菜单开着';
-										else if (steerable === false) verdict = '本会话 steering 不可用（会话寻址）';
-									}
-								}
-							}
-						} catch (error) {
-							verdict = '异常: ' + String(error?.message ?? error).slice(0, 90);
-						}
-						if (verdict === null) {
-							flashDiag('Enter: ' + parts.join(' ') + ' → 已拦截，正在 steer ' + rows.length + ' 条排队消息');
+							const facade = inputFacade(sessions, sessionId);
+							if (facade === null) return;
+							const fresh = facade.state.getSnapshot();
+							if (fresh === null || fresh.phase !== 'plain') return;
+							if (typeof fresh.draft !== 'string' || fresh.draft.trim() !== '') return;
+							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) return;
+							const rows = Array.isArray(fresh.queue) ? fresh.queue : [];
+							if (rows.length === 0) return;
+							const conversation = ops.conversationOf(sessionId);
+							if (conversation === null) return;
+							const active = document.activeElement;
+							if (active === null || typeof active.closest !== 'function') return;
+							if (active.closest('[data-composer-input]') === null) return;
+							if (active.closest('[data-queue-dock]') !== null) return;
+							if (document.querySelector('[data-trigger-menu]') !== null) return;
+							if (steerable === false) return;
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
@@ -636,11 +586,9 @@ window.__ModuleLoader__.load({
 										break;
 									}
 								}
-								flashDiag('Enter: steer 完成' + (failed > 0 ? '，失败 ' + failed + ' / ' + rows.length + ' 条' : ''));
+								if (failed > 0) flash('comment.steerFailed');
 							})();
-						} else {
-							flashDiag('Enter: ' + parts.join(' ') + ' → ' + verdict);
-						}
+						} catch { /* leave Enter to the host */ }
 					};
 					document.addEventListener('keydown', onKey, true);
 					return () => document.removeEventListener('keydown', onKey, true);
@@ -667,7 +615,7 @@ window.__ModuleLoader__.load({
 				}
 				const ghosts = draftEmpty ? [] : [...cache.entries()]
 					.filter(([id]) => !rows.some((row) => row.decoded !== undefined && row.decoded.id === id) && !dismissed.has(id));
-				if (rows.length === 0 && ghosts.length === 0 && hint === '' && diag === '') return null;
+				if (rows.length === 0 && ghosts.length === 0 && hint === '') return null;
 
 				const editRow = (row, anchor) => {
 					let rect = null;
@@ -706,12 +654,8 @@ window.__ModuleLoader__.load({
 					h('div', { className: 'sr-dock-head' },
 						h('span', { className: 'sr-dock-title' }, api.t('comment.dockTitle')),
 						h('span', { style: { flex: 1 } }),
-						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null,
-						diag !== '' ? h('span', { className: 'sr-dock-hint' }, diag) : null),
-					rows.length === 0 && ghosts.length === 0
-						? h('div', { className: 'sr-comment-row', role: 'listitem' },
-							h('span', { className: 'sr-comment-text' }, diag))
-						: h('div', { className: 'sr-dock-rows' },
+						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null),
+					h('div', { className: 'sr-dock-rows' },
 						rows.map((row) => {
 							const decoded = row.decoded;
 							const quote = decoded === undefined ? api.t('comment.broken') : decoded.quote;
