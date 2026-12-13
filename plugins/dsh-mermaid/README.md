@@ -13,9 +13,22 @@ the bundle directory and plugin row id stay `dsh-mermaid`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.2
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.3
 ```
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> the same
-way. See [`docs/DETAIL.md`](docs/DETAIL.md) for usage and limitations.
+way. Requires DSH `>= 0.3.0-rc.1`; restart DSH once after installing. See
+[`docs/DETAIL.md`](docs/DETAIL.md) for usage and limitations, and
+[`examples/demo.md`](examples/demo.md) for diagrams to paste and try.
+
+## Development
+
+`client.js` is a generated bundle: edit `src/client-body.js`, then run
+`node build.mjs` in this directory to rebuild it from the vendored Mermaid
+distribution.
+
+## Uninstall
+
+Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
+`@sogeisetsu/dsh-mermaid`.
