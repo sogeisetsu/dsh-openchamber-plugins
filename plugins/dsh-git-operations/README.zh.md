@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**1.1.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**1.4.4**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 

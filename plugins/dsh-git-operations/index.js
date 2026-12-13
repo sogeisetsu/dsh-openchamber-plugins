@@ -267,7 +267,6 @@ export function buildBatchCommand(platform, queries, nonce) {
   return `${parts.join('; ')}; exit $LASTEXITCODE`
 }
 
-/** Redact credentials embedded in a remote URL before showing it to the model. */
 /**
  * Validate one link in a fail-fast chain. Only local write commands are
  * allowed; global options that could escape the workspace or run another
@@ -320,7 +319,6 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
       const previous = args[index - 1]
       if (CHAIN_TEXT_OPTIONS.has(previous)) continue
       if (CHAIN_FILE_OPTIONS.has(previous)) {
-        if (item === '-') return false // `-F -` would read stdin; chains provide none.
         if (!validatePath(item)) return false
         continue
       }
