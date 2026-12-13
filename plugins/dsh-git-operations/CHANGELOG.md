@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.3 — 2026-12-13
+
+- **Declares `engines.dsh: ">=0.3.0-rc.1"`.** The bundle shipped with no engine floor at all, so a Host that predates the surface it is exercised on installed it without a word — and, without the `sandboxPolicy` service, `cwd` fencing silently falls back to the shell sandbox alone.
+- **This is a declaration, not an install-time block.** Verified on DSH 0.3.0-rc.1: a probe tarball of this bundle declaring `engines.dsh: ">=9.9.9"` installed through `install_bundle` and loaded (`fiberPhase: active`) with no warning. Treat the floor as the version line the bundle is supported on; DSH does not refuse the install.
+- Tool suite unchanged (91 tests): the change is manifest metadata.
+
 ## 1.4.2 — 2026-12-13
 
 Widens the read-only batch whitelist using rejections observed in one day of real use.
