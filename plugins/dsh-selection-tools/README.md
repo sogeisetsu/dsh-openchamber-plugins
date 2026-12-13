@@ -1,17 +1,28 @@
-# dsh-selection-reader
+# dsh-selection-tools
 
-划词速查：在 DSH 对话正文里选中文字，浮条上多出一颗「翻译」按钮；点开后，
-单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译与切换目标语言。
-超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
+划词工具：在 DSH 对话正文里选中文字，浮条上多出「评论」「翻译」两颗按钮。
+点开翻译后，单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译
+与切换目标语言。超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
+「评论」把选中的文字和一句评论一起暂存进输入框上方的评论行（不进入输入框），
+发送时序列化成引用块加评论，见[划词评论](#划词评论)。
 
 设置里打开 **AI 翻译** 后，**单词卡和翻译卡**底部都会多一颗「AI 翻译」按钮：只有你**再次点击**它，
 才会把选中的文字交给一个模型再翻一遍，用于对比机器翻译的措辞；用哪个模型由设置页决定——默认跟随当前对话正在使用的模型，也可以在那里固定一个。
 选中的是单个单词时，会把该词**所在的整段（截断到 2000 字符）一并作为上下文**发给模型，
 让它据此判断这个词在当前语境里的准确意思。默认关闭，不会自动产生模型调用。
 
-设置页新增 **Selection reader / 划词速查** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
+设置页新增 **Selection tools / 划词工具** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
 目标语言、离线词典开关、AI 翻译开关、AI 模型（跟随对话或固定某个模型）。设置通过 `localStorage` 保存，重启 DSH 后仍在；
 原文和译文不会写盘。
+
+## 命名与身份
+
+本插件原名 `dsh-selection-reader`，2026-12-13 改为 `dsh-selection-tools`：
+功能已超出「划词翻译」，同一颗划词气泡上的「引用并评论」已随 0.5.0 加入。它与下列
+同名概念插件无关，仅是同一问题域里的不同实现：`dsh-selection-actions`
+（npm，ccclosed，划词→引用）、`dsh-selection-kit`（dsh.so 收录）、
+`dsh-plugin-quote-comment`（GitHub，hanfang5057-byte）。命名核查于
+2026-12-13 完成（npm registry 精确探测 + 公开检索），未发现与本名冲突。
 
 ## 安装
 
@@ -35,6 +46,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 | `client.ui.js` | 选区浮条与设置页 | `api`（t / settings / openCard） |
 | `client.card.js` | 结果卡：单词卡、翻译卡、overlay 定位与关闭 | `api`、`cardStore`、共享样式、`client.ai.js` 的三个组件 |
 | `client.ai.js` | AI 翻译：请求状态、三条带的渲染、token 用量 | `api`、共享样式 |
+| `client.comments.js` | 划词评论：chip 编解码、发送序列化（codec）、dock 评论行、编辑器 | `api`、共享样式、`sessions`（每会话输入门面）、`commentStore` |
 
 解耦上的几个具体决定：
 
@@ -64,7 +76,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   视口翻转）与 Esc／点外部关闭，并设 `user-select: text`。卸载时两个槽位 effect 释放，
   内置引用按钮恢复。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
-  `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用
+  `POST selection-tools/translate` 与 `GET selection-tools/limits`。Handler 调用
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
   `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
   付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
@@ -73,9 +85,9 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `ctx.llm.resolveModelInfo(provider, model)` 查该模型的推理档位，有可调档位时取最低档（`efforts[0]`，按文档从低到高排列）
   随调用下发，把预算留给可见译文；无推理元数据、档位为空或查询失败时按原样调用（这类模型的思考过程无法降低），
   该过程永不抛错。成功响应额外携带 `hadReasoning`（是否见过推理分片）与 `effort`（实际下发的最低档，无则为 `undefined`）。
-  传输默认走 `POST selection-reader/ai-translate/stream`（SSE：`connected` → 首个推理分片时 `reasoning` →
+  传输默认走 `POST selection-tools/ai-translate/stream`（SSE：`connected` → 首个推理分片时 `reasoning` →
   首个文本分片时 `text` → 终态 `done { text, model, usage, hadReasoning, effort }` / `error`），请求关闭即中止模型流；
-  旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-reader/ai-translate`。
+  旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-tools/ai-translate`。
   按钮运行期显示转圈 + 阶段文案：「正在连接…」（建连等待）、「正在思考…」（模型在推理）、「正在输出…」（译文在生成），
   `prefers-reduced-motion` 下不转。Host 半先看设置里是否固定了模型；没有固定时用 `ctx.agents.get(sessionId).model.current()` 读当前对话选中的模型，
   读不到再退回 `ctx.agentDefaultModel.currentSelection()`，然后
@@ -92,7 +104,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   追加 `缓存 N`，`reasoningTokens > 0` 时再追加 `其中推理 N`；提供方未细分推理数但确有思考分片时显示 `含思考`，
   不编造数字；悬停用量行可见「输出含其中推理」以及本次实际下发的最低思考档（模型无可调档位时说明原因）。
   复制按钮与用量分行，避免看起来像在复制用量。
-- **模型选择**：设置页的「AI 模型」是一个可搜索的紧凑选择器（按钮 + 弹出面板），由 Host 的 `GET selection-reader/models` 从 `ctx.llm.listProviders()` / `listModels()` 实时汇总，因此任何 profile 注册的提供方与模型都会自动出现，无需硬编码；首项「跟随当前对话的模型」保持原行为；「AI 翻译」开关关闭时该行整行禁用并置灰，避免配置一个未启用的功能。选定的路由只影响翻译，不影响对话；若该路由已不可用，设置页仍保留原值作为选项，不会静默改写。
+- **模型选择**：设置页的「AI 模型」是一个可搜索的紧凑选择器（按钮 + 弹出面板），由 Host 的 `GET selection-tools/models` 从 `ctx.llm.listProviders()` / `listModels()` 实时汇总，因此任何 profile 注册的提供方与模型都会自动出现，无需硬编码；首项「跟随当前对话的模型」保持原行为；「AI 翻译」开关关闭时该行整行禁用并置灰，避免配置一个未启用的功能。选定的路由只影响翻译，不影响对话；若该路由已不可用，设置页仍保留原值作为选项，不会静默改写。
 - **语境说明分级**：单词卡的提示词要求模型输出**带标签的两行**——`OUT:` 后跟该语境下的译文，
   `NOTE:` 后跟一句简短说明（标签固定英文，避免受目标语言影响）。卡片先按 `NOTE:` 切分并剥掉标签，
   找不到标签时才退回按行切分，因此模型把两句写在同一行也不会让说明混进译文。
@@ -106,6 +118,40 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   空 body 直接报 `ROUTE_UNAVAILABLE` 并提示「restart DSH」，而不是把
   `Unexpected end of JSON input` 这种解析器消息丢给用户。
 
+## 划词评论
+
+选中文字 →「评论」→ 编辑器（Enter 提交 / Shift+Enter 换行 / Esc 取消 / 输入法组合不误提交）→
+评论和引用一起变成草稿里的一个引用 chip，同时显示在输入框上方的评论行里（时间顺序，
+每行可就地编辑 ✎、删除 ×）。发送时每条 chip 由本插件的 codec 序列化成
+`> 引用行` + 空行 + `评论`，多条按草稿顺序、用户主输入在后。
+
+- **草稿即真相**：评论行的数据来自草稿里的 chip（自包含 payload，重载后草稿仍在）。
+  chip 在输入框里**彻底隐藏**（`display:none`，OpenChamber 形态：输入框里看不到、
+  不占位）。它必须留在草稿里：发送时的序列化逐 chip 进行，删了它这条评论就不会进
+  消息。正因不可见，Backspace 碰到它时评论行会变成灰色的「已从输入框移除」幽灵行，
+  一键 ↺ 恢复重新入草稿；点 × 确认丢弃的不会再出现。
+- **发送语义由宿主管**：发送成功宿主才清空草稿；拒绝/失败/序列化失败全部原样保留。
+- **已发送渲染**：`>` 块走宿主内置引用规则（引用卡片），评论部分按普通文本显示。
+- **已登记的耦合**：插 chip 走 `sessions.scope(id).get('conversation').input.for(scope)`
+  这个 DSH 标注为 wiring 层的服务面（与已装插件 dsh-large-text-paste 同路，机制考证见
+  `docs/dsh-reference-chips-from-plugins.md`）。失败模式：DSH 升级改动该面时插入会失败——
+  所有调用都有 `typeof` 守卫并退化为「输入框当前不可用」提示，翻译功能不受影响。
+- **行级编辑/删除的保护**：坐标换算只在草稿没有引用样式文本时可靠（内置引用 chip 在
+  投影里展开成 `> ` 行且不在 occurrences 里）。预检命中时编辑/删除停用并提示，
+  宁可不弹、不可删错；插入永远走 caret span，不受此限。
+- **文件预览（Markdown）**：在预览正文里选中一段文字，选区上方会浮出「评论」小按钮
+  （与对话浮条同款手势），点它打开同一个评论编辑器，暂存进当前会话；Esc 或点别处取消。
+  宿主不为预览提供选区手势管线，这一段由插件自管选区捕获（只认 `data-document-markdown`
+  区域）。**文件评论自带出处**：payload 记录预览文件的绝对路径，发送时评论前会带一行
+  `[评论位置: <文件路径>]`，agent 不需要自己搜索出处；已知限制：行号暂不提供（渲染后的
+  Markdown 与源文件行号没有可靠映射），引用原文足以定位。
+- **队列的二次回车**：会话运行中、输入框为空且存在排队消息时，按 Enter 会把整个队列
+  立刻插进当前 turn（与宿主自带 Ctrl/Cmd+Enter 手势同效）。三道闸防误伤：焦点不在
+  composer、焦点在队列行的内联编辑器、或触发菜单开着时都不拦截；输入框有文字、
+  有暂存评论、或发送机忙碌时同样放行给宿主。
+- **插件被移除后**：草稿里遗留的评论 chip 会变成 invalid 形态；发送会被序列化失败阻断
+  并保留草稿，手动 Backspace 删掉这些 chip 即可恢复发送。
+
 ## 体积
 
 运行时只加载一个生成的词典 chunk：`client.dictionary.js` 约 5.1 MB（40,000 词中文释义 +
@@ -115,8 +161,8 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 重新生成：
 
 ```sh
-node plugins/dsh-selection-reader/scripts/build-dict.mjs    # 写 data/*.json（需原始语料）
-node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.dictionary.js
+node plugins/dsh-selection-tools/scripts/build-dict.mjs    # 写 data/*.json（需原始语料）
+node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.dictionary.js
 ```
 
 
@@ -138,6 +184,8 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
   旧 Host 实例仍没有该路由，此时会看到 `ROUTE_UNAVAILABLE`。
 - 选区手势由宿主 Chat 提供；当前版本只对标记为 text-interaction source 的消息正文/推理区生效，
   输入框内选字不会出现按钮。独立的文件预览面板是否可用取决于宿主是否把它标记为同一类 source。
+- 草稿里出现引用样式的文本（内置引用 chip 或手打的 `> ` 行）时，评论行的就地编辑/删除
+  会停用并提示；这是坐标换算的硬边界，见[划词评论](#划词评论)。
 
 ## 验证状态
 
@@ -173,9 +221,17 @@ node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.d
 已确认（DSH `0.2.2-rc.5` 界面，用户目测）：信息按钮（ⓘ）的形态、悬停/键盘焦点
 表现与可见焦点轮廓正常。
 
+已确认（0.5.x 迭代期间，用户在真实界面实测）：划词浮条出现评论/翻译按钮；评论
+编辑器、输入框上方评论行、chip 隐藏（输入框无可占位）与幽灵恢复规则；**发送时
+序列化在真实消息里跑通**（引用卡片 + 评论完整呈现）；Markdown 预览划词浮标出现
+并可打开编辑器，文件评论发送时携带 `[评论位置: <路径>]`；重载后草稿 chip 恢复；
+**队列 Enter 手势**（空输入 + 会话运行 + 存在排队 → 整队 steer）——根因是
+`event.nativeEvent` 在原生 KeyboardEvent 上不存在导致过滤器每轮抛错，0.5.23 修复、
+用户实测通过（steered 队列消息到达运行中的 turn）。
+
 未验证（不冒充通过）：
 
-- AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）
+- **AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）**
   **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
   `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后
   客户端改为先读文本再解析，并把该情形报成 `ROUTE_UNAVAILABLE`。重启后的模型调用

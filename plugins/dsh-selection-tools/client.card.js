@@ -1,5 +1,5 @@
 /**
- * Result-card components for dsh-selection-reader.
+ * Result-card components for dsh-selection-tools.
  *
  * The card renders inside shell.overlay, outside the selection surface, so the
  * host's selection gesture cannot dismiss it and its text stays selectable.
@@ -8,7 +8,7 @@
  * arrives through the `ai` parameter.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	chunk: 'client.card.js',
 	factory(require) {
 		const React = require('react');

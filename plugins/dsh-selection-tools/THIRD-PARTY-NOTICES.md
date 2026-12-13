@@ -1,4 +1,4 @@
-# Third-party notices — dsh-selection-reader offline dictionary
+# Third-party notices — dsh-selection-tools offline dictionary
 
 Generated: 2026-11-29 (Asia/Shanghai). These notices cover the **offline data**
 under `data/`. The plugin's own source code is MIT-licensed; the bundled IPA
@@ -71,5 +71,5 @@ their own terms and are not redistributed here directly.
   GitHub REST API (`api.github.com`, blob/contents endpoints with HTTP Range).
   SHA-1 values above identify the exact bytes used.
 - Rebuild command:
-  `node plugins/dsh-selection-reader/scripts/build-dict.mjs`
+  `node plugins/dsh-selection-tools/scripts/build-dict.mjs`
 - Output is sorted by key, UTF-8, no BOM, and carries no hidden dependencies.

@@ -1,4 +1,4 @@
-// Offline dictionary builder for dsh-selection-reader.
+// Offline dictionary builder for dsh-selection-tools.
 //
 // Zero dependencies, deterministic, UTF-8 without BOM.
 //
@@ -8,7 +8,7 @@
 //     (repo MIT; the UK data comes from ipacards and is GPL-3.0, so the merged
 //     IPA data is redistributed as GPL-3.0. See THIRD-PARTY-NOTICES.md.)
 //
-// Usage: node plugins/dsh-selection-reader/scripts/build-dict.mjs
+// Usage: node plugins/dsh-selection-tools/scripts/build-dict.mjs
 // Optional env: MAX_WORDS (default 40000), MAX_INFLECTIONS (default 8000),
 //               MAX_BYTES (default 4000000).
 

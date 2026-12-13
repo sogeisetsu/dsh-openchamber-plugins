@@ -1,7 +1,38 @@
-# Selection reader
+# Selection tools
 
-Select text in a settled chat message: the floating bar shows **Quote text**
-and **Translate** side by side. Nothing is translated until you click Translate.
+Select text in a settled chat message: the floating bar shows **Comment** and
+**Translate** side by side. Nothing is translated until you click Translate.
+
+## Quote comments
+
+**Comment** opens a small editor over the selection (Enter adds, Shift+Enter
+breaks a line, Escape cancels; an IME composition never submits). Confirming
+stages the quote and the comment as one reference chip in the draft — hidden
+to zero width inside the input box, OpenChamber-style — and the comment row
+above the composer lists every staged comment in draft order with in-place
+edit and remove. On send, the plugin's codec serializes each chip into
+a Markdown quote block, a blank line and the comment; the host clears the draft
+only after the message is accepted, so a refused or failed send keeps every
+comment. The draft is the single source of truth: the rows decode the chips'
+self-contained payload, so a reloaded page rebuilds them and a chip deleted
+with Backspace simply drops its row. Editing and removing a row are disabled
+with a hint while the draft carries quote-shaped text, because the detect-span
+arithmetic is only trustworthy without it.
+
+The Markdown file preview carries no host selection pipeline, so the plugin
+provides its own: selecting text inside the preview floats a small **Comment**
+pill above the selection — the same select-then-act gesture as the chat bar.
+Clicking the pill opens the same editor, and the staged comment flows into the
+session composer; Escape or clicking elsewhere dismisses the pill. A comment
+staged from a file carries the previewed file's absolute path in its payload,
+and the send-time serialization emits a `[评论位置: <path>]` line ahead of the
+comment, so the model knows where the quote came from without searching.
+
+While the session is running, the input is empty and a queue exists, pressing
+Enter steers the whole queue into the current turn — the same gesture the host
+gives to Ctrl/Cmd+Enter. It stays out of the way whenever the focus is not on
+the composer, a queue row is being edited, a trigger menu is open, or the draft
+holds text or staged comments.
 
 - **One English word** opens a word card: US and UK IPA, the currently selected
   default accent marked, a 🔊 button, and Chinese senses grouped by part of
@@ -13,7 +44,7 @@ and **Translate** side by side. Nothing is translated until you click Translate.
   if a later fragment fails; retry starts from the failed one.
 - The result card opens as a stand-alone overlay so its text stays selectable
   and clicking inside it never closes it. Escape or an outside click closes it.
-- **Settings** → **Selection reader** holds the default accent, engine, target
+- **Settings** → **Selection tools** holds the default accent, engine, target
   language and the offline-dictionary switch. It follows the host theme. The
   AI-translation row carries a small ⓘ button instead of a permanent note
   line: hover or focus previews the explanation, a click pins it, and an

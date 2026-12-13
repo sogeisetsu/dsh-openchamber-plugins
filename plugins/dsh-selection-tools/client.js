@@ -1,5 +1,5 @@
 /**
- * Client half of dsh-selection-reader.
+ * Client half of dsh-selection-tools.
  *
  * Contributes a floating selection action, a result card and a Settings page.
  * The dictionary is a package-local chunk loaded on demand, so a normal page
@@ -8,26 +8,28 @@
  * profile's localStorage); no selected or translated text is ever stored.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	factory(require) {
 		const React = require('react');
-		const NS = 'selectionReader';
-		const STORAGE_KEY = 'dsh.selection-reader.settings.v1';
+		const NS = 'selectionTools';
+		const STORAGE_KEY = 'dsh.selection-tools.settings.v1';
+		/** Settings saved before the rename from dsh-selection-reader; migrated once, then the old key is dropped. */
+		const LEGACY_STORAGE_KEY = 'dsh.selection-reader.settings.v1';
 		/** Same-origin Host routes; the Host half owns their paths. */
 		const ROUTES = {
-			limits: 'selection-reader/limits',
-			translate: 'selection-reader/translate',
-			aiTranslate: 'selection-reader/ai-translate',
-			aiTranslateStream: 'selection-reader/ai-translate/stream',
-			models: 'selection-reader/models',
+			limits: 'selection-tools/limits',
+			translate: 'selection-tools/translate',
+			aiTranslate: 'selection-tools/ai-translate',
+			aiTranslateStream: 'selection-tools/ai-translate/stream',
+			models: 'selection-tools/models',
 		};
-		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '', quoteMode: 'comment', translate: true };
 
 		const DICTS = {
 			en: {
 				'translate.add': 'Translate',
 				'word.us': 'US', 'word.uk': 'UK', 'word.play': 'Pronounce', 'word.lemma': 'base form',
-				'card.title': 'Selection reader',
+				'card.title': 'Selection tools',
 				'card.close': 'Close',
 				'card.translation': 'Translation',
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
@@ -55,7 +57,8 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNoService': 'the llm service is not mounted, so no level could be queried',
 				'card.aiEffortFailed': 'thinking-level lookup failed',
 				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
-				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
+				'settings.title': 'Selection tools', 'settings.accent': 'Default accent',
+				'settings.groupTranslate': 'Translation',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
@@ -64,11 +67,32 @@ window.__ModuleLoader__.load({
 				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
 				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
 				'settings.aiNote': 'Sends the selection to a model for translation; a selected word also carries its surrounding sentence as context. Pick the model in the row below — follow the conversation, or pin one there.',
+				'comment.add': 'Comment',
+				'quote.native': 'Quote text',
+				'settings.quoteMode': 'Quote action',
+				'settings.quoteModeComment': 'Comment (staged above the input)',
+				'settings.quoteModeNative': 'Native quote (into the input)',
+				'settings.quoteModeNote': 'Choose what the selection quote button does. "Comment" stages the quote with your comment above the input and folds it into the message on send. "Native quote" inserts the quote block into the input directly, matching DSH\'s own quote.',
+				'settings.translateEnabled': 'Translation',
+				'settings.translateNote': 'Turn off to remove the Translate button from the selection bar. The translation options below stay visible but dimmed.',
+				'comment.title': 'Quote & comment',
+				'comment.placeholder': 'Write a comment about the quoted text…',
+				'comment.submit': 'Add', 'comment.cancel': 'Cancel',
+				'comment.hint': 'Enter to add · Shift+Enter for a new line · Esc to cancel',
+				'comment.dockTitle': 'Comments',
+				'comment.edit': 'Edit', 'comment.remove': 'Remove',
+				'comment.errorPhase': 'The composer is busy — try again when it is idle.',
+				'comment.errorPolluted': 'The draft contains quote-shaped text, so editing is disabled to protect it.',
+				'comment.errorUnavailable': 'The composer is not available right now.',
+				'comment.broken': 'Unreadable comment',
+				'comment.ghost': 'Removed from the input', 'comment.restore': 'Restore',
+				'comment.steerFailed': 'Steering the queue failed — use a queue row\'s send button instead',
+				'comment.fileAction': 'Comment',
 			},
 			zh: {
 				'translate.add': '翻译',
 				'word.us': '美', 'word.uk': '英', 'word.play': '朗读', 'word.lemma': '原形',
-				'card.title': '划词速查',
+				'card.title': '划词工具',
 				'card.close': '关闭',
 				'card.translation': '译文',
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
@@ -96,16 +120,37 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNoService': 'llm 服务未挂载，无法查询思考档',
 				'card.aiEffortFailed': '思考档查询失败',
 				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
-				'settings.title': '划词速查', 'settings.accent': '默认口音',
+				'settings.title': '划词工具', 'settings.accent': '默认口音',
+				'settings.groupTranslate': '翻译',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
 				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
-				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
 				'settings.aiModelSearch': '搜索模型', 'settings.aiModelEmpty': '当前 profile 未发现可用模型',
 				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '把选中文字发给模型翻译；选中单词时还会附带它所在的句子作为语境。用哪个模型在下方选择：跟随当前对话，或固定一个。',
+				'comment.add': '评论',
+				'quote.native': '引用文本',
+				'settings.quoteMode': '引用方式',
+				'settings.quoteModeComment': '评论式（暂存到输入框上方）',
+				'settings.quoteModeNative': '原生引用（插入输入框）',
+				'settings.quoteModeNote': '选择划词后引用按钮的行为。「评论式」把引用和你的评论一起暂存到输入框上方，发送时拼进消息；「原生引用」把引用块直接插入输入框，行为与 DSH 自带引用一致。',
+				'settings.translateEnabled': '翻译',
+				'settings.translateNote': '关闭后划词浮条不再出现「翻译」按钮，下方翻译相关设置保留但变灰。',
+				'comment.title': '引用并评论',
+				'comment.placeholder': '写一句关于这段引用的评论…',
+				'comment.submit': '添加', 'comment.cancel': '取消',
+				'comment.hint': 'Enter 添加 · Shift+Enter 换行 · Esc 取消',
+				'comment.dockTitle': '评论',
+				'comment.edit': '编辑', 'comment.remove': '删除',
+				'comment.errorPhase': '输入框正忙，稍后再试。',
+				'comment.errorPolluted': '草稿里有引用样式的文字，为保护内容已停用编辑。',
+				'comment.errorUnavailable': '输入框当前不可用。',
+				'comment.broken': '无法读取的评论',
+				'comment.ghost': '已从输入框移除', 'comment.restore': '恢复',
+				'comment.steerFailed': '整队插话失败，可改用队列行右侧的发送按钮',
+				'comment.fileAction': '评论',
 			},
 		};
 
@@ -179,7 +224,51 @@ window.__ModuleLoader__.load({
 .sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
 .sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.sr-dock{box-sizing:border-box;display:flex;flex-direction:column;
+  width:calc(100% - var(--dsh-composer-side-clearance) * 2 - var(--dsh-composer-dock-inset) * 4);
+  max-width:calc(var(--dsh-composer-card-max-width) - var(--dsh-composer-dock-inset) * 4);
+  margin:0 auto;padding:6px var(--dsh-composer-dock-inset);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);
+  background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-panel)}
+.sr-dock-head{display:flex;align-items:center;gap:8px;padding:0 2px 4px}
+.sr-dock-title{color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}
+.sr-dock-hint{color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
+.sr-dock-rows{display:flex;flex-direction:column;max-height:96px;overflow-y:auto;
+  scrollbar-gutter:stable;scrollbar-width:thin}
+.sr-comment-row{display:flex;align-items:center;gap:6px;flex:none;height:24px;
+  min-width:0;overflow:hidden}
+.sr-comment-row + .sr-comment-row{border-top:1px solid var(--dsw-alias-border-l1)}
+.sr-comment-quote{flex:0 1 auto;max-width:38%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:24px}
+.sr-comment-sep{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px}
+.sr-comment-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12px;line-height:24px}
+.sr-comment-ghost{opacity:.55}
+.sr-comment-input{box-sizing:border-box;width:100%;margin-top:8px;padding:8px 10px;
+  border:1px solid var(--dsw-alias-border-l1);border-radius:8px;resize:vertical;
+  background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);
+  font:inherit;font-size:13px;line-height:20px}
+.sr-comment-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.sr-comment-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+/* OpenChamber 形态：评论 chip 留在草稿里作为发送载体，但在输入框里彻底不占布局。
+   宿主 portal 渲染进 span，因此隐藏 span 本身；失效后果只是 chip 重新可见，
+   功能不受影响。 */
+[data-composer-chip='selection-tools-comment']{display:none !important}
 `;
+
+		/** One-time move of pre-rename settings to the current storage key. */
+		function migrateSettings() {
+			try {
+				if (localStorage.getItem(STORAGE_KEY) !== null) {
+					localStorage.removeItem(LEGACY_STORAGE_KEY);
+					return;
+				}
+				const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+				if (legacy === null) return;
+				localStorage.setItem(STORAGE_KEY, legacy);
+				localStorage.removeItem(LEGACY_STORAGE_KEY);
+			} catch { /* private mode: keep defaults */ }
+		}
 
 		function readSettings() {
 			try {
@@ -195,6 +284,8 @@ window.__ModuleLoader__.load({
 					offlineDict: parsed.offlineDict !== false,
 					aiTranslate: parsed.aiTranslate === true,
 					aiModel: typeof parsed.aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(parsed.aiModel.trim()) ? parsed.aiModel.trim() : '',
+					quoteMode: parsed.quoteMode === 'native' ? 'native' : 'comment',
+					translate: parsed.translate !== false,
 				};
 			} catch {
 				return { ...DEFAULTS };
@@ -206,11 +297,11 @@ window.__ModuleLoader__.load({
 			try {
 				ctx.effect(() => {
 					const tag = document.createElement('style');
-					tag.dataset.selectionReader = '';
+					tag.dataset.selectionTools = '';
 					tag.textContent = CSS;
 					document.head.append(tag);
 					return () => { tag.remove() };
-				}, 'selection-reader: styles');
+				}, 'selection-tools: styles');
 			} catch {
 				// A blocked stylesheet leaves plain but usable controls.
 			}
@@ -224,7 +315,7 @@ window.__ModuleLoader__.load({
 		 */
 		function createI18n(ctx) {
 			try {
-				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-reader: dictionaries');
+				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-tools: dictionaries');
 			} catch {
 				// An already-owned namespace keeps the previous dictionaries usable.
 			}
@@ -252,7 +343,9 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Stored preferences plus their subscribers. */
-		function createSettingsStore() {			const current = readSettings();
+		function createSettingsStore() {
+			migrateSettings();
+			const current = readSettings();
 			const listeners = new Set();
 			return {
 				get: () => ({ ...current }),
@@ -300,6 +393,25 @@ window.__ModuleLoader__.load({
 			};
 		}
 
+		/** Which comment the editor is working on; null while it is closed. */
+		function createCommentStore() {
+			let current = null;
+			const listeners = new Set();
+			const publish = (value) => {
+				current = value;
+				for (const listener of listeners) listener();
+			};
+			return {
+				get: () => current,
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				open: (value) => publish(value),
+				close: () => publish(null),
+			};
+		}
+
 		/** Load one package-local chunk, or null when it cannot be fetched. */
 		async function loadChunk(name) {
 			try {
@@ -314,16 +426,16 @@ window.__ModuleLoader__.load({
 			return {
 				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
 				splitText: (text) => [text],
-				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
-				aiTranslate: async () => { throw new Error('selection-reader: network helper unavailable'); },
-				aiTranslateStream: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				translateFragment: async () => { throw new Error('selection-tools: network helper unavailable'); },
+				aiTranslate: async () => { throw new Error('selection-tools: network helper unavailable'); },
+				aiTranslateStream: async () => { throw new Error('selection-tools: network helper unavailable'); },
 				getModels: async () => [],
 				speak: async () => 'unavailable',
 			};
 		}
 
 		return {
-			inject: ['slots', 'locale', 'uiConversation'],
+			inject: ['slots', 'locale', 'uiConversation', 'sessions', 'inputTriggers'],
 			async apply(ctx) {
 				installStyles(ctx);
 				const i18n = createI18n(ctx);
@@ -336,6 +448,7 @@ window.__ModuleLoader__.load({
 					: { ...net.createNet(ROUTES), speak: net.speak };
 
 				const cardStore = createCardStore();
+				const commentStore = createCommentStore();
 				const api = {
 					t: i18n.t,
 					onLocaleChange: i18n.onLocaleChange,
@@ -345,15 +458,25 @@ window.__ModuleLoader__.load({
 					updateSettings: settings.update,
 					lookup: createLookup(dictionary),
 					openCard: cardStore.open,
+					openComment: commentStore.open,
 				};
 
 				const ui = await require.async('./client.ui.js');
 				const cardModule = await require.async('./client.card.js');
 				const aiModule = await require.async('./client.ai.js');
+				const commentsModule = await require.async('./client.comments.js');
 				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
 				const { SelectionAction, SettingsSection } = ui.createUI(api);
 				const ai = aiModule.createAi(api, ui.SHARED);
 				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
+				const sessions = ctx.get('sessions');
+				const sessionsReady = sessions !== null && typeof sessions === 'object' && typeof sessions.scope === 'function' ? sessions : null;
+				const ops = commentsModule.createComments({ sessions: sessionsReady });
+				const comments = commentsModule.createCommentsUi({ api, shared, sessions: sessionsReady, ops, commentStore });
+				const inputTriggers = ctx.get('inputTriggers');
+				if (inputTriggers !== null && typeof inputTriggers === 'object' && typeof inputTriggers.registerSource === 'function') {
+					ctx.effect(() => inputTriggers.registerSource(commentsModule.createSource()), 'selection-tools: comment reference source');
+				}
 
 				ctx.effect(() => ctx.uiConversation.interactions.register({
 					id: 'translate',
@@ -363,7 +486,7 @@ window.__ModuleLoader__.load({
 						if (typeof value !== 'string' || value.trim() === '') return;
 						request.open();
 					},
-				}), 'selection-reader: selection interaction');
+				}), 'selection-tools: selection interaction');
 
 				// The floating bar renders only the keyed occupant of the FIRST
 				// interaction that calls open(); the built-in quote plugin registers
@@ -383,11 +506,22 @@ window.__ModuleLoader__.load({
 				// the host dismisses that surface on every selectionchange, which
 				// would make card text unselectable and close it on any click.
 				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-					name: 'shell.overlay', id: 'selection-reader.card', locale: NS,
+					name: 'shell.overlay', id: 'selection-tools.card', locale: NS,
 				}, ResultOverlay));
+				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+					name: 'shell.overlay', id: 'selection-tools.comment-editor', locale: NS,
+				}, comments.CommentEditor));
+				ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+					name: 'conversation.input.dock', id: 'selection-comments', order: 65,
+					label: () => i18n.t('comment.dockTitle'),
+				}, comments.CommentsDock));
+				ctx.slots.inject('sidebar.right.tab.document.actions', () => ctx.slots.register({
+					name: 'sidebar.right.tab.document.actions', id: 'selection-tools.file-comment', order: 50,
+					label: () => i18n.t('comment.fileAction'),
+				}, comments.FileCommentAction));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
-					name: 'settings.section', id: 'selection-reader', order: 100,
+					name: 'settings.section', id: 'selection-tools', order: 100,
 					label: () => i18n.t('settings.title'),
 				}, SettingsSection));
 			},

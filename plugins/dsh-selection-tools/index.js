@@ -1,5 +1,5 @@
 /**
- * Host half of dsh-selection-reader.
+ * Host half of dsh-selection-tools.
  *
  * The browser half cannot call a Host service, so this half owns two
  * same-origin routes: one reporting the current input limit, one translating
@@ -9,11 +9,11 @@
  * so. No session id is passed, so nothing reaches a Session log or the disk.
  */
 
-const LIMITS_PATH = '/selection-reader/limits'
-const MODELS_PATH = '/selection-reader/models'
-const TRANSLATE_PATH = '/selection-reader/translate'
-const AI_PATH = '/selection-reader/ai-translate'
-const AI_STREAM_PATH = '/selection-reader/ai-translate/stream'
+const LIMITS_PATH = '/selection-tools/limits'
+const MODELS_PATH = '/selection-tools/models'
+const TRANSLATE_PATH = '/selection-tools/translate'
+const AI_PATH = '/selection-tools/ai-translate'
+const AI_STREAM_PATH = '/selection-tools/ai-translate/stream'
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TEXT_CHARS = 8000
 const MAX_CONTEXT_CHARS = 2000
@@ -364,7 +364,7 @@ export function apply(ctx) {
         : DEFAULT_MAX_TEXT_CHARS
       sendJson(res, 200, { maxTextChars: limit, translatorAvailable: translator !== undefined })
     },
-  }), 'selection-reader: GET /selection-reader/limits')
+  }), 'selection-tools: GET /selection-tools/limits')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
@@ -398,7 +398,7 @@ export function apply(ctx) {
       }
       sendJson(res, 200, { ok: true, providers })
     },
-  }), 'selection-reader: GET /selection-reader/models')
+  }), 'selection-tools: GET /selection-tools/models')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
@@ -426,7 +426,7 @@ export function apply(ctx) {
         clearTimeout(timer)
       }
     },
-  }), 'selection-reader: POST /selection-reader/translate')
+  }), 'selection-tools: POST /selection-tools/translate')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
@@ -454,7 +454,7 @@ export function apply(ctx) {
         clearTimeout(timer)
       }
     },
-  }), 'selection-reader: POST /selection-reader/ai-translate')
+  }), 'selection-tools: POST /selection-tools/ai-translate')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
@@ -557,5 +557,5 @@ export function apply(ctx) {
         } catch { /* the socket is already gone */ }
       }
     },
-  }), 'selection-reader: POST /selection-reader/ai-translate/stream')
+  }), 'selection-tools: POST /selection-tools/ai-translate/stream')
 }

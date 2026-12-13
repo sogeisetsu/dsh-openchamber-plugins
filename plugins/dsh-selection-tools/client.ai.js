@@ -1,5 +1,5 @@
 /**
- * AI-translation presentation for dsh-selection-reader.
+ * AI-translation presentation for dsh-selection-tools.
  *
  * Kept apart from the card layout: this module owns one opt-in request, the
  * three bands that render its answer, and the token accounting readout. It
@@ -7,7 +7,7 @@
  * `run` from its click handler.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	chunk: 'client.ai.js',
 	factory(require) {
 		const React = require('react');
