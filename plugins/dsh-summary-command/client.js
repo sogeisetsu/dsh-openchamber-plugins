@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
 				label: "Summary",
 				description: "Summarize this conversation for hand-off",
 				hint: "[topic]",
-				attachments: "/summary does not accept attachments; remove them first",
+				attachments: "/summary does not accept attachments or file references; remove them first",
 				unavailable: "This session cannot accept a summary request.",
 				failed: "Summary could not be submitted."
 			},
@@ -38,13 +38,16 @@ window.__ModuleLoader__.load({
 				label: "总结",
 				description: "总结本会话，便于交接",
 				hint: "[主题]",
-				attachments: "/summary 不接受附件，请先移除附件",
+				attachments: "/summary 不接受附件或文件引用，请先移除",
 				unavailable: "当前会话无法接收总结请求。",
 				failed: "总结请求提交失败。"
 			}
 		};
 
 		const fallbackTranslate = (key) => DICTS.en[key] ?? key;
+
+		/** Inline file references serialise to dsh-resource URLs; they are not attachment ids. */
+		const REFERENCE_RE = /dsh-resource:\/\//u;
 
 		/** Services captured at apply() time; the claim callbacks close over this record. */
 		const services = {
@@ -175,13 +178,14 @@ Respond in the same language the user used most in the conversation.`;
 				// the typed path's refusal.
 				attachments: true,
 				submit: (args, _actx, attachments) => {
-					if (Array.isArray(attachments) && attachments.length > 0) {
+					const topic = String(args ?? "").trim();
+					if ((Array.isArray(attachments) && attachments.length > 0) || REFERENCE_RE.test(topic)) {
 						return Promise.resolve({
 							kind: "error",
 							text: services.translate("attachments")
 						});
 					}
-					return sendSummary(sessionId, String(args ?? "").trim());
+					return sendSummary(sessionId, topic);
 				}
 			};
 		}
@@ -233,7 +237,9 @@ Respond in the same language the user used most in the conversation.`;
 			matchEnter: async (session, line, _signal, envelope) => {
 				const trimmed = String(line).trim();
 				if (!new RegExp(`^/${NAME}(?:\\s|$)`, "u").test(trimmed)) return undefined;
-				if ((envelope?.attachments ?? 0) > 0) throw new Error(services.translate("attachments"));
+				if ((envelope?.attachments ?? 0) > 0 || REFERENCE_RE.test(trimmed)) {
+					throw new Error(services.translate("attachments"));
+				}
 				return { claim: claimFor(session.sessionId) };
 			},
 			matchClaim: async (session, token) =>

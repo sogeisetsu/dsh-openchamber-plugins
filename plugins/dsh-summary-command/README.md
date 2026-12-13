@@ -8,8 +8,9 @@ non-destructive summary suitable for handing the work off to a new session
 The row is localized (`总结` / `Summary`) with its own icon and description, so
 it reads like the first-party slash commands instead of a bare plugin entry.
 The user's draft is left untouched, and the request is submitted through the
-session's own prompt path. Attachments are refused with a localized message on
-both paths (typed line and picked claim) instead of being dropped silently.
+session's own prompt path. Attachments and inline file references are refused with a localized
+message on both paths (typed line and picked claim) instead of being dropped
+silently or smuggled in as topic text.
 
 ## Why it is Client-side
 
