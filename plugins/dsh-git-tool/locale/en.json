@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "Git tool",
-    "description": "Adds a git tool so clone, fetch, pull, push and local Git work with only workspace-write permission, without escalating. Supports single commands, batched read-only checks, and fail-fast write chains; credentials are scoped to one call, output is redacted, and paths outside the workspace stay refused. Bundles a git-usage-report skill for measuring how the tool is actually used. Details below.",
-    "detail": "README.md"
-  }
-}

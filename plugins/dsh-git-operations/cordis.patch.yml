@@ -1,7 +1,7 @@
 - insert:
     - id: git-tool
-      name: dsh-git-tool
+      name: dsh-git-operations
       config: {}
     - id: git-usage-report
-      name: dsh-git-tool/skill
+      name: dsh-git-operations/skill
       config: {}

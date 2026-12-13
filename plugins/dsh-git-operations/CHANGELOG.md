@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 — 2026-12-13
+
+- **Renamed the bundle from `dsh-git-tool` to `dsh-git-operations`.** The old
+  name sat next to several git plugins in the ecosystem (`dsh-git-tools`,
+  `dsh-git`); the new name describes the scope. Patch rows and the skill
+  subpath follow the package name (`dsh-git-operations/skill`); the registered
+  tool name and its behaviour are unchanged.
+
 ## 1.4.0 — 2026-12-13
 
 Four functional gaps found by a fresh source review, plus one vulnerability that review surfaced.
