@@ -1,6 +1,6 @@
 ---
 title: 表格上加一个复制按钮，只复制这张表格
-status: in-progress
+status: done
 created: 2026-11-15
 last_reviewed: 2026-12-14
 owner: 我
@@ -89,3 +89,5 @@ Excel 里时是干净的表格。
   内的 `<caption>` 工具条；序列化保留链接与行内代码、粗斜体丢弃、对齐按
   渲染器标记保留。已打包真装（`.tmp/packs` tarball），重启 DSH 后生效；活 DOM
   视觉效果待重启后由用户确认。
+- 2026-12-14 —— 0.1.1 补上按钮悬停提示（「点击复制这张表格」）；已合并到
+  `main` 并推送，bundle tag `dsh-markdown-table-to-clipboard-v0.1.1`。
