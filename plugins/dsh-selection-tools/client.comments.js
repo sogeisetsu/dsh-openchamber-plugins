@@ -547,6 +547,13 @@ window.__ModuleLoader__.load({
 					clearTimeout(diagTimer.current);
 					diagTimer.current = setTimeout(() => setDiag(''), 8000);
 				};
+				// TEMPORARY self-identifying markers: the mount marker proves which
+				// build the page runs, the Enter marker proves the keydown reaches
+				// this listener at all.
+				const marker = 'selection-tools dock 已挂载 · build 0.5.16';
+				React.useEffect(() => {
+					flashDiag(marker);
+				}, []);
 				const flash = (key) => {
 					setHint(api.t(key));
 					clearTimeout(hintTimer.current);
@@ -564,6 +571,7 @@ window.__ModuleLoader__.load({
 					const onKey = (event) => {
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
+						flashDiag('Enter 已捕获 · build 0.5.16');
 						let reason = null;
 						let facade = null;
 						let rows = [];
