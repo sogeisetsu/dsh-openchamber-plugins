@@ -435,39 +435,132 @@ window.__ModuleLoader__.load({
 		 * @param element - the reply body.
 		 * @returns the cap controller.
 		 */
+		const fallbackReported = new WeakSet();
+		/**
+		 * Note once per body when the engine clamp was refused and the height cap had
+		 * to do the work: that path draws no ellipsis, so knowing which one ran is the
+		 * difference between "the cut looks different" and a bug report.
+		 * @param element - the reply body.
+		 * @param info - measured numbers for the report.
+		 */
+		function reportFallbackCap(element, info) {
+			element.dataset.dshFoldMode = "height";
+			if (fallbackReported.has(element)) return;
+			fallbackReported.add(element);
+			try {
+				console.info(`[${PLUGIN}] reply fold used the height fallback (no ellipsis)`, info);
+			} catch {
+				// console trouble must not affect folding
+			}
+		}
+
 		function createBodyCap(element) {
 			let mode = null;
+			let ellipsis = null;
 
-			const clear = () => {
-				if (mode === null) return;
-				mode = null;
-				element.style.display = "";
-				element.style.webkitBoxOrient = "";
-				element.style.webkitLineClamp = "";
-				element.style.maxHeight = "";
-				element.style.overflow = "";
+			const dropEllipsis = () => {
+				ellipsis?.remove();
+				ellipsis = null;
+				element.style.removeProperty("position");
 			};
 
 			/**
 			 * Distance from the body's top to the top of the first line that must be
 			 * hidden, measured from the body's own text line boxes. That boundary keeps
 			 * a fallback cut between lines instead of through a glyph.
+			 *
+			 * Fragments of one visual line are grouped by vertical overlap, not by a
+			 * near-equal top: a bold header span and the question text beside it have
+			 * different heights, so their rect tops differ by several pixels and any
+			 * "same top" tolerance counts one line twice.
 			 * @param maxLines - the configured line budget.
 			 * @returns the pixel offset, or null when the body is not over budget.
 			 */
 			const hiddenLineOffset = (maxLines) => {
 				const range = document.createRange();
 				range.selectNodeContents(element);
-				const tops = [];
+				const rects = [];
 				for (const rect of range.getClientRects()) {
-					if (rect.height <= 1) continue;
-					const top = Math.round(rect.top);
-					if (!tops.some((known) => Math.abs(known - top) <= 1)) tops.push(top);
+					if (rect.height > 1) rects.push({ top: rect.top, bottom: rect.bottom });
 				}
 				if (typeof range.detach === "function") range.detach();
-				if (tops.length <= maxLines) return null;
-				tops.sort((a, b) => a - b);
-				return tops[maxLines] - Math.round(element.getBoundingClientRect().top);
+				if (rects.length === 0) return null;
+				rects.sort((a, b) => a.top - b.top);
+				const lines = [];
+				for (const rect of rects) {
+					const line = lines[lines.length - 1];
+					if (line && rect.top < line.bottom - 1) {
+						line.bottom = Math.max(line.bottom, rect.bottom);
+						line.right = Math.max(line.right, rect.right);
+						continue;
+					}
+					lines.push({ top: rect.top, bottom: rect.bottom, right: rect.right });
+				}
+				if (lines.length <= maxLines) return null;
+				const firstHidden = lines[maxLines];
+				return {
+					offset: Math.round(firstHidden.top - element.getBoundingClientRect().top),
+					// End of the last line that stays visible, for the substituted ellipsis.
+					last: lines[maxLines - 1]
+				};
+			};
+
+			/**
+			 * The fallback cannot ask the engine for an ellipsis, so it places one where
+			 * the last visible line's text actually ends. Absolute, out of flow, and
+			 * removed again whenever the cap is cleared.
+			 * @param line - the last visible line box.
+			 */
+			const placeEllipsis = (line) => {
+				if (!ellipsis) {
+					ellipsis = document.createElement("span");
+					ellipsis.className = `${STYLE_SCOPE}-ellipsis`;
+					ellipsis.setAttribute("aria-hidden", "true");
+					ellipsis.textContent = "\u2026";
+					if (window.getComputedStyle(element).position === "static") {
+						element.style.position = "relative";
+					}
+					element.appendChild(ellipsis);
+				}
+				const bodyRect = element.getBoundingClientRect();
+				const left = Math.max(0, Math.min(
+					line.right - bodyRect.left + 2,
+					Math.max(0, bodyRect.width - 18)
+				));
+				ellipsis.style.left = `${left}px`;
+				ellipsis.style.top = `${Math.round(line.top - bodyRect.top)}px`;
+			};
+
+			const clear = () => {
+				if (mode === null) return;
+				mode = null;
+				for (const property of [
+					"display", "-webkit-box-orient", "-webkit-line-clamp", "max-height", "overflow", "position",
+				]) {
+					element.style.removeProperty(property);
+				}
+				dropEllipsis();
+				delete element.dataset.dshFoldMode;
+			};
+
+			/**
+			 * The engine clamp, marked important. A stylesheet rule outranks a plain
+			 * inline declaration, and the shipped reply stylesheet is free to set
+			 * `display` on this body; an important inline declaration is the one
+			 * author-level form it cannot lose to.
+			 * @param maxLines - the line budget.
+			 */
+			const applyClamp = (maxLines) => {
+				element.style.setProperty("display", "-webkit-box", "important");
+				element.style.setProperty("-webkit-box-orient", "vertical", "important");
+				element.style.setProperty("-webkit-line-clamp", String(maxLines), "important");
+				element.style.setProperty("overflow", "hidden", "important");
+			};
+
+			const dropClamp = () => {
+				for (const property of ["display", "-webkit-box-orient", "-webkit-line-clamp"]) {
+					element.style.removeProperty(property);
+				}
 			};
 
 			const sync = (maxLines, collapsed) => {
@@ -475,31 +568,42 @@ window.__ModuleLoader__.load({
 					clear();
 					return;
 				}
-				// 1) The engine's own line clamp, which is what draws the ellipsis and
-				// is the mechanism a normal folded user message uses. Whether it also
-				// clamps block children is an engine detail, so the result is measured
-				// instead of assumed.
-				element.style.display = "-webkit-box";
-				element.style.webkitBoxOrient = "vertical";
-				element.style.webkitLineClamp = String(maxLines);
-				element.style.overflow = "hidden";
+				// 1) The engine's own line clamp, which is what draws the ellipsis and is
+				// the mechanism a normal folded user message uses. Whether it also clamps
+				// block children is an engine detail here, so the result is measured
+				// instead of assumed. A leftover pixel cap from the fallback would fake a
+				// truncation, so it is removed before the clamp is measured.
+				element.style.removeProperty("max-height");
+				applyClamp(maxLines);
+				const clampedHeight = element.clientHeight;
+				const naturalHeight = element.scrollHeight;
 				if (isTruncated(element)) {
+					dropEllipsis();
 					mode = "clamp";
+					element.dataset.dshFoldMode = "clamp";
 					return;
 				}
-				// 2) Fallback: no engine clamp for this content. Cap at the first hidden
-				// line so a glyph is never cut in half; this mode draws no ellipsis.
-				element.style.display = "";
-				element.style.webkitBoxOrient = "";
-				element.style.webkitLineClamp = "";
-				const offset = hiddenLineOffset(maxLines);
-				if (offset === null || offset < 4) {
+				// 2) Fallback: this body keeps its natural height under the clamp. Cap at
+				// the first hidden line so a glyph is never cut in half, and mark the cut
+				// with a placed ellipsis because this path gets none from the engine.
+				dropClamp();
+				dropEllipsis();
+				const cut = hiddenLineOffset(maxLines);
+				if (cut === null || cut.offset < 4) {
 					clear();
 					return;
 				}
-				element.style.maxHeight = `${offset}px`;
+				element.style.maxHeight = `${cut.offset}px`;
 				element.style.overflow = "hidden";
+				placeEllipsis(cut.last);
 				mode = "height";
+				reportFallbackCap(element, {
+					maxLines,
+					clampedHeight,
+					naturalHeight,
+					cap: cut.offset,
+					computedDisplay: window.getComputedStyle(element).display,
+				});
 			};
 
 			return { sync, reset: clear };
@@ -1000,6 +1104,16 @@ window.__ModuleLoader__.load({
 			`.${STYLE_SCOPE}-toggleEnd{`,
 			"display:block;",
 			"margin-left:auto;",
+			"}",
+			// The height fallback draws its own ellipsis at the end of the last visible
+			// line, so it must not enter the line clamp or intercept the pointer.
+			`.${STYLE_SCOPE}-ellipsis{`,
+			"position:absolute;",
+			"pointer-events:none;",
+			"user-select:none;",
+			"color:var(--dsw-alias-label-secondary);",
+			"font:inherit;",
+			"line-height:inherit;",
 			"}",
 			"@media (hover:hover){",
 			`.${STYLE_SCOPE}-toggle:hover{`,
