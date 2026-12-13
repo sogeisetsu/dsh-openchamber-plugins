@@ -1,0 +1,39 @@
+{
+  "name": "dsh-composer-draft-refine",
+  "description": "Adds a small sparkle button to the composer: one click asks the current session model to rewrite the draft into a clearer, more specific prompt for the same request, then replaces the draft with one-click undo. The draft is never sent.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "composer", "prompt", "draft", "refine", "rewrite"],
+  "license": "MIT",
+  "dsh": {
+    "engines": { "dsh": ">=0.3.0-rc.1" },
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

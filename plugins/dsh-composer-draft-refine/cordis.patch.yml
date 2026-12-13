@@ -1,0 +1,6 @@
+# Insert this bundle's single row. Its Host half registers one same-origin
+# route that runs the auxiliary rewrite call; its Client half adds the
+# composer sparkle button.
+- insert:
+    - id: composer-draft-refine
+      name: 'dsh-composer-draft-refine'
