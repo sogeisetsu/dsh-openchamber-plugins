@@ -527,10 +527,26 @@ window.__ModuleLoader__.load({
 			function CommentsDock(props) {
 				useLocaleTick();
 				const sessionId = props.sessionId;
+				// Same availability check the host's own steer gesture uses.
+				const steerable = typeof props.useSession === 'function'
+					? props.useSession((s) => s === null || s === undefined
+						? false
+						: s.subagent === null || s.subagent.address?.mode === 'continuable')
+					: true;
 				const state = useInputState(sessionId);
 				const [hint, setHint] = React.useState('');
+				const [diag, setDiag] = React.useState('');
 				const hintTimer = React.useRef(0);
-				React.useEffect(() => () => clearTimeout(hintTimer.current), []);
+				const diagTimer = React.useRef(0);
+				React.useEffect(() => () => {
+					clearTimeout(hintTimer.current);
+					clearTimeout(diagTimer.current);
+				}, []);
+				const flashDiag = (text) => {
+					setDiag(text);
+					clearTimeout(diagTimer.current);
+					diagTimer.current = setTimeout(() => setDiag(''), 8000);
+				};
 				const flash = (key) => {
 					setHint(api.t(key));
 					clearTimeout(hintTimer.current);
@@ -542,45 +558,50 @@ window.__ModuleLoader__.load({
 				// composer, a queue row's inline editor, an open trigger menu, typed
 				// text, staged comment chips, or a busy machine all fall through.
 				React.useEffect(() => {
-					/** TEMPORARY DIAGNOSTIC: every failed gate speaks, so a silent
-					 * interception is observable. Removed once the gesture lands. */
-					const diagnose = (facade, text) => {
-						try { facade.notify('info', 'selection-tools: ' + text); } catch { /* diagnostics only */ }
-					};
+					/** TEMPORARY DIAGNOSTIC: every failed gate renders in the dock
+					 * itself (setDiag), so nothing can be missed — no console needed.
+					 * Removed once the gesture lands. */
 					const onKey = (event) => {
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
+						let reason = null;
+						let facade = null;
+						let rows = [];
+						let conversation = null;
 						try {
-							const facade = inputFacade(sessions, sessionId);
-							if (facade === null) return;
-							const fresh = facade.state.getSnapshot();
-							if (fresh === null) { diagnose(facade, 'input snapshot unavailable'); return; }
-							if (fresh.phase !== 'plain') { diagnose(facade, 'phase is ' + String(fresh.phase)); return; }
-							if (typeof fresh.draft !== 'string') { diagnose(facade, 'draft is not a string'); return; }
-							if (fresh.draft.trim() !== '') { diagnose(facade, 'draft not empty (length ' + fresh.draft.length + ')'); return; }
-							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) { diagnose(facade, 'staged comments present: ' + fresh.occurrences.length); return; }
-							// InputState.queue is the same inbox projection the host's
-							// queue dock renders, maintained by the facade itself.
-							const rows = Array.isArray(fresh.queue) ? fresh.queue : [];
-							if (rows.length === 0) {
-								diagnose(facade, 'queue projection ' + (Array.isArray(fresh.queue) ? 'is empty' : 'missing: ' + typeof fresh.queue));
+							facade = inputFacade(sessions, sessionId);
+							if (facade === null) {
+								setDiag('无法访问输入框门面');
 								return;
 							}
-							const conversation = ops.conversationOf(sessionId);
-							if (conversation === null) { diagnose(facade, 'updateQueue face unavailable'); return; }
+							const fresh = facade.state.getSnapshot();
+							rows = Array.isArray(fresh?.queue) ? fresh.queue : [];
 							const active = document.activeElement;
+							const activeTag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
 							const inComposer = active !== null && typeof active.closest === 'function'
 								&& active.closest('[data-composer-input]') !== null;
 							const inQueueDock = active !== null && typeof active.closest === 'function'
 								&& active.closest('[data-queue-dock]') !== null;
 							const menuOpen = document.querySelector('[data-trigger-menu]') !== null;
-							if (!inComposer) {
-								const tag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
-								diagnose(facade, 'focus not in the composer (' + tag + ')');
-								return;
+							if (fresh === null) reason = '输入快照不可用';
+							else if (fresh.phase !== 'plain') reason = '相位是 ' + String(fresh.phase);
+							else if (typeof fresh.draft !== 'string') reason = '草稿不是字符串';
+							else if (fresh.draft.trim() !== '') reason = '草稿非空（长度 ' + fresh.draft.length + '）';
+							else if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) reason = '存在已暂存评论 ' + fresh.occurrences.length + ' 条';
+							else if (rows.length === 0) reason = '队列投影' + (Array.isArray(fresh.queue) ? '为空' : '缺失: ' + typeof fresh.queue);
+							else {
+								conversation = ops.conversationOf(sessionId);
+								if (conversation === null) reason = 'updateQueue 面不可用';
+								else if (!inComposer) reason = '焦点不在输入框（' + activeTag + '）';
+								else if (inQueueDock) reason = '焦点在队列行内';
+								else if (menuOpen) reason = '触发菜单开着';
+								else if (steerable === false) reason = '本会话 steering 不可用（会话寻址）';
 							}
-							if (inQueueDock) { diagnose(facade, 'focus inside the queue dock'); return; }
-							if (menuOpen) { diagnose(facade, 'trigger menu is open'); return; }
+						} catch (error) {
+							reason = '异常: ' + String(error?.message ?? error).slice(0, 90);
+						}
+						if (reason === null) {
+							flashDiag('已拦截，正在 steer ' + rows.length + ' 条排队消息');
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
@@ -597,14 +618,10 @@ window.__ModuleLoader__.load({
 										break;
 									}
 								}
-								if (failed > 0) diagnose(facade, 'steer failed: ' + failed + ' of ' + rows.length + ' queued row(s)');
+								if (failed > 0) flashDiag('steer 失败：' + failed + ' / ' + rows.length + ' 条');
 							})();
-						} catch (error) {
-							// TEMPORARY DIAGNOSTIC: a thrown gate must not be silent either.
-							try {
-								const facade = inputFacade(sessions, sessionId);
-								if (facade !== null) diagnose(facade, 'exception: ' + String(error?.message ?? error).slice(0, 100));
-							} catch { /* nothing more can be surfaced */ }
+						} else {
+							flashDiag(reason);
 						}
 					};
 					document.addEventListener('keydown', onKey, true);
@@ -632,7 +649,7 @@ window.__ModuleLoader__.load({
 				}
 				const ghosts = draftEmpty ? [] : [...cache.entries()]
 					.filter(([id]) => !rows.some((row) => row.decoded !== undefined && row.decoded.id === id) && !dismissed.has(id));
-				if (rows.length === 0 && ghosts.length === 0 && hint === '') return null;
+				if (rows.length === 0 && ghosts.length === 0 && hint === '' && diag === '') return null;
 
 				const editRow = (row, anchor) => {
 					let rect = null;
@@ -671,8 +688,12 @@ window.__ModuleLoader__.load({
 					h('div', { className: 'sr-dock-head' },
 						h('span', { className: 'sr-dock-title' }, api.t('comment.dockTitle')),
 						h('span', { style: { flex: 1 } }),
-						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null),
-					h('div', { className: 'sr-dock-rows' },
+						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null,
+						diag !== '' ? h('span', { className: 'sr-dock-hint' }, diag) : null),
+					rows.length === 0 && ghosts.length === 0
+						? h('div', { className: 'sr-comment-row', role: 'listitem' },
+							h('span', { className: 'sr-comment-text' }, diag))
+						: h('div', { className: 'sr-dock-rows' },
 						rows.map((row) => {
 							const decoded = row.decoded;
 							const quote = decoded === undefined ? api.t('comment.broken') : decoded.quote;
