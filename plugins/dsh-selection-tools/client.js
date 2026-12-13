@@ -66,6 +66,17 @@ window.__ModuleLoader__.load({
 				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
 				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
 				'settings.aiNote': 'Sends the selection to a model for translation; a selected word also carries its surrounding sentence as context. Pick the model in the row below — follow the conversation, or pin one there.',
+				'comment.add': 'Comment',
+				'comment.title': 'Quote & comment',
+				'comment.placeholder': 'Write a comment about the quoted text…',
+				'comment.submit': 'Add', 'comment.cancel': 'Cancel',
+				'comment.hint': 'Enter to add · Shift+Enter for a new line · Esc to cancel',
+				'comment.dockTitle': 'Comments',
+				'comment.edit': 'Edit', 'comment.remove': 'Remove',
+				'comment.errorPhase': 'The composer is busy — try again when it is idle.',
+				'comment.errorPolluted': 'The draft contains quote-shaped text, so editing is disabled to protect it.',
+				'comment.errorUnavailable': 'The composer is not available right now.',
+				'comment.broken': 'Unreadable comment',
 			},
 			zh: {
 				'translate.add': '翻译',
@@ -108,6 +119,17 @@ window.__ModuleLoader__.load({
 				'settings.aiModelSearch': '搜索模型', 'settings.aiModelEmpty': '当前 profile 未发现可用模型',
 				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '把选中文字发给模型翻译；选中单词时还会附带它所在的句子作为语境。用哪个模型在下方选择：跟随当前对话，或固定一个。',
+				'comment.add': '评论',
+				'comment.title': '引用并评论',
+				'comment.placeholder': '写一句关于这段引用的评论…',
+				'comment.submit': '添加', 'comment.cancel': '取消',
+				'comment.hint': 'Enter 添加 · Shift+Enter 换行 · Esc 取消',
+				'comment.dockTitle': '评论',
+				'comment.edit': '编辑', 'comment.remove': '删除',
+				'comment.errorPhase': '输入框正忙，稍后再试。',
+				'comment.errorPolluted': '草稿里有引用样式的文字，为保护内容已停用编辑。',
+				'comment.errorUnavailable': '输入框当前不可用。',
+				'comment.broken': '无法读取的评论',
 			},
 		};
 
@@ -181,6 +203,28 @@ window.__ModuleLoader__.load({
 .sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
 .sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.sr-dock{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;
+  width:calc(100% - var(--dsh-composer-side-clearance) * 2 - var(--dsh-composer-dock-inset) * 4);
+  max-width:calc(var(--dsh-composer-card-max-width) - var(--dsh-composer-dock-inset) * 4);
+  margin:0 auto;padding:10px var(--dsh-composer-dock-inset);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);
+  background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-panel)}
+.sr-dock-head{display:flex;align-items:center;gap:8px}
+.sr-dock-title{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-dock-hint{color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
+.sr-comment-row{display:flex;align-items:flex-start;gap:4px;
+  border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px}
+.sr-comment-row:first-of-type{border-top:0;padding-top:0}
+.sr-comment-quote{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-comment-text{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;
+  margin-top:2px;white-space:pre-wrap}
+.sr-comment-input{box-sizing:border-box;width:100%;margin-top:8px;padding:8px 10px;
+  border:1px solid var(--dsw-alias-border-l1);border-radius:8px;resize:vertical;
+  background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);
+  font:inherit;font-size:13px;line-height:20px}
+.sr-comment-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.sr-comment-input::placeholder{color:var(--dsw-alias-label-tertiary)}
 `;
 
 		/** One-time move of pre-rename settings to the current storage key. */
@@ -318,6 +362,25 @@ window.__ModuleLoader__.load({
 			};
 		}
 
+		/** Which comment the editor is working on; null while it is closed. */
+		function createCommentStore() {
+			let current = null;
+			const listeners = new Set();
+			const publish = (value) => {
+				current = value;
+				for (const listener of listeners) listener();
+			};
+			return {
+				get: () => current,
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+				open: (value) => publish(value),
+				close: () => publish(null),
+			};
+		}
+
 		/** Load one package-local chunk, or null when it cannot be fetched. */
 		async function loadChunk(name) {
 			try {
@@ -341,7 +404,7 @@ window.__ModuleLoader__.load({
 		}
 
 		return {
-			inject: ['slots', 'locale', 'uiConversation'],
+			inject: ['slots', 'locale', 'uiConversation', 'sessions', 'inputTriggers'],
 			async apply(ctx) {
 				installStyles(ctx);
 				const i18n = createI18n(ctx);
@@ -354,6 +417,7 @@ window.__ModuleLoader__.load({
 					: { ...net.createNet(ROUTES), speak: net.speak };
 
 				const cardStore = createCardStore();
+				const commentStore = createCommentStore();
 				const api = {
 					t: i18n.t,
 					onLocaleChange: i18n.onLocaleChange,
@@ -363,15 +427,25 @@ window.__ModuleLoader__.load({
 					updateSettings: settings.update,
 					lookup: createLookup(dictionary),
 					openCard: cardStore.open,
+					openComment: commentStore.open,
 				};
 
 				const ui = await require.async('./client.ui.js');
 				const cardModule = await require.async('./client.card.js');
 				const aiModule = await require.async('./client.ai.js');
+				const commentsModule = await require.async('./client.comments.js');
 				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
 				const { SelectionAction, SettingsSection } = ui.createUI(api);
 				const ai = aiModule.createAi(api, ui.SHARED);
 				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
+				const sessions = ctx.get('sessions');
+				const sessionsReady = sessions !== null && typeof sessions === 'object' && typeof sessions.scope === 'function' ? sessions : null;
+				const ops = commentsModule.createComments({ sessions: sessionsReady });
+				const comments = commentsModule.createCommentsUi({ api, shared, sessions: sessionsReady, ops, commentStore });
+				const inputTriggers = ctx.get('inputTriggers');
+				if (inputTriggers !== null && typeof inputTriggers === 'object' && typeof inputTriggers.registerSource === 'function') {
+					ctx.effect(() => inputTriggers.registerSource(commentsModule.createSource()), 'selection-tools: comment reference source');
+				}
 
 				ctx.effect(() => ctx.uiConversation.interactions.register({
 					id: 'translate',
@@ -403,6 +477,13 @@ window.__ModuleLoader__.load({
 				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
 					name: 'shell.overlay', id: 'selection-tools.card', locale: NS,
 				}, ResultOverlay));
+				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+					name: 'shell.overlay', id: 'selection-tools.comment-editor', locale: NS,
+				}, comments.CommentEditor));
+				ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+					name: 'conversation.input.dock', id: 'selection-comments', order: 65,
+					label: () => i18n.t('comment.dockTitle'),
+				}, comments.CommentsDock));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
 					name: 'settings.section', id: 'selection-tools', order: 100,

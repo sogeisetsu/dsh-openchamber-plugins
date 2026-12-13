@@ -1,8 +1,10 @@
 # dsh-selection-tools
 
-划词工具：在 DSH 对话正文里选中文字，浮条上多出「引用文本」与「翻译」两颗按钮。
+划词工具：在 DSH 对话正文里选中文字，浮条上多出「引用文本」「评论」「翻译」三颗按钮。
 点开翻译后，单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译
 与切换目标语言。超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
+「评论」把选中的文字和一句评论一起暂存进输入框上方的评论行（不进入输入框），
+发送时序列化成引用块加评论，见[划词评论](#划词评论)。
 
 设置里打开 **AI 翻译** 后，**单词卡和翻译卡**底部都会多一颗「AI 翻译」按钮：只有你**再次点击**它，
 才会把选中的文字交给一个模型再翻一遍，用于对比机器翻译的措辞；用哪个模型由设置页决定——默认跟随当前对话正在使用的模型，也可以在那里固定一个。
@@ -16,7 +18,7 @@
 ## 命名与身份
 
 本插件原名 `dsh-selection-reader`，2026-12-13 改为 `dsh-selection-tools`：
-功能已超出「划词翻译」，同一颗划词气泡后续还会加入「引用并评论」。它与下列
+功能已超出「划词翻译」，同一颗划词气泡上的「引用并评论」已随 0.5.0 加入。它与下列
 同名概念插件无关，仅是同一问题域里的不同实现：`dsh-selection-actions`
 （npm，ccclosed，划词→引用）、`dsh-selection-kit`（dsh.so 收录）、
 `dsh-plugin-quote-comment`（GitHub，hanfang5057-byte）。命名核查于
@@ -44,6 +46,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 | `client.ui.js` | 选区浮条与设置页 | `api`（t / settings / openCard） |
 | `client.card.js` | 结果卡：单词卡、翻译卡、overlay 定位与关闭 | `api`、`cardStore`、共享样式、`client.ai.js` 的三个组件 |
 | `client.ai.js` | AI 翻译：请求状态、三条带的渲染、token 用量 | `api`、共享样式 |
+| `client.comments.js` | 划词评论：chip 编解码、发送序列化（codec）、dock 评论行、编辑器 | `api`、共享样式、`sessions`（每会话输入门面）、`commentStore` |
 
 解耦上的几个具体决定：
 
@@ -115,6 +118,27 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   空 body 直接报 `ROUTE_UNAVAILABLE` 并提示「restart DSH」，而不是把
   `Unexpected end of JSON input` 这种解析器消息丢给用户。
 
+## 划词评论
+
+选中文字 →「评论」→ 编辑器（Enter 提交 / Shift+Enter 换行 / Esc 取消 / 输入法组合不误提交）→
+评论和引用一起变成草稿里的一个引用 chip，同时显示在输入框上方的评论行里（时间顺序，
+每行可就地编辑 ✎、删除 ×）。发送时每条 chip 由本插件的 codec 序列化成
+`> 引用行` + 空行 + `评论`，多条按草稿顺序、用户主输入在后。
+
+- **草稿即真相**：评论行的数据来自草稿里的 chip（自包含 payload，重载后草稿仍在），
+  用 Backspace 删掉 chip，行就消失；插件不维护第二份状态。
+- **发送语义由宿主管**：发送成功宿主才清空草稿；拒绝/失败/序列化失败全部原样保留。
+- **已发送渲染**：`>` 块走宿主内置引用规则（引用卡片），评论部分按普通文本显示。
+- **已登记的耦合**：插 chip 走 `sessions.scope(id).get('conversation').input.for(scope)`
+  这个 DSH 标注为 wiring 层的服务面（与已装插件 dsh-large-text-paste 同路，机制考证见
+  `docs/dsh-reference-chips-from-plugins.md`）。失败模式：DSH 升级改动该面时插入会失败——
+  所有调用都有 `typeof` 守卫并退化为「输入框当前不可用」提示，翻译功能不受影响。
+- **行级编辑/删除的保护**：坐标换算只在草稿没有引用样式文本时可靠（内置引用 chip 在
+  投影里展开成 `> ` 行且不在 occurrences 里）。预检命中时编辑/删除停用并提示，
+  宁可不弹、不可删错；插入永远走 caret span，不受此限。
+- **插件被移除后**：草稿里遗留的评论 chip 会变成 invalid 形态；发送会被序列化失败阻断
+  并保留草稿，手动 Backspace 删掉这些 chip 即可恢复发送。
+
 ## 体积
 
 运行时只加载一个生成的词典 chunk：`client.dictionary.js` 约 5.1 MB（40,000 词中文释义 +
@@ -147,6 +171,8 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
   旧 Host 实例仍没有该路由，此时会看到 `ROUTE_UNAVAILABLE`。
 - 选区手势由宿主 Chat 提供；当前版本只对标记为 text-interaction source 的消息正文/推理区生效，
   输入框内选字不会出现按钮。独立的文件预览面板是否可用取决于宿主是否把它标记为同一类 source。
+- 草稿里出现引用样式的文本（内置引用 chip 或手打的 `> ` 行）时，评论行的就地编辑/删除
+  会停用并提示；这是坐标换算的硬边界，见[划词评论](#划词评论)。
 
 ## 验证状态
 
@@ -184,6 +210,12 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 
 未验证（不冒充通过）：
 
+- **划词评论整条链路尚未在真实界面跑过**（0.5.0 新增）：气泡「评论」按钮 → 编辑器 →
+  chip 入草稿 → 评论行显示/编辑/删除 → 发送后序列化成引用块+评论。源码级机制均已考证
+  （`docs/dsh-reference-chips-from-plugins.md`），但 insertReference / insertText('', span) /
+  codec.serialize 的实际行为需要重启 DSH 后逐条实测。
+- 0.5.0 改名后的 Host 路由（`selection-tools/*`）同样待重启验证；改名 slice 的
+  install_bundle 已 `application: applied` 且无 warning。
 - AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）
   **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
   `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后

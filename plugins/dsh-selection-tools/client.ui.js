@@ -80,6 +80,24 @@ window.__ModuleLoader__.load({
 					clearSelection();
 					dismiss();
 				};
+				const commentAction = () => {
+					const text = readText();
+					if (typeof text !== 'string' || text.trim() === '') { dismiss(); return; }
+					let rect = null;
+					try {
+						const selection = window.getSelection();
+						if (selection !== null && selection.rangeCount > 0) {
+							const box = selection.getRangeAt(0).getBoundingClientRect();
+							rect = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+						}
+					} catch { /* placement falls back to centre */ }
+					api.openComment({
+						key: 'new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+						quote: text.trim(), sessionId, inputActions, rect,
+					});
+					clearSelection();
+					dismiss();
+				};
 				const translate = () => {
 					const selected = readText();
 					if (typeof selected !== 'string' || selected.trim() === '') return;
@@ -113,6 +131,10 @@ window.__ModuleLoader__.load({
 						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: quote,
 					}, typeof t === 'function' ? t('quote.add') : 'Quote text'),
+					h('button', {
+						type: 'button', className: 'sr-btn sr-floating',
+						onPointerDown: event => event.preventDefault(), onClick: commentAction,
+					}, api.t('comment.add')),
 					h('button', {
 						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: translate,

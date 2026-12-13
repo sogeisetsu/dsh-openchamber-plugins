@@ -1,0 +1,493 @@
+/**
+ * Quote-comment staging for dsh-selection-tools.
+ *
+ * One staged comment is a reference chip in the session draft: the chip carries
+ * a self-contained payload (base64url JSON: quote, comment, id), the dock row
+ * above the composer is a projection over the draft's own occurrences, and the
+ * model-visible text is produced by the codec at send time — a Markdown quote
+ * block followed by a blank line and the comment. Because the draft holds the
+ * payload, a persisted draft keeps working after a page reload with no plugin
+ * memory involved, and the host's send lifecycle owns the clearing semantics
+ * (an accepted message clears everything; a refused or failed send keeps the
+ * draft, including these chips).
+ *
+ * Insert path (verified against DSH 0.2.2-rc.5 sources, and mirrored from the
+ * installed dsh-large-text-paste / published dsh-selection-actions):
+ *   sessions.scope(id).get('conversation').input.for(scope).insertReference(
+ *     { source, ref, label, clipboardText }, span)
+ * The span comes from `inputActions.captureInsertion()` — the composer caret in
+ * detect coordinates, no arithmetic. The codec must live behind a registered
+ * input-trigger source whose `name` equals the chip's `source`; serialize is
+ * then called per occurrence on send, and a serialization failure blocks the
+ * send while keeping the draft.
+ *
+ * Row edit/delete replaces or clears one chip through its detect span:
+ * `inputActions.insertText('', span)` deletes, `insertReference(next, span)`
+ * replaces. Detect coordinates treat every chip as one character while
+ * `InputState.draft` is the clipboard projection, so the offset arithmetic only
+ * holds while the draft carries no quote-shaped text — a quote chip expands
+ * into `> ` lines there and `InputState` does not expose quotes. `hasQuotePollution`
+ * gates every destructive row op on that condition: the feature hides instead
+ * of ever deleting a wrong range. Editing re-reads the live snapshot and
+ * re-locates the chip at submit time, so a stale snapshot can only fall back to
+ * staging a fresh chip, never misaddress one.
+ */
+window.__ModuleLoader__.load({
+	id: 'dsh-selection-tools',
+	chunk: 'client.comments.js',
+	factory(require) {
+		const React = require('react');
+		const h = React.createElement;
+
+		/** Input-trigger source name; must equal every chip's `source` for serialize lookup. */
+		const SRC = 'selection-tools-comment';
+		/** Versioned ref prefix; lets rows and the codec recognise our chips. */
+		const REF_PREFIX = 'stc1:';
+		const LABEL_MAX = 40;
+		const CLIPBOARD_MAX = 120;
+
+		function freshId() {
+			return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+		}
+
+		function toBase64Url(text) {
+			const bytes = new TextEncoder().encode(text);
+			let binary = '';
+			for (const byte of bytes) binary += String.fromCharCode(byte);
+			return btoa(binary).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');
+		}
+
+		function fromBase64Url(encoded) {
+			let body = encoded.replace(/-/gu, '+').replace(/_/gu, '/');
+			while (body.length % 4 !== 0) body += '=';
+			const binary = atob(body);
+			const bytes = new Uint8Array(binary.length);
+			for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+			return new TextDecoder().decode(bytes);
+		}
+
+		function encodeRef(payload) {
+			return REF_PREFIX + toBase64Url(JSON.stringify(payload));
+		}
+
+		/** @returns `{ quote, comment, id }` or undefined for anything unreadable. */
+		function decodeRef(ref) {
+			try {
+				if (typeof ref !== 'string' || !ref.startsWith(REF_PREFIX)) return undefined;
+				const payload = JSON.parse(fromBase64Url(ref.slice(REF_PREFIX.length)));
+				if (payload === null || typeof payload !== 'object') return undefined;
+				if (typeof payload.quote !== 'string' || typeof payload.comment !== 'string') return undefined;
+				return { quote: payload.quote, comment: payload.comment, id: typeof payload.id === 'string' ? payload.id : '' };
+			} catch {
+				return undefined;
+			}
+		}
+
+		function clip(text, max) {
+			const value = String(text ?? '').replace(/\s+/gu, ' ').trim();
+			return value.length > max ? value.slice(0, max - 1) + '…' : value;
+		}
+
+		/** Human-readable clipboard projection: what copy/paste and plain text carries. */
+		function clipboardFor(ref) {
+			const decoded = decodeRef(ref);
+			if (decoded === undefined) return '[comment]';
+			return '[' + clip(decoded.quote, 60) + '] ' + clip(decoded.comment, CLIPBOARD_MAX);
+		}
+
+		/**
+		 * Model-visible text of one comment: every quote line prefixed, one blank
+		 * line, then the comment, then one blank line so following text starts a
+		 * new paragraph instead of joining the last quoted line.
+		 */
+		function blockFor(ref) {
+			const decoded = decodeRef(ref);
+			if (decoded === undefined) throw new Error('selection-tools: unreadable comment reference');
+			const quote = String(decoded.quote).replace(/\r\n?/gu, '\n');
+			const body = quote.split('\n').map((line) => '> ' + line).join('\n');
+			const comment = String(decoded.comment).trim();
+			return body + '\n\n' + comment + '\n\n';
+		}
+
+		/**
+		 * The input-trigger source that owns the codec. Its candidate list is
+		 * always empty, which the trigger menu renders as nothing (an all-empty
+		 * menu even auto-closes), so registering it never adds a visible group.
+		 */
+		function createSource() {
+			return {
+				trigger: '@',
+				name: SRC,
+				showGroupTitle: false,
+				candidates() {
+					return Promise.resolve([]);
+				},
+				onPick() {
+					return 'handled';
+				},
+				codec: {
+					clipboardText(ref) {
+						try {
+							return clipboardFor(ref);
+						} catch {
+							return '[comment]';
+						}
+					},
+					async serialize(ref) {
+						return blockFor(ref);
+					},
+				},
+			};
+		}
+
+		/**
+		 * Resolve the per-session input facade. Same shape the installed
+		 * dsh-large-text-paste uses; a missing service or an unretained session
+		 * resolves to null and every op degrades to 'unavailable'.
+		 */
+		function inputFacade(sessions, sessionId) {
+			try {
+				const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined;
+				const conversation = scope && typeof scope.get === 'function' ? scope.get('conversation') : undefined;
+				const input = conversation && conversation.input;
+				const facade = input && typeof input.for === 'function' ? input.for(scope) : undefined;
+				return facade && typeof facade.insertReference === 'function' ? facade : null;
+			} catch {
+				return null;
+			}
+		}
+
+		/**
+		 * Our chips as they sit in the draft, decoded, in draft order. The draft
+		 * is the single source of truth: a chip the user deleted with Backspace
+		 * simply stops producing a row.
+		 */
+		function commentRows(state) {
+			if (!state || !Array.isArray(state.occurrences)) return [];
+			const rows = [];
+			for (const occurrence of state.occurrences) {
+				if (occurrence === null || typeof occurrence !== 'object') continue;
+				if (occurrence.source !== SRC || typeof occurrence.ref !== 'string') continue;
+				if (!occurrence.ref.startsWith(REF_PREFIX)) continue;
+				rows.push({
+					offset: occurrence.offset,
+					length: occurrence.length,
+					ref: occurrence.ref,
+					decoded: decodeRef(occurrence.ref),
+				});
+			}
+			rows.sort((left, right) => left.offset - right.offset);
+			return rows;
+		}
+
+		/**
+		 * True when the draft's chip-free text carries quote-shaped lines. Quote
+		 * chips expand into `> ` lines in the clipboard projection and are not
+		 * listed in occurrences, so any such line breaks the detect-offset
+		 * arithmetic below — including a plain `> ` line the user typed. Gating
+		 * on this can only disable the row ops, never misaddress a span.
+		 */
+		function hasQuotePollution(state) {
+			const draft = state && typeof state.draft === 'string' ? state.draft : '';
+			const occurrences = Array.isArray(state?.occurrences) ? state.occurrences.slice() : [];
+			occurrences.sort((left, right) => (left.offset | 0) - (right.offset | 0));
+			let rest = '';
+			let cursor = 0;
+			for (const occurrence of occurrences) {
+				const start = Math.max(cursor, occurrence.offset | 0);
+				const end = Math.min(draft.length, (occurrence.offset | 0) + Math.max(0, occurrence.length | 0));
+				rest += draft.slice(cursor, start);
+				cursor = Math.max(cursor, end);
+			}
+			rest += draft.slice(cursor);
+			return /^ {0,3}>/mu.test(rest);
+		}
+
+		/**
+		 * Detect-coordinate span of one chip occurrence: every earlier chip
+		 * collapses from its clipboard length to one character. Only valid while
+		 * `hasQuotePollution` is false.
+		 */
+		function detectSpanOf(state, target) {
+			const ordered = state.occurrences.slice().sort((left, right) => (left.offset | 0) - (right.offset | 0));
+			let shrink = 0;
+			for (const occurrence of ordered) {
+				if ((occurrence.offset | 0) >= (target.offset | 0)) break;
+				shrink += Math.max(0, (occurrence.length | 0) - 1);
+			}
+			const start = (target.offset | 0) - shrink;
+			return { start, end: start + 1, draftRev: state.draftRev };
+		}
+
+		/**
+		 * Staging behaviour shared by the bubble and the dock. Every destructive
+		 * op runs in the 'plain' phase only; anything else reports instead of
+		 * acting.
+		 */
+		function createComments({ sessions }) {
+			/** Insert one comment chip at the composer caret. */
+			async function stage({ sessionId, inputActions, quote, comment }) {
+				const facade = inputFacade(sessions, sessionId);
+				if (facade === null || !inputActions || typeof inputActions.captureInsertion !== 'function') return 'unavailable';
+				const span = inputActions.captureInsertion();
+				if (!span || typeof span.draftRev !== 'number') return 'unavailable';
+				const ref = encodeRef({ id: freshId(), quote: String(quote ?? ''), comment: String(comment ?? ''), at: Date.now() });
+				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), clipboardText: clipboardFor(ref) };
+				return facade.insertReference(insert, span) === true ? 'ok' : 'phase';
+			}
+
+			/** Delete one chip through its detect span. */
+			function remove({ inputActions, state, target }) {
+				if (!state || state.phase !== 'plain') return 'phase';
+				if (!inputActions || typeof inputActions.insertText !== 'function') return 'unavailable';
+				if (hasQuotePollution(state)) return 'polluted';
+				return inputActions.insertText('', detectSpanOf(state, target)) === true ? 'ok' : 'phase';
+			}
+
+			/** Replace one chip's payload in place (edit). */
+			function replace({ sessionId, state, target, quote, comment }) {
+				if (!state || state.phase !== 'plain') return 'phase';
+				const facade = inputFacade(sessions, sessionId);
+				if (facade === null) return 'unavailable';
+				if (hasQuotePollution(state)) return 'polluted';
+				const ref = encodeRef({
+					id: target.decoded?.id || freshId(),
+					quote: String(quote ?? ''),
+					comment: String(comment ?? ''),
+					at: Date.now(),
+				});
+				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), clipboardText: clipboardFor(ref) };
+				return facade.insertReference(insert, detectSpanOf(state, target)) === true ? 'ok' : 'phase';
+			}
+
+			return { stage, remove, replace };
+		}
+
+		function createCommentsUi({ api, shared, sessions, ops, commentStore }) {
+			const { card, muted, divider, body } = shared;
+
+			/** Force a re-render when the host language changes. */
+			function useLocaleTick() {
+				const [, bump] = React.useState(0);
+				React.useEffect(() => {
+					if (typeof api.onLocaleChange !== 'function') return undefined;
+					return api.onLocaleChange(() => bump(n => n + 1));
+				}, []);
+			}
+
+			/** The composer's InputState, read through the facade's snapshot store. */
+			function useInputState(sessionId) {
+				const [state, setState] = React.useState(null);
+				React.useEffect(() => {
+					const facade = inputFacade(sessions, sessionId);
+					if (facade === null) {
+						setState(null);
+						return undefined;
+					}
+					const read = () => setState(facade.state.getSnapshot());
+					read();
+					return facade.state.subscribe(read);
+				}, [sessionId]);
+				return state;
+			}
+
+			function useCommentEntry() {
+				const [value, setValue] = React.useState(commentStore.get());
+				React.useEffect(() => commentStore.subscribe(() => setValue(commentStore.get())), []);
+				return value;
+			}
+
+			const EDITOR_WIDTH = 380;
+			const EDITOR_MAX_HEIGHT = 280;
+
+			/**
+			 * The comment editor, in shell.overlay like the result card. Enter
+			 * submits, Shift+Enter breaks a line, Escape cancels; IME composition
+			 * never submits. A failed staging keeps the editor open with the reason.
+			 */
+			function CommentEditor() {
+				const entry = useCommentEntry();
+				useLocaleTick();
+				const [text, setText] = React.useState('');
+				const [error, setError] = React.useState('');
+				const [busy, setBusy] = React.useState(false);
+				const area = React.useRef(null);
+				const box = React.useRef(null);
+
+				React.useEffect(() => {
+					if (entry === null) return undefined;
+					setText(entry.comment ?? '');
+					setError('');
+					setBusy(false);
+					const timer = setTimeout(() => area.current?.focus(), 0);
+					const onKey = (event) => {
+						if (event.key !== 'Escape') return;
+						event.preventDefault();
+						event.stopPropagation();
+						commentStore.close();
+					};
+					const onDown = (event) => {
+						const node = box.current;
+						if (node !== null && node.contains(event.target)) return;
+						commentStore.close();
+					};
+					document.addEventListener('keydown', onKey, true);
+					document.addEventListener('pointerdown', onDown, true);
+					return () => {
+						clearTimeout(timer);
+						document.removeEventListener('keydown', onKey, true);
+						document.removeEventListener('pointerdown', onDown, true);
+					};
+				}, [entry === null ? null : entry.key]);
+
+				if (entry === null) return null;
+
+				const anchor = entry.rect ?? { left: window.innerWidth / 2, right: window.innerWidth / 2, top: 160, bottom: 160 };
+				const vw = window.innerWidth;
+				const vh = window.innerHeight;
+				const left = Math.max(8, Math.min((anchor.left + anchor.right - EDITOR_WIDTH) / 2, vw - EDITOR_WIDTH - 8));
+				const below = anchor.bottom + 10;
+				const top = below + EDITOR_MAX_HEIGHT <= vh ? below : Math.max(8, anchor.top - EDITOR_MAX_HEIGHT - 10);
+
+				const submit = async () => {
+					if (busy) return;
+					const value = text.trim();
+					if (value === '') return;
+					setBusy(true);
+					setError('');
+					let outcome;
+					if (entry.id != null) {
+						// Edit: re-read the live snapshot and re-locate the chip, so a
+						// stale open-time snapshot can never misaddress the span. A chip
+						// deleted while the editor was open falls back to staging fresh.
+						const facade = inputFacade(sessions, entry.sessionId);
+						const state = facade === null ? null : facade.state.getSnapshot();
+						const row = state === null
+							? null
+							: commentRows(state).find((candidate) => candidate.decoded !== undefined && candidate.decoded.id === entry.id) ?? null;
+						outcome = row === null
+							? await ops.stage({
+								sessionId: entry.sessionId, inputActions: entry.inputActions,
+								quote: entry.quote, comment: value,
+							})
+							: ops.replace({
+								sessionId: entry.sessionId, state, target: row,
+								quote: entry.quote, comment: value,
+							});
+					} else {
+						outcome = await ops.stage({
+							sessionId: entry.sessionId, inputActions: entry.inputActions,
+							quote: entry.quote, comment: value,
+						});
+					}
+					setBusy(false);
+					if (outcome === 'ok') {
+						commentStore.close();
+						return;
+					}
+					setError(api.t(outcome === 'polluted' ? 'comment.errorPolluted'
+						: outcome === 'phase' ? 'comment.errorPhase' : 'comment.errorUnavailable'));
+				};
+
+				const onKeyDown = (event) => {
+					if (event.key !== 'Enter' || event.shiftKey) return;
+					if (event.nativeEvent.isComposing || event.isComposing) return;
+					event.preventDefault();
+					void submit();
+				};
+
+				return h('div', {
+					ref: box, role: 'dialog', 'aria-label': api.t('comment.title'),
+					style: { left, pointerEvents: 'auto', position: 'fixed', top, zIndex: 100 },
+				},
+				h('div', { className: 'sr-card', style: { ...card, maxHeight: EDITOR_MAX_HEIGHT, overflowY: 'auto', width: EDITOR_WIDTH } },
+					h('div', { style: { fontSize: 13, fontWeight: 600 } }, api.t('comment.title')),
+					h('div', {
+						style: { ...muted, marginTop: 6, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' },
+					}, entry.quote),
+					h('textarea', {
+						ref: area, className: 'sr-comment-input', rows: 3,
+						placeholder: api.t('comment.placeholder'),
+						value: text, onChange: (event) => setText(event.target.value),
+						onKeyDown,
+						'aria-label': api.t('comment.title'),
+					}),
+					error !== '' ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 6 } }, error) : null,
+					h('div', { style: { alignItems: 'center', display: 'flex', gap: 8, marginTop: 8, borderTop: divider, paddingTop: 8 } },
+						h('span', { style: { ...muted, flex: 1 } }, api.t('comment.hint')),
+						h('button', {
+							type: 'button', className: 'sr-btn sr-text-btn', onClick: () => commentStore.close(),
+						}, api.t('comment.cancel')),
+						h('button', {
+							type: 'button', className: 'sr-btn sr-btn-primary',
+							disabled: text.trim() === '' || busy, onClick: () => void submit(),
+						}, api.t('comment.submit')))));
+			}
+
+			/** The staged-comment rows above the composer; hidden while nothing is staged. */
+			function CommentsDock(props) {
+				useLocaleTick();
+				const sessionId = props.sessionId;
+				const state = useInputState(sessionId);
+				const [hint, setHint] = React.useState('');
+				const hintTimer = React.useRef(0);
+				React.useEffect(() => () => clearTimeout(hintTimer.current), []);
+				const flash = (key) => {
+					setHint(api.t(key));
+					clearTimeout(hintTimer.current);
+					hintTimer.current = setTimeout(() => setHint(''), 3200);
+				};
+
+				if (state === null) return null;
+				const rows = commentRows(state);
+				if (rows.length === 0 && hint === '') return null;
+
+				const editRow = (row) => {
+					commentStore.open({
+						key: row.ref + ':edit',
+						id: row.decoded?.id ?? null,
+						quote: row.decoded?.quote ?? '',
+						comment: row.decoded?.comment ?? '',
+						sessionId,
+						inputActions: props.inputActions,
+						rect: null,
+					});
+				};
+				const removeRow = (row) => {
+					const outcome = ops.remove({ inputActions: props.inputActions, state, target: row });
+					if (outcome !== 'ok') flash(outcome === 'polluted' ? 'comment.errorPolluted'
+						: outcome === 'phase' ? 'comment.errorPhase' : 'comment.errorUnavailable');
+				};
+
+				return h('div', { className: 'sr-dock', role: 'list', 'aria-label': api.t('comment.dockTitle') },
+					h('div', { className: 'sr-dock-head' },
+						h('span', { className: 'sr-dock-title' }, api.t('comment.dockTitle')),
+						h('span', { style: { flex: 1 } }),
+						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null),
+					rows.map((row) => {
+						const decoded = row.decoded;
+						return h('div', { key: row.ref, className: 'sr-comment-row', role: 'listitem' },
+							h('div', { style: { flex: 1, minWidth: 0 } },
+								h('div', { className: 'sr-comment-quote' },
+									decoded === undefined ? api.t('comment.broken') : decoded.quote),
+								h('div', { className: 'sr-comment-text' },
+									decoded === undefined ? row.ref : decoded.comment)),
+							decoded === undefined ? null : h('button', {
+								type: 'button', className: 'sr-btn sr-icon-btn',
+								title: api.t('comment.edit'), 'aria-label': api.t('comment.edit'),
+								onClick: () => editRow(row),
+							}, '✎'),
+							decoded === undefined ? null : h('button', {
+								type: 'button', className: 'sr-btn sr-icon-btn',
+								title: api.t('comment.remove'), 'aria-label': api.t('comment.remove'),
+								onClick: () => removeRow(row),
+							}, '×'));
+					}));
+			}
+
+			return { CommentEditor, CommentsDock };
+		}
+
+		return { createSource, createComments, createCommentsUi };
+	},
+});
