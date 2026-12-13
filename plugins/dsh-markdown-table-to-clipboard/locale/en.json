@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Markdown table copy button",
+    "description": "Adds a small copy button at the top-right of Markdown tables in assistant replies. One click copies only that table as Markdown text — links are preserved as [label](url), bold and italic markers are dropped, and column alignment is kept when the renderer marks it. Paste it cleanly into documents, issues, or spreadsheets without the surrounding explanation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

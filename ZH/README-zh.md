@@ -30,6 +30,7 @@
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | OpenChamber 风格模型选择器：替换输入框官方模型选择器的插件，每个模型行都有星标；收藏的模型在顶部获得快捷区，同时保留在所属提供商分组中，之后是最近使用；内置搜索、模糊匹配、分组折叠、思考、行内上下文、提供商/能力详情、拖拽排序，以及贴合 DSH 的菜单材质与字体。官方 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队）继续工作。 | 已交付 —— 打包安装 |
 | [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 翻译在对话里选中的文字。单个单词弹出卡片，给出美/英音标、按词性分组的中文释义与发音；句子分段翻译并显示进度、支持重试与切换目标语言，离线词典（ECDICT / ipa-dict）让单词卡断网也能用。可选的 AI 翻译把选中文字（单词还带上所在句子作为语境）发给设置里选定的模型——可跟随当前对话，也可固定一个；按该路由的最低思考档发起，并分别显示输入、输出与「其中推理」token。同一气泡还支持划词评论：选中文字加一句评论暂存为草稿芯片，列在输入框上方，可就地编辑与删除，发送时序列化成引用块加评论。评论也支持 Markdown 文件预览（自带文件路径出处）；会话运行时输入框留空按 Enter 可整队插话。 | 已交付 —— 打包安装 |
 | [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 在左侧栏提供「视觉风格」面板：18 套精调外观、浅色与深色可分别选择、内置 12 个 SIL OFL 1.1 字体文件，并把字体拆成界面骨架、对话正文、标题、代码与终端五个槽位，每槽可选一个主字体加可选的中文补充字体，且与宿主「设置 → 通用」的字体设置双向一致。标题槽位同时作用于会话头标题，代码支持连字与字重，关掉自定义字体时仍保留已选配置。 | 已交付 —— 打包安装 |
+| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 给助手回复里的 Markdown 表格加复制按钮：点一下只复制这张表格为 Markdown（保留链接，渲染器标记对齐时保留对齐），成功后短暂闪对勾。reasoning、工具结果和产品界面里的表格不加按钮。 | 已交付 —— 打包安装 |
 
 ## 暂停的工作
 
@@ -131,6 +132,7 @@ plugins/
   dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
   dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
+  dsh-markdown-table-to-clipboard/ # assistant-reply Markdown table copy button (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
   dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
