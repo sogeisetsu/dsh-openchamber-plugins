@@ -542,10 +542,10 @@ window.__ModuleLoader__.load({
 					clearTimeout(hintTimer.current);
 					clearTimeout(diagTimer.current);
 				}, []);
+				/** TEMPORARY: the diagnostic persists until the next Enter replaces
+				 * it, so nothing is missed while reading. */
 				const flashDiag = (text) => {
 					setDiag(text);
-					clearTimeout(diagTimer.current);
-					diagTimer.current = setTimeout(() => setDiag(''), 8000);
 				};
 				// TEMPORARY self-identifying markers: the mount marker proves which
 				// build the page runs, the Enter marker proves the keydown reaches
