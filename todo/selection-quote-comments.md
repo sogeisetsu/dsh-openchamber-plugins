@@ -1,6 +1,6 @@
 ---
 title: 划词引用评论（并入划词工具插件）
-status: in-progress
+status: done
 created: 2026-12-13
 last_reviewed: 2026-12-13
 owner: 我
@@ -45,3 +45,9 @@ related:
   气泡评论 + dock 评论行 + 编辑器；0.5.2 起支持 Markdown 文件预览的划词评论
   （工具条按钮 + 插件自管选区捕获，宿主不为预览提供手势管线）。0.5.3 起草稿内
   chip 收为零宽隐藏（OpenChamber 形态，输入框里不可见）。
+- 2026-12-13 —— 交付完成（0.5.24）：发送时序列化、文件评论出处
+  （`[评论位置: <路径>]`）、队列整队插话（空输入 Enter → 逐条
+  session-scope `updateQueue(id, {kind:'steer'})`）、设置项（引用方式/翻译开关）、
+  详情页双语，全部经用户在真实界面验证。踩坑记录：原生 KeyboardEvent 没有
+  `nativeEvent`（0.5.5–0.5.22 的拦截死于此）；根 ctx 的 `conversation.updateQueue`
+  必抛（scope 寻址服务，只能走 session scope）。

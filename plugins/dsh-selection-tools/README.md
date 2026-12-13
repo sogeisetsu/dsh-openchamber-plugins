@@ -224,17 +224,14 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 已确认（0.5.x 迭代期间，用户在真实界面实测）：划词浮条出现评论/翻译按钮；评论
 编辑器、输入框上方评论行、chip 隐藏（输入框无可占位）与幽灵恢复规则；**发送时
 序列化在真实消息里跑通**（引用卡片 + 评论完整呈现）；Markdown 预览划词浮标出现
-并可打开编辑器；重载后草稿 chip 恢复。
+并可打开编辑器，文件评论发送时携带 `[评论位置: <路径>]`；重载后草稿 chip 恢复；
+**队列 Enter 手势**（空输入 + 会话运行 + 存在排队 → 整队 steer）——根因是
+`event.nativeEvent` 在原生 KeyboardEvent 上不存在导致过滤器每轮抛错，0.5.23 修复、
+用户实测通过（steered 队列消息到达运行中的 turn）。
 
 未验证（不冒充通过）：
 
-- **队列 Enter 手势（0.5.5–0.5.17 多轮迭代中）**：空输入 + 会话运行 + 存在排队时按
-  Enter 应整队 steer。机制已源码级考据（steer 走 session-scope `updateQueue`，根 face
-  必抛——0.5.9 曾误用，fresh-eyes 定位后已修）；0.5.16/0.5.17 带常驻诊断（挂载标记 +
-  每次 Enter 的闸位提示，渲染在评论行里），等待用户回报诊断结果。
-- 0.5.13 的文件评论出处（serialize 带 `[评论位置: <路径>]` 行）：格式已经 Node 实测
-  （见下），真实发送未单独验证。
-- AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）
+- **AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）**
   **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
   `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后
   客户端改为先读文本再解析，并把该情形报成 `ROUTE_UNAVAILABLE`。重启后的模型调用
