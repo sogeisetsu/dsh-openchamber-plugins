@@ -10,10 +10,13 @@ it reads like the first-party slash commands instead of a bare plugin entry.
 The user's draft is left untouched, and the request is submitted through the
 session's own prompt path. Attachments and inline file references are refused
 with a localized message on both paths (typed line and picked claim) instead of
-being dropped silently or smuggled in as topic text. A reference is recognised by
-its shape — a quoted `@"…"` token, or an `@` token containing a dot or a path
-separator — because the claim API only hands over text. Plain mentions such as
-`@types/node` or `@张三` pass through as topic text.
+being dropped silently or smuggled in as topic text. A reference is recognised by its
+shape — a quoted `@"…"` token, or an `@` token that contains a dot or a
+backslash, starts with `/`, or ends with `/`. Directory mentions (`@dir/`) and
+absolute POSIX paths are therefore refused. The claim API only hands over text,
+so the heuristic stays conservative: plain mentions (`@types/node`, `@张三`) and
+extension-less POSIX files (`@LICENSE`, `@src/Makefile`) pass through as topic
+text. That gap is deliberate — refusing every `@token` would break normal topics.
 
 ## Why it is Client-side
 

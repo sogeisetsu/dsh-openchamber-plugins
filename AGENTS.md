@@ -22,7 +22,7 @@ into a plugin.
   plugin-name-audit/    # project-level skill: flag plugin names that collide with popular community plugins
 todo/                   # idea backlog; one Markdown file per idea, README.md is the index
 docs/                   # durable knowledge notes on DSH internals; README.md is the index
-scripts/                # zero-dependency repository checks (skill frontmatter)
+scripts/                # zero-dependency repository checks (skill frontmatter, reference guard)
 plugins/
   dsh-ai-rename/        # session-menu AI rename (host route + client action)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
@@ -219,6 +219,7 @@ Never work directly on `main`. Every task starts from a branch of the current
 
    ```sh
    node scripts/check-skills.mjs                        # every SKILL.md touched
+   node scripts/check-reference-guard.mjs               # the /summary reference guard
    node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs  # each EN ↔ ZH doc pair
    node --check <file>.js                               # every JS file touched
    ```

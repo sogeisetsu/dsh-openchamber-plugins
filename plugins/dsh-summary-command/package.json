@@ -1,7 +1,7 @@
 {
   "name": "dsh-summary-command",
   "description": "Adds a /summary row to the composer's slash menu that asks the current session for a non-destructive, hand-off-ready conversation summary (OpenChamber-style magic prompt).",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "private": true,
   "type": "module",
   "main": "index.js",

@@ -49,9 +49,11 @@ window.__ModuleLoader__.load({
 		/**
 		 * Inline file references are not attachment ids: an @-reference serialises as
 		 * `@path` / `@"quoted path"` in the draft text, and older shapes use a
-		 * dsh-resource URL. Both must be refused, or they ride into the topic as text.
+		 * dsh-resource URL. File-shaped ones must be refused or they ride into the
+		 * topic as text; a bare `@name` is indistinguishable from a mention, so the
+		 * heuristic stays conservative and lets those through.
 		 */
-		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]*[.\\][^\s@]*)|dsh-resource:\/\//u;
+		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]*[.\\][^\s@]*|\/[^\s@]*|[^\s@]*\/)(?=\s|$)|dsh-resource:\/\//u;
 
 		/** Services captured at apply() time; the claim callbacks close over this record. */
 		const services = {
