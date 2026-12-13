@@ -55,7 +55,7 @@ front matter 和表格中使用以下状态：
 | [`collapse-long-user-messages.md`](collapse-long-user-messages.md) | 折叠超长的用户消息气泡，展开/收起按钮复刻 OpenChamber 的 Show more / Show less；已交付为插件 `plugins/dsh-collapse-long-user-messages/`，支持 General 设置行数和 `/plan` 等 steering 消息。 | `done` | 否 | 已交付（打包安装） |
 | [`btw-side-question.md`](btw-side-question.md) | 复刻 OpenChamber 的 `/btw` 侧问：fork 临时会话答题，composer 上方流式面板，可收起/保留/丢弃。 | `backlog` | 否 | 否 |
 | [`session-delete-cascade-cleanup.md`](session-delete-cascade-cleanup.md) | 先行为不变地简化 `dsh-session-delete-cascade`，再加「删会话时按引用清理图片」能力。 | `backlog` | 否 | 否 |
-| [`prompt-enhance-button.md`](prompt-enhance-button.md) | 从 `dsh-agent-enhancer` 提取提示词优化：输入框小星星按钮，一键增强草稿并可撤销。 | `backlog` | 否 | 否 |
+| [`prompt-enhance-button.md`](prompt-enhance-button.md) | 从 `dsh-agent-enhancer` 提取提示词优化：输入框小星星按钮，一键增强草稿并可撤销。 | `done` | 否 | 已交付（[`plugins/dsh-composer-draft-refine/`](../plugins/dsh-composer-draft-refine/)，0.1.1 打包安装） |
 | [`session-notifications.md`](session-notifications.md) | 类似 OpenChamber 的会话系统通知：完成/出错/提问/待批准时提醒，点击跳转会话，可配模板。 | `backlog` | 否 | 否 |
 | [`large-text-paste-to-file.md`](large-text-paste-to-file.md) | 粘贴大段文字时按设置自动/询问转成 `.txt` 文件附件，保持输入框整洁。 | `done` | 否 | 已交付（[`plugins/dsh-large-text-paste/`](../plugins/dsh-large-text-paste/)，打包安装；双击粘贴变体未做） |
 | [`simplify-skill.md`](simplify-skill.md) | 移植 OMO Slim 的 simplify 技能：行为等价地简化代码，DSH 用户级 SKILL.md。 | `done` | 否 | 已交付（[`skills/simplify/`](../skills/simplify)） |
