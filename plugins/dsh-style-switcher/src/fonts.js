@@ -1,0 +1,249 @@
+    /* ------------------------------------------------------------------ *
+     * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
+     * them from /style-switcher/assets and also lists the fonts installed  *
+     * on this machine. One role stores exactly one of:                     *
+     *   default          follow the selected look                          *
+     *   builtin:<id>     one bundled family                                *
+     *   system:<family>  an installed family, or a typed family name       *
+     * ------------------------------------------------------------------ */
+
+    const FONT_FACE_VERSION = '1.4.5';
+    const ASSET_VERSION = '1.4.5';
+
+    // `adjust` is emitted as the `size-adjust` descriptor. The bundled mono faces
+    // (and the 12px pixel face) carry noticeably larger glyphs than the Windows
+    // fallback the UI used before they loaded, so at the same font-size the code
+    // block and the file preview looked bigger. These factors bring them back to
+    // the fallback's optical size: font-size itself is untouched, so the user's
+    // own text-size preference keeps working.
+    const FONT_FACES = [
+      { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-400.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-500.woff2', weight: 500 },
+      { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
+      { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
+      { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
+      { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
+      { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
+      { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
+      { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
+      { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
+    ];
+
+    const FONT_CSS = FONT_FACES.map(function (face) {
+      return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
+        + (face.adjust === undefined ? '' : ';size-adjust:' + face.adjust + '%')
+        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+    }).join('\n');
+
+    /** Bundled families, plus three monospace families every desktop ships. */
+    const BUILTIN_FONTS = [
+      { id: 'inter', family: 'Inter', kinds: ['text'] },
+      { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
+      { id: 'lexend', family: 'Lexend', kinds: ['text'] },
+      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
+      { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
+      { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true, ligatures: false },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
+    ];
+
+    const FONT_FALLBACKS = {
+      text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
+      code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+      mono: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+    };
+
+    /*
+     * Five independent font slots. Each one takes a Latin pick and an optional
+     * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
+     * come from the first family and Chinese text falls through to the second.
+     * The first three slots that map to a native role are mirrored into the
+     * host's own font settings (see syncNativeFonts); the rest are CSS-only.
+     */
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'code', 'terminal'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code', terminal: 'mono' };
+    const FONT_NATIVE_ROLES = { ui: 'text', code: 'code', terminal: 'terminal' };
+    /** Reverse of {@link FONT_NATIVE_ROLES}: native role → the slot that owns it. */
+    const NATIVE_SLOT_OF = { text: 'ui', code: 'code', terminal: 'terminal' };
+    const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
+    const DEFAULT_FONT = Object.freeze({
+      on: false,
+      slots: Object.freeze({
+        ui: DEFAULT_FONT_PICK,
+        body: DEFAULT_FONT_PICK,
+        heading: DEFAULT_FONT_PICK,
+        code: DEFAULT_FONT_PICK,
+        terminal: DEFAULT_FONT_PICK,
+      }),
+      ligatures: null,
+      codeWeight: 0,
+    });
+
+    const FAMILY_MAX_LENGTH = 120;
+
+    function sanitizeFamily(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/["'\\<>\r\n\t]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, FAMILY_MAX_LENGTH);
+    }
+
+    /** Coerce one stored role value into the accepted triple. */
+    function fontValueOf(value) {
+      if (typeof value !== 'string') return 'default';
+      if (value.indexOf('builtin:') === 0) {
+        const id = value.slice('builtin:'.length);
+        return BUILTIN_FONTS.some(function (font) { return font.id === id; }) ? 'builtin:' + id : 'default';
+      }
+      if (value.indexOf('system:') === 0) {
+        const family = sanitizeFamily(value.slice('system:'.length));
+        return family === '' ? 'default' : 'system:' + family;
+      }
+      return 'default';
+    }
+
+    /** True when the font override carries no opinion at all. */
+    function fontIsDefault(font) {
+      const value = normalizeFont(font);
+      if (value.on || value.ligatures !== null || value.codeWeight !== 0) return false;
+      for (const slot of FONT_SLOTS) {
+        if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
+      }
+      return true;
+    }
+
+    function normalizeCodeWeight(value) {
+      const weight = Number(value);
+      if (!Number.isFinite(weight) || weight <= 0) return 0;
+      return Math.min(700, Math.max(300, Math.round(weight / 100) * 100));
+    }
+
+    function normalizeFont(value) {
+      const source = value !== null && typeof value === 'object' ? value : {};
+      const stored = source.slots !== null && typeof source.slots === 'object' ? source.slots : null;
+      const slots = {};
+      for (const slot of FONT_SLOTS) {
+        const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        // v3 stored one family per role; read it as that slot's Latin pick.
+        const legacy = slot === 'code' ? source.code : slot === 'terminal' ? source.terminal : source.text;
+        slots[slot] = {
+          latin: fontValueOf(raw !== null ? raw.latin : legacy),
+          cjk: fontValueOf(raw !== null ? raw.cjk : 'default'),
+        };
+      }
+      return {
+        on: source.on === true,
+        slots: slots,
+        ligatures: source.ligatures === true ? true : source.ligatures === false ? false : null,
+        codeWeight: normalizeCodeWeight(source.codeWeight),
+      };
+    }
+
+    /** Family name behind one stored pick, or null for "follow the look". */
+    function familyOfValue(value) {
+      const normalized = fontValueOf(value);
+      if (normalized.indexOf('builtin:') === 0) {
+        const id = normalized.slice('builtin:'.length);
+        const font = BUILTIN_FONTS.filter(function (item) { return item.id === id; })[0];
+        return font === undefined ? null : font.family;
+      }
+      if (normalized.indexOf('system:') === 0) {
+        const family = sanitizeFamily(normalized.slice('system:'.length));
+        return family === '' ? null : family;
+      }
+      return null;
+    }
+
+    /** CSS font-family stack for one slot pick, or null for "follow the look". */
+    function fontStack(slot, pick) {
+      const value = pick !== null && typeof pick === 'object' ? pick : {};
+      const families = [];
+      for (const family of [familyOfValue(value.latin), familyOfValue(value.cjk)]) {
+        if (family === null || families.indexOf(family) !== -1) continue;
+        families.push(family);
+      }
+      if (families.length === 0) return null;
+      const fallback = FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+      return families.map(function (family) { return '"' + family.replace(/"/g, '') + '"'; }).join(', ') + ', ' + fallback;
+    }
+
+    /** True when an installed family name looks like a CJK face. */
+    const CJK_FAMILY = /(?:cjk|\bsc\b|\btc\b|\bjp\b|\bkr\b|han|song|sung|hei|kai|ming|gothic|mincho|gungsuh|batang|malgun|yahei|jhenghei|dengxian|simsun|simhei|kaiti|fangsong|pingfang|noto\s+(?:sans|serif)\s+(?:sc|tc|jp|kr)|source\s+han|宋|黑|楷|仿宋|雅黑|思源|像素|缝合)/iu;
+
+    function looksLikeCjk(family) {
+      return CJK_FAMILY.test(family);
+    }
+
+    /**
+     * Families offered for one picker. Both pickers list the same faces: the
+     * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
+     * legitimate primary (it covers Latin as well) and a Latin face is a
+     * legitimate fallback. Only the order prefers one side; the slot kind still
+     * keeps the code and terminal pickers on families built for them.
+     */
+    function fontOptions(slot, cjkOnly, systemFonts) {
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      const rank = function (isCjk) {
+        return cjkOnly ? (isCjk ? 0 : 1) : isCjk ? 1 : 0;
+      };
+      const byRank = function (left, right) {
+        return left.rank - right.rank;
+      };
+      const bundled = BUILTIN_FONTS.filter(function (font) {
+        return font.kinds.indexOf(kind) !== -1 || font.cjk === true;
+      }).map(function (font) {
+        return {
+          value: 'builtin:' + font.id,
+          family: font.family,
+          label: fontLabel(font),
+          rank: rank(font.cjk === true),
+        };
+      }).sort(byRank);
+      const system = (systemFonts || []).map(function (family) {
+        return { value: 'system:' + family, family: family, label: family, rank: rank(looksLikeCjk(family)) };
+      }).sort(byRank);
+      return { builtin: bundled, system: system };
+    }
+
+    /**
+     * Compose the override layer from two independent picks. A null pick means
+     * "host default": that scheme receives the untouched alias value so the
+     * other scheme can still carry its own style. Fonts are not part of this
+     * layer any more: the slots drive CSS and the host's own font settings.
+     */
+    function buildLayerTokens(lightStyle, darkStyle) {
+      const light = tokensForScheme(lightStyle, 'light');
+      const dark = tokensForScheme(darkStyle, 'dark');
+      const names = new Set(Object.keys(DEFAULT_TOKENS));
+      if (light !== null) for (const name of Object.keys(light)) names.add(name);
+      if (dark !== null) for (const name of Object.keys(dark)) names.add(name);
+      const layer = {};
+      for (const name of names) {
+        const fallback = DEFAULT_TOKENS[name];
+        // A token this plugin derives but the host snapshot does not carry (the
+        // Shiki variables, for instance) has no host default: reuse the value of
+        // whichever side is styled instead of reading `undefined.light`.
+        const lightValue = light !== null && light[name] !== undefined
+          ? light[name]
+          : fallback !== undefined
+            ? fallback.light
+            : dark !== null ? dark[name] : undefined;
+        const darkValue = dark !== null && dark[name] !== undefined
+          ? dark[name]
+          : fallback !== undefined
+            ? fallback.dark
+            : light !== null ? light[name] : undefined;
+        if (lightValue === undefined || darkValue === undefined) continue;
+        layer[name] = { light: lightValue, dark: darkValue };
+      }
+      return layer;
+    }
+

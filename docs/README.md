@@ -18,6 +18,8 @@ same commit.
 | [`dsh-font-family-defaults.md`](dsh-font-family-defaults.md) | How to default a plugin to its own font (Source Han Sans) while still following the DSH font setting and beautification fonts, using the theme's font variables | DSH 0.2.2-rc.5, installed sources |
 | [`session-row-seats.md`](session-row-seats.md) | Why a plugin progress mark in `sidebar.session.row.leading` disappears while the model runs, how the leading/trailing/hover-card seats differ, and how to de-duplicate a mark registered in two seats | DSH 0.2.2-rc.5, installed sources (applied in `dsh-ai-rename` 0.2.4; visual result not yet observed in a reloaded page) |
 | [`dsh-plugin-link-install-removal.md`](dsh-plugin-link-install-removal.md) | Why replacing a `link:`-installed bundle with a packed tarball emptied the plugin's working tree, and the commit-before-you-replace rule that prevents it | DSH 0.2.2-rc.5, pnpm 11.28.5 — observed on 2026-12-01, cause unproven |
+| [`dsh-conversation-header-dom.md`](dsh-conversation-header-dom.md) | Where the conversation header's session title lives, why `[data-phase]` rules never reach it, and why its CSS-module class names must be matched by local-name substring instead of the build hash | DSH 0.2.2-rc.5, installed sources |
+| [`dsh-desktop-window-chrome.md`](dsh-desktop-window-chrome.md) | The Windows title-bar overlay and the layout frame's content radius: where the rounded corner comes from, why `:root` overrides cannot reach it, and how a plugin sets it on the element that consumes it | DSH 0.2.2-rc.5, installed sources (macOS/Linux paths unverified) |
 
 ## What does not belong here
 

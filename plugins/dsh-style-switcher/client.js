@@ -1,0 +1,4346 @@
+// GENERATED FILE — do not edit. Built from src/ by `node scripts/build-client.mjs`.
+window.__ModuleLoader__.load({
+  id: 'dsh-style-switcher',
+  factory(require) {
+    const React = require('react');
+    const h = React.createElement;
+
+    const NS = 'styleSwitcher';
+    const SOURCE = 'dsh-style-switcher';
+    const STORAGE_KEY = 'dsh-style-switcher.active';
+    const NATIVE_FONT_KEY = 'dsh-style-switcher.native-fonts';
+    const SAFE_MODE_KEY = 'dsh-style-switcher.safe';
+    const STYLE_ATTR = 'data-dsh-style';
+    const FONTS_ATTR = 'data-dsh-fonts';
+    const PANEL_KEY = 'style-switcher';
+
+    /* ------------------------------------------------------------------ *
+     * Small color helpers: the style header is a compact role palette, and *
+     * every alias token below is derived from it, so the five looks stay   *
+     * internally consistent instead of hand-tuning hundreds of hex values. *
+     * ------------------------------------------------------------------ */
+
+    function parseHex(value) {
+      let text = String(value).replace('#', '');
+      if (text.length === 3) text = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
+      const num = parseInt(text, 16);
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function toHex(color) {
+      const part = (input) => Math.max(0, Math.min(255, Math.round(input))).toString(16).padStart(2, '0');
+      return '#' + part(color.r) + part(color.g) + part(color.b);
+    }
+
+    function mix(from, to, weight) {
+      const a = parseHex(from);
+      const b = parseHex(to);
+      return toHex({
+        r: a.r + (b.r - a.r) * weight,
+        g: a.g + (b.g - a.g) * weight,
+        b: a.b + (b.b - a.b) * weight,
+      });
+    }
+
+    function alpha(value, opacity) {
+      const color = parseHex(value);
+      return 'rgba(' + color.r + ', ' + color.g + ', ' + color.b + ', ' + opacity + ')';
+    }
+
+    function channel(value) {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : Math.pow((unit + 0.055) / 1.055, 2.4);
+    }
+
+    function luminance(value) {
+      const color = parseHex(value);
+      return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+    }
+
+    function toLab(value) {
+      const color = parseHex(value);
+      const x = (channel(color.r) * 0.4124564 + channel(color.g) * 0.3575761 + channel(color.b) * 0.1804375) / 0.95047;
+      const y = channel(color.r) * 0.2126729 + channel(color.g) * 0.7151522 + channel(color.b) * 0.072175;
+      const z = (channel(color.r) * 0.0193339 + channel(color.g) * 0.119192 + channel(color.b) * 0.9503041) / 1.08883;
+      const f = function (t) { return t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116; };
+      return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+    }
+
+    function deltaE(a, b) {
+      const left = toLab(a);
+      const right = toLab(b);
+      return Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2]);
+    }
+
+    /**
+     * Syntax colours have to stay apart from each other: two tokens that render
+     * the same colour read as "no highlighting at all". Push a colour along its
+     * own lightness until it clears `minimum` from everything already used.
+     */
+    function distinctColor(color, taken, background, minimum) {
+      const goal = minimum === undefined ? 14 : minimum;
+      const farEnough = function (candidate) {
+        return taken.every(function (other) { return deltaE(candidate, other) >= goal; });
+      };
+      if (farEnough(color)) return color;
+      const towards = luminance(background) > 0.5 ? '#000000' : '#ffffff';
+      let candidate = color;
+      for (let step = 1; step <= 24; step += 1) {
+        candidate = mix(color, towards, step / 24);
+        if (farEnough(candidate)) return candidate;
+      }
+      // A very low-chroma palette can run out of lightness room. Borrow a hue
+      // from a fixed ladder instead of collapsing to pure black.
+      const anchors = ['#e05a5a', '#4fa86a', '#4f7fd8', '#c08a2a', '#a05fc0', '#2f9aa8'];
+      for (let index = 0; index < anchors.length; index += 1) {
+        for (const weight of [0.35, 0.55, 0.75]) {
+          candidate = mix(color, anchors[index], weight);
+          if (farEnough(candidate)) return candidate;
+        }
+      }
+      return mix(color, towards, 0.9);
+    }
+
+    function readableOn(value) {
+      return luminance(value) > 0.52 ? '#111310' : '#ffffff';
+    }
+
+    function contrastOn(foreground, background) {
+      const high = Math.max(luminance(foreground), luminance(background));
+      const low = Math.min(luminance(foreground), luminance(background));
+      return (high + 0.05) / (low + 0.05);
+    }
+
+    /**
+     * Lift a low-emphasis text colour toward the ink until it clears `target`
+     * against `background`. Dark mode needs it: the host itself ships a readable
+     * secondary ladder there, and several looks had carried light-mode steps
+     * into their dark palette. Light mode only enforces a floor, so a quiet
+     * "paper" look keeps the character it was designed for.
+     */
+    function ensureContrast(color, background, ink, target) {
+      if (contrastOn(color, background) >= target) return color;
+      let candidate = color;
+      for (let step = 1; step <= 20; step += 1) {
+        candidate = mix(color, ink, step / 20);
+        if (contrastOn(candidate, background) >= target) return candidate;
+      }
+      return candidate;
+    }
+
+    /**
+     * The same floor for a status colour, but along its own hue: blend toward
+     * black on a light surface and toward white on a dark one, so a warning
+     * stays yellow instead of turning grey.
+     */
+    function ensureStateContrast(color, background, target) {
+      const goal = target === undefined ? 3 : target;
+      if (contrastOn(color, background) >= goal) return color;
+      const towards = luminance(background) > 0.5 ? '#000000' : '#ffffff';
+      let candidate = color;
+      for (let step = 1; step <= 20; step += 1) {
+        candidate = mix(color, towards, step / 20);
+        if (contrastOn(candidate, background) >= goal) return candidate;
+      }
+      return candidate;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * The nine looks. Each one carries a light and a dark palette so the   *
+     * user's light/dark/system preference keeps working; the named roles   *
+     * are expanded into every alias token by modeTokens().                 *
+     * ------------------------------------------------------------------ */
+
+    const BASE_STYLES = [
+      {
+        id: 'minimal',
+        shadow: 'soft',
+        radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
+        preview: { bg: '#fdfdfc', surface: '#efefec', ink: '#1a1a18', accent: '#2f6feb', accent2: '#7a4fe0' },
+        light: {
+          dark: false,
+          bg: '#fdfdfc', surface: '#f6f6f4', surface2: '#efefec', surface3: '#e7e7e3',
+          ink: '#1a1a18', ink2: '#4a4a46', ink3: '#6e6e68', caption: '#9b9b94',
+          accent: '#2f6feb', accent2: '#7a4fe0',
+          success: '#2e9e5b', warn: '#b8801f', error: '#d14343', idle: '#c2c2bc',
+          primaryFill: '#1a1a18', onPrimary: '#ffffff',
+          codeBg: '#f4f4f2', inlineCodeBg: '#ecece8', module: '#f2f2ef',
+        },
+        dark: {
+          dark: true,
+          bg: '#141416', surface: '#1b1b1e', surface2: '#222226', surface3: '#2a2a2f',
+          ink: '#ececee', ink2: '#b9b9be', ink3: '#8c8c93', caption: '#63636a',
+          accent: '#8fb4ff', accent2: '#b99bff',
+          success: '#5fd08a', warn: '#e8c06a', error: '#ff8080', idle: '#3a3a40',
+          primaryFill: '#ececee', onPrimary: '#141416',
+          codeBg: '#101012', inlineCodeBg: '#26262b', module: '#1f1f23',
+        },
+      },
+      {
+        id: 'neon',
+        shadow: 'glow',
+        radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
+        preview: { bg: '#17141f', surface: '#241f33', ink: '#ece9ff', accent: '#22e0ff', accent2: '#ff4fd8' },
+        light: {
+          dark: false,
+          bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
+          ink: '#1b1240', ink2: '#3b2f6e', ink3: '#5c4f93', caption: '#7f74ab',
+          accent: '#6c2bff', accent2: '#0093b0',
+          success: '#1fae83', warn: '#c07a00', error: '#d63c76', idle: '#c3bce0',
+          primaryFill: '#6c2bff', onPrimary: '#ffffff',
+          codeBg: '#f0edff', inlineCodeBg: '#e7e2ff', module: '#efeaff',
+        },
+        dark: {
+          dark: true,
+          bg: '#17141f', surface: '#1d1a2a', surface2: '#241f33', surface3: '#2c2640',
+          ink: '#ece9ff', ink2: '#bdb5e8', ink3: '#8f87bd', caption: '#6a6392',
+          accent: '#22e0ff', accent2: '#ff4fd8',
+          success: '#3ce6a4', warn: '#ffc24a', error: '#ff5c8a', idle: '#4a4466',
+          primaryFill: '#22e0ff', onPrimary: '#04101a',
+          codeBg: '#141120', inlineCodeBg: '#221c33', module: '#1a1628',
+        },
+      },
+      {
+        id: 'pixel-core',
+        shadow: 'hard',
+        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+        codeFontFamily: '"Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#efefef', surface3: '#e2e2e2',
+          ink: '#141414', ink2: '#3a3a3a', ink3: '#5c5c5c', caption: '#8a8a8a',
+          accent: '#d03050', accent2: '#3050d0',
+          success: '#2f8a46', warn: '#b07a12', error: '#c02626', idle: '#bdbdbd',
+          primaryFill: '#141414', onPrimary: '#ffffff',
+          codeBg: '#f0f0f0', inlineCodeBg: '#e6e6e6', module: '#f2f2f2',
+        },
+        dark: {
+          dark: true,
+          bg: '#1d1d1d', surface: '#242424', surface2: '#2b2b2b', surface3: '#333333',
+          ink: '#ededed', ink2: '#c4c4c4', ink3: '#9a9a9a', caption: '#6f6f6f',
+          accent: '#ff5a76', accent2: '#6a8cff',
+          success: '#5ec97a', warn: '#e6b34a', error: '#ff6b6b', idle: '#4a4a4a',
+          primaryFill: '#ededed', onPrimary: '#141414',
+          codeBg: '#191919', inlineCodeBg: '#2c2c2c', module: '#232323',
+        },
+      },
+      {
+        id: 'github',
+        shadow: 'soft',
+        codeFontFamily: '"Fira Code", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
+        preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
+        light: {
+          dark: false,
+          bg: '#ffffff', surface: '#f6f8fa', surface2: '#eaeef2', surface3: '#d0d7de',
+          ink: '#1f2328', ink2: '#424a53', ink3: '#656d76', caption: '#8c959f',
+          accent: '#0969da', accent2: '#8250df',
+          success: '#1a7f37', warn: '#9a6700', error: '#cf222e', idle: '#d0d7de',
+          primaryFill: '#1f883d', onPrimary: '#ffffff',
+          codeBg: '#f6f8fa', inlineCodeBg: '#eff1f3', module: '#f6f8fa',
+          syntax: {
+            keyword: '#cf222e', constant: '#0550ae', string: '#0a3069', function: '#8250df',
+            parameter: '#953800', comment: '#6e7781', punctuation: '#24292f',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#212a35', surface: '#27313d', surface2: '#303b48', surface3: '#3b4756',
+          ink: '#e6edf3', ink2: '#b6c2d0', ink3: '#8b98a7', caption: '#6b7887',
+          accent: '#58a6ff', accent2: '#bc8cff',
+          success: '#3fb950', warn: '#d29922', error: '#f85149', idle: '#3d4855',
+          primaryFill: '#238636', onPrimary: '#ffffff',
+          codeBg: '#1b242f', inlineCodeBg: '#2c3744', module: '#252f3b',
+          syntax: {
+            keyword: '#ff7b72', constant: '#79c0ff', string: '#a5d6ff', function: '#d2a8ff',
+            parameter: '#ffa657', comment: '#8b949e', punctuation: '#c9d1d9',
+          },
+          sidebarFill: '#1a232e',
+        },
+      },
+      {
+        id: 'vscode',
+        shadow: 'soft',
+        fontFamily: '"Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif',
+        codeFontFamily: '"Cascadia Code", "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
+        preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
+        light: {
+          dark: false,
+          bg: '#ffffff', surface: '#f3f3f3', surface2: '#ececec', surface3: '#e0e0e0',
+          ink: '#333333', ink2: '#5f5f5f', ink3: '#7d7d7d', caption: '#9d9d9d',
+          accent: '#005fb8', accent2: '#007acc',
+          success: '#17863a', warn: '#b8891b', error: '#c72e2e', idle: '#cfcfcf',
+          primaryFill: '#005fb8', onPrimary: '#ffffff',
+          codeBg: '#f3f3f3', inlineCodeBg: '#eaeaea', module: '#f3f3f3',
+          syntax: {
+            keyword: '#0000ff', constant: '#0070c1', string: '#a31515', function: '#795e26',
+            parameter: '#001080', comment: '#008000', punctuation: '#000000',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#232326', surface: '#2b2b2e', surface2: '#333336', surface3: '#3f3f43',
+          ink: '#cccccc', ink2: '#b0b0b0', ink3: '#8f8f8f', caption: '#6e6e6e',
+          accent: '#007acc', accent2: '#ce9178', link: '#4195ea',
+          success: '#4ec9b0', warn: '#cca700', error: '#f44747', idle: '#4d4d4d',
+          primaryFill: '#0e639c', onPrimary: '#ffffff',
+          codeBg: '#1c1c1e', inlineCodeBg: '#313134', module: '#28282a',
+          sidebarFill: '#252528',
+          syntax: {
+            keyword: '#569cd6', constant: '#4fc1ff', string: '#ce9178', function: '#dcdcaa',
+            parameter: '#9cdcfe', comment: '#6a9955', punctuation: '#d4d4d4',
+          },
+        },
+      },
+      {
+        id: 'blue',
+        shadow: 'soft',
+        radiusScale: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, panel: 26 },
+        preview: { bg: '#f3f7ff', surface: '#e7efff', ink: '#102a43', accent: '#1d4ed8', accent2: '#0ea5e9' },
+        light: {
+          dark: false,
+          bg: '#f3f7ff', surface: '#ffffff', surface2: '#e7efff', surface3: '#d6e4ff',
+          ink: '#102a43', ink2: '#334e68', ink3: '#526d8a', caption: '#7b93ad',
+          accent: '#1d4ed8', accent2: '#0ea5e9',
+          success: '#15803d', warn: '#b45309', error: '#b91c1c', idle: '#c3d4e8',
+          primaryFill: '#1d4ed8', onPrimary: '#ffffff',
+          codeBg: '#eef4ff', inlineCodeBg: '#e2ecff', module: '#eaf1ff',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1c2e', surface: '#14253a', surface2: '#1a2e47', surface3: '#223a57',
+          ink: '#dbeafe', ink2: '#a9c7e8', ink3: '#7fa3c9', caption: '#5f7f9f',
+          accent: '#60a5fa', accent2: '#38bdf8',
+          success: '#34d399', warn: '#fbbf24', error: '#f87171', idle: '#2f4a68',
+          primaryFill: '#2563eb', onPrimary: '#ffffff',
+          codeBg: '#0c1929', inlineCodeBg: '#1d3552', module: '#122338',
+        },
+      },
+    ];
+
+    /* ------------------------------------------------------------------ *
+     * The twelve added looks: one comfort palette, five playful ones, two  *
+     * brand homages, two cities and a phosphor terminal.                   *
+     * ------------------------------------------------------------------ */
+
+    const ADDED_STYLES = [
+      {
+        id: 'eyecare',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
+        preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
+        light: {
+          dark: false,
+          bg: '#dfe7d3', surface: '#e9efdf', surface2: '#d5dfc7', surface3: '#c8d4b8',
+          ink: '#2c3a2c', ink2: '#46543f', ink3: '#64715a', caption: '#7f8a75',
+          accent: '#4c7a4c', accent2: '#8a7a3c',
+          success: '#3f8a4f', warn: '#a9761c', error: '#b0523f', idle: '#b3bfa3',
+          primaryFill: '#3f6b3f', onPrimary: '#f5faf0',
+          codeBg: '#d8e2ca', inlineCodeBg: '#cfdac0', module: '#e2e9d6',
+          sidebarFill: '#d5e0c6',
+        },
+        dark: {
+          dark: true,
+          bg: '#1f231d', surface: '#252a22', surface2: '#2b3128', surface3: '#333a2e',
+          ink: '#d9e2cf', ink2: '#b3bda8', ink3: '#8d9883', caption: '#6b7562',
+          accent: '#a8c98a', accent2: '#d3b06a',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#4a5442',
+          primaryFill: '#a8c98a', onPrimary: '#12160f',
+          codeBg: '#1a1e18', inlineCodeBg: '#262d23', module: '#22271f',
+          sidebarFill: '#191d17',
+        },
+      },
+      {
+        id: 'mario',
+        shadow: 'hard',
+        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
+        light: {
+          dark: false,
+          bg: '#dceeff', surface: '#eaf4ff', surface2: '#cfe4fb', surface3: '#b9d6f5',
+          ink: '#101a2c', ink2: '#33455f', ink3: '#5b6f88', caption: '#8296ad',
+          accent: '#c8430c', accent2: '#e6a700',
+          success: '#2f8a46', warn: '#b07a12', error: '#c02626', idle: '#a9c4e2',
+          primaryFill: '#1f6fd0', onPrimary: '#f4faff',
+          codeBg: '#cfe6fb', inlineCodeBg: '#c3ddf6', module: '#dcecfc',
+          sidebarFill: '#cfe2f7',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1b2d', surface: '#16233a', surface2: '#1d2d48', surface3: '#263956',
+          ink: '#eaf2ff', ink2: '#bccbe2', ink3: '#8fa3c0', caption: '#66799a',
+          accent: '#ff6b3d', accent2: '#ffd23f',
+          success: '#5ec97a', warn: '#e6b34a', error: '#ff6b6b', idle: '#3c4d6b',
+          primaryFill: '#ff6b3d', onPrimary: '#1a0d06',
+          codeBg: '#0b1626', inlineCodeBg: '#1c2a42', module: '#142135',
+          sidebarFill: '#0c1626',
+        },
+      },
+      {
+        id: 'gta',
+        shadow: 'hard',
+        fontFamily: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
+        preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
+        light: {
+          dark: false,
+          bg: '#fff1e6', surface: '#fff7f0', surface2: '#ffe0cf', surface3: '#f5cdb8',
+          ink: '#2a1d28', ink2: '#4f3a44', ink3: '#75585f', caption: '#9a7d80',
+          accent: '#c2410c', accent2: '#7c3aed',
+          success: '#2f8a46', warn: '#a9761c', error: '#b03a2e', idle: '#e0c4b0',
+          primaryFill: '#a3341a', onPrimary: '#fff6ef',
+          codeBg: '#ffe8d8', inlineCodeBg: '#fbdcc9', module: '#fdece0',
+          sidebarFill: '#f3ddcd',
+        },
+        dark: {
+          dark: true,
+          bg: '#221826', surface: '#2a1e2f', surface2: '#33253a', surface3: '#3e2d46',
+          ink: '#f7e6dc', ink2: '#cfb6b0', ink3: '#a68b90', caption: '#7d656d',
+          accent: '#ff8b3d', accent2: '#ff4f8b',
+          success: '#7cc98a', warn: '#e0bd72', error: '#ff7a6a', idle: '#544150',
+          primaryFill: '#ff8b3d', onPrimary: '#26120a',
+          codeBg: '#1b1322', inlineCodeBg: '#2c2031', module: '#241a2b',
+          sidebarFill: '#1b121f',
+        },
+      },
+      {
+        id: 'sakura',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
+        preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
+        light: {
+          dark: false,
+          bg: '#fff5f8', surface: '#fffafc', surface2: '#ffe8ef', surface3: '#ffd9e4',
+          ink: '#3a2430', ink2: '#5d4450', ink3: '#82666f', caption: '#a88d95',
+          accent: '#d6336c', accent2: '#8a5cc7',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a3a', idle: '#f0cfd8',
+          primaryFill: '#b02a5b', onPrimary: '#fff5f9',
+          codeBg: '#ffe9f0', inlineCodeBg: '#fcdde7', module: '#fff0f4',
+          sidebarFill: '#f7dfe8',
+        },
+        dark: {
+          dark: true,
+          bg: '#1f161b', surface: '#261b22', surface2: '#2e2029', surface3: '#382731',
+          ink: '#f8e8ee', ink2: '#d4b7c2', ink3: '#aa8b96', caption: '#806670',
+          accent: '#ff8fb1', accent2: '#c9a0ff',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#543e49',
+          primaryFill: '#ff8fb1', onPrimary: '#26121a',
+          codeBg: '#191217', inlineCodeBg: '#2f222b', module: '#261b22',
+          sidebarFill: '#1a1217',
+        },
+      },
+      {
+        id: 'ocean',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
+        preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
+        light: {
+          dark: false,
+          bg: '#eef7fb', surface: '#f6fbfe', surface2: '#ddeef7', surface3: '#c9e2ef',
+          ink: '#0b2b3c', ink2: '#2e5163', ink3: '#547a8c', caption: '#7d9dab',
+          accent: '#0e7490', accent2: '#0ea5e9',
+          success: '#2f8a56', warn: '#a9761c', error: '#b03a2e', idle: '#bcd8e6',
+          primaryFill: '#0f5f78', onPrimary: '#f2fbff',
+          codeBg: '#e3f2fa', inlineCodeBg: '#d8ecf7', module: '#edf6fb',
+          sidebarFill: '#dcecf6',
+        },
+        dark: {
+          dark: true,
+          bg: '#051620', surface: '#0a1f2c', surface2: '#0f2939', surface3: '#153548',
+          ink: '#dcf1fb', ink2: '#aac9db', ink3: '#7fa2b6', caption: '#5b7d91',
+          accent: '#38bdf8', accent2: '#2dd4bf',
+          success: '#8ae0b0', warn: '#e0bd72', error: '#fa6a6a', idle: '#2b4b60',
+          primaryFill: '#38bdf8', onPrimary: '#04121a',
+          codeBg: '#061722', inlineCodeBg: '#102e40', module: '#0a2231',
+          sidebarFill: '#020f17',
+        },
+      },
+      {
+        id: 'newsprint',
+        shadow: 'none',
+        fontFamily: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
+        preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
+        light: {
+          dark: false,
+          bg: '#f6f2e8', surface: '#fbf8f0', surface2: '#efe9dc', surface3: '#e3dccd',
+          ink: '#1e1c18', ink2: '#453f35', ink3: '#6b6355', caption: '#938b7c',
+          accent: '#8a3324', accent2: '#3c5a72',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d6cdbb',
+          primaryFill: '#2b2a26', onPrimary: '#f8f5ee',
+          codeBg: '#f0ebdf', inlineCodeBg: '#e8e1d2', module: '#f2ecdf',
+          sidebarFill: '#efe9db',
+        },
+        dark: {
+          dark: true,
+          bg: '#1a1917', surface: '#201f1c', surface2: '#262521', surface3: '#2e2c27',
+          ink: '#ece7db', ink2: '#c6bfae', ink3: '#9d9686', caption: '#777162',
+          accent: '#d98a5f', accent2: '#8fb0c8',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#4a463d',
+          primaryFill: '#c9c3b6', onPrimary: '#141311',
+          codeBg: '#141311', inlineCodeBg: '#292722', module: '#1e1d1a',
+          sidebarFill: '#131210',
+        },
+      },
+      {
+        id: 'claude',
+        shadow: 'soft',
+        fontFamily: '"Anthropic Sans", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif',
+        codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
+        preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
+        light: {
+          dark: false,
+          bg: '#fcfcfb', surface: '#ffffff', surface2: '#f9f9f7', surface3: '#f2f1ee',
+          ink: '#161616', ink2: '#52514e', ink3: '#898781', caption: '#a9a7a1',
+          accent: '#d97757', accent2: '#c6613f', link: '#184f95',
+          success: '#3f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8d2c6',
+          primaryFill: '#b85635', onPrimary: '#ffffff',
+          codeBg: '#f7f6f3', inlineCodeBg: '#efeee9', module: '#fbfaf8',
+          sidebarFill: '#f9f9f7',
+          syntax: {
+            keyword: '#b85635', constant: '#184f95', string: '#3f8a4f', function: '#c6613f',
+            parameter: '#8a6a12', comment: '#898781', punctuation: '#52514e',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#151515', surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
+          ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
+          accent: '#d97757', accent2: '#c6613f', link: '#8ab4f8',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',
+          primaryFill: '#b85635', onPrimary: '#fbfbfb',
+          codeBg: '#101010', inlineCodeBg: '#222221', module: '#1a1a19',
+          sidebarFill: '#111111',
+          syntax: {
+            keyword: '#d97757', constant: '#8ab4f8', string: '#7cc98a', function: '#e0a087',
+            parameter: '#e0bd72', comment: '#898781', punctuation: '#c3c2b7',
+          },
+        },
+      },
+      {
+        id: 'opencode',
+        shadow: 'soft',
+        fontFamily: '"Inter", system-ui, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
+        preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
+        light: {
+          dark: false,
+          bg: '#ffffff', surface: '#f8f8f8', surface2: '#f2f2f2', surface3: '#eeeeee',
+          ink: '#171717', ink2: '#6f6f6f', ink3: '#8f8f8f', caption: '#8f8f8f',
+          accent: '#3b5cf6', accent2: '#dcde8d', link: '#3250df',
+          success: '#2eaf5a', warn: '#cb9f34', error: '#d92e3c', idle: '#dcdcdc',
+          primaryFill: '#3b5cf6', onPrimary: '#ffffff',
+          codeBg: '#f7f7f7', inlineCodeBg: '#efefef', module: '#f5f5f5',
+          sidebarFill: '#f3f3f3',
+          syntax: {
+            keyword: '#c83d8b', constant: '#5230c2', string: '#198b43', function: '#3b7dd8',
+            parameter: '#007b80', comment: '#5c5c5c', punctuation: '#6f6f6f',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#161616', surface: '#1c1c1c', surface2: '#232323', surface3: '#2e2e2e',
+          ink: '#ededed', ink2: '#a0a0a0', ink3: '#707070', caption: '#505050',
+          accent: '#fab283', accent2: '#a2bcff', link: '#a2bcff',
+          success: '#6bd586', warn: '#f2cf76', error: '#f17471', idle: '#3a3a3a',
+          primaryFill: '#fab283', onPrimary: '#241a12',
+          codeBg: '#161616', inlineCodeBg: '#262626', module: '#202020',
+          sidebarFill: '#1f1f1f',
+          syntax: {
+            keyword: '#f799c6', constant: '#9e99f7', string: '#96e3a6', function: '#a2bcff',
+            parameter: '#93e9f6', comment: '#aeaeae', punctuation: '#707070',
+          },
+        },
+      },
+      {
+        id: 'jinan',
+        shadow: 'soft',
+        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
+        preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
+        light: {
+          dark: false,
+          bg: '#f0f5f2', surface: '#f8fbf8', surface2: '#e2ece7', surface3: '#d3e2dc',
+          ink: '#1c3230', ink2: '#3a5450', ink3: '#5d7671', caption: '#829691',
+          accent: '#2f7f78', accent2: '#7fae63',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#c3d6cf',
+          primaryFill: '#246a64', onPrimary: '#f4fbf8',
+          codeBg: '#e6f0eb', inlineCodeBg: '#dcebe4', module: '#ecf3ef',
+          sidebarFill: '#e6efea',
+        },
+        dark: {
+          dark: true,
+          bg: '#0f1a18', surface: '#14211e', surface2: '#1a2a26', surface3: '#22342f',
+          ink: '#d9ece5', ink2: '#adc9c0', ink3: '#86a49a', caption: '#647f76',
+          accent: '#5fd3c0', accent2: '#a8d08a',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3f544e',
+          primaryFill: '#5fd3c0', onPrimary: '#04120f',
+          codeBg: '#0b1513', inlineCodeBg: '#1b2c27', module: '#12201c',
+          sidebarFill: '#0d1715',
+        },
+      },
+      {
+        id: 'paris',
+        shadow: 'soft',
+        fontFamily: '"Noto Serif SC", Georgia, "Songti SC", serif',
+        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
+        preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
+        light: {
+          dark: false,
+          bg: '#f6f1e7', surface: '#fcfaf4', surface2: '#ece4d6', surface3: '#ded3c2',
+          ink: '#2a2320', ink2: '#4c423c', ink3: '#72665d', caption: '#9a8d82',
+          accent: '#a8576a', accent2: '#5b6f9e',
+          success: '#2f8a4f', warn: '#a9761c', error: '#b03a2e', idle: '#d8cbb8',
+          primaryFill: '#8a3f52', onPrimary: '#fff7f2',
+          codeBg: '#f2ece0', inlineCodeBg: '#eae2d3', module: '#f5efe4',
+          sidebarFill: '#efe8dc',
+        },
+        dark: {
+          dark: true,
+          bg: '#14121a', surface: '#1a1721', surface2: '#221e2b', surface3: '#2c2737',
+          ink: '#efe6dc', ink2: '#c6b9b0', ink3: '#9c918c', caption: '#736a6d',
+          accent: '#e3a3a3', accent2: '#d9b877',
+          success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#453e51',
+          primaryFill: '#e3a3a3', onPrimary: '#1a1116',
+          codeBg: '#100e15', inlineCodeBg: '#262130', module: '#1a1721',
+          sidebarFill: '#110f16',
+        },
+      },
+      {
+        id: 'terminal',
+        shadow: 'none',
+        fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
+        codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
+        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#66d9ff' },
+        light: {
+          dark: false,
+          bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
+          ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
+          accent: '#1f7a3a', accent2: '#2f6f8f',
+          success: '#4a9d6a', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
+          primaryFill: '#12301c', onPrimary: '#f2f8ee',
+          codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
+          sidebarFill: '#e7ede0',
+          syntax: {
+            keyword: '#1f7a3a', constant: '#b8862b', string: '#4a9d6a', function: '#2f6f8f',
+            parameter: '#a03a2e', comment: '#516b58', punctuation: '#2f4d38',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
+          ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
+          accent: '#33ff66', accent2: '#66d9ff',
+          success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
+          primaryFill: '#33ff66', onPrimary: '#021004',
+          codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
+          sidebarFill: '#020402',
+          syntax: {
+            keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
+            parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+          },
+        },
+      },
+      {
+        id: 'zcode',
+        shadow: 'soft',
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+        codeFontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+        radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
+        preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
+        light: {
+          dark: false,
+          bg: '#f8f8f8', surface: '#ffffff', surface2: '#f0f0f0', surface3: '#e6e6e6',
+          ink: '#0d0d0d', ink2: '#4f4f4f', ink3: '#8f8f8f', caption: '#aaaaaa',
+          accent: '#000000', accent2: '#4099ff', link: '#0284c7',
+          success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
+          primaryFill: '#000000', onPrimary: '#ffffff',
+          codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
+          sidebarFill: '#f0f0f0',
+          syntax: {
+            keyword: '#7b5ce5', constant: '#0284c7', string: '#1e8a3e', function: '#2563eb',
+            parameter: '#b45309', comment: '#8f8f8f', punctuation: '#5c5c5c',
+          },
+        },
+        dark: {
+          dark: true,
+          bg: '#161616', surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
+          ink: '#f8f8f8', ink2: '#adadad', ink3: '#8a8a8a', caption: '#6b6b6b',
+          accent: '#ffffff', accent2: '#80beff', link: '#80beff',
+          success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
+          primaryFill: '#ffffff', onPrimary: '#000000',
+          codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
+          sidebarFill: '#161616',
+          syntax: {
+            keyword: '#a888f2', constant: '#80beff', string: '#87d9a4', function: '#ffb26b',
+            parameter: '#ff8a30', comment: '#8a8a8a', punctuation: '#adadad',
+          },
+        },
+      },
+    ];
+
+    const STYLES = BASE_STYLES.concat(ADDED_STYLES);
+
+    function findStyle(id) {
+      if (id === 'default') return null;
+      return STYLES.find((style) => style.id === id) || null;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Alias-token expansion. Only values are computed; token names are the *
+     * host's own --dsw-alias-* / radius / font / shadow variables.         *
+     * ------------------------------------------------------------------ */
+
+    function modeTokens(style, mode) {
+      const out = {};
+      const put = (name, value) => {
+        out[name] = value;
+      };
+
+      const bg = mode.bg;
+      const surface = mode.surface;
+      const surface2 = mode.surface2;
+      const surface3 = mode.surface3;
+      const ink = mode.ink;
+      // The added looks only declare the role colors they care about; the
+      // secondary text steps stay a fixed distance from ink toward bg.
+      const ink2 = mode.ink2 || mix(ink, bg, 0.18);
+      const ink3 = ensureContrast(mode.ink3 || mix(ink, bg, 0.34), surface, ink, mode.dark ? 4.5 : 3);
+      const caption = ensureContrast(mode.caption || mix(ink, bg, 0.52), surface, ink, mode.dark ? 4.5 : 2.15);
+      const accent = mode.accent;
+      const accent2 = mode.accent2 || mode.accent;
+      // Status colours also paint 4-6px dots in the sidebar and the approval
+      // panel, where contrast alone is not enough: a hue that is too dark to
+      // read at that size reads as a grey smudge. Keep them above the 3:1 UI
+      // floor by lightening or darkening along their own hue.
+      const success = ensureStateContrast(mode.success, surface);
+      const warn = ensureStateContrast(mode.warn, surface);
+      const error = ensureStateContrast(mode.error, surface);
+      const moduleBg = mode.module || mix(bg, ink, 0.05);
+      // A code block whose fill matches the page loses both its shape and its
+      // hairline border, which is what happened to Open Code's dark look after
+      // its canvas moved to the official #161616. Keep a visible step away from
+      // the canvas even when a look declares a code fill of its own.
+      const codeBg = contrastOn(mode.codeBg || mix(bg, ink, 0.06), bg) < 1.04
+        ? mix(bg, ink, mode.dark ? 0.09 : 0.055)
+        : mode.codeBg || mix(bg, ink, 0.06);
+      const inlineCode = contrastOn(mode.inlineCodeBg || mix(bg, ink, 0.09), codeBg) < 1.03
+        ? mix(codeBg, ink, 0.06)
+        : mode.inlineCodeBg || mix(bg, ink, 0.09);
+      const primary = mode.primaryFill || ink;
+      const onPrimary = mode.onPrimary || readableOn(primary);
+      // Links are their own role: several looks (Claude, Open Code) keep the
+      // interactive blue apart from the brand accent that paints fills.
+      const link = mode.link || accent;
+      const tooltipBg = mode.tooltipBg || (mode.dark ? mix(bg, ink, 0.24) : mix(ink, '#000000', 0.12));
+      const toastBg = mode.dark ? surface3 : mix(ink, '#000000', 0.06);
+      const line1 = alpha(ink, 0.06);
+      const line2 = alpha(ink, 0.1);
+      const line3 = alpha(ink, 0.16);
+      const line4 = alpha(ink, 0.22);
+
+      // Surfaces.
+      put('--dsw-alias-bg-base', bg);
+      put('--dsw-alias-bg-layer-1', surface);
+      put('--dsw-alias-bg-layer-2', surface2);
+      put('--dsw-alias-bg-layer-3', surface3);
+      put('--dsw-alias-bg-overlay', surface2);
+      put('--dsw-alias-bg-module-platform', moduleBg);
+      put('--dsw-alias-bg-multi-select', surface3);
+      put('--dsw-alias-bg-skeleton', alpha(ink, 0.07));
+      put('--dsw-alias-bg-document-preview', mix(bg, ink, 0.05));
+      put('--dsw-alias-bg-document-selection', alpha(accent, 0.32));
+      // Cards, chips and the composer's raised surfaces. The host derives
+      // these from its own neutral ramp; a look has to carry them or the
+      // card/menu/selector fills stay cold blue-grey inside a warm palette.
+      put('--dsw-alias-card-fill', surface2);
+      put('--dsw-alias-card-fill-hover', surface3);
+      put('--dsw-alias-border-selected', accent);
+      put('--dsw-specific-selector', mix(surface2, accent, 0.08));
+      put('--dsw-specific-tip', mix(surface2, accent, 0.06));
+      // The composer keeps a neutral fill on purpose: it is the one surface the
+      // reader types on, so it follows the look's lightness but not its hue.
+      put('--dsw-specific-input-major', mode.dark ? mix(bg, '#ffffff', 0.045) : mix(bg, '#ffffff', 0.88));
+      put('--dsw-alias-bg-mask-1', alpha(ink, 0.3));
+      put('--dsw-alias-bg-mask-2', alpha(ink, 0.16));
+      put('--dsw-alias-bg-mask-3', alpha(ink, 0.62));
+      put('--dsw-alias-bg-mask-drop', alpha(surface2, 0.76));
+      put('--dsw-alias-bg-mask-photo', 'rgba(0, 0, 0, 0.88)');
+
+      // The sidebar column and the Windows title row share this fill; without
+      // an override the host paints them with its near-black neutral, which
+      // reads as a black bar next to a tinted palette.
+      const sidebarFill = mode.sidebarFill || mix(bg, ink, mode.dark ? 0.06 : 0.035);
+      put('--dsw-specific-sidebar-fill', sidebarFill);
+      put('--dsw-specific-sidebar-tint', alpha(sidebarFill, 0.5));
+      put('--dsw-specific-sidebar-nav-item-active', mix(surface2, accent, 0.18));
+      put('--dsw-specific-sidebar-nav-item-active-accent', alpha(accent, 0.22));
+
+      // User message bubbles: the host leaves them on its own neutral, which
+      // reads as a grey slab next to a tinted palette. Tie them to the look and
+      // give them a visible hairline, since their border is not drawn by the
+      // chat component itself.
+      put('--dsw-specific-bubble', mix(surface2, accent, 0.12));
+      put('--dsw-specific-bubble-highlight', mix(surface3, accent, 0.2));
+
+      // Lines.
+      put('--dsw-alias-border-l1', line1);
+      put('--dsw-alias-border-l2', line2);
+      put('--dsw-alias-border-l3', line3);
+      put('--dsw-alias-border-l4', line4);
+      put('--dsw-alias-border-l2-darkmode-thin', line1);
+      put('--dsw-alias-border-inverted', alpha(ink, 0.05));
+      put('--dsw-alias-border-inverted2', alpha(ink, 0.1));
+
+      // Text and icons.
+      put('--dsw-alias-label-primary', ink);
+      put('--dsw-alias-label-primary-dimmed', mix(ink, bg, 0.16));
+      put('--dsw-alias-label-primary-bluish', ink);
+      put('--dsw-alias-label-primary-foreground', onPrimary);
+      put('--dsw-alias-label-on-color', onPrimary);
+      put('--dsw-alias-label-primary-inverted', bg);
+      put('--dsw-alias-label-secondary', ink2);
+      put('--dsw-alias-label-tertiary', ink3);
+      put('--dsw-alias-label-caption', caption);
+      put('--dsw-alias-label-dimmed', mix(ink, bg, 0.42));
+      put('--dsw-alias-label-document-preview', ink2);
+      put('--dsw-alias-label-shimmer', alpha(ink, 0.35));
+      put('--dsw-alias-label-deep-diving', accent);
+      put('--dsw-alias-label-deep-diving-shimmer', alpha(accent, 0.5));
+      put('--dsw-alias-link', link);
+      put('--dsw-alias-menu-icon', ink2);
+
+      // Brand and primary actions.
+      put('--dsw-alias-brand-primary', primary);
+      put('--dsw-alias-brand-primary-invert', primary);
+      put('--dsw-alias-brand-text', ink);
+      put('--dsw-alias-brand-primary-new-colorprimary-new-color', accent);
+      put('--dsw-alias-button-primary-fill', primary);
+      put('--dsw-alias-button-primary-hover', mix(primary, ink, 0.16));
+      put('--dsw-alias-button-primary-dimmed', mix(primary, bg, 0.36));
+      put('--dsw-alias-button-contrast-fill', primary);
+      put('--dsw-alias-button-info-fill', accent);
+      put('--dsw-alias-button-info-hover', mix(accent, ink, 0.15));
+      put('--dsw-alias-button-elevated-fill', surface);
+      put('--dsw-alias-button-floating-fill', surface);
+      put('--dsw-alias-button-floating-hover', surface3);
+      put('--dsw-alias-button-ghost-active-fill', surface3);
+      put('--dsw-alias-button-ghost-active-hover', surface2);
+      put('--dsw-alias-button-ghost-active-border', mix(ink, bg, 0.55));
+
+      // Interaction tints.
+      put('--dsw-alias-interactive-bg-hover', alpha(ink, 0.07));
+      put('--dsw-alias-interactive-bg-active', alpha(ink, 0.11));
+      put('--dsw-alias-interactive-bg-hover-accent', alpha(accent, 0.16));
+      put('--dsw-alias-interactive-bg-hover-danger', alpha(error, 0.12));
+      put('--dsw-alias-interactive-bg-hover-solid', surface3);
+
+      // Panels, menus, notices.
+      put('--dsw-alias-menu-group-header-fill', alpha(surface2, 0.94));
+      put('--dsw-menu-surface-fill', alpha(surface2, mode.dark ? 0.64 : 0.7));
+      put('--dsw-specific-menu', alpha(surface2, mode.dark ? 0.64 : 0.7));
+      put('--dsw-alias-settings-card-fill', surface2);
+      put('--dsw-alias-settings-card-stroke', alpha(ink, 0.12));
+      put('--dsw-alias-turn-trigger-bg', surface2);
+      put('--dsw-alias-turn-trigger-bg-hover', surface3);
+      put('--dsw-alias-tooltip-bg', tooltipBg);
+      put('--dsw-alias-tooltip-key-bg', mix(tooltipBg, '#ffffff', 0.18));
+      put('--dsw-alias-toast-bg', toastBg);
+      put('--dsw-alias-toast-label', mode.dark ? ink : '#ffffff');
+
+      // State colors.
+      put('--dsw-alias-state-business-primary', accent);
+      put('--dsw-alias-state-business-tertiary', mix(accent, bg, 0.82));
+      put('--dsw-alias-state-done-primary', accent2);
+      put('--dsw-alias-state-success-primary', success);
+      put('--dsw-alias-state-success-secondary', mix(success, ink, 0.28));
+      put('--dsw-alias-state-success-tertiary', mix(success, bg, 0.82));
+      put('--dsw-alias-state-warn-label', mix(warn, ink, 0.12));
+      put('--dsw-alias-state-warn-primary', warn);
+      put('--dsw-alias-state-warn-secondary', mix(warn, ink, 0.28));
+      put('--dsw-alias-state-warn-tertiary', mix(warn, bg, 0.82));
+      put('--dsw-alias-state-error-primary', error);
+      put('--dsw-alias-state-error-secondary', mix(error, ink, 0.28));
+      put('--dsw-alias-state-idle-primary', mix(ink, bg, 0.6));
+
+      // Code and diffs.
+      put('--dsw-alias-markdown-code-block', codeBg);
+      put('--dsw-alias-markdown-code-block-banner', mix(codeBg, ink, 0.05));
+      put('--dsw-alias-markdown-inline-code', inlineCode);
+      put('--dsw-alias-markdown-code-segment-selected', surface);
+      put('--dsw-alias-markdown-code-segment-unselected', surface2);
+      put('--dsw-alias-markdown-citation', surface2);
+      put('--dsw-alias-markdown-placeholder', surface3);
+      put('--dsw-alias-markdown-tag', surface3);
+      put('--dsw-alias-code-diff-added', alpha(success, 0.14));
+      put('--dsw-alias-code-diff-deleted', alpha(error, 0.14));
+      put('--dsw-alias-file-diff-added-bg', mix(bg, success, 0.15));
+      put('--dsw-alias-file-diff-added-gutter', mix(bg, success, 0.22));
+      put('--dsw-alias-file-diff-added-marker', success);
+      put('--dsw-alias-file-diff-deleted-bg', mix(bg, error, 0.15));
+      put('--dsw-alias-file-diff-deleted-gutter', mix(bg, error, 0.22));
+      put('--dsw-alias-file-diff-deleted-marker', error);
+
+      // Syntax highlighting. The host ships a fixed blue/violet/pink Shiki
+      // palette, which reads as a foreign block inside a phosphor or newsprint
+      // look; derive one from the look's own roles instead. A look may pin the
+      // signature colours of its replica (`syntax`), otherwise they come from
+      // the palette and are pushed apart so no two tokens render the same hue.
+      const syntax = mode.syntax !== null && typeof mode.syntax === 'object' ? mode.syntax : {};
+      const syntaxTaken = [];
+      const syntaxColor = function (seed, minimum) {
+        const value = distinctColor(seed, syntaxTaken, bg, minimum);
+        syntaxTaken.push(value);
+        return value;
+      };
+      put('--shiki-background', codeBg);
+      put('--shiki-token-keyword', syntaxColor(typeof syntax.keyword === 'string' ? syntax.keyword : accent, 14));
+      put('--shiki-token-constant', syntaxColor(typeof syntax.constant === 'string' ? syntax.constant : accent2, 12));
+      put('--shiki-token-string', syntaxColor(typeof syntax.string === 'string' ? syntax.string : success, 12));
+      put('--shiki-token-function', syntaxColor(typeof syntax.function === 'string' ? syntax.function : link, 12));
+      put('--shiki-token-parameter', syntaxColor(typeof syntax.parameter === 'string' ? syntax.parameter : warn, 10));
+      put('--shiki-token-string-expression', syntaxColor(typeof syntax.stringExpression === 'string' ? syntax.stringExpression : mix(success, ink, 0.25), 8));
+      put('--shiki-token-comment', syntaxColor(typeof syntax.comment === 'string' ? syntax.comment : ink3, 6));
+      put('--shiki-token-punctuation', syntaxColor(typeof syntax.punctuation === 'string' ? syntax.punctuation : ink2, 6));
+      put('--shiki-token-link', syntaxColor(typeof syntax.link === 'string' ? syntax.link : link, 10));
+      // The shell stylesheet pins the block background on `pre` with
+      // !important, so --shiki-background alone cannot move it.
+      put('--dsl-code-block-background', codeBg);
+
+      // Scrollbars and thumb controls.
+      put('--dsw-alias-scrollbar-bg-l1', alpha(ink, 0.2));
+      put('--dsw-alias-scrollbar-bg-l2', alpha(ink, 0.28));
+      put('--dsw-alias-scrollbar-hover-l1', alpha(ink, 0.34));
+      put('--dsw-alias-scrollbar-hover-l2', alpha(ink, 0.44));
+      put('--dsw-alias-switch-thumb', mode.dark ? mix(ink, bg, 0.4) : surface);
+
+      // Elevation: the look's own signature (hard offset, glow, soft, none).
+      const shadow = style.shadow;
+      if (shadow === 'hard') {
+        put('--dsw-shadow-lv1', '2px 2px 0 0 ' + alpha(ink, 0.82));
+        put('--dsw-shadow-lv1-blur', '2px 2px 0 0 ' + alpha(ink, 0.78));
+        put('--dsw-shadow-lv2', '3px 3px 0 0 ' + alpha(ink, 0.86) + ', 0 0 0 1px ' + line3);
+        put('--dsw-shadow-lv3', '5px 5px 0 0 ' + alpha(ink, 0.9) + ', 0 0 0 1px ' + line4);
+      } else if (shadow === 'glow') {
+        put('--dsw-shadow-lv1', '0 0 0 1px ' + alpha(accent, 0.16) + ', 0 0 12px ' + alpha(accent, 0.28));
+        put('--dsw-shadow-lv1-blur', '0 0 18px ' + alpha(accent, 0.2));
+        put('--dsw-shadow-lv2', '0 0 0 1px ' + alpha(accent, 0.22) + ', 0 0 22px ' + alpha(accent, 0.3));
+        put('--dsw-shadow-lv3', '0 0 0 1px ' + alpha(accent, 0.28) + ', 0 0 34px ' + alpha(accent, 0.34) + ', 0 0 64px ' + alpha(accent2, 0.18));
+      } else if (shadow === 'soft') {
+        put('--dsw-shadow-lv1', '0 1px 2px ' + alpha(ink, 0.06));
+        put('--dsw-shadow-lv1-blur', '0 4px 12px ' + alpha(ink, 0.05));
+        put('--dsw-shadow-lv2', '0 2px 8px ' + alpha(ink, 0.08) + ', 0 1px 2px ' + alpha(ink, 0.05));
+        put('--dsw-shadow-lv3', '0 8px 26px ' + alpha(ink, 0.13) + ', 0 1px 3px ' + alpha(ink, 0.06));
+      } else {
+        put('--dsw-shadow-lv1', 'none');
+        put('--dsw-shadow-lv1-blur', 'none');
+        put('--dsw-shadow-lv2', 'none');
+        put('--dsw-shadow-lv3', 'none');
+      }
+      put('--dsw-elevation-stroke-color', line4);
+
+      return out;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Host default alias values: the untouched skin layer of the installed
+     * @deepseek-ai/dsh-client-ui-theme. A split light/dark choice needs it for
+     * the side set to "default", because theme.overrideTokens() always carries
+     * both schemes. Generated by `node scripts/gen-default-tokens.mjs --asar
+     * <DSH install>/resources/app.asar`; never edit the block by hand.        *
+     * ------------------------------------------------------------------ */
+
+    // GENERATED:BEGIN default-tokens
+    const DEFAULT_ALIAS_ROWS = `
+--dsw-alias-bg-base|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-950)
+--dsw-alias-bg-document-preview|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-950)
+--dsw-alias-bg-document-selection|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)
+--dsw-alias-bg-layer-1|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-875)
+--dsw-alias-bg-layer-2|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-bg-layer-3|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-bg-mask-1|rgba(0, 0, 0, 0.24)|rgba(0, 0, 0, 0.5)
+--dsw-alias-bg-mask-2|rgba(0, 0, 0, 0.12)|rgba(0, 0, 0, 0.2)
+--dsw-alias-bg-mask-3|rgba(0, 0, 0, 0.48)|rgba(0, 0, 0, 0.48)
+--dsw-alias-bg-mask-drop|rgba(255, 255, 255, 0.7)|rgba(39, 39, 48, 0.7)
+--dsw-alias-bg-mask-photo|rgba(0, 0, 0, 0.88)|rgba(0, 0, 0, 0.88)
+--dsw-alias-bg-module-platform|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-bg-multi-select|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-850)
+--dsw-alias-bg-overlay|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-bg-skeleton|rgba(0, 0, 0, 0.04)|rgba(255, 255, 255, 0.08)
+--dsw-alias-border-inverted|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-inverted2|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.08)
+--dsw-alias-border-l1|rgba(0, 0, 0, 0.04)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-l2|rgba(0, 0, 0, 0.1)|rgba(255, 255, 255, 0.12)
+--dsw-alias-border-l2-darkmode-thin|rgba(0, 0, 0, 0.1)|rgba(255, 255, 255, 0.06)
+--dsw-alias-border-l3|rgba(0, 0, 0, 0.12)|rgba(255, 255, 255, 0.16)
+--dsw-alias-border-l4|rgba(0, 0, 0, 0.16)|rgba(255, 255, 255, 0.2)
+--dsw-alias-border-selected|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-brand-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-brand-primary-invert|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-brand-primary-new-colorprimary-new-color|rgb(65, 118, 230)|var(--dsw-static-deepseek-450)
+--dsw-alias-brand-text|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-button-contrast-fill|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-button-elevated-fill|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-floating-fill|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-button-floating-hover|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-button-ghost-active-border|var(--dsw-static-neutral-bluish-500)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-button-ghost-active-fill|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-ghost-active-hover|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-button-info-fill|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-button-info-hover|var(--dsw-static-deepseek-400)|var(--dsw-static-deepseek-500)
+--dsw-alias-button-primary-dimmed|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-button-primary-fill|var(--dsw-alias-brand-primary)|var(--dsw-alias-brand-primary)
+--dsw-alias-button-primary-hover|var(--dsw-static-neutral-bluish-750)|var(--dsw-static-neutral-bluish-100)
+--dsw-alias-button-tool-bar-fill|rgba(84, 85, 87, 0.5)|rgba(84, 85, 87, 0.5)
+--dsw-alias-button-tool-bar-fill-invisible|rgba(31, 31, 31, 0.36)|rgba(31, 31, 31, 0.36)
+--dsw-alias-button-tool-bar-hover|rgba(84, 85, 87, 0.6)|rgba(84, 85, 87, 0.6)
+--dsw-alias-card-fill|var(--dsw-static-neutral-50)|var(--dsw-static-neutral-850)
+--dsw-alias-card-fill-hover|var(--dsw-static-neutral-100)|var(--dsw-static-neutral-800)
+--dsw-alias-card-tile-fill|color-mix(in srgb, var(--dsw-static-neutral-00) 50%, transparent)|color-mix(in srgb, var(--dsw-static-neutral-00) 5%, transparent)
+--dsw-alias-chart-messages|var(--dsw-static-blue-450)|var(--dsw-static-blue-450)
+--dsw-alias-chart-system|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-chart-tools|var(--dsw-static-violet-400)|var(--dsw-static-violet-400)
+--dsw-alias-code-diff-added|var(--dsw-static-green-500-a08)|var(--dsw-static-green-500-a12)
+--dsw-alias-code-diff-deleted|var(--dsw-static-red-600-a08)|var(--dsw-static-red-400-a12)
+--dsw-alias-file-diff-added-bg|rgb(230, 244, 231)|rgb(31, 49, 36)
+--dsw-alias-file-diff-added-gutter|rgb(237, 247, 237)|rgb(19, 32, 22)
+--dsw-alias-file-diff-added-marker|rgb(1, 162, 65)|rgb(65, 201, 119)
+--dsw-alias-file-diff-deleted-bg|rgb(252, 230, 226)|rgb(60, 31, 27)
+--dsw-alias-file-diff-deleted-gutter|rgb(253, 236, 233)|rgb(40, 19, 14)
+--dsw-alias-file-diff-deleted-marker|rgb(186, 39, 35)|rgb(250, 66, 62)
+--dsw-alias-hovercard-bg|var(--dsw-static-neutral-bluish-850)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-hovercard-label-primary|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-hovercard-label-secondary|var(--dsw-static-neutral-bluish-300)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-hovercard-label-tertiary|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-hovercard-state-done|var(--dsw-static-violet-400)|var(--dsw-static-violet-400)
+--dsw-alias-hovercard-state-error|var(--dsw-static-red-400)|var(--dsw-static-red-400)
+--dsw-alias-illustration-background|var(--dsw-static-neutral-bluish-55)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-illustration-backing|var(--dsw-static-neutral-bluish-310)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-illustration-detail|var(--dsw-static-neutral-bluish-310)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-illustration-inset|var(--dsw-alias-illustration-surface)|var(--dsw-alias-illustration-backing)
+--dsw-alias-illustration-shadow|var(--dsw-alias-illustration-surface)|var(--dsw-alias-illustration-backing)
+--dsw-alias-illustration-surface|var(--dsw-static-neutral-bluish-90)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-interactive-bg-active|rgba(38, 49, 72, 0.1)|rgba(255, 255, 255, 0.14)
+--dsw-alias-interactive-bg-hover|rgba(38, 49, 72, 0.06)|rgba(255, 255, 255, 0.08)
+--dsw-alias-interactive-bg-hover-accent|rgba(38, 49, 72, 0.14)|rgba(255, 255, 255, 0.24)
+--dsw-alias-interactive-bg-hover-danger|rgba(236, 19, 19, 0.05)|rgba(242, 90, 90, 0.15)
+--dsw-alias-interactive-bg-hover-solid|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-json-tree-hover|rgb(60 64 67 / 4%)|rgb(232 234 237 / 5%)
+--dsw-alias-json-tree-icon|#5f6368|#9aa0a6
+--dsw-alias-json-tree-keyword|#1c00cf|#99c8ff
+--dsw-alias-json-tree-number|#1c00cf|#99c8ff
+--dsw-alias-json-tree-property|#881391|#5db0d7
+--dsw-alias-json-tree-punctuation|#202124|#e8eaed
+--dsw-alias-json-tree-string|#c41a16|#f28b82
+--dsw-alias-label-caption|var(--dsw-static-neutral-bluish-400)|var(--dsw-static-neutral-bluish-600)
+--dsw-alias-label-deep-diving|color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400))
+--dsw-alias-label-deep-diving-shimmer|color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950))|color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400))
+--dsw-alias-label-dimmed|var(--dsw-static-neutral-bluish-200)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-label-document-preview|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-label-on-color|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-label-primary|var(--dsw-static-neutral-bluish-1000)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-label-primary-bluish|var(--dsw-static-blue-900)|var(--dsw-static-neutral-bluish-50)
+--dsw-alias-label-primary-dimmed|var(--dsw-static-neutral-bluish-950)|var(--dsw-static-neutral-bluish-100)
+--dsw-alias-label-primary-foreground|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-1000)
+--dsw-alias-label-primary-inverted|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-label-secondary|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-300)
+--dsw-alias-label-shimmer|color-mix(in srgb, var(--dsw-static-neutral-1000) 30%, transparent)|color-mix(in srgb, var(--dsw-static-neutral-00) 45%, transparent)
+--dsw-alias-label-tertiary|var(--dsw-static-neutral-bluish-600)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-link|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-markdown-citation|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-markdown-code-block|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-alias-markdown-code-block-banner|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-markdown-code-segment-selected|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-800)
+--dsw-alias-markdown-code-segment-unselected|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-900)
+--dsw-alias-markdown-inline-code|var(--dsw-static-neutral-50)|var(--dsw-static-neutral-800)
+--dsw-alias-markdown-placeholder|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-markdown-tag|var(--dsw-static-neutral-bluish-75)|var(--dsw-static-neutral-bluish-850)
+--dsw-alias-menu-group-header-fill|rgba(248, 249, 250, 0.94)|rgba(48, 49, 54, 0.94)
+--dsw-alias-menu-icon|var(--dsw-static-neutral-bluish-800)|var(--dsw-alias-label-primary-dimmed)
+--dsw-alias-scrollbar-bg-l1|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-700)
+--dsw-alias-scrollbar-bg-l2|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-600)
+--dsw-alias-scrollbar-hover-l1|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-600)
+--dsw-alias-scrollbar-hover-l2|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-550)
+--dsw-alias-settings-card-fill|var(--dsw-alias-bg-layer-2)|var(--dsw-alias-bg-layer-2)
+--dsw-alias-settings-card-stroke|var(--dsw-alias-border-l4)|var(--dsw-alias-border-l4)
+--dsw-alias-state-business-primary|var(--dsw-static-deepseek-500)|var(--dsw-static-deepseek-400)
+--dsw-alias-state-business-tertiary|var(--dsw-static-deepseek-100)|var(--dsw-static-deepseek-800)
+--dsw-alias-state-done-primary|var(--dsw-static-violet-600)|var(--dsw-static-violet-400)
+--dsw-alias-state-error-primary|var(--dsw-static-red-600)|var(--dsw-static-red-400)
+--dsw-alias-state-error-secondary|var(--dsw-static-red-400)|var(--dsw-static-red-400)
+--dsw-alias-state-idle-primary|var(--dsw-static-neutral-300)|var(--dsw-static-neutral-600)
+--dsw-alias-state-success-primary|var(--dsw-static-green-500)|var(--dsw-static-green-500)
+--dsw-alias-state-success-secondary|var(--dsw-static-green-400)|var(--dsw-static-green-400)
+--dsw-alias-state-success-tertiary|var(--dsw-static-green-100)|var(--dsw-static-green-900)
+--dsw-alias-state-warn-label|var(--dsw-static-amber-600)|var(--dsw-static-amber-600)
+--dsw-alias-state-warn-primary|var(--dsw-static-amber-500)|var(--dsw-static-amber-500)
+--dsw-alias-state-warn-secondary|var(--dsw-static-amber-400)|var(--dsw-static-amber-400)
+--dsw-alias-state-warn-tertiary|var(--dsw-static-amber-100)|var(--dsw-static-amber-900)
+--dsw-alias-switch-thumb|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-400)
+--dsw-alias-toast-action|var(--dsw-static-deepseek-400)|var(--dsw-static-deepseek-400)
+--dsw-alias-toast-bg|var(--dsw-static-neutral-bluish-800)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-toast-label|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-tooltip-bg|var(--dsw-static-neutral-bluish-850)|var(--dsw-static-neutral-bluish-750)
+--dsw-alias-tooltip-key-bg|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)|color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)
+--dsw-alias-tooltip-label|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-00)
+--dsw-alias-trajectory-accent|var(--dsw-static-blue-500)|var(--dsw-static-blue-500)
+--dsw-alias-turn-trigger-bg|var(--dsw-alias-markdown-code-block)|var(--dsw-alias-interactive-bg-hover)
+--dsw-alias-turn-trigger-bg-hover|var(--dsw-alias-interactive-bg-hover)|var(--dsw-alias-interactive-bg-active)
+--dsw-elevation-panel|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.03), 0 0 16px 0 rgba(0, 0, 0, 0.02)|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.03), 0 0 16px 0 rgba(0, 0, 0, 0.02)
+--dsw-elevation-prominent|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.04), 0 0 20px 0 rgba(0, 0, 0, 0.05)|var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.04), 0 0 20px 0 rgba(0, 0, 0, 0.05)
+--dsw-elevation-soft|var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0, 0, 0, 0.03), 0 0 24px 0 rgba(0, 0, 0, 0.03)|var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0, 0, 0, 0.03), 0 0 24px 0 rgba(0, 0, 0, 0.03)
+--dsw-elevation-stroke|0 0 0 0.5px var(--dsw-elevation-stroke-color)|0 0 0 0.5px var(--dsw-elevation-stroke-color)
+--dsw-elevation-stroke-color|var(--dsw-alias-border-l4)|var(--dsw-alias-border-l3)
+--dsw-focus-ring-width|2px|2px
+--dsw-linear-gradient-think|linear-gradient(180deg, #fff 20.19%, rgba(255, 255, 255, 0) 100%)|linear-gradient(180deg, #151517 20.19%, rgba(21, 21, 23, 0) 100%)
+--dsw-linear-think-select|linear-gradient(180deg, #f5f6f7 20.19%, rgba(245, 246, 247, 0) 100%)|linear-gradient(180deg, #232325 20.19%, rgba(35, 35, 37, 0) 100%)
+--dsw-mask-blur|none|none
+--dsw-menu-backdrop-filter|blur(40px) saturate(150%)|blur(40px) saturate(150%)
+--dsw-menu-surface-fill|rgba(252, 253, 254, 0.7)|rgba(48, 49, 54, 0.64)
+--dsw-radius-lg|16px|16px
+--dsw-radius-md|12px|12px
+--dsw-radius-panel|28px|28px
+--dsw-radius-sm|8px|8px
+--dsw-radius-xl|20px|20px
+--dsw-radius-xs|4px|4px
+--dsw-shadow-lv1|0 2px 4px 0 rgba(0, 0, 0, 0.05)|0 2px 4px 0 rgba(0, 0, 0, 0.05)
+--dsw-shadow-lv1-blur|0 4px 12px 0 rgba(0, 0, 0, 0.02)|0 4px 12px 0 rgba(0, 0, 0, 0.02)
+--dsw-shadow-lv2|0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04)|0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04)
+--dsw-shadow-lv3|0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08)|0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08)
+--dsw-specific-bubble|var(--dsw-static-deepseek-50)|var(--dsw-static-neutral-bluish-850)
+--dsw-specific-bubble-highlight|var(--dsw-static-deepseek-200)|var(--dsw-static-neutral-bluish-750)
+--dsw-specific-file-upload-track|rgba(0, 0, 0, 0.08)|rgba(0, 0, 0, 0.08)
+--dsw-specific-guide-hero|var(--dsw-static-neutral-200)|var(--dsw-static-neutral-700)
+--dsw-specific-input-major|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-850)
+--dsw-specific-login-input|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-specific-menu|var(--dsw-menu-surface-fill)|rgba(48, 49, 54, 0.94)
+--dsw-specific-selector|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
+--dsw-specific-sidebar-fill|var(--dsw-static-neutral-bluish-50)|var(--dsw-static-neutral-bluish-900)
+--dsw-specific-sidebar-glass-collapsed-fill|var(--dsw-specific-sidebar-glass-fill)|var(--dsw-specific-sidebar-glass-fill)
+--dsw-specific-sidebar-glass-collapsed-hover|var(--dsw-specific-sidebar-glass-hover)|var(--dsw-specific-sidebar-glass-hover)
+--dsw-specific-sidebar-glass-fill|rgb(255 255 255 / 0.15)|rgb(255 255 255 / 0.15)
+--dsw-specific-sidebar-glass-hover|rgb(255 255 255 / 0.2)|rgb(255 255 255 / 0.2)
+--dsw-specific-sidebar-nav-item-active|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-750)
+--dsw-specific-sidebar-nav-item-active-accent|var(--dsw-static-deepseek-100)|var(--dsw-static-neutral-bluish-800)
+--dsw-specific-sidebar-right-flash|var(--dsw-alias-brand-primary-new-colorprimary-new-color)|var(--dsw-static-neutral-00)
+--dsw-specific-sidebar-tint|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)|color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)
+--dsw-specific-sidebar-wash-bottom|rgb(143 137 184 / 0.07)|rgb(143 137 184 / 0.07)
+--dsw-specific-sidebar-wash-top|rgb(122 155 240 / 0.08)|rgb(122 155 240 / 0.08)
+--dsw-specific-tip|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
+`.trim().split('\n');
+    // GENERATED:END default-tokens
+
+    const DEFAULT_TOKENS = (function buildDefaultTokens() {
+      const tokens = {};
+      for (const row of DEFAULT_ALIAS_ROWS) {
+        const parts = row.split('|');
+        tokens[parts[0]] = { light: parts[1], dark: parts[2] };
+      }
+      // Declared by the host shell stylesheet rather than by the theme package,
+      // so the generated table does not carry them.
+      const shellTokens = {
+        '--dsw-alias-settings-card-fill': 'var(--dsw-alias-bg-layer-2)',
+        '--dsw-alias-settings-card-stroke': 'var(--dsw-alias-border-l4)',
+      };
+      for (const name of Object.keys(shellTokens)) {
+        if (tokens[name] === undefined) tokens[name] = { light: shellTokens[name], dark: shellTokens[name] };
+      }
+      return tokens;
+    })();
+
+    /** Flat token map for one style in one scheme, or null for the default look. */
+    function tokensForScheme(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const mode = scheme === 'dark' ? style.dark : style.light;
+      const tokens = modeTokens(style, mode);
+      const radii = style.radiusScale;
+      if (radii !== undefined) {
+        tokens['--dsw-radius-xs'] = radii.xs + 'px';
+        tokens['--dsw-radius-sm'] = radii.sm + 'px';
+        tokens['--dsw-radius-md'] = radii.md + 'px';
+        tokens['--dsw-radius-lg'] = radii.lg + 'px';
+        tokens['--dsw-radius-xl'] = radii.xl + 'px';
+        tokens['--dsw-radius-panel'] = radii.panel + 'px';
+      }
+      // Font families are deliberately absent: they go through the host's own
+      // font settings (syncNativeFonts) so Settings -> General and the look
+      // agree. Writing --dsw-font-family here would shadow the host's own
+      // rebinding to --dsh-font-family-text and make the native setting inert.
+      return tokens;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
+     * them from /style-switcher/assets and also lists the fonts installed  *
+     * on this machine. One role stores exactly one of:                     *
+     *   default          follow the selected look                          *
+     *   builtin:<id>     one bundled family                                *
+     *   system:<family>  an installed family, or a typed family name       *
+     * ------------------------------------------------------------------ */
+
+    const FONT_FACE_VERSION = '1.4.5';
+    const ASSET_VERSION = '1.4.5';
+
+    // `adjust` is emitted as the `size-adjust` descriptor. The bundled mono faces
+    // (and the 12px pixel face) carry noticeably larger glyphs than the Windows
+    // fallback the UI used before they loaded, so at the same font-size the code
+    // block and the file preview looked bigger. These factors bring them back to
+    // the fallback's optical size: font-size itself is untouched, so the user's
+    // own text-size preference keeps working.
+    const FONT_FACES = [
+      { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-400.woff2', weight: 400 },
+      { family: 'Noto Sans SC', file: 'noto-sans-sc-500.woff2', weight: 500 },
+      { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
+      { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
+      { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
+      { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
+      { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
+      { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
+      { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
+      { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
+    ];
+
+    const FONT_CSS = FONT_FACES.map(function (face) {
+      return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
+        + (face.adjust === undefined ? '' : ';size-adjust:' + face.adjust + '%')
+        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+    }).join('\n');
+
+    /** Bundled families, plus three monospace families every desktop ships. */
+    const BUILTIN_FONTS = [
+      { id: 'inter', family: 'Inter', kinds: ['text'] },
+      { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
+      { id: 'lexend', family: 'Lexend', kinds: ['text'] },
+      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
+      { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
+      { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true, ligatures: false },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
+    ];
+
+    const FONT_FALLBACKS = {
+      text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
+      code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+      mono: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
+    };
+
+    /*
+     * Five independent font slots. Each one takes a Latin pick and an optional
+     * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
+     * come from the first family and Chinese text falls through to the second.
+     * The first three slots that map to a native role are mirrored into the
+     * host's own font settings (see syncNativeFonts); the rest are CSS-only.
+     */
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'code', 'terminal'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code', terminal: 'mono' };
+    const FONT_NATIVE_ROLES = { ui: 'text', code: 'code', terminal: 'terminal' };
+    /** Reverse of {@link FONT_NATIVE_ROLES}: native role → the slot that owns it. */
+    const NATIVE_SLOT_OF = { text: 'ui', code: 'code', terminal: 'terminal' };
+    const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
+    const DEFAULT_FONT = Object.freeze({
+      on: false,
+      slots: Object.freeze({
+        ui: DEFAULT_FONT_PICK,
+        body: DEFAULT_FONT_PICK,
+        heading: DEFAULT_FONT_PICK,
+        code: DEFAULT_FONT_PICK,
+        terminal: DEFAULT_FONT_PICK,
+      }),
+      ligatures: null,
+      codeWeight: 0,
+    });
+
+    const FAMILY_MAX_LENGTH = 120;
+
+    function sanitizeFamily(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/["'\\<>\r\n\t]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, FAMILY_MAX_LENGTH);
+    }
+
+    /** Coerce one stored role value into the accepted triple. */
+    function fontValueOf(value) {
+      if (typeof value !== 'string') return 'default';
+      if (value.indexOf('builtin:') === 0) {
+        const id = value.slice('builtin:'.length);
+        return BUILTIN_FONTS.some(function (font) { return font.id === id; }) ? 'builtin:' + id : 'default';
+      }
+      if (value.indexOf('system:') === 0) {
+        const family = sanitizeFamily(value.slice('system:'.length));
+        return family === '' ? 'default' : 'system:' + family;
+      }
+      return 'default';
+    }
+
+    /** True when the font override carries no opinion at all. */
+    function fontIsDefault(font) {
+      const value = normalizeFont(font);
+      if (value.on || value.ligatures !== null || value.codeWeight !== 0) return false;
+      for (const slot of FONT_SLOTS) {
+        if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
+      }
+      return true;
+    }
+
+    function normalizeCodeWeight(value) {
+      const weight = Number(value);
+      if (!Number.isFinite(weight) || weight <= 0) return 0;
+      return Math.min(700, Math.max(300, Math.round(weight / 100) * 100));
+    }
+
+    function normalizeFont(value) {
+      const source = value !== null && typeof value === 'object' ? value : {};
+      const stored = source.slots !== null && typeof source.slots === 'object' ? source.slots : null;
+      const slots = {};
+      for (const slot of FONT_SLOTS) {
+        const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        // v3 stored one family per role; read it as that slot's Latin pick.
+        const legacy = slot === 'code' ? source.code : slot === 'terminal' ? source.terminal : source.text;
+        slots[slot] = {
+          latin: fontValueOf(raw !== null ? raw.latin : legacy),
+          cjk: fontValueOf(raw !== null ? raw.cjk : 'default'),
+        };
+      }
+      return {
+        on: source.on === true,
+        slots: slots,
+        ligatures: source.ligatures === true ? true : source.ligatures === false ? false : null,
+        codeWeight: normalizeCodeWeight(source.codeWeight),
+      };
+    }
+
+    /** Family name behind one stored pick, or null for "follow the look". */
+    function familyOfValue(value) {
+      const normalized = fontValueOf(value);
+      if (normalized.indexOf('builtin:') === 0) {
+        const id = normalized.slice('builtin:'.length);
+        const font = BUILTIN_FONTS.filter(function (item) { return item.id === id; })[0];
+        return font === undefined ? null : font.family;
+      }
+      if (normalized.indexOf('system:') === 0) {
+        const family = sanitizeFamily(normalized.slice('system:'.length));
+        return family === '' ? null : family;
+      }
+      return null;
+    }
+
+    /** CSS font-family stack for one slot pick, or null for "follow the look". */
+    function fontStack(slot, pick) {
+      const value = pick !== null && typeof pick === 'object' ? pick : {};
+      const families = [];
+      for (const family of [familyOfValue(value.latin), familyOfValue(value.cjk)]) {
+        if (family === null || families.indexOf(family) !== -1) continue;
+        families.push(family);
+      }
+      if (families.length === 0) return null;
+      const fallback = FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+      return families.map(function (family) { return '"' + family.replace(/"/g, '') + '"'; }).join(', ') + ', ' + fallback;
+    }
+
+    /** True when an installed family name looks like a CJK face. */
+    const CJK_FAMILY = /(?:cjk|\bsc\b|\btc\b|\bjp\b|\bkr\b|han|song|sung|hei|kai|ming|gothic|mincho|gungsuh|batang|malgun|yahei|jhenghei|dengxian|simsun|simhei|kaiti|fangsong|pingfang|noto\s+(?:sans|serif)\s+(?:sc|tc|jp|kr)|source\s+han|宋|黑|楷|仿宋|雅黑|思源|像素|缝合)/iu;
+
+    function looksLikeCjk(family) {
+      return CJK_FAMILY.test(family);
+    }
+
+    /**
+     * Families offered for one picker. Both pickers list the same faces: the
+     * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
+     * legitimate primary (it covers Latin as well) and a Latin face is a
+     * legitimate fallback. Only the order prefers one side; the slot kind still
+     * keeps the code and terminal pickers on families built for them.
+     */
+    function fontOptions(slot, cjkOnly, systemFonts) {
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      const rank = function (isCjk) {
+        return cjkOnly ? (isCjk ? 0 : 1) : isCjk ? 1 : 0;
+      };
+      const byRank = function (left, right) {
+        return left.rank - right.rank;
+      };
+      const bundled = BUILTIN_FONTS.filter(function (font) {
+        return font.kinds.indexOf(kind) !== -1 || font.cjk === true;
+      }).map(function (font) {
+        return {
+          value: 'builtin:' + font.id,
+          family: font.family,
+          label: fontLabel(font),
+          rank: rank(font.cjk === true),
+        };
+      }).sort(byRank);
+      const system = (systemFonts || []).map(function (family) {
+        return { value: 'system:' + family, family: family, label: family, rank: rank(looksLikeCjk(family)) };
+      }).sort(byRank);
+      return { builtin: bundled, system: system };
+    }
+
+    /**
+     * Compose the override layer from two independent picks. A null pick means
+     * "host default": that scheme receives the untouched alias value so the
+     * other scheme can still carry its own style. Fonts are not part of this
+     * layer any more: the slots drive CSS and the host's own font settings.
+     */
+    function buildLayerTokens(lightStyle, darkStyle) {
+      const light = tokensForScheme(lightStyle, 'light');
+      const dark = tokensForScheme(darkStyle, 'dark');
+      const names = new Set(Object.keys(DEFAULT_TOKENS));
+      if (light !== null) for (const name of Object.keys(light)) names.add(name);
+      if (dark !== null) for (const name of Object.keys(dark)) names.add(name);
+      const layer = {};
+      for (const name of names) {
+        const fallback = DEFAULT_TOKENS[name];
+        // A token this plugin derives but the host snapshot does not carry (the
+        // Shiki variables, for instance) has no host default: reuse the value of
+        // whichever side is styled instead of reading `undefined.light`.
+        const lightValue = light !== null && light[name] !== undefined
+          ? light[name]
+          : fallback !== undefined
+            ? fallback.light
+            : dark !== null ? dark[name] : undefined;
+        const darkValue = dark !== null && dark[name] !== undefined
+          ? dark[name]
+          : fallback !== undefined
+            ? fallback.dark
+            : light !== null ? light[name] : undefined;
+        if (lightValue === undefined || darkValue === undefined) continue;
+        layer[name] = { light: lightValue, dark: darkValue };
+      }
+      return layer;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Stylesheet: the panel's own chrome (host tokens only) plus the few    *
+     * decorative overlays that give a look its texture.                    *
+     * ------------------------------------------------------------------ */
+
+    const STYLESHEET_RAW = [
+      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:30px 44px 56px}',
+      '.dshss-inner{max-width:960px;margin:0 auto}',
+      '.dshss-headerRow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
+      '.dshss-title{margin:0;font-size:20px;line-height:28px;font-weight:600}',
+      '.dshss-subtitle{margin:6px 0 0;max-width:62ch;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dshss-close:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer}',
+      '.dshss-check{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
+      '.dshss-checkText{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.dshss-checkTitle{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-checkHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:16px}',
+      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}',
+      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4)}',
+      '.dshss-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
+      '.dshss-card[data-active="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary)}',
+      '.dshss-preview{display:flex;height:86px;width:100%;overflow:hidden}',
+      '.dshss-previewRail{display:flex;flex-direction:column;justify-content:center;gap:6px;width:36%;padding:12px}',
+      '.dshss-previewMain{display:flex;flex:1;flex-direction:column;justify-content:space-between;gap:10px;padding:12px}',
+      '.dshss-bar{display:block;height:6px;border-radius:999px}',
+      '.dshss-swatch{display:block;width:14px;height:14px;border-radius:4px}',
+      '.dshss-cardBody{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}',
+      '.dshss-cardName{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:22px}',
+      '.dshss-active{font-size:11px;font-weight:500;line-height:16px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}',
+      '.dshss-cardDesc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-footer{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:26px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-reset{font:inherit;font-size:13px;line-height:20px;padding:7px 14px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.dshss-reset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-reset:disabled{opacity:.45;cursor:default}',
+      '.dshss-note{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '.dshss-splitRow{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);padding:12px 14px 14px}',
+      '.dshss-splitHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}',
+      '.dshss-splitTitle{font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-combo{display:inline-flex;gap:4px}',
+      '.dshss-comboDot{display:block;width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}',
+      '.dshss-chips{display:flex;flex-wrap:wrap;gap:8px}',
+      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dshss-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}',
+      '.dshss-chip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-chipDot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}',
+      '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
+      '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-fontSection .dshss-sameRow{margin-top:0}',
+      '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
+      '.dshss-fontActions{display:flex;margin-top:12px}',
+      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+      '.dshss-slotHead:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-slotHead:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}',
+      '.dshss-slotName{flex:none;font-size:13px;line-height:20px;font-weight:600}',
+      '.dshss-slotValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-align:right}',
+      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}',
+      '.dshss-slotBody{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}',
+      '.dshss-slotSample{display:block;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:15px;line-height:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.dshss-pickerRow{display:flex;flex-wrap:wrap;gap:10px}',
+      '.dshss-picker{display:flex;flex:1 1 220px;flex-direction:column;gap:5px;min-width:0}',
+      '.dshss-pickerLabel{font-size:11px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-pickerTrigger:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-pickerValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2);overflow:hidden}',
+      '.dshss-pickerSearch{display:block;width:100%;box-sizing:border-box;padding:7px 10px;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;outline:none}',
+      '.dshss-pickerList{display:flex;flex-direction:column;max-height:220px;overflow:auto;overscroll-behavior:contain}',
+      '.dshss-pickerOption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}',
+      '.dshss-pickerOption[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-pickerOption[data-on="true"]{color:var(--dsw-alias-state-business-primary);font-weight:600}',
+      '.dshss-pickerMark{flex:none;color:var(--dsw-alias-state-business-primary)}',
+      '.dshss-pickerEmpty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-tweaks{display:flex;flex-wrap:wrap;align-items:center;gap:16px}',
+      '.dshss-tweak{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.dshss-tweakNote{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-slotHint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.dshss-specimenRow{display:flex;gap:12px;align-items:baseline;min-width:0}',
+      '.dshss-specimenLabel{flex:none;width:96px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-specimenText{flex:1;min-width:0;font-size:14px;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dshss-specimenHeadings{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
+      '.dshss-specimenH1{font-size:20px;line-height:28px;font-weight:600}',
+      '.dshss-specimenH2{font-size:15px;line-height:22px;font-weight:600}',
+      '.dshss-specimenCode{font-size:13px;line-height:20px}',
+      '.dshss-specimenTerminal{font-size:13px;line-height:20px}',
+      '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      // Decorative layers paint on the conversation root's own background, i.e.
+      // behind every message: sidebars, the caption row and the style panel stay
+      // clean and the art never tints text.
+      //
+      // --dshss-veil is the FIRST layer of every style's background: an opaque
+      // fade to the style's base colour across the last ~236px of the pane. The
+      // composer is a translucent card, so any drawing painted beneath it shows
+      // through it; the veil keeps the art (and the pattern repeats) away from
+      // the input area entirely and leaves the last lines of the transcript easy
+      // to read. Art anchored to the bottom is offset above the veil instead.
+      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]){--dshss-veil:none}',
+      'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
+      // The host styles code blocks with the `font:` shorthand fed by
+      // --dsw-font-markdown-code-block. If that variable does not resolve on the
+      // element the shorthand is dropped and the block inherits 16px, which reads
+      // larger than the 14px body copy. Pin the intended values explicitly; they
+      // still follow the user's --dsh-code-font-size when the host sets it.
+      // Brand mark. The official whale and wordmark artwork stay in place: they
+      // are the product's own mark and the mark slot is sized by the host, so
+      // swapping its geometry is what broke the hero before. Each look only
+      // tints them through the inherited colour, which keeps pixel / mario /
+      // claude / opencode inside their palette while github-dark, vscode,
+      // minimal, blue and eyecare keep the untouched ink colour.
+      'html[data-dsh-style]{--dshss-brand-tint:currentColor}',
+      // The desktop shell rounds the conversation column's top-left corner with
+      // its own `--dsh-windows-content-radius` (16px) on the layout frame, so a
+      // zero-radius look still showed a rounded corner inside the window frame.
+      // Set the variable on the element that *consumes* it (`_centerCol`), which
+      // avoids a specificity fight with the shell's `.frame` rule or any guess
+      // about where the shell puts `data-windows-titlebar`; the installation
+      // contains exactly one `_centerCol` class.
+      'html[data-dsh-style] [class*="_centerCol"]{--dsh-windows-content-radius:var(--dsw-radius-lg,16px)}',
+      'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
+      'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
+      'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
+      'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
+      'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
+      'html[data-dsh-style="terminal"] body[data-ds-dark-theme]{--dshss-brand-tint:#33ff66}',
+      'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
+      'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
+      'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme]{--dshss-brand-tint:#5fd3c0}',
+      'html[data-dsh-style="ocean"]{--dshss-brand-tint:#0e7490}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme]{--dshss-brand-tint:#38bdf8}',
+      'html[data-dsh-style="sakura"]{--dshss-brand-tint:#d6336c}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffb3c9}',
+      'html[data-dsh-style="paris"]{--dshss-brand-tint:#a8576a}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme]{--dshss-brand-tint:#e3a3a3}',
+      'html[data-dsh-style="newsprint"]{--dshss-brand-tint:#1e1c18}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme]{--dshss-brand-tint:#ece7db}',
+      'html[data-dsh-style="neon"]{--dshss-brand-tint:#22e0ff}',
+      'html[data-dsh-style="gta"]{--dshss-brand-tint:#c2410c}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme]{--dshss-brand-tint:#ff8b3d}',
+      // The composer card is glass in the host and paints
+      // `--dsw-specific-input-major`, which every look now derives as an opaque
+      // neutral (see modeTokens). Keeping that rule in tokens means no literal
+      // colour and no !important is needed here; the editable surface stays
+      // transparent so the card's own fill shows through.
+      'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
+      // A little more than a recolour where the look has a texture of its own.
+      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
+      'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
+      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
+      'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
+      'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
+      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
+      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
+      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
+      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
+      // No decorative wash for this look: Claude's own canvas is a flat warm
+      // neutral, and a clay-tinted glow read as a dirty band behind the text.
+      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
+      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="terminal"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(18,48,28,.03) 0 1px,transparent 1px 3px),radial-gradient(70rem 36rem at 50% -10%,rgba(31,122,58,.07),transparent 60%)}',
+      'html[data-dsh-style="terminal"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px),radial-gradient(80rem 40rem at 50% -6%,rgba(51,255,102,.10),transparent 60%)}'
+    ].join('\n');
+
+    // Bump ASSET_VERSION whenever an art file changes: the Host serves assets
+    // as immutable, so a stable URL would keep an old drawing in the browser.
+    const STYLESHEET = STYLESHEET_RAW.replace(
+      /style-switcher\/assets\/([a-z0-9.-]+)\.svg/g,
+      'style-switcher/assets/$1.svg?v=' + ASSET_VERSION
+    );
+
+    /* ------------------------------------------------------------------ *
+     * Copy. All eight built-in locales are registered so the panel follows  *
+     * the interface language.                                               *
+     * ------------------------------------------------------------------ */
+
+    const DICTS = {
+      zh: {
+        'panel.label': '视觉风格',
+        'panel.title': '视觉风格',
+        'panel.subtitle': '为整个界面选择一套外观，切换后立即生效，并保存在本机。',
+        'panel.active': '使用中',
+        'panel.reset': '恢复默认外观',
+        'panel.note': '选择会保存在本机，下次打开仍然生效。',
+        'panel.close': '返回对话',
+        'style.minimal.name': '极简',
+        'style.minimal.desc': '近乎纯粹的纸白界面，收掉阴影，把注意力留给内容。',
+        'style.neon.name': '霓虹',
+        'style.neon.desc': '深空底色配青紫霓虹光晕，圆角与辉光。',
+      },
+      en: {
+        'panel.label': 'Visual styles',
+        'panel.title': 'Visual styles',
+        'panel.subtitle': 'Choose a look for the whole interface. Changes apply instantly and are saved on this device.',
+        'panel.active': 'In use',
+        'panel.reset': 'Restore default look',
+        'panel.note': 'Saved on this device and restored next time.',
+        'panel.close': 'Back to conversation',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Near-plain paper surfaces with shadows dialed back so content leads.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Deep-space backdrop with cyan and magenta glow.',
+      },
+      ja: {
+        'panel.label': 'ビジュアルスタイル',
+        'panel.title': 'ビジュアルスタイル',
+        'panel.subtitle': 'インターフェース全体の外観を選びます。選択はすぐに反映され、この端末に保存されます。',
+        'panel.active': '使用中',
+        'panel.reset': '既定の外観に戻す',
+        'panel.note': 'この端末に保存され、次回も復元されます。',
+        'panel.close': '会話に戻る',
+        'style.minimal.name': 'ミニマル',
+        'style.minimal.desc': 'ほぼ無装飾の紙のような画面。影を抑え、内容に集中。',
+        'style.neon.name': 'ネオン',
+        'style.neon.desc': '深宇宙の背景にシアンとマゼンタの輝き。',
+      },
+      es: {
+        'panel.label': 'Estilo visual',
+        'panel.title': 'Estilo visual',
+        'panel.subtitle': 'Elige el aspecto de toda la interfaz. Se aplica al instante y se guarda en este dispositivo.',
+        'panel.active': 'En uso',
+        'panel.reset': 'Restaurar aspecto predeterminado',
+        'panel.note': 'Se guarda en este dispositivo y se restaura la próxima vez.',
+        'panel.close': 'Volver a la conversación',
+        'style.minimal.name': 'Minimalista',
+        'style.minimal.desc': 'Superficies casi lisas con sombras atenuadas para dar prioridad al contenido.',
+        'style.neon.name': 'Neón',
+        'style.neon.desc': 'Fondo de espacio profundo con brillo cian y magenta.',
+      },
+      fr: {
+        'panel.label': 'Style visuel',
+        'panel.title': 'Style visuel',
+        'panel.subtitle': "Choisissez l'apparence de toute l'interface. Appliqué immédiatement et enregistré sur cet appareil.",
+        'panel.active': 'Utilisé',
+        'panel.reset': "Rétablir l'apparence par défaut",
+        'panel.note': 'Enregistré sur cet appareil et restauré la prochaine fois.',
+        'panel.close': 'Retour à la conversation',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Surfaces presque nues, ombres discrètes pour laisser la place au contenu.',
+        'style.neon.name': 'Néon',
+        'style.neon.desc': 'Fond spatial profond avec des lueurs cyan et magenta.',
+      },
+      de: {
+        'panel.label': 'Visueller Stil',
+        'panel.title': 'Visueller Stil',
+        'panel.subtitle': 'Wähle das Aussehen der gesamten Oberfläche. Änderungen gelten sofort und werden auf diesem Gerät gespeichert.',
+        'panel.active': 'Aktiv',
+        'panel.reset': 'Standardaussehen wiederherstellen',
+        'panel.note': 'Wird auf diesem Gerät gespeichert und beim nächsten Mal wiederhergestellt.',
+        'panel.close': 'Zurück zum Gespräch',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Fast blanke Papierflächen, Schatten zurückgenommen, Inhalt im Vordergrund.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Tiefraum-Hintergrund mit Cyan- und Magenta-Leuchten.',
+      },
+      ru: {
+        'panel.label': 'Визуальный стиль',
+        'panel.title': 'Визуальный стиль',
+        'panel.subtitle': 'Выберите оформление всего интерфейса. Изменения применяются сразу и сохраняются на этом устройстве.',
+        'panel.active': 'Используется',
+        'panel.reset': 'Вернуть оформление по умолчанию',
+        'panel.note': 'Сохраняется на этом устройстве и восстанавливается при следующем открытии.',
+        'panel.close': 'Вернуться к диалогу',
+        'style.minimal.name': 'Минимализм',
+        'style.minimal.desc': 'Почти чистые бумажные поверхности, тени приглушены, главное — контент.',
+        'style.neon.name': 'Неон',
+        'style.neon.desc': 'Глубокий космический фон с бирюзовым и пурпурным свечением.',
+      },
+      pt: {
+        'panel.label': 'Estilo visual',
+        'panel.title': 'Estilo visual',
+        'panel.subtitle': 'Escolha a aparência de toda a interface. As alterações aplicam-se na hora e ficam guardadas neste dispositivo.',
+        'panel.active': 'Em uso',
+        'panel.reset': 'Restaurar aparência predefinida',
+        'panel.note': 'Guardado neste dispositivo e restaurado da próxima vez.',
+        'panel.close': 'Voltar à conversa',
+        'style.minimal.name': 'Minimal',
+        'style.minimal.desc': 'Superfícies quase lisas com sombras atenuadas para dar destaque ao conteúdo.',
+        'style.neon.name': 'Neon',
+        'style.neon.desc': 'Fundo de espaço profundo com brilho ciano e magenta.',
+      },
+    };
+
+    /* ------------------------------------------------------------------ *
+     * v1.1 copy: split light/dark picks and the four added looks.          *
+     * ------------------------------------------------------------------ */
+
+    const EXTRA_COPY = {
+      zh: {
+        'panel.same': '浅色和深色使用同一种风格',
+        'panel.sameHint': '取消勾选后，可以分别给浅色和深色挑选风格。',
+        'panel.light': '浅色时',
+        'panel.dark': '深色时',
+        'panel.defaultOption': '默认',
+        'style.pixel-core.name': '像素',
+        'style.pixel-core.desc': '点阵字体、零圆角、硬阴影与主色块，没有扫描线与插画。',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHub 的浅色与深色配色，克制清晰，配 Fira Code 代码字体。',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': '编辑器经典的深色与浅色界面，配 Cascadia Code 代码字体。',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': '以蓝色为主色的单色主题，清澈安静。',
+      },
+      en: {
+        'panel.same': 'Use one style for light and dark',
+        'panel.sameHint': 'Uncheck to pick a style for light and dark separately.',
+        'panel.light': 'In light mode',
+        'panel.dark': 'In dark mode',
+        'panel.defaultOption': 'Default',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Bitmap font, zero radius, hard shadows and primary colour blocks; no scanlines or artwork.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': "GitHub's light and dark palettes, restrained and crisp, with Fira Code for code.",
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': "The editor's classic dark and light chrome, with Cascadia Code for code.",
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'A monochrome blue palette, calm and clear.',
+      },
+      ja: {
+        'panel.same': 'ライトとダークで同じスタイルを使う',
+        'panel.sameHint': 'チェックを外すと、ライトとダークで別々のスタイルを選べます。',
+        'panel.light': 'ライト時',
+        'panel.dark': 'ダーク時',
+        'panel.defaultOption': '既定',
+        'style.pixel-core.name': 'ピクセル',
+        'style.pixel-core.desc': 'ビットマップフォント、角丸なし、硬い影と主色のブロック。走査線もイラストもなし。',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHub のライト／ダーク配色。抑制の効いた見やすさ、コードは Fira Code。',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'エディタ定番のダーク／ライト画面。コードは Cascadia Code。',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': '青を基調にしたモノクロームテーマ。澄んで静か。',
+      },
+      es: {
+        'panel.same': 'Un mismo estilo para claro y oscuro',
+        'panel.sameHint': 'Desmarca para elegir un estilo distinto para claro y oscuro.',
+        'panel.light': 'En modo claro',
+        'panel.dark': 'En modo oscuro',
+        'panel.defaultOption': 'Predeterminado',
+        'style.pixel-core.name': 'Píxel',
+        'style.pixel-core.desc': 'Fuente de mapa de bits, sin redondeo, sombras duras y bloques de color primario; sin líneas de barrido ni ilustraciones.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Paletas clara y oscura de GitHub, sobrias y nítidas, con Fira Code para el código.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'La interfaz clásica clara y oscura del editor, con Cascadia Code para el código.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Un tema monocromo azul, sereno y claro.',
+      },
+      fr: {
+        'panel.same': 'Un seul style pour clair et sombre',
+        'panel.sameHint': 'Décochez pour choisir un style différent en clair et en sombre.',
+        'panel.light': 'En mode clair',
+        'panel.dark': 'En mode sombre',
+        'panel.defaultOption': 'Par défaut',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Police bitmap, aucun arrondi, ombres dures et blocs de couleur primaire ; sans lignes de balayage ni illustrations.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Les palettes claire et sombre de GitHub, sobres et nettes, avec Fira Code pour le code.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': "L'interface claire et sombre classique de l'éditeur, avec Cascadia Code pour le code.",
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Un thème monochrome bleu, calme et limpide.',
+      },
+      de: {
+        'panel.same': 'Ein Stil für Hell und Dunkel',
+        'panel.sameHint': 'Häkchen entfernen, um Hell und Dunkel getrennt zu wählen.',
+        'panel.light': 'Im hellen Modus',
+        'panel.dark': 'Im dunklen Modus',
+        'panel.defaultOption': 'Standard',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Bitmap-Schrift, keine Rundungen, harte Schatten und Primärfarbflächen; ohne Scanlines oder Illustrationen.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'GitHubs helle und dunkle Palette, zurückhaltend und klar, mit Fira Code für Code.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'Die klassische helle und dunkle Editor-Oberfläche, mit Cascadia Code für Code.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Ein monochromes Blau-Thema, ruhig und klar.',
+      },
+      ru: {
+        'panel.same': 'Один стиль для светлой и тёмной темы',
+        'panel.sameHint': 'Снимите галочку, чтобы выбрать разные стили для светлой и тёмной темы.',
+        'panel.light': 'В светлой теме',
+        'panel.dark': 'В тёмной теме',
+        'panel.defaultOption': 'По умолчанию',
+        'style.pixel-core.name': 'Пиксель',
+        'style.pixel-core.desc': 'Точечный шрифт, без скруглений, жёсткие тени и блоки основного цвета; без развёртки и иллюстраций.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'Светлая и тёмная палитры GitHub, сдержанные и чёткие, с Fira Code для кода.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'Классический светлый и тёмный интерфейс редактора с Cascadia Code для кода.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Монохромная синяя тема, спокойная и ясная.',
+      },
+      pt: {
+        'panel.same': 'Um estilo para claro e escuro',
+        'panel.sameHint': 'Desmarque para escolher um estilo diferente para claro e escuro.',
+        'panel.light': 'No modo claro',
+        'panel.dark': 'No modo escuro',
+        'panel.defaultOption': 'Predefinido',
+        'style.pixel-core.name': 'Píxel',
+        'style.pixel-core.desc': 'Fonte bitmap, sem cantos arredondados, sombras duras e blocos de cor primária; sem linhas de varredura nem ilustrações.',
+        'style.github.name': 'GitHub',
+        'style.github.desc': 'As paletas clara e escura do GitHub, sóbrias e nítidas, com Fira Code para código.',
+        'style.vscode.name': 'VS Code',
+        'style.vscode.desc': 'A interface clássica clara e escura do editor, com Cascadia Code para código.',
+        'style.blue.name': 'Blue',
+        'style.blue.desc': 'Um tema monocromático azul, calmo e límpido.',
+      },
+    };
+
+    const DICTS_V11 = (function mergeDictionaries() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS)) {
+        merged[locale] = Object.assign({}, DICTS[locale], EXTRA_COPY[locale]);
+      }
+      return merged;
+    })();
+
+    /* ------------------------------------------------------------------ *
+     * v1.2 copy: eleven added looks and the custom-font section.           *
+     * ------------------------------------------------------------------ */
+
+    const EXTRA_COPY_V12 = {
+      zh: {
+        'panel.fonts': '使用自定义字体',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可用插件自带或本机已安装的字体覆盖界面、代码与终端。',
+        'panel.fontRoleText': '界面与对话',
+        'panel.fontRoleCode': '代码',
+        'panel.fontRoleTerminal': '终端',
+        'panel.fontPreview': '预览',
+        'panel.fontsNote': '自带字体随插件分发（SIL OFL 1.1）；系统字体列表读取自本机，仅在本机使用。',
+        'panel.fontSystemGroup': '本机已安装',
+        'panel.fontBuiltinGroup': '插件自带',
+        'panel.fontInputPlaceholder': '输入或选择字体名',
+        'panel.fontSystemFailed': '读取本机字体失败，仅显示自带字体。',
+        'style.eyecare.name': '护眼',
+        'style.eyecare.desc': '低对比豆沙绿，长时间阅读也不刺眼。',
+        'style.mario.name': '蘑菇王国',
+        'style.mario.desc': '蓝天、金币与像素水管工，8-bit 街机怀旧。',
+        'style.gta.name': '洛圣都',
+        'style.gta.desc': '落日橙粉与深夜紫，霓虹海岸的犯罪都市。',
+        'style.sakura.name': '樱花',
+        'style.sakura.desc': '淡粉花瓣与暖白纸面，春日京都的柔光。',
+        'style.ocean.name': '深海',
+        'style.ocean.desc': '幽蓝水波与青绿冷光，安静地下潜。',
+        'style.newsprint.name': '报纸',
+        'style.newsprint.desc': '米色纸张与半调网点，老式铅印的阅读感。',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': '暖白纸面与陶土橙，安静的无衬线阅读界面。',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': '中性灰底配蜜桃橙强调，克制的工具感。',
+        'style.jinan.name': '济南',
+        'style.jinan.desc': '泉城青碧：泉城广场泉标、趵突泉三股水与千佛山。',
+        'style.paris.name': '巴黎',
+        'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
+        'style.terminal.name': '终端',
+        'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai 的 ZCode 工作台配色：中性灰画布、纯黑白品牌色、克制的蓝色强调，紧凑且不用装饰渐变。',
+      },
+      en: {
+        'panel.fonts': 'Use custom fonts',
+        'panel.fontsHint': "Keeps the selected look's own fonts by default; when checked, bundled or installed fonts override the interface, code and terminal.",
+        'panel.fontRoleText': 'Interface & conversation',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Preview',
+        'panel.fontsNote': 'Bundled fonts ship with the plugin (SIL OFL 1.1); the system list is read from this machine and never leaves it.',
+        'panel.fontSystemGroup': 'Installed on this machine',
+        'panel.fontBuiltinGroup': 'Bundled with the plugin',
+        'panel.fontInputPlaceholder': 'Type or pick a family name',
+        'panel.fontSystemFailed': 'Could not read installed fonts; showing bundled fonts only.',
+        'style.eyecare.name': 'Eye comfort',
+        'style.eyecare.desc': 'Low-contrast bean green that stays gentle over long readings.',
+        'style.mario.name': 'Mushroom Kingdom',
+        'style.mario.desc': 'Blue skies, coins and a pixel plumber; 8-bit arcade nostalgia.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Sunset orange and night violet over a neon coastline.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pale petals on warm white paper, soft Kyoto spring light.',
+        'style.ocean.name': 'Deep sea',
+        'style.ocean.desc': 'Quiet blue water, teal caustics and a slow dive.',
+        'style.newsprint.name': 'Newsprint',
+        'style.newsprint.desc': 'Cream paper and halftone dots, the feel of hot-metal type.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Warm paper and terracotta, a calm sans-serif reading surface.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Neutral greys with a peach accent, understated tooling.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Spring-city teal: the Quancheng Square spring mark, the Baotu springs and the Qianfo ridge.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Z.ai's ZCode workspace palette: neutral grey canvas, a monochrome black/white brand, restrained blue accents, tight and gradient-free.",
+      },
+      ja: {
+        'panel.fonts': 'カスタムフォントを使う',
+        'panel.fontsHint': '既定では選択したスタイルのフォントを使います。チェックすると、同梱またはインストール済みのフォントで UI・コード・ターミナルを上書きします。',
+        'panel.fontRoleText': 'インターフェースと会話',
+        'panel.fontRoleCode': 'コード',
+        'panel.fontRoleTerminal': 'ターミナル',
+        'panel.fontPreview': 'プレビュー',
+        'panel.fontsNote': '同梱フォントはプラグインに含まれます（SIL OFL 1.1）。システムの一覧はこの端末から読み取り、外部送信しません。',
+        'panel.fontSystemGroup': 'この端末にインストール済み',
+        'panel.fontBuiltinGroup': 'プラグイン同梱',
+        'panel.fontInputPlaceholder': 'フォント名を入力または選択',
+        'panel.fontSystemFailed': '端末のフォントを読み取れませんでした。同梱フォントのみ表示します。',
+        'style.eyecare.name': 'アイケア',
+        'style.eyecare.desc': '低コントラストの豆沙色で長時間読んでも目に優しい。',
+        'style.mario.name': 'キノコ王国',
+        'style.mario.desc': '青空とコイン、ピクセルの配管工。8 ビットの懐かしさ。',
+        'style.gta.name': 'ロスサントス',
+        'style.gta.desc': '夕日のオレンジと夜の紫、ネオン海岸の犯罪都市。',
+        'style.sakura.name': '桜',
+        'style.sakura.desc': '淡い花びらと温かな白い紙、春の京都の柔らかな光。',
+        'style.ocean.name': '深海',
+        'style.ocean.desc': '静かな青い水と青緑の光、ゆっくり潜る。',
+        'style.newsprint.name': '新聞',
+        'style.newsprint.desc': '生成りの紙とハーフトーンの網点、活版印刷の読後感。',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': '温かな紙色とテラコッタ、静かなサンセリフの読書面。',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'ニュートラルグレーにピーチのアクセント、抑制の効いた道具感。',
+        'style.jinan.name': '済南',
+        'style.jinan.desc': '泉城の青緑：千佛山の稜線と趵突泉の湧き水。',
+        'style.paris.name': 'パリ',
+        'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
+        'style.terminal.name': 'ターミナル',
+        'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Z.ai の ZCode ワークスペース配色：ニュートラルグレーのキャンバス、モノクロのブランド色、控えめなブルーのアクセント、装飾的なグラデーションなし。',
+      },
+      es: {
+        'panel.fonts': 'Usar fuentes personalizadas',
+        'panel.fontsHint': 'Mantiene las fuentes del estilo por defecto; al marcarlo, las fuentes incluidas o instaladas sustituyen la interfaz, el código y la terminal.',
+        'panel.fontRoleText': 'Interfaz y conversación',
+        'panel.fontRoleCode': 'Código',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Vista previa',
+        'panel.fontsNote': 'Las fuentes incluidas viajan con el plugin (SIL OFL 1.1); la lista del sistema se lee en este equipo y no sale de él.',
+        'panel.fontSystemGroup': 'Instaladas en este equipo',
+        'panel.fontBuiltinGroup': 'Incluidas con el plugin',
+        'panel.fontInputPlaceholder': 'Escribe o elige un nombre de fuente',
+        'panel.fontSystemFailed': 'No se pudieron leer las fuentes del sistema; solo se muestran las incluidas.',
+        'style.eyecare.name': 'Descanso visual',
+        'style.eyecare.desc': 'Superficies verde haba de bajo contraste para leer mucho rato.',
+        'style.mario.name': 'Reino Champiñón',
+        'style.mario.desc': 'Cielo azul, monedas y un fontanero de píxeles; nostalgia de 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Naranja de atardecer y violeta nocturno en una costa de neón.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétalos pálidos sobre papel cálido, luz suave de primavera.',
+        'style.ocean.name': 'Mar profundo',
+        'style.ocean.desc': 'Agua azul tranquila y cáusticas turquesa.',
+        'style.newsprint.name': 'Periódico',
+        'style.newsprint.desc': 'Papel crema y tramas de semitono, sabor de imprenta.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papel cálido y terracota, una superficie de lectura serena sin serifas.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Grises neutros con acento melocotón, herramienta sobria.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Verde de la ciudad de las fuentes: la cresta de Qianfo y los manantiales de Baotu.',
+        'style.paris.name': 'París',
+        'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta del espacio de trabajo ZCode de Z.ai: lienzo gris neutro, marca monocroma en blanco y negro, acentos azules contenidos, sin degradados decorativos.',
+      },
+      fr: {
+        'panel.fonts': 'Utiliser des polices personnalisées',
+        'panel.fontsHint': "Conserve les polices du style par défaut ; une fois coché, les polices fournies ou installées remplacent l'interface, le code et le terminal.",
+        'panel.fontRoleText': 'Interface et conversation',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Aperçu',
+        'panel.fontsNote': "Les polices fournies accompagnent le plugin (SIL OFL 1.1) ; la liste système est lue sur cette machine et n'en sort pas.",
+        'panel.fontSystemGroup': 'Installées sur cette machine',
+        'panel.fontBuiltinGroup': 'Fournies avec le plugin',
+        'panel.fontInputPlaceholder': 'Saisir ou choisir un nom de police',
+        'panel.fontSystemFailed': 'Impossible de lire les polices installées ; seules les polices fournies sont affichées.',
+        'style.eyecare.name': 'Confort visuel',
+        'style.eyecare.desc': 'Surfaces vert pois à faible contraste pour de longues lectures.',
+        'style.mario.name': 'Royaume Champignon',
+        'style.mario.desc': 'Ciel bleu, pièces et plombier en pixels ; nostalgie 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Orange couchant et violet nocturne sur un littoral néon.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétales pâles sur papier chaud, douce lumière de printemps.',
+        'style.ocean.name': 'Grand bleu',
+        'style.ocean.desc': 'Eau bleue paisible et caustiques turquoise.',
+        'style.newsprint.name': 'Journal',
+        'style.newsprint.desc': "Papier crème et trame demi-teinte, saveur d'imprimerie.",
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papier chaud et terre cuite, une surface de lecture sereine sans empattement.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Gris neutres et accent pêche, outillage discret.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Vert de la ville des sources : la crête de Qianfo et les sources de Baotu.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': "Palette de l'espace de travail ZCode de Z.ai : canevas gris neutre, marque monochrome noir et blanc, accents bleus discrets, sans dégradés décoratifs.",
+      },
+      de: {
+        'panel.fonts': 'Eigene Schriften verwenden',
+        'panel.fontsHint': 'Behält standardmäßig die Schriften des Stils; aktiviert überschreiben mitgelieferte oder installierte Schriften Oberfläche, Code und Terminal.',
+        'panel.fontRoleText': 'Oberfläche und Gespräch',
+        'panel.fontRoleCode': 'Code',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Vorschau',
+        'panel.fontsNote': 'Mitgelieferte Schriften gehören zum Plugin (SIL OFL 1.1); die Systemliste wird lokal gelesen und verlässt das Gerät nicht.',
+        'panel.fontSystemGroup': 'Auf diesem Gerät installiert',
+        'panel.fontBuiltinGroup': 'Im Plugin enthalten',
+        'panel.fontInputPlaceholder': 'Schriftnamen eingeben oder wählen',
+        'panel.fontSystemFailed': 'Installierte Schriften konnten nicht gelesen werden; es werden nur mitgelieferte angezeigt.',
+        'style.eyecare.name': 'Augenschonend',
+        'style.eyecare.desc': 'Kontrastarme bohnengrüne Flächen für langes Lesen.',
+        'style.mario.name': 'Pilzkönigreich',
+        'style.mario.desc': 'Blauer Himmel, Münzen und ein Pixel-Klempner; 8-Bit-Nostalgie.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Sonnenuntergangsorange und Nachtviolett an einer Neonküste.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Blasse Blüten auf warmem Papier, weiches Frühlingslicht.',
+        'style.ocean.name': 'Tiefsee',
+        'style.ocean.desc': 'Ruhiges blaues Wasser und türkise Lichtmuster.',
+        'style.newsprint.name': 'Zeitung',
+        'style.newsprint.desc': 'Cremepapier und Rasterpunkte, Gefühl von Bleisatz.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Warmes Papier und Terrakotta, eine ruhige serifenlose Lesefläche.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Neutrale Grautöne mit Pfirsich-Akzent, zurückhaltendes Werkzeug.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Quellstadt-Grün: Qianfo-Grat und Baotu-Quellen.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Arbeitsbereich-Palette von Z.ai ZCode: neutraler grauer Canvas, monochrome Schwarz-Weiß-Marke, zurückhaltende blaue Akzente, ohne dekorative Verläufe.',
+      },
+      ru: {
+        'panel.fonts': 'Свои шрифты',
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля; с галочкой встроенные или установленные шрифты заменяют интерфейс, код и терминал.',
+        'panel.fontRoleText': 'Интерфейс и диалог',
+        'panel.fontRoleCode': 'Код',
+        'panel.fontRoleTerminal': 'Терминал',
+        'panel.fontPreview': 'Предпросмотр',
+        'panel.fontsNote': 'Встроенные шрифты поставляются с плагином (SIL OFL 1.1); список системных читается на этом устройстве и никуда не отправляется.',
+        'panel.fontSystemGroup': 'Установлены на этом устройстве',
+        'panel.fontBuiltinGroup': 'Встроены в плагин',
+        'panel.fontInputPlaceholder': 'Введите или выберите название шрифта',
+        'panel.fontSystemFailed': 'Не удалось прочитать системные шрифты; показаны только встроенные.',
+        'style.eyecare.name': 'Комфорт для глаз',
+        'style.eyecare.desc': 'Малоконтрастные бобово-зелёные поверхности для долгого чтения.',
+        'style.mario.name': 'Грибное королевство',
+        'style.mario.desc': 'Синее небо, монеты и пиксельный сантехник; ностальгия 8 бит.',
+        'style.gta.name': 'Лос-Сантос',
+        'style.gta.desc': 'Закатный оранжевый и ночной фиолетовый на неоновом побережье.',
+        'style.sakura.name': 'Сакура',
+        'style.sakura.desc': 'Бледные лепестки на тёплой бумаге, мягкий весенний свет.',
+        'style.ocean.name': 'Глубина',
+        'style.ocean.desc': 'Спокойная синяя вода и бирюзовые блики.',
+        'style.newsprint.name': 'Газета',
+        'style.newsprint.desc': 'Кремовая бумага и полутоновая сетка, дух типографии.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Тёплая бумага и терракота, спокойная поверхность для чтения без засечек.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Нейтральные серые с персиковым акцентом, сдержанный инструмент.',
+        'style.jinan.name': 'Цзинань',
+        'style.jinan.desc': 'Зелень города источников: хребет Цяньфо и ключи Баоту.',
+        'style.paris.name': 'Париж',
+        'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
+        'style.terminal.name': 'Терминал',
+        'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Палитра рабочего пространства ZCode от Z.ai: нейтральный серый холст, монохромный бренд, сдержанные синие акценты, без декоративных градиентов.',
+      },
+      pt: {
+        'panel.fonts': 'Usar fontes personalizadas',
+        'panel.fontsHint': 'Mantém as fontes do estilo por padrão; ao marcar, fontes incluídas ou instaladas substituem a interface, o código e o terminal.',
+        'panel.fontRoleText': 'Interface e conversa',
+        'panel.fontRoleCode': 'Código',
+        'panel.fontRoleTerminal': 'Terminal',
+        'panel.fontPreview': 'Pré-visualização',
+        'panel.fontsNote': 'As fontes incluídas acompanham o plugin (SIL OFL 1.1); a lista do sistema é lida nesta máquina e não sai dela.',
+        'panel.fontSystemGroup': 'Instaladas nesta máquina',
+        'panel.fontBuiltinGroup': 'Incluídas no plugin',
+        'panel.fontInputPlaceholder': 'Digite ou escolha o nome da fonte',
+        'panel.fontSystemFailed': 'Não foi possível ler as fontes do sistema; apenas as incluídas são exibidas.',
+        'style.eyecare.name': 'Conforto visual',
+        'style.eyecare.desc': 'Superfícies verde-feijão de baixo contraste para leituras longas.',
+        'style.mario.name': 'Reino Cogumelo',
+        'style.mario.desc': 'Céu azul, moedas e um encanador em pixels; nostalgia 8 bits.',
+        'style.gta.name': 'Los Santos',
+        'style.gta.desc': 'Laranja de pôr do sol e violeta noturno numa costa neon.',
+        'style.sakura.name': 'Sakura',
+        'style.sakura.desc': 'Pétalas pálidas em papel quente, luz suave de primavera.',
+        'style.ocean.name': 'Mar profundo',
+        'style.ocean.desc': 'Água azul tranquila e cáusticas turquesa.',
+        'style.newsprint.name': 'Jornal',
+        'style.newsprint.desc': 'Papel creme e retícula de meio-tom, sabor de tipografia.',
+        'style.claude.name': 'Claude',
+        'style.claude.desc': 'Papel quente e terracota, uma superfície de leitura serena sem serifa.',
+        'style.opencode.name': 'Open Code',
+        'style.opencode.desc': 'Cinzas neutros com acento pêssego, ferramenta discreta.',
+        'style.jinan.name': 'Jinan',
+        'style.jinan.desc': 'Verde da cidade das fontes: a crista de Qianfo e as fontes de Baotu.',
+        'style.paris.name': 'Paris',
+        'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
+        'style.terminal.name': 'Terminal',
+        'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+        'style.zcode.name': 'ZCode',
+        'style.zcode.desc': 'Paleta do workspace ZCode da Z.ai: tela cinza neutra, marca monocromática em preto e branco, acentos azuis discretos, sem gradientes decorativos.',
+      },
+    };
+
+    const DICTS_V12 = (function mergeV12() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS_V11)) {
+        merged[locale] = Object.assign({}, DICTS_V11[locale], EXTRA_COPY_V12[locale]);
+      }
+      return merged;
+    })();
+
+    /* Copy for the five-slot font panel (v1.4–v1.7). Chinese and English are the
+       authored pair and every other locale carries the same keys, so the panel
+       never falls back to another language mid-sentence. */
+    const EXTRA_COPY_V14 = {
+      zh: {
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体，每个区域可选一个主字体和一个可选的中文补充字体。',
+        'panel.fontSlotUi': '界面骨架',
+        'panel.fontSlotBody': '对话正文',
+        'panel.fontSlotHeading': '标题 H1–H4',
+        'panel.fontSlotCode': '代码与工具',
+        'panel.fontSlotTerminal': '侧栏终端',
+        'panel.fontSample.ui': '侧栏 · 菜单 · 按钮 · 设置',
+        'panel.fontSample.body': '对话正文样张：中文与 English 混排，数字 0123，标点「，。？！」。',
+        'panel.fontSample.heading': '标题样张 Heading',
+        'panel.fontSample.headingShort': '二级标题 Heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // 注释',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': '跟随当前风格',
+        'panel.fontFollow': '跟随',
+        'panel.fontCjkNone': '不设中文补充',
+        'panel.fontCjkNoneHint': '不设中文补充时，中文字形优先用主字体自带的；主字体没有中文字形就回退系统默认中文字体。',
+        'panel.fontSystemDefault': '系统默认',
+        'panel.fontGenericSans': '系统界面字体',
+        'panel.fontGenericMono': '系统等宽字体',
+        'panel.fontSyncUi': '同时写入 设置 → 通用 的「正文字体」',
+        'panel.fontSyncCode': '同时写入 设置 → 通用 的「代码字体」',
+        'panel.fontSyncTerminal': '同时写入 设置 → 通用 的「终端字体」',
+        'panel.fontSyncLocal': '只作用于本插件，不写入设置',
+        'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
+        'panel.fontLigaturesUnknown': '是否支持连字取决于该字体',
+        'panel.fontLatin': '主字体',
+        'panel.fontCjk': '中文补充',
+        'panel.fontSearch': '搜索字体',
+        'panel.fontNoMatch': '没有匹配的字体',
+        'panel.fontLigatures': '代码连字（=> !== 等）',
+        'panel.fontWeight': '代码字重',
+        'panel.fontWeightAuto': '自动',
+        'panel.specimenTitle': '整体预览',
+        'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
+        'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「恢复默认字体」。',
+        'panel.fontReset': '恢复默认字体',
+      },
+      en: {
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, each with a primary family and an optional CJK fallback.',
+        'panel.fontSlotUi': 'Interface chrome',
+        'panel.fontSlotBody': 'Conversation body',
+        'panel.fontSlotHeading': 'Headings H1–H4',
+        'panel.fontSlotCode': 'Code & tools',
+        'panel.fontSlotTerminal': 'Sidebar terminal',
+        'panel.fontSample.ui': 'Sidebar · menus · buttons · settings',
+        'panel.fontSample.body': 'Body sample: mixed 中文 and English, digits 0123, punctuation “, . ? !”.',
+        'panel.fontSample.heading': 'Heading sample',
+        'panel.fontSample.headingShort': 'Second level heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comment',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Follow the current look',
+        'panel.fontFollow': 'Follow',
+        'panel.fontCjkNone': 'No CJK fallback',
+        'panel.fontCjkNoneHint': 'Left unset, Chinese uses the primary font own glyphs and otherwise falls back to the system CJK font.',
+        'panel.fontSystemDefault': 'System default',
+        'panel.fontGenericSans': 'System UI font',
+        'panel.fontGenericMono': 'System monospace',
+        'panel.fontSyncUi': 'Also written to Settings → General (body font)',
+        'panel.fontSyncCode': 'Also written to Settings → General (code font)',
+        'panel.fontSyncTerminal': 'Also written to Settings → General (terminal font)',
+        'panel.fontSyncLocal': 'Only affects this plugin; not written to Settings',
+        'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
+        'panel.fontLigaturesUnknown': 'Ligature support depends on the font',
+        'panel.fontLatin': 'Primary',
+        'panel.fontCjk': 'CJK fallback',
+        'panel.fontSearch': 'Search fonts',
+        'panel.fontNoMatch': 'No matching font',
+        'panel.fontLigatures': 'Code ligatures (=> !== …)',
+        'panel.fontWeight': 'Code weight',
+        'panel.fontWeightAuto': 'Auto',
+        'panel.specimenTitle': 'Full preview',
+        'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
+        'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Restore default fonts below.',
+        'panel.fontReset': 'Restore default fonts',
+      },
+      ja: {
+        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域を個別に設定でき、各領域にメインフォントと任意の中国語補助フォントを選べます。',
+        'panel.fontSlotUi': 'インターフェース',
+        'panel.fontSlotBody': '会話本文',
+        'panel.fontSlotHeading': '見出し H1–H4',
+        'panel.fontSlotCode': 'コードとツール',
+        'panel.fontSlotTerminal': 'サイドバーのターミナル',
+        'panel.fontSample.ui': 'サイドバー · メニュー · ボタン · 設定',
+        'panel.fontSample.body': '会話本文の見本：中文と English の混在、数字 0123、約物「，。？！」。',
+        'panel.fontSample.heading': '見出しの見本 Heading',
+        'panel.fontSample.headingShort': '第2見出し Heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // コメント',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': '現在のスタイルに従う',
+        'panel.fontFollow': '従う',
+        'panel.fontCjkNone': '中国語補助なし',
+        'panel.fontCjkNoneHint': '中国語補助を設定しない場合、中国語はメインフォントの字形を使い、無ければシステム既定の中国語フォントにフォールバックします。',
+        'panel.fontSystemDefault': 'システム既定',
+        'panel.fontGenericSans': 'システム UI フォント',
+        'panel.fontGenericMono': 'システム等幅フォント',
+        'panel.fontSyncUi': '設定 → 一般 の「本文フォント」にも書き込みます',
+        'panel.fontSyncCode': '設定 → 一般 の「コードフォント」にも書き込みます',
+        'panel.fontSyncTerminal': '設定 → 一般 の「ターミナルフォント」にも書き込みます',
+        'panel.fontSyncLocal': '本プラグインのみに適用され、設定には書き込みません',
+        'panel.fontLigaturesUnsupported': 'このコードフォントは合字に対応していません',
+        'panel.fontLigaturesUnknown': '合字の対応はフォント次第です',
+        'panel.fontLatin': 'メイン',
+        'panel.fontCjk': '中国語補助',
+        'panel.fontSearch': 'フォントを検索',
+        'panel.fontNoMatch': '一致するフォントがありません',
+        'panel.fontLigatures': 'コード合字（=> !== など）',
+        'panel.fontWeight': 'コードの太さ',
+        'panel.fontWeightAuto': '自動',
+        'panel.specimenTitle': '全体プレビュー',
+        'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
+        'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「既定のフォントに戻す」を押してください。',
+        'panel.fontReset': '既定のフォントに戻す',
+      },
+      es: {
+        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para configurar por separado la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal, con una fuente principal y un respaldo CJK opcional en cada uno.',
+        'panel.fontSlotUi': 'Interfaz',
+        'panel.fontSlotBody': 'Cuerpo de la conversación',
+        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotCode': 'Código y herramientas',
+        'panel.fontSlotTerminal': 'Terminal lateral',
+        'panel.fontSample.ui': 'Barra lateral · menús · botones · ajustes',
+        'panel.fontSample.body': 'Muestra del cuerpo: 中文 y English mezclados, dígitos 0123, puntuación «, . ? !».',
+        'panel.fontSample.heading': 'Muestra de título Heading',
+        'panel.fontSample.headingShort': 'Título de segundo nivel',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentario',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Seguir el estilo actual',
+        'panel.fontFollow': 'Seguir',
+        'panel.fontCjkNone': 'Sin respaldo CJK',
+        'panel.fontCjkNoneHint': 'Si no se define, el chino usa los glifos de la fuente principal y, si faltan, la fuente CJK predeterminada del sistema.',
+        'panel.fontSystemDefault': 'Predeterminada del sistema',
+        'panel.fontGenericSans': 'Fuente del sistema',
+        'panel.fontGenericMono': 'Monoespaciada del sistema',
+        'panel.fontSyncUi': 'También se escribe en Ajustes → General (fuente del cuerpo)',
+        'panel.fontSyncCode': 'También se escribe en Ajustes → General (fuente del código)',
+        'panel.fontSyncTerminal': 'También se escribe en Ajustes → General (fuente de la terminal)',
+        'panel.fontSyncLocal': 'Solo afecta a este plugin; no se escribe en Ajustes',
+        'panel.fontLigaturesUnsupported': 'Esta fuente de código no tiene ligaduras',
+        'panel.fontLigaturesUnknown': 'Las ligaduras dependen de la fuente',
+        'panel.fontLatin': 'Principal',
+        'panel.fontCjk': 'Respaldo CJK',
+        'panel.fontSearch': 'Buscar fuentes',
+        'panel.fontNoMatch': 'Ninguna fuente coincide',
+        'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
+        'panel.fontWeight': 'Grosor del código',
+        'panel.fontWeightAuto': 'Automático',
+        'panel.specimenTitle': 'Vista completa',
+        'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
+        'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa Restaurar fuentes predeterminadas abajo.',
+        'panel.fontReset': 'Restaurar fuentes predeterminadas',
+      },
+      fr: {
+        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour régler séparément l'interface, le corps de la conversation, les titres, le code et le terminal, avec une police principale et un repli CJK facultatif.",
+        'panel.fontSlotUi': 'Interface',
+        'panel.fontSlotBody': 'Corps de la conversation',
+        'panel.fontSlotHeading': 'Titres H1–H4',
+        'panel.fontSlotCode': 'Code et outils',
+        'panel.fontSlotTerminal': 'Terminal latéral',
+        'panel.fontSample.ui': 'Barre latérale · menus · boutons · réglages',
+        'panel.fontSample.body': 'Aperçu du corps : 中文 et English mêlés, chiffres 0123, ponctuation « , . ? ! ».',
+        'panel.fontSample.heading': 'Aperçu de titre Heading',
+        'panel.fontSample.headingShort': 'Titre de deuxième niveau',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // commentaire',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Suivre le style actuel',
+        'panel.fontFollow': 'Suivre',
+        'panel.fontCjkNone': 'Pas de repli CJK',
+        'panel.fontCjkNoneHint': 'Laissé vide, le chinois utilise les glyphes de la police principale, puis la police CJK système par défaut.',
+        'panel.fontSystemDefault': 'Police système par défaut',
+        'panel.fontGenericSans': "Police système de l'interface",
+        'panel.fontGenericMono': 'Police à chasse fixe système',
+        'panel.fontSyncUi': 'Écrit aussi dans Paramètres → Général (police du corps)',
+        'panel.fontSyncCode': 'Écrit aussi dans Paramètres → Général (police du code)',
+        'panel.fontSyncTerminal': 'Écrit aussi dans Paramètres → Général (police du terminal)',
+        'panel.fontSyncLocal': 'Ne concerne que ce plugin ; non écrit dans les paramètres',
+        'panel.fontLigaturesUnsupported': "Cette police de code n'a pas de ligatures",
+        'panel.fontLigaturesUnknown': 'Les ligatures dépendent de la police',
+        'panel.fontLatin': 'Principale',
+        'panel.fontCjk': 'Repli CJK',
+        'panel.fontSearch': 'Rechercher des polices',
+        'panel.fontNoMatch': 'Aucune police correspondante',
+        'panel.fontLigatures': 'Ligatures de code (=> !== …)',
+        'panel.fontWeight': 'Graisse du code',
+        'panel.fontWeightAuto': 'Automatique',
+        'panel.specimenTitle': 'Aperçu complet',
+        'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
+        'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez Restaurer les polices par défaut ci-dessous.',
+        'panel.fontReset': 'Restaurer les polices par défaut',
+      },
+      de: {
+        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert lassen sich Oberfläche, Gesprächstext, Überschriften, Code und Terminal getrennt einstellen – je mit Hauptschrift und optionaler CJK-Ersatzschrift.',
+        'panel.fontSlotUi': 'Oberfläche',
+        'panel.fontSlotBody': 'Gesprächstext',
+        'panel.fontSlotHeading': 'Überschriften H1–H4',
+        'panel.fontSlotCode': 'Code und Werkzeuge',
+        'panel.fontSlotTerminal': 'Seitenleisten-Terminal',
+        'panel.fontSample.ui': 'Seitenleiste · Menüs · Schaltflächen · Einstellungen',
+        'panel.fontSample.body': 'Textmuster: 中文 und English gemischt, Ziffern 0123, Zeichen „, . ? !“.',
+        'panel.fontSample.heading': 'Überschriftenmuster Heading',
+        'panel.fontSample.headingShort': 'Überschrift zweiter Ebene',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // Kommentar',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Aktuellem Stil folgen',
+        'panel.fontFollow': 'Folgen',
+        'panel.fontCjkNone': 'Kein CJK-Ersatz',
+        'panel.fontCjkNoneHint': 'Bleibt es leer, nutzt Chinesisch die Glyphen der Hauptschrift und sonst die System-CJK-Schrift.',
+        'panel.fontSystemDefault': 'Systemstandard',
+        'panel.fontGenericSans': 'System-Oberflächenschrift',
+        'panel.fontGenericMono': 'System-Monospace',
+        'panel.fontSyncUi': 'Wird auch in Einstellungen → Allgemein geschrieben (Textschrift)',
+        'panel.fontSyncCode': 'Wird auch in Einstellungen → Allgemein geschrieben (Codeschrift)',
+        'panel.fontSyncTerminal': 'Wird auch in Einstellungen → Allgemein geschrieben (Terminalschrift)',
+        'panel.fontSyncLocal': 'Gilt nur für dieses Plugin, nicht für die Einstellungen',
+        'panel.fontLigaturesUnsupported': 'Diese Codeschrift hat keine Ligaturen',
+        'panel.fontLigaturesUnknown': 'Ligaturen hängen von der Schrift ab',
+        'panel.fontLatin': 'Hauptschrift',
+        'panel.fontCjk': 'CJK-Ersatz',
+        'panel.fontSearch': 'Schriften suchen',
+        'panel.fontNoMatch': 'Keine passende Schrift',
+        'panel.fontLigatures': 'Code-Ligaturen (=> !== …)',
+        'panel.fontWeight': 'Code-Schriftstärke',
+        'panel.fontWeightAuto': 'Automatisch',
+        'panel.specimenTitle': 'Gesamtvorschau',
+        'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
+        'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Standardschriften wiederherstellen“ verwenden.',
+        'panel.fontReset': 'Standardschriften wiederherstellen',
+      },
+      ru: {
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать отдельно интерфейс, текст беседы, заголовки, код и терминал — с основным шрифтом и необязательным запасным шрифтом CJK.',
+        'panel.fontSlotUi': 'Интерфейс',
+        'panel.fontSlotBody': 'Текст беседы',
+        'panel.fontSlotHeading': 'Заголовки H1–H4',
+        'panel.fontSlotCode': 'Код и инструменты',
+        'panel.fontSlotTerminal': 'Терминал на боковой панели',
+        'panel.fontSample.ui': 'Боковая панель · меню · кнопки · настройки',
+        'panel.fontSample.body': 'Образец текста: 中文 и English вместе, цифры 0123, знаки «, . ? !».',
+        'panel.fontSample.heading': 'Образец заголовка Heading',
+        'panel.fontSample.headingShort': 'Заголовок второго уровня',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // комментарий',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Следовать текущему стилю',
+        'panel.fontFollow': 'Следовать',
+        'panel.fontCjkNone': 'Без шрифта CJK',
+        'panel.fontCjkNoneHint': 'Если не задано, китайский берёт глифы основного шрифта, а при их отсутствии — системный шрифт CJK.',
+        'panel.fontSystemDefault': 'Системный по умолчанию',
+        'panel.fontGenericSans': 'Системный шрифт интерфейса',
+        'panel.fontGenericMono': 'Системный моноширинный',
+        'panel.fontSyncUi': 'Также записывается в Настройки → Общие (шрифт текста)',
+        'panel.fontSyncCode': 'Также записывается в Настройки → Общие (шрифт кода)',
+        'panel.fontSyncTerminal': 'Также записывается в Настройки → Общие (шрифт терминала)',
+        'panel.fontSyncLocal': 'Действует только в этом плагине и не пишется в настройки',
+        'panel.fontLigaturesUnsupported': 'У этого шрифта кода нет лигатур',
+        'panel.fontLigaturesUnknown': 'Поддержка лигатур зависит от шрифта',
+        'panel.fontLatin': 'Основной',
+        'panel.fontCjk': 'Доп. CJK',
+        'panel.fontSearch': 'Поиск шрифтов',
+        'panel.fontNoMatch': 'Подходящих шрифтов нет',
+        'panel.fontLigatures': 'Лигатуры кода (=> !== …)',
+        'panel.fontWeight': 'Насыщенность кода',
+        'panel.fontWeightAuto': 'Авто',
+        'panel.specimenTitle': 'Общий предпросмотр',
+        'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
+        'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Сбросить шрифты» ниже.',
+        'panel.fontReset': 'Сбросить шрифты',
+      },
+      pt: {
+        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para definir separadamente a interface, o corpo da conversa, os títulos, o código e o terminal, com uma fonte principal e um substituto CJK opcional.',
+        'panel.fontSlotUi': 'Interface',
+        'panel.fontSlotBody': 'Corpo da conversa',
+        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotCode': 'Código e ferramentas',
+        'panel.fontSlotTerminal': 'Terminal lateral',
+        'panel.fontSample.ui': 'Barra lateral · menus · botões · configurações',
+        'panel.fontSample.body': 'Amostra do corpo: 中文 e English misturados, dígitos 0123, pontuação «, . ? !».',
+        'panel.fontSample.heading': 'Amostra de título Heading',
+        'panel.fontSample.headingShort': 'Título de segundo nível',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentário',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Seguir o estilo atual',
+        'panel.fontFollow': 'Seguir',
+        'panel.fontCjkNone': 'Sem substituto CJK',
+        'panel.fontCjkNoneHint': 'Se ficar vazio, o chinês usa os glifos da fonte principal e, se faltarem, a fonte CJK padrão do sistema.',
+        'panel.fontSystemDefault': 'Padrão do sistema',
+        'panel.fontGenericSans': 'Fonte do sistema',
+        'panel.fontGenericMono': 'Monoespaçada do sistema',
+        'panel.fontSyncUi': 'Também é gravado em Configurações → Geral (fonte do corpo)',
+        'panel.fontSyncCode': 'Também é gravado em Configurações → Geral (fonte do código)',
+        'panel.fontSyncTerminal': 'Também é gravado em Configurações → Geral (fonte do terminal)',
+        'panel.fontSyncLocal': 'Afeta apenas este plugin; não é gravado nas configurações',
+        'panel.fontLigaturesUnsupported': 'Esta fonte de código não tem ligaduras',
+        'panel.fontLigaturesUnknown': 'As ligaduras dependem da fonte',
+        'panel.fontLatin': 'Principal',
+        'panel.fontCjk': 'Substituto CJK',
+        'panel.fontSearch': 'Pesquisar fontes',
+        'panel.fontNoMatch': 'Nenhuma fonte encontrada',
+        'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
+        'panel.fontWeight': 'Peso do código',
+        'panel.fontWeightAuto': 'Automático',
+        'panel.specimenTitle': 'Pré-visualização completa',
+        'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
+        'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use Restaurar fontes padrão abaixo.',
+        'panel.fontReset': 'Restaurar fontes padrão',
+      },
+    };
+
+    const DICTS_V14 = (function mergeV14() {
+      const merged = {};
+      for (const locale of Object.keys(DICTS_V12)) {
+        merged[locale] = Object.assign({}, EXTRA_COPY_V14.en, DICTS_V12[locale], EXTRA_COPY_V14[locale] || {});
+      }
+      return merged;
+    })();
+
+    /* ------------------------------------------------------------------ *
+     * Selection state. Persisted per browser, applied through the theme    *
+     * service's override layer so it composes with the host palette.      *
+     * ------------------------------------------------------------------ */
+
+    let store = null;
+    let applyActive = function () {};
+    /** Cleared by every panel interaction so an explicit choice always wins. */
+    let resetNativeOverrides = function () {};
+    /** The look in effect, for the panel's labels. */
+    let activeLook = null;
+    /**
+     * What each native role would be without this plugin: the value captured
+     * before the first write, or the host's own value while we do not manage it.
+     * "Follow the look" must resolve against this and never against the live
+     * value, which holds our own write and would feed it back.
+     */
+    const nativeBaseline = { text: '', code: '', terminal: '' };
+
+    const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
+
+    function normalizeStyleId(value) {
+      return value === 'default' || STYLES.some((style) => style.id === value) ? value : 'default';
+    }
+
+    function normalizeSelection(value) {
+      const same = !(value !== null && typeof value === 'object' && value.same === false);
+      const light = normalizeStyleId(value !== null && typeof value === 'object' ? value.light : 'default');
+      const dark = normalizeStyleId(value !== null && typeof value === 'object' ? value.dark : 'default');
+      const font = normalizeFont(value !== null && typeof value === 'object' ? value.font : null);
+      if (same) {
+        const unified = light === 'default' ? dark : light;
+        return { same: true, light: unified, dark: unified, font: font };
+      }
+      return { same: false, light: light, dark: dark, font: font };
+    }
+
+    function readStoredSelection() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw === null || raw === '') return normalizeSelection(DEFAULT_SELECTION);
+        // v1 stored a bare style id; v2/v3/v4 store {v, same, light, dark[, font]}.
+        if (raw === 'default' || STYLES.some((style) => style.id === raw)) {
+          return normalizeSelection({ same: true, light: raw, dark: raw });
+        }
+        const parsed = JSON.parse(raw);
+        const version = parsed !== null && typeof parsed === 'object' ? parsed.v : undefined;
+        if (version === 2 || version === 3 || version === 4 || version === 5) {
+          if (version !== 5) {
+            // v4 and older wrote `ligatures: false` for "never touched"; read it
+            // as "follow the font" so an upgrade does not silently turn code
+            // ligatures off for someone who never opened the checkbox.
+            const legacyFont = parsed.font !== null && typeof parsed.font === 'object' ? parsed.font : null;
+            return normalizeSelection({ same: parsed.same, light: parsed.light, dark: parsed.dark, font: legacyFont === null ? parsed.font : Object.assign({}, legacyFont, { ligatures: null }) });
+          }
+          return normalizeSelection(parsed);
+        }
+      } catch (_error) {
+        // Unreadable storage or malformed JSON: fall back to the default look.
+      }
+      return normalizeSelection(DEFAULT_SELECTION);
+    }
+
+    function currentScheme() {
+      return typeof document !== 'undefined' && document.body !== null && document.body.hasAttribute('data-ds-dark-theme')
+        ? 'dark'
+        : 'light';
+    }
+
+    function createStore(initial) {
+      let state = normalizeSelection(initial);
+      const listeners = new Set();
+      const commit = (next) => {
+        state = next;
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ v: 5, same: state.same, light: state.light, dark: state.dark, font: state.font })
+          );
+        } catch (_error) {
+          // Storage can be unavailable in restricted contexts; the session keeps working.
+        }
+        for (const listener of Array.from(listeners)) {
+          try {
+            listener();
+          } catch (_error) {
+            // A broken subscriber must not stop the others.
+          }
+        }
+      };
+      return {
+        getSnapshot: function () {
+          return state;
+        },
+        subscribe: function (listener) {
+          listeners.add(listener);
+          return function () {
+            listeners.delete(listener);
+          };
+        },
+        setSame: function (nextSame) {
+          if (state.same === nextSame) return;
+          if (nextSame) {
+            // Adopt the style currently in effect so checking the box does not jump.
+            const picked = currentScheme() === 'dark' ? state.dark : state.light;
+            commit({ same: true, light: picked, dark: picked, font: state.font });
+            return;
+          }
+          commit({ same: false, light: state.light, dark: state.dark, font: state.font });
+        },
+        setLight: function (id) {
+          const next = normalizeStyleId(id);
+          if (next === state.light) return;
+          commit({ same: state.same, light: next, dark: state.same ? next : state.dark, font: state.font });
+        },
+        setDark: function (id) {
+          const next = normalizeStyleId(id);
+          if (next === state.dark) return;
+          commit({ same: state.same, light: state.same ? next : state.light, dark: next, font: state.font });
+        },
+        selectBoth: function (id) {
+          const next = normalizeStyleId(id);
+          if (state.light === next && state.dark === next) return;
+          commit({ same: true, light: next, dark: next, font: state.font });
+        },
+        setFontOn: function (nextOn) {
+          const on = nextOn === true;
+          if (state.font.on === on) return;
+          commit({
+            same: state.same,
+            light: state.light,
+            dark: state.dark,
+            font: normalizeFont(Object.assign({}, state.font, { on: on })),
+          });
+        },
+        setFontPick: function (slot, kind, value) {
+          if (FONT_SLOTS.indexOf(slot) === -1) return;
+          if (kind !== 'latin' && kind !== 'cjk') return;
+          const next = fontValueOf(value);
+          if (state.font.slots[slot][kind] === next) return;
+          const font = normalizeFont(state.font);
+          font.slots[slot][kind] = next;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(font) });
+        },
+        setFontLigatures: function (nextValue) {
+          const ligatures = nextValue === true ? true : nextValue === false ? false : null;
+          if (state.font.ligatures === ligatures) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { ligatures: ligatures })) });
+        },
+        setFontCodeWeight: function (nextValue) {
+          const weight = normalizeCodeWeight(nextValue);
+          if (state.font.codeWeight === weight) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { codeWeight: weight })) });
+        },
+        reset: function () {
+          if (state.same && state.light === 'default' && state.dark === 'default' && fontIsDefault(state.font)) return;
+          commit({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
+        },
+        resetFonts: function () {
+          if (fontIsDefault(state.font)) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: DEFAULT_FONT });
+        },
+      };
+    }
+
+    /**
+     * Picking a look is an explicit instruction: drop any stale "the reader
+     * edited this role by hand" latch and any settling window, so every look —
+     * with or without its own fonts — takes effect on the first click.
+     */
+    function selectBoth(id) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.selectBoth(id);
+      applyActive();
+    }
+
+    function selectLight(id) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setLight(id);
+      applyActive();
+    }
+
+    function selectDark(id) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setDark(id);
+      applyActive();
+    }
+
+    function toggleSame(nextSame) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setSame(nextSame);
+      applyActive();
+    }
+
+    function resetStyles() {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.reset();
+      applyActive();
+    }
+
+    /** Clear the font section only; the look keeps its own fonts again. */
+    function resetFonts() {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.resetFonts();
+      applyActive();
+    }
+
+    function toggleFonts(nextOn) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setFontOn(nextOn);
+      applyActive();
+    }
+
+    function pickFontSlot(slot, kind, value) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setFontPick(slot, kind, value);
+      if (slot === 'code' && kind === 'latin') {
+        // A family without ligature support cannot honour a ticked box; clear it
+        // rather than leave a setting that silently does nothing.
+        const font = store.getSnapshot().font;
+        if (font.ligatures && ligatureSupport(font, activeLook) === false) store.setFontLigatures(false);
+      }
+      applyActive();
+    }
+
+    function setFontLigatures(nextValue) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setFontLigatures(nextValue);
+      applyActive();
+    }
+
+    function setFontCodeWeight(nextValue) {
+      if (store === null) return;
+      resetNativeOverrides();
+      store.setFontCodeWeight(nextValue);
+      applyActive();
+    }
+
+    function useSelection() {
+      const [value, setValue] = React.useState(function () {
+        return store === null ? DEFAULT_SELECTION : store.getSnapshot();
+      });
+      React.useEffect(function () {
+        if (store === null) return undefined;
+        return store.subscribe(function () {
+          setValue(store.getSnapshot());
+        });
+      }, []);
+      return value;
+    }
+
+    /** Panel-side listeners for host scheme flips; read-only, never writes. */
+    const schemeListeners = new Set();
+
+    /**
+     * The host's current scheme, re-rendering the panel when it flips. The style
+     * grid previews each look in the scheme that is actually on screen, so the
+     * gallery must follow a light/dark switch without reopening the panel.
+     */
+    function useScheme() {
+      const [scheme, setScheme] = React.useState(currentScheme());
+      React.useEffect(function () {
+        const listener = function () {
+          const next = currentScheme();
+          setScheme(function (previous) {
+            return previous === next ? previous : next;
+          });
+        };
+        schemeListeners.add(listener);
+        listener();
+        return function () {
+          schemeListeners.delete(listener);
+        };
+      }, []);
+      return scheme;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Components.                                                          *
+     * ------------------------------------------------------------------ */
+
+    function StyleGlyph(props) {
+      const size = props && typeof props.size === 'number' ? props.size : 16;
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        h('rect', {
+          x: 3.2,
+          y: 3.2,
+          width: 17.6,
+          height: 17.6,
+          rx: 4.4,
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+        }),
+        h('circle', { cx: 9.1, cy: 9.4, r: 1.9, fill: 'currentColor' }),
+        h('circle', { cx: 15.1, cy: 9.4, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 9.1, cy: 15, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 15.1, cy: 15, r: 1.9, fill: 'currentColor' })
+      );
+    }
+
+    /**
+     * The palette a preview paints with. Previews follow the scheme that is live
+     * (or an explicitly requested side in split mode), so the gallery reads as one
+     * coherent set instead of a mix of dark and light tiles.
+     */
+    function paletteOf(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const side = scheme === 'dark' ? style.dark : style.light;
+      if (side !== null && typeof side === 'object') return side;
+      return style.preview;
+    }
+
+    function StyleCard(props) {
+      const style = props.style;
+      const active = props.active;
+      const t = props.t;
+      const preview = paletteOf(style, props.scheme);
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': active,
+          'data-active': active ? 'true' : 'false',
+          className: 'dshss-card',
+          onClick: function () {
+            if (typeof props.onPick === 'function') props.onPick(style.id);
+          },
+        },
+        h(
+          'span',
+          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.bg } },
+          h(
+            'span',
+            { className: 'dshss-previewRail', style: { background: preview.surface } },
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.9, width: '82%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.45, width: '58%' } }),
+            h('span', { className: 'dshss-bar', style: { background: preview.accent, width: '36%' } })
+          ),
+          h(
+            'span',
+            { className: 'dshss-previewMain' },
+            h(
+              'span',
+              { style: { display: 'flex', gap: '6px' } },
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.accent2 || preview.ink } }),
+              h('span', { className: 'dshss-swatch', style: { background: preview.ink } })
+            ),
+            h(
+              'span',
+              { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.78, width: '70%' } }),
+              h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.34, width: '46%' } })
+            )
+          )
+        ),
+        h(
+          'span',
+          { className: 'dshss-cardBody' },
+          h(
+            'span',
+            { className: 'dshss-cardName' },
+            t('style.' + style.id + '.name'),
+            active && h('span', { className: 'dshss-active' }, t('panel.active'))
+          ),
+          h('span', { className: 'dshss-cardDesc' }, t('style.' + style.id + '.desc'))
+        )
+      );
+    }
+
+    function StyleChip(props) {
+      const style = props.style;
+      const selected = props.selected;
+      const t = props.t;
+      const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : paletteOf(style, props.scheme).accent;
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': selected,
+          className: 'dshss-chip',
+          'data-on': selected ? 'true' : 'false',
+          onClick: function () {
+            props.onPick();
+          },
+        },
+        h('span', { className: 'dshss-chipDot', style: { background: dot } }),
+        h('span', null, label),
+        selected && h('span', { className: 'dshss-chipMark', 'aria-hidden': 'true' }, '\u2713')
+      );
+    }
+
+    function ComboDots(props) {
+      const style = props.style;
+      const palette = paletteOf(style, props.scheme);
+      const colors =
+        palette === null
+          ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
+          : [palette.bg, palette.surface, palette.accent];
+      return h(
+        'span',
+        { className: 'dshss-combo', 'aria-hidden': 'true' },
+        colors.map(function (color, index) {
+          return h('span', { key: index, className: 'dshss-comboDot', style: { background: color } });
+        })
+      );
+    }
+
+    function SplitPicker(props) {
+      const t = props.t;
+      const options = [null].concat(STYLES);
+      const chips = options.map(function (style) {
+        const id = style === null ? 'default' : style.id;
+        return h(StyleChip, {
+          key: id,
+          style: style,
+          scheme: props.scheme,
+          selected: props.selectedId === id,
+          t: t,
+          onPick: function () {
+            props.onPick(id);
+          },
+        });
+      });
+      return h(
+        'section',
+        { className: 'dshss-splitRow' },
+        h(
+          'div',
+          { className: 'dshss-splitHead' },
+          h('span', { className: 'dshss-splitTitle' }, props.title),
+          h(ComboDots, { style: findStyle(props.selectedId), scheme: props.scheme })
+        ),
+        h('div', { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.title }, chips)
+      );
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Custom-font section. Bundled families are listed as chips, while the  *
+     * input plus datalist exposes the fonts the Host found on this machine  *
+     * and still accepts a typed family name.                               *
+     * ------------------------------------------------------------------ */
+
+    const FONT_LABELS_ZH = {
+      'fusion-pixel': '缝合像素 12px',
+      'noto-sans-sc': '思源黑体',
+      'noto-serif-sc': '思源宋体',
+      'atkinson-hyperlegible': 'Atkinson 易读体',
+    };
+
+    let systemFontCache = null;
+    let systemFontRequest = null;
+
+    function fontLabel(font) {
+      const lang = typeof document !== 'undefined' && document.documentElement !== null
+        ? String(document.documentElement.lang || '').toLowerCase()
+        : '';
+      if (lang.indexOf('zh') === 0 && FONT_LABELS_ZH[font.id] !== undefined) return FONT_LABELS_ZH[font.id];
+      return font.family;
+    }
+
+    /**
+     * Installed font families plus the request state. A look that loads them may
+     * simply have none (a fresh request, a platform the Host cannot enumerate),
+     * which is not an error: only a failed request reports `error`, so the panel
+     * never flashes a failure message while the list is still loading.
+     */
+    function useSystemFonts(enabled) {
+      const [state, setState] = React.useState(function () {
+        return systemFontCache === null
+          ? { families: [], status: 'idle' }
+          : { families: systemFontCache, status: 'ready' };
+      });
+      React.useEffect(function () {
+        if (!enabled) return undefined;
+        if (systemFontCache !== null) {
+          setState({ families: systemFontCache, status: 'ready' });
+          return undefined;
+        }
+        let alive = true;
+        setState(function (previous) {
+          return { families: previous.families, status: 'loading' };
+        });
+        if (systemFontRequest === null) {
+          systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.json();
+            })
+            .then(function (data) {
+              systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
+                ? data.families
+                : [];
+              return { families: systemFontCache, status: 'ready' };
+            })
+            .catch(function () {
+              // Forgotten on purpose: the next time the panel opens it retries.
+              systemFontRequest = null;
+              return { families: [], status: 'error' };
+            });
+        }
+        systemFontRequest.then(function (result) {
+          if (alive) setState(result);
+        });
+        return function () {
+          alive = false;
+        };
+      }, [enabled]);
+      return state;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Font pickers. A native <datalist> is the wrong control here: it
+     * cannot scroll, cannot be searched, and its arrow is drawn by the
+     * browser in a position CSS cannot reach. The panel owns the list
+     * instead — a trigger with a centred chevron, an inline search box and
+     * a scrollable option list. It expands inline so it stays inside the
+     * panel's own scroller and needs no portal or z-index bookkeeping.
+     * ------------------------------------------------------------------ */
+
+    const FONT_SLOT_LABEL = {
+      ui: 'panel.fontSlotUi',
+      body: 'panel.fontSlotBody',
+      heading: 'panel.fontSlotHeading',
+      code: 'panel.fontSlotCode',
+      terminal: 'panel.fontSlotTerminal',
+    };
+
+    function Chevron(props) {
+      return h(
+        'svg',
+        {
+          width: 14,
+          height: 14,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': 'true',
+          className: 'dshss-chevron',
+          style: props.open ? { transform: 'rotate(180deg)' } : undefined,
+        },
+        h('path', {
+          d: 'M4 6.2 8 10.2 12 6.2',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        })
+      );
+    }
+
+    function FontPicker(props) {
+      const t = props.t;
+      const [open, setOpen] = React.useState(false);
+      const [query, setQuery] = React.useState('');
+      const [active, setActive] = React.useState(0);
+      const rootRef = React.useRef(null);
+      const searchRef = React.useRef(null);
+
+      const options = fontOptions(props.slot, props.cjk === true, props.systemFonts);
+      const needle = query.trim().toLowerCase();
+      const matches = function (option) {
+        if (needle === '') return true;
+        return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
+      };
+      const followText = props.cjk === true
+        ? t('panel.fontCjkNone')
+        : t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
+      const entries = [{ value: 'default', label: followText, family: null }]
+        .concat(options.builtin.filter(matches))
+        .concat(options.system.filter(matches));
+      const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
+      const selectedLabel = selected === undefined
+        ? (props.value.indexOf('system:') === 0 ? props.value.slice('system:'.length) : t('panel.fontFollowLook'))
+        : selected.label;
+      const selectedFamily = selected !== undefined && selected.family !== null ? selected.family : null;
+
+      React.useEffect(function () {
+        if (!open || searchRef.current === null) return undefined;
+        searchRef.current.focus();
+        return undefined;
+      }, [open]);
+
+      React.useEffect(function () {
+        if (!open) return undefined;
+        const onDocumentDown = function (event) {
+          if (rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', onDocumentDown);
+        return function () {
+          document.removeEventListener('mousedown', onDocumentDown);
+        };
+      }, [open]);
+
+      const pick = function (value) {
+        props.onPick(value);
+        setOpen(false);
+        setQuery('');
+      };
+
+      const onSearchKeyDown = function (event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setOpen(false);
+          return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (entries.length === 0) return;
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          setActive(function (previous) { return (previous + step + entries.length) % entries.length; });
+          return;
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (entries[active] !== undefined) pick(entries[active].value);
+        }
+      };
+
+      return h(
+        'div',
+        { className: 'dshss-picker', ref: rootRef },
+        h('span', { className: 'dshss-pickerLabel' }, props.label),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dshss-pickerTrigger',
+            'aria-haspopup': 'listbox',
+            'aria-expanded': open ? 'true' : 'false',
+            onClick: function () {
+              setOpen(!open);
+              setQuery('');
+              setActive(0);
+            },
+          },
+          h(
+            'span',
+            {
+              className: 'dshss-pickerValue',
+              style: selectedFamily === null ? undefined : { fontFamily: '"' + selectedFamily.replace(/"/g, '') + '"' },
+            },
+            selectedLabel
+          ),
+          h(Chevron, { open: open })
+        ),
+        open
+          ? h(
+              'div',
+              { className: 'dshss-pickerPanel' },
+              h('input', {
+                ref: searchRef,
+                type: 'search',
+                className: 'dshss-pickerSearch',
+                value: query,
+                placeholder: t('panel.fontSearch'),
+                spellCheck: false,
+                autoComplete: 'off',
+                'aria-label': props.label + ' — ' + t('panel.fontSearch'),
+                onChange: function (event) {
+                  setQuery(event.currentTarget.value);
+                  setActive(0);
+                },
+                onKeyDown: onSearchKeyDown,
+              }),
+              h(
+                'div',
+                { className: 'dshss-pickerList', role: 'listbox', 'aria-label': props.label },
+                entries.length === 0 ? h('span', { className: 'dshss-pickerEmpty' }, t('panel.fontNoMatch')) : null,
+                entries.map(function (entry, index) {
+                  const on = entry.value === props.value;
+                  return h(
+                    'button',
+                    {
+                      key: entry.value,
+                      type: 'button',
+                      role: 'option',
+                      'aria-selected': on ? 'true' : 'false',
+                      className: 'dshss-pickerOption',
+                      'data-active': index === active ? 'true' : 'false',
+                      'data-on': on ? 'true' : 'false',
+                      style: entry.family === null ? undefined : { fontFamily: '"' + entry.family.replace(/"/g, '') + '"' },
+                      onMouseEnter: function () {
+                        setActive(index);
+                      },
+                      onClick: function () {
+                        pick(entry.value);
+                      },
+                    },
+                    h('span', null, entry.label),
+                    on ? h('span', { className: 'dshss-pickerMark', 'aria-hidden': 'true' }, '\u2713') : null
+                  );
+                })
+              )
+            )
+          : null
+      );
+    }
+
+    /** First family of a CSS stack, or null. */
+    function firstFamily(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      const first = stack.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      return first === '' ? null : first;
+    }
+
+    /**
+     * Generic CSS font keywords (`ui-sans-serif`, `ui-monospace`, `system-ui`)
+     * are not families: they mean "whatever the platform uses". Showing the raw
+     * keyword in a label reads like a font name, so name the role instead.
+     */
+    function genericFamilyLabel(family, t) {
+      const key = family.toLowerCase();
+      if (key === 'ui-monospace' || key === 'monospace' || key === 'ui-rounded') return t('panel.fontGenericMono');
+      if (
+        key === 'ui-sans-serif' || key === 'sans-serif' || key === 'system-ui'
+        || key === '-apple-system' || key === 'blinkmacsystemfont'
+      ) {
+        return t('panel.fontGenericSans');
+      }
+      return family;
+    }
+
+    /** The family a slot falls back to when it is left on "follow the look". */
+    function followFamily(slot, look) {
+      const role = FONT_NATIVE_ROLES[slot] || 'text';
+      const family = firstFamily(lookStack(slot, look));
+      if (family !== null) return family;
+      return firstFamily(nativeBaseline[role]);
+    }
+
+    /** Label for a slot or picker that follows the look, naming the real family. */
+    function followLabel(slot, look, t) {
+      const family = followFamily(slot, look);
+      return family === null ? t('panel.fontSystemDefault') : genericFamilyLabel(family, t);
+    }
+
+    /**
+     * Measure whether a resolved stack really draws coding ligatures.
+     *
+     * A look may name a generic stack (`ui-monospace, …, Consolas`), so the
+     * family alone cannot answer this: on Windows that resolves to Consolas,
+     * which has no ligatures at all, and the checkbox used to stay tickable while
+     * nothing on screen changed. Two hidden spans with identical text, one with
+     * ligatures forced on and one forced off, are compared once per stack.
+     */
+    const LIGATURE_PROBE_TEXT = '=> !== -> <= >= === +++';
+    const ligatureProbe = new Map();
+    function probeLigatures(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      if (ligatureProbe.has(stack)) return ligatureProbe.get(stack);
+      let answer = null;
+      try {
+        if (typeof document === 'undefined' || document.body === null) return null;
+        const holder = document.createElement('span');
+        holder.setAttribute('aria-hidden', 'true');
+        holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:24px;font-family:'
+          + stack
+          + ';';
+        const paint = function (ligatures) {
+          const span = document.createElement('span');
+          span.style.cssText = ligatures
+            ? 'font-variant-ligatures:common-ligatures;font-feature-settings:"liga" 1,"calt" 1;'
+            : 'font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;';
+          span.textContent = LIGATURE_PROBE_TEXT;
+          holder.appendChild(span);
+          return span.getBoundingClientRect().width;
+        };
+        document.body.appendChild(holder);
+        const plain = paint(false);
+        const ligated = paint(true);
+        holder.remove();
+        if (plain > 0) answer = Math.abs(ligated - plain) > 0.5;
+      } catch (_error) {
+        answer = null;
+      }
+      ligatureProbe.set(stack, answer);
+      return answer;
+    }
+
+    /** True/false when the family's ligature support is known, null when it is not. */
+    function ligatureSupport(font, look) {
+      const picked = familyOfValue(font.slots.code.latin);
+      let family = picked;
+      if (family === null) {
+        family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
+      }
+      const stack = fontStack('code', font.slots.code) || lookStack('code', look);
+      if (family === null) return stack === null ? null : probeLigatures(stack);
+      const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
+      if (builtin === undefined) {
+        // A system family or a generic keyword: measure what actually renders.
+        return stack === null ? null : probeLigatures(stack);
+      }
+      // `undefined` means "we do not know" from the table; the probe can still
+      // answer it by measuring the real stack.
+      if (builtin.ligatures === undefined) return stack === null ? null : probeLigatures(stack);
+      return builtin.ligatures === true;
+    }
+
+    /** The CSS stack a slot falls back to when it follows the current look. */
+    function lookStack(slot, look) {
+      if (look === null || look === undefined) return null;
+      const stack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
+      return typeof stack === 'string' && stack !== '' ? stack : null;
+    }
+
+    /** One-line summary of a slot's picks for the collapsed row. */
+    function fontSlotSummary(font, slot, t, look) {
+      const pick = font.slots[slot];
+      const latin = familyOfValue(pick.latin);
+      const cjk = familyOfValue(pick.cjk);
+      if (latin === null && cjk === null) {
+        return t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09';
+      }
+      const latinText = latin === null ? t('panel.fontFollow') : latin;
+      const cjkText = cjk === null ? t('panel.fontFollow') : cjk;
+      return t('panel.fontLatin') + ' ' + latinText + ' \u00b7 ' + t('panel.fontCjk') + ' ' + cjkText;
+    }
+
+    function FontSlotRow(props) {
+      const t = props.t;
+      const font = props.font;
+      const slot = props.slot;
+      const look = props.look;
+      const pick = font.slots[slot];
+      // The ligature probe measures a real stack, so it has to run again once the
+      // bundled webfonts finish loading — before that, a stack that falls back to
+      // one of them can measure the fallback font and report "no ligatures".
+      const [, refreshProbe] = React.useState(0);
+      React.useEffect(function () {
+        let alive = true;
+        const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+        if (fonts === undefined || typeof fonts.ready?.then !== 'function') return undefined;
+        fonts.ready.then(function () {
+          if (!alive) return;
+          ligatureProbe.clear();
+          refreshProbe(function (tick) { return tick + 1; });
+        });
+        return function () {
+          alive = false;
+        };
+      }, []);
+      const stack = fontStack(slot, pick) || lookStack(slot, look);
+      const sampleStyle = { fontFamily: stack || undefined };
+      if (slot === 'code') {
+        if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
+        if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
+        else if (font.ligatures === false) sampleStyle.fontVariantLigatures = 'none';
+      }
+      const ligatures = slot === 'code' ? ligatureSupport(font, look) : null;
+      return h(
+        'div',
+        { className: 'dshss-slot', 'data-open': props.open ? 'true' : 'false' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dshss-slotHead',
+            'aria-expanded': props.open ? 'true' : 'false',
+            onClick: props.onToggle,
+          },
+          h('span', { className: 'dshss-slotName' }, t(FONT_SLOT_LABEL[slot])),
+          h('span', { className: 'dshss-slotValue' }, fontSlotSummary(font, slot, t, look)),
+          h(Chevron, { open: props.open })
+        ),
+        props.open
+          ? h(
+              'div',
+              { className: 'dshss-slotBody' },
+              h('span', { className: 'dshss-slotSample', style: sampleStyle }, t('panel.fontSample.' + slot)),
+              h(
+                'div',
+                { className: 'dshss-pickerRow' },
+                h(FontPicker, {
+                  slot: slot,
+                  cjk: false,
+                  label: t('panel.fontLatin'),
+                  value: pick.latin,
+                  follow: followLabel(slot, look, t),
+                  systemFonts: props.systemFonts,
+                  onPick: function (value) {
+                    props.onPick(slot, 'latin', value);
+                  },
+                  t: t,
+                }),
+                h(FontPicker, {
+                  slot: slot,
+                  cjk: true,
+                  label: t('panel.fontCjk'),
+                  value: pick.cjk,
+                  follow: null,
+                  systemFonts: props.systemFonts,
+                  onPick: function (value) {
+                    props.onPick(slot, 'cjk', value);
+                  },
+                  t: t,
+                })
+              ),
+              h(
+                'span',
+                { className: 'dshss-slotHint' },
+                t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
+              ),
+              pick.cjk === 'default'
+                ? h('span', { className: 'dshss-slotHint' }, t('panel.fontCjkNoneHint'))
+                : null,
+              slot === 'code'
+                ? h(
+                    'div',
+                    { className: 'dshss-tweaks' },
+                    h(
+                      'label',
+                      { className: 'dshss-tweak' },
+                      h('input', {
+                        type: 'checkbox',
+                        className: 'dshss-check',
+                        checked: ligatures === false ? false : font.ligatures !== false,
+                        disabled: ligatures === false,
+                        onChange: function (event) {
+                          props.onLigatures(event.currentTarget.checked);
+                        },
+                      }),
+                      h('span', null, t('panel.fontLigatures'))
+                    ),
+                    ligatures === false
+                      ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnsupported'))
+                      : ligatures === null
+                        ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnknown'))
+                        : null,
+                    h(
+                      'label',
+                      { className: 'dshss-tweak' },
+                      h('span', null, t('panel.fontWeight')),
+                      h(
+                        'select',
+                        {
+                          className: 'dshss-tweakSelect',
+                          value: String(font.codeWeight),
+                          onChange: function (event) {
+                            props.onWeight(Number(event.currentTarget.value));
+                          },
+                        },
+                        [
+                          { value: 0, label: t('panel.fontWeightAuto') },
+                          { value: 300, label: '300' },
+                          { value: 400, label: '400' },
+                          { value: 500, label: '500' },
+                          { value: 600, label: '600' },
+                          { value: 700, label: '700' },
+                        ].map(function (item) {
+                          return h('option', { key: item.value, value: String(item.value) }, item.label);
+                        })
+                      )
+                    )
+                  )
+                : null
+            )
+          : null
+      );
+    }
+
+    /** All five slots rendered side by side, the way the reader asked to see them. */
+    function FontSpecimen(props) {
+      const t = props.t;
+      const font = props.font;
+      const look = props.look;
+      // A slot left on "follow the look" has no stack of its own; previewing it
+      // with `undefined` used to fall back to the interface font, so the specimen
+      // showed the chrome face (which has no code ligatures) no matter what the
+      // code row was set to.
+      const sampleStack = function (slot) {
+        return fontStack(slot, font.slots[slot]) || lookStack(slot, look);
+      };
+      const row = function (slot, text, extra) {
+        return h(
+          'div',
+          { key: slot, className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL[slot])),
+          h(
+            'span',
+            {
+              className: 'dshss-specimenText',
+              style: Object.assign({ fontFamily: sampleStack(slot) || undefined }, extra),
+            },
+            text
+          )
+        );
+      };
+      const headingStack = sampleStack('heading');
+      const codeStyle = { fontFamily: sampleStack('code') || undefined };
+      if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
+      if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
+      else if (font.ligatures === false) codeStyle.fontVariantLigatures = 'none';
+      return h(
+        'div',
+        { className: 'dshss-specimen' },
+        h('span', { className: 'dshss-specimenTitle' }, t('panel.specimenTitle')),
+        row('ui', t('panel.fontSample.ui')),
+        row('body', t('panel.fontSample.body')),
+        h(
+          'div',
+          { key: 'heading', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.heading)),
+          h(
+            'span',
+            { className: 'dshss-specimenHeadings', style: headingStack === null ? undefined : { fontFamily: headingStack } },
+            h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
+            h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
+          )
+        ),
+        h(
+          'div',
+          { key: 'code', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.code)),
+          h('span', { className: 'dshss-specimenText dshss-specimenCode', style: codeStyle }, t('panel.fontSample.code'))
+        ),
+        h(
+          'div',
+          { key: 'terminal', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.terminal)),
+          h(
+            'span',
+            {
+              className: 'dshss-specimenText dshss-specimenTerminal',
+              style: { fontFamily: fontStack('terminal', font.slots.terminal) || undefined },
+            },
+            t('panel.fontSample.terminal')
+          )
+        )
+      );
+    }
+
+    function FontSection(props) {
+      const t = props.t;
+      const font = props.font;
+      const look = props.look;
+      const system = useSystemFonts(font.on);
+      const [openSlot, setOpenSlot] = React.useState(null);
+      // Saved picks survive the switch being off, so the section can say so.
+      const custom = !fontIsDefault(font);
+      const rows = font.on
+        ? FONT_SLOTS.map(function (slot) {
+            return h(FontSlotRow, {
+              key: slot,
+              slot: slot,
+              t: t,
+              font: font,
+              look: look,
+              open: openSlot === slot,
+              systemFonts: system.families,
+              onToggle: function () {
+                setOpenSlot(openSlot === slot ? null : slot);
+              },
+              onPick: pickFontSlot,
+              onLigatures: setFontLigatures,
+              onWeight: setFontCodeWeight,
+            });
+          })
+        : [];
+      return h(
+        'section',
+        { className: 'dshss-fontSection' },
+        h(
+          'label',
+          { className: 'dshss-sameRow' },
+          h('input', {
+            type: 'checkbox',
+            className: 'dshss-check',
+            checked: font.on,
+            onChange: function (event) {
+              toggleFonts(event.currentTarget.checked);
+            },
+          }),
+          h(
+            'span',
+            { className: 'dshss-checkText' },
+            h('span', { className: 'dshss-checkTitle' }, t('panel.fonts')),
+            h('span', { className: 'dshss-checkHint' }, t('panel.fontsHint'))
+          )
+        ),
+        !font.on && custom ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsSaved')) : null,
+        font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
+        font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
+        custom
+          ? h(
+              'div',
+              { className: 'dshss-fontActions' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dshss-reset',
+                  onClick: function () {
+                    resetFonts();
+                  },
+                },
+                t('panel.fontReset')
+              )
+            )
+          : null,
+        system.status === 'error'
+          ? h('span', { className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
+          : null
+      );
+    }
+
+    function StylePanel(props) {
+      const t = props.t;
+      const closePanel = props.closePanel;
+      const selection = useSelection();
+      // Follow the live scheme: every preview tile is painted in the scheme that
+      // is actually on screen, and the panel re-renders when the host flips.
+      const scheme = useScheme();
+      const look = scheme === 'dark'
+        ? (selection.same ? findStyle(selection.light) : findStyle(selection.dark))
+        : findStyle(selection.light);
+      const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
+      const grid = STYLES.map(function (style) {
+        return h(StyleCard, {
+          key: style.id,
+          style: style,
+          scheme: scheme,
+          active: selection.light === style.id,
+          t: t,
+          onPick: selectBoth,
+        });
+      });
+      const sameRow = h(
+        'label',
+        { className: 'dshss-sameRow' },
+        h('input', {
+          type: 'checkbox',
+          className: 'dshss-check',
+          checked: selection.same,
+          onChange: function (event) {
+            toggleSame(event.currentTarget.checked);
+          },
+        }),
+        h(
+          'span',
+          { className: 'dshss-checkText' },
+          h('span', { className: 'dshss-checkTitle' }, t('panel.same')),
+          h('span', { className: 'dshss-checkHint' }, t('panel.sameHint'))
+        )
+      );
+      const body = selection.same
+        ? h('div', { className: 'dshss-grid', role: 'radiogroup', 'aria-label': t('panel.title') }, grid)
+        : h(
+            'div',
+            { className: 'dshss-split' },
+            h(SplitPicker, { t: t, scheme: 'light', title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
+            h(SplitPicker, { t: t, scheme: 'dark', title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
+          );
+      return h(
+        'div',
+        { className: 'dshss-page' },
+        h(
+          'div',
+          { className: 'dshss-inner' },
+          h(
+            'div',
+            { className: 'dshss-headerRow' },
+            h(
+              'div',
+              null,
+              h('h1', { className: 'dshss-title' }, t('panel.title')),
+              h('p', { className: 'dshss-subtitle' }, t('panel.subtitle'))
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dshss-close',
+                'aria-label': t('panel.close'),
+                title: t('panel.close'),
+                onClick: function () {
+                  if (typeof closePanel === 'function') closePanel();
+                },
+              },
+              h(
+                'svg',
+                { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+                h('path', {
+                  d: 'M3.6 3.6 12.4 12.4M12.4 3.6 3.6 12.4',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.5,
+                  strokeLinecap: 'round',
+                })
+              )
+            )
+          ),
+          sameRow,
+          body,
+          h(FontSection, { key: 'fonts', t: t, font: selection.font, look: look }),
+          h(
+            'div',
+            { className: 'dshss-footer' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dshss-reset',
+                disabled: selection.same && isDefault,
+                onClick: function () {
+                  resetStyles();
+                },
+              },
+              t('panel.reset')
+            ),
+            h('span', { className: 'dshss-note' }, t('panel.note'))
+          )
+        )
+      );
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Plugin body.                                                         *
+     * ------------------------------------------------------------------ */
+
+    const inject = ['slots', 'theme', 'locale', 'layout'];
+
+    function apply(ctx) {
+      // Emergency switch: `localStorage.setItem('dsh-style-switcher.safe', '1')`
+      // makes the plugin completely inert, so a bad build can be neutralised
+      // from the console without touching files.
+      try {
+        if (window.localStorage.getItem(SAFE_MODE_KEY) === '1') {
+          console.warn('style-switcher: safe mode is on, the plugin stays inactive');
+          return;
+        }
+      } catch (_error) {
+        // Storage unavailable: carry on.
+      }
+
+      ctx.effect(function () {
+        return ctx.locale.register(NS, DICTS_V14);
+      }, 'style-switcher: panel dictionaries');
+
+      const t = ctx.locale.bind(NS);
+
+      ctx.effect(function () {
+        const element = document.createElement('style');
+        element.dataset.plugin = SOURCE;
+        element.dataset.pluginCss = SOURCE + '/style-switcher.css';
+        element.textContent = STYLESHEET + '\n' + FONT_CSS;
+        document.head.appendChild(element);
+        return function () {
+          element.remove();
+        };
+      }, 'style-switcher: stylesheet');
+
+      store = createStore(readStoredSelection());
+      let disposeLayer = null;
+      let fontStyleElement = null;
+      /** Native font writes: the values we replaced and the ones we wrote. */
+      const nativeFont = { saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
+
+      /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
+      const GENERIC_FAMILIES = [
+        'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
+        'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji',
+        '-apple-system', 'blinkmacsystemfont',
+      ];
+
+      /**
+       * A family list as a comparable set. The host normalises whatever we write
+       * (it re-quotes families and may reorder generic keywords), so comparing
+       * raw strings would report a difference after every write and the plugin
+       * would mistake its own write for a manual edit.
+       */
+      const familySet = function (value) {
+        return String(value === undefined || value === null ? '' : value)
+          .split(',')
+          .map(function (part) { return part.trim().replace(/^["']|["']$/g, '').toLowerCase(); })
+          .filter(function (part) { return part !== '' && GENERIC_FAMILIES.indexOf(part) === -1; })
+          .sort()
+          .join('|');
+      };
+
+      /**
+       * True when a stored "original" family is really one of the looks' own
+       * stacks. A page reload while a look font is applied captures the value this
+       * plugin wrote as if the reader had chosen it; remembering that as the
+       * original turns every later release into a no-op ("restore" rewrites the
+       * same stack), which is how the interface got stuck on one look's font.
+       */
+      const looksOwnedStack = function (role, value) {
+        if (typeof value !== 'string' || value === '') return false;
+        // Compare only within the same role: a look's code stack must never be
+        // mistaken for a text baseline (or the reverse) just because it is one of
+        // the looks' families. No look declares a terminal font.
+        if (role === 'terminal') return false;
+        const key = familySet(value);
+        return STYLES.some(function (style) {
+          if (role === 'code') {
+            return typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key;
+          }
+          return typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key;
+        });
+      };
+
+      /**
+       * A page reload does not run the plugin's cleanup, so the originals we
+       * replaced have to survive in storage; otherwise the next load would
+       * capture the family we wrote as if it were the reader's own.
+       */
+      const readNativeMemory = function () {
+        try {
+          const raw = window.localStorage.getItem(NATIVE_FONT_KEY);
+          if (raw === null || raw === '') return null;
+          const parsed = JSON.parse(raw);
+          if (parsed === null || typeof parsed !== 'object' || parsed.saved === null || typeof parsed.saved !== 'object') return null;
+          const saved = {};
+          const written = {};
+          for (const role of ['text', 'code', 'terminal']) {
+            saved[role] = typeof parsed.saved[role] === 'string' ? parsed.saved[role] : '';
+            if (parsed.written !== null && typeof parsed.written === 'object' && typeof parsed.written[role] === 'string') {
+              written[role] = parsed.written[role];
+            }
+          }
+          return { saved: saved, written: written };
+        } catch (_error) {
+          return null;
+        }
+      };
+
+      const writeNativeMemory = function () {
+        try {
+          if (nativeFont.saved === null || Object.keys(nativeFont.written).length === 0) {
+            window.localStorage.removeItem(NATIVE_FONT_KEY);
+            return;
+          }
+          window.localStorage.setItem(NATIVE_FONT_KEY, JSON.stringify({ saved: nativeFont.saved, written: nativeFont.written }));
+        } catch (_error) {
+          // Storage may be unavailable; the session still restores on its own.
+        }
+      };
+
+      const syncAttribute = function () {
+        const selection = store.getSnapshot();
+        const activeId = selection.same
+          ? selection.light
+          : currentScheme() === 'dark'
+            ? selection.dark
+            : selection.light;
+        if (activeId === 'default') document.documentElement.removeAttribute(STYLE_ATTR);
+        else document.documentElement.setAttribute(STYLE_ATTR, activeId);
+      };
+
+      // overrideTokens publishes theme/change too, so re-registering on every
+      // sync would feed itself. One layer per selection, nothing more.
+      let lastLayerKey = null;
+      const syncLayer = function () {
+        const selection = store.getSnapshot();
+        const key = selection.light + '\u0000' + selection.dark + '\u0000' + (selection.same ? '1' : '0');
+        if (key === lastLayerKey) return;
+        const lightStyle = findStyle(selection.light);
+        const darkStyle = selection.same ? lightStyle : findStyle(selection.dark);
+        if (lightStyle === null && darkStyle === null) {
+          lastLayerKey = key;
+          if (disposeLayer !== null) {
+            disposeLayer();
+            disposeLayer = null;
+          }
+          return;
+        }
+        // Re-registering the same source replaces its layer (no flash from
+        // dropping the old layer first) and returns the new disposer.
+        disposeLayer = ctx.theme.overrideTokens(SOURCE, buildLayerTokens(lightStyle, darkStyle));
+        lastLayerKey = key;
+      };
+
+      /**
+       * Mirror the font slots into the host's own font settings for the roles
+       * that have one, so "Settings → General" shows the family the panel shows.
+       * A role the reader edits there afterwards wins: the plugin notices the
+       * value is no longer the one it wrote and stops touching that role.
+       */
+      let writingNativeFonts = false;
+      const applyNativeFonts = function (selection, look) {
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object') return;
+        if (typeof theme.setFontFamily !== 'function' || typeof theme.getTheme !== 'function') return;
+        const snapshot = theme.getTheme();
+        const current = snapshot !== null && typeof snapshot === 'object'
+          && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+          ? snapshot.fontFamilies
+          : null;
+        if (current === null) return;
+        if (nativeFont.saved === null) {
+          const remembered = readNativeMemory();
+          if (remembered !== null) {
+            nativeFont.saved = remembered.saved;
+            nativeFont.written = remembered.written;
+          } else {
+            nativeFont.saved = {};
+            for (const role of ['text', 'code', 'terminal']) {
+              nativeFont.saved[role] = typeof current[role] === 'string' ? current[role] : '';
+            }
+          }
+          // Either path can hand us one of our own stacks; fall back to the host
+          // default instead of treating it as the reader's original font. Take the
+          // role over as well, so the next "no look font here" releases it even
+          // when the stored write record was lost with the memory key.
+          for (const role of ['text', 'code', 'terminal']) {
+            if (!looksOwnedStack(role, nativeFont.saved[role])) continue;
+            nativeFont.saved[role] = '';
+            if (nativeFont.written[role] === undefined && typeof current[role] === 'string' && current[role] !== '') {
+              nativeFont.written[role] = current[role];
+            }
+          }
+        }
+        const font = selection.font;
+        const desired = {};
+        for (const role of ['text', 'code', 'terminal']) {
+          const stack = font.on ? fontStack(NATIVE_SLOT_OF[role], font.slots[NATIVE_SLOT_OF[role]]) : null;
+          if (stack !== null) {
+            desired[role] = stack;
+            continue;
+          }
+          if (look !== null && look !== undefined) {
+            const lookStack = role === 'text' ? look.fontFamily : role === 'code' ? look.codeFontFamily : undefined;
+            if (typeof lookStack === 'string' && lookStack !== '') {
+              desired[role] = lookStack;
+              continue;
+            }
+          }
+          desired[role] = null;
+        }
+        const live = {};
+        for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
+        let dirty = false;
+        for (const role of ['text', 'code', 'terminal']) {
+          if (nativeFont.overridden[role] === true) continue;
+          const written = nativeFont.written[role];
+          const previousLive = nativeFont.lastLive[role];
+          const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
+          const stack = desired[role];
+          // While the plugin does not manage a role, whatever the host shows is
+          // the reader's own choice: adopt it as the baseline a later release
+          // returns to, unless it is one of our own look stacks.
+          if (
+            written === undefined
+            && previousLive !== undefined
+            && familySet(live[role]) !== familySet(previousLive)
+            && !looksOwnedStack(role, live[role])
+          ) {
+            nativeFont.saved[role] = live[role];
+          }
+          // A new pick supersedes a write that is still landing. Comparing the
+          // target with what we last wrote separates "the reader changed the
+          // selection" from "our own write has not shown up yet", which the
+          // settling window alone cannot do — on its own it swallowed a style
+          // switch made within 2.5 s of the previous write, so the previous
+          // look's font stayed in place until a second round trip.
+          const targetKey = stack === null ? null : familySet(stack);
+          const writtenKey = written === undefined ? null : familySet(written);
+          const changing = targetKey !== writtenKey;
+          if (settling && !changing) continue;
+          // Only a role whose live value actually moved away from what we last
+          // observed was edited outside the panel. Without the `lastLive` guard a
+          // write that simply had not landed yet looked like a manual edit, which
+          // froze that role: no later style switch could touch it.
+          if (
+            !settling
+            && written !== undefined
+            && previousLive !== undefined
+            && familySet(live[role]) !== familySet(written)
+            && familySet(live[role]) !== familySet(previousLive)
+            && familySet(live[role]) !== familySet(desired[role] === null ? '' : desired[role])
+          ) {
+            // Someone changed this role outside the panel; keep their choice.
+            nativeFont.overridden[role] = true;
+            continue;
+          }
+          if (stack === null) {
+            if (written === undefined) continue;
+            theme.setFontFamily(role, nativeFont.saved[role] || '');
+            nativeFont.pending[role] = Date.now();
+            delete nativeFont.written[role];
+            dirty = true;
+            continue;
+          }
+          if (familySet(live[role]) === familySet(stack)) {
+            if (written !== stack) {
+              nativeFont.written[role] = stack;
+              dirty = true;
+            }
+            continue;
+          }
+          nativeFont.pending[role] = Date.now();
+          theme.setFontFamily(role, stack);
+          nativeFont.written[role] = stack;
+          dirty = true;
+        }
+        // What the host showed this pass: the next pass can tell "our write has
+        // not landed yet" (value unchanged) from "the reader edited Settings"
+        // (value moved), instead of treating both as an outside edit and freezing
+        // the role for every later style switch.
+        for (const role of ['text', 'code', 'terminal']) nativeFont.lastLive[role] = live[role];
+        if (dirty) writeNativeMemory();
+        // Publish the baseline after the write pass, so a "follow" pick resolves
+        // against the host's own value rather than against the family we just
+        // wrote into that role.
+        for (const role of ['text', 'code', 'terminal']) {
+          const saved = nativeFont.saved === null ? undefined : nativeFont.saved[role];
+          nativeBaseline[role] = nativeFont.overridden[role] === true || typeof saved !== 'string'
+            ? live[role]
+            : saved;
+        }
+      };
+
+      /**
+       * setFontFamily publishes theme/change synchronously, so a re-entrant call
+       * would read the old value, write again, and loop until the renderer died.
+       */
+      const syncNativeFonts = function (selection, look) {
+        if (writingNativeFonts) return;
+        writingNativeFonts = true;
+        try {
+          applyNativeFonts(selection, look);
+        } finally {
+          writingNativeFonts = false;
+        }
+      };
+
+      const syncFonts = function () {
+        const selection = store.getSnapshot();
+        const font = selection.font;
+        const scheme = currentScheme();
+        const lightLook = findStyle(selection.light);
+        const darkLook = selection.same ? lightLook : findStyle(selection.dark);
+        const look = scheme === 'dark' ? darkLook : lightLook;
+        // A scheme flip resolves to a different look when light and dark carry
+        // separate picks. That is a look switch without a panel click, so drop the
+        // same latches a click would: otherwise a stale manual-edit latch keeps the
+        // previous look's font on the side that just became active.
+        if (activeLook !== look) resetNativeOverrides();
+        activeLook = look;
+        if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
+        else document.documentElement.removeAttribute(FONTS_ATTR);
+        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"])';
+        const rules = [];
+        if (font.on) {
+          const bodyStack = fontStack('body', font.slots.body);
+          if (bodyStack !== null) rules.push(scope + '{font-family:' + bodyStack + '}');
+          const headingStack = fontStack('heading', font.slots.heading);
+          if (headingStack !== null) {
+            rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+            // The conversation header's session title is shell chrome, outside
+            // [data-phase]. DSH renders it as `.titleRow > .titleCluster >
+            // .crumbs` in @deepseek-ai/dsh-client-ui-conversation, and every
+            // class carries a per-build hash prefix, so the CSS-module local
+            // name is the only stable part to match.
+            rules.push('html[' + FONTS_ATTR + '] [class*="_titleCluster"]{font-family:' + headingStack + '}');
+          }
+          const codeStack = fontStack('code', font.slots.code);
+          if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
+          // Always state the ligature preference. A ligature-capable family (Fira
+          // Code, JetBrains Mono) draws ligatures by default, so "off" has to be
+          // written out; omitting the rule leaves the family's own default on and
+          // the checkbox looks dead in real code blocks while the inline-styled
+          // panel sample still changes.
+          // `ligatures === null` means "follow the font": emitting nothing
+          // keeps each family's own default (Fira Code ligates, Consolas does not).
+          const codeParts = [];
+          if (font.ligatures === true) {
+            codeParts.push('font-variant-ligatures:common-ligatures');
+            codeParts.push('font-feature-settings:"liga" 1,"calt" 1');
+          } else if (font.ligatures === false) {
+            codeParts.push('font-variant-ligatures:none');
+            codeParts.push('font-feature-settings:"liga" 0,"calt" 0');
+          }
+          if (font.codeWeight > 0) codeParts.push('font-weight:' + font.codeWeight);
+          if (codeParts.length > 0) rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
+        }
+        if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
+        syncNativeFonts(selection, look);
+      };
+
+      /*
+       * Crash containment. Two guarantees:
+       *  - a failure inside one phase never stops the others or escapes to the
+       *    host (fail closed, the interface keeps the host's own look);
+       *  - a sync storm (a listener re-triggering itself) trips a breaker and
+       *    suspends the plugin instead of spinning until the renderer dies.
+       */
+      const breaker = { windowStart: 0, count: 0, trips: 0, lastTrip: 0, halted: false, cooldownUntil: 0 };
+      const reported = {};
+      const reportOnce = function (key, error) {
+        if (reported[key] === true) return;
+        reported[key] = true;
+        try {
+          console.warn('style-switcher: ' + key + ' failed, this part is skipped', error);
+        } catch (_ignored) {
+          // Logging must never throw.
+        }
+      };
+
+      const suspend = function () {
+        if (breaker.halted) return;
+        breaker.halted = true;
+        try {
+          console.warn('style-switcher: sync storm detected, plugin suspended for this page load');
+        } catch (_ignored) {
+          // Logging must never throw.
+        }
+        try {
+          document.documentElement.removeAttribute(STYLE_ATTR);
+          document.documentElement.removeAttribute(FONTS_ATTR);
+        } catch (_ignored) {
+          // A missing document means nothing to clean.
+        }
+      };
+
+      const allowSync = function () {
+        if (breaker.halted) return false;
+        const now = Date.now();
+        if (now < breaker.cooldownUntil) return false;
+        if (now - breaker.windowStart > 1000) {
+          breaker.windowStart = now;
+          breaker.count = 0;
+        }
+        breaker.count += 1;
+        if (breaker.count <= 40) return true;
+        // Too many syncs in one second: cool down first, and only give up when
+        // it keeps happening. A one-off burst (page startup, a theme flip) must
+        // not leave the plugin dead for the whole page load.
+        breaker.trips = now - breaker.lastTrip < 60000 ? breaker.trips + 1 : 1;
+        breaker.lastTrip = now;
+        breaker.cooldownUntil = now + 5000;
+        breaker.windowStart = now;
+        breaker.count = 0;
+        try {
+          console.warn('style-switcher: sync storm, cooling down 5s (trip ' + breaker.trips + ')');
+        } catch (_ignored) {
+          // Logging must never throw.
+        }
+        if (breaker.trips >= 3) suspend();
+        return false;
+      };
+
+      const sync = function () {
+        if (!allowSync()) return;
+        try {
+          syncAttribute();
+        } catch (error) {
+          reportOnce('attribute', error);
+        }
+        try {
+          syncLayer();
+        } catch (error) {
+          reportOnce('layer', error);
+        }
+        try {
+          syncFonts();
+        } catch (error) {
+          reportOnce('fonts', error);
+        }
+      };
+
+      // theme/change is emitted synchronously by setFontFamily and by our own
+      // overrideTokens registration; scheduling the reaction keeps our writes
+      // from re-entering the sync that caused them. Only the scheme-dependent
+      // parts run here — the token layer is scheme-agnostic and is handled by
+      // syncLayer's own signature check.
+      let syncScheduled = false;
+      const scheduleSync = function () {
+        if (syncScheduled || breaker.halted || Date.now() < breaker.cooldownUntil) return;
+        syncScheduled = true;
+        queueMicrotask(function () {
+          syncScheduled = false;
+          if (breaker.halted) return;
+          try {
+            syncAttribute();
+          } catch (error) {
+            reportOnce('attribute', error);
+          }
+          try {
+            syncFonts();
+          } catch (error) {
+            reportOnce('fonts', error);
+          }
+        });
+      };
+
+      applyActive = sync;
+      resetNativeOverrides = function () {
+        nativeFont.overridden = {};
+        nativeFont.pending = {};
+      };
+
+      ctx.effect(function () {
+        const element = document.createElement('style');
+        element.dataset.plugin = SOURCE;
+        element.dataset.pluginCss = SOURCE + '/style-switcher-fonts.css';
+        document.head.appendChild(element);
+        fontStyleElement = element;
+        return function () {
+          element.remove();
+          fontStyleElement = null;
+        };
+      }, 'style-switcher: font stylesheet');
+
+      ctx.effect(function () {
+        sync();
+        // The attribute names the look of the scheme currently in effect; the
+        // layer is scheme-agnostic, so a scheme flip only moves the attribute.
+        const off = ctx.on('theme/change', scheduleSync);
+        // The open panel mirrors a scheme flip too (the style grid previews each
+        // look in the live scheme). This listener only reads the attribute.
+        const offScheme = ctx.on('theme/change', function () {
+          if (schemeListeners.size === 0) return;
+          for (const listener of Array.from(schemeListeners)) {
+            try {
+              listener();
+            } catch (_error) {
+              // One broken panel listener must not stop the others.
+            }
+          }
+        });
+        return function () {
+          off();
+          offScheme();
+          if (disposeLayer !== null) {
+            try {
+              disposeLayer();
+            } catch (error) {
+              reportOnce('dispose', error);
+            }
+            disposeLayer = null;
+          }
+          document.documentElement.removeAttribute(STYLE_ATTR);
+          document.documentElement.removeAttribute(FONTS_ATTR);
+          if (nativeFont.saved !== null) {
+            // Restore only the roles whose live value is still the one we wrote.
+            // A role the reader edited in Settings after us keeps their choice,
+            // so uninstalling never overwrites a later manual change.
+            let liveFamilies = null;
+            try {
+              const snapshot = ctx.theme.getTheme();
+              liveFamilies = snapshot !== null && typeof snapshot === 'object'
+                && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+                ? snapshot.fontFamilies
+                : null;
+            } catch (_error) {
+              liveFamilies = null;
+            }
+            for (const role of ['text', 'code', 'terminal']) {
+              const written = nativeFont.written[role];
+              if (written === undefined) continue;
+              if (
+                liveFamilies !== null
+                && typeof liveFamilies[role] === 'string'
+                && familySet(liveFamilies[role]) !== familySet(written)
+              ) {
+                continue;
+              }
+              try {
+                ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
+              } catch (error) {
+                reportOnce('restore', error);
+              }
+            }
+            try {
+              window.localStorage.removeItem(NATIVE_FONT_KEY);
+            } catch (_error) {
+              // Nothing to clean up when storage is unavailable.
+            }
+          }
+        };
+      }, 'style-switcher: active style layer');
+
+      ctx.slots.inject('sidebar.panellist', function () {
+        return ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: PANEL_KEY,
+            order: 60,
+            label: function () {
+              return t('panel.label');
+            },
+          },
+          StyleGlyph
+        );
+      });
+
+      ctx.slots.inject('main', function () {
+        return ctx.slots.register(
+          {
+            name: 'main',
+            key: PANEL_KEY,
+            locale: NS,
+            inject: function () {
+              return {
+                closePanel: function () {
+                  ctx.layout.selectPanel(null);
+                },
+              };
+            },
+          },
+          StylePanel
+        );
+      });
+    }
+
+    return {
+      inject: inject,
+      apply: apply,
+    };
+  },
+});
+

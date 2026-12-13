@@ -1,0 +1,234 @@
+# dsh-style-switcher
+
+Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
+curated visual looks for the whole DeepSeek Harness interface, independent light
+and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
+and a five-slot font override (interface chrome, conversation body, headings,
+code and tools, sidebar terminal) that takes a primary family plus an optional
+CJK fallback per slot and mirrors the three slots the host itself owns into
+**Settings → General**.
+
+## Looks
+
+| ID | Name (`en` / `zh`) | Character |
+| --- | --- | --- |
+| `minimal` | Minimal / 极简 | Near-plain paper surfaces, restrained shadows |
+| `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow |
+| `pixel-core` | Pixel / 像素 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows and primary colour blocks; no scanlines or artwork |
+| `github` | GitHub | GitHub light and dark palettes with Fira Code |
+| `vscode` | VS Code | Classic VS Code dark and light chrome with Cascadia Code |
+| `blue` | Blue | Calm monochrome blue palette |
+| `eyecare` | Eye comfort / 护眼 | Low-contrast bean-green reading surface |
+| `mario` | Mushroom Kingdom / 蘑菇王国 | Blue sky / night sky, pixel coins, and an 8-bit plumber watermark (dark) |
+| `gta` | Los Santos / 洛圣都 | Sunset orange and night violet gradient |
+| `sakura` | Sakura / 樱花 | Warm paper and low-alpha drifting sakura blossom tile |
+| `ocean` | Deep sea / 深海 | Deep blue water with thin line-art wave and bubble watermark |
+| `newsprint` | Newsprint / 报纸 | Cream paper, Noto Serif SC, and halftone dot grid |
+| `claude` | Claude | Claude Desktop's real ladder: `#fcfcfb` light canvas / `#151515` dark, ivory `#f0efec` text, clay `#d97757` fills with the deeper `#c6613f` brand, and a separate blue link role (`#184f95` / `#8ab4f8`) |
+| `opencode` | Open Code | The official `oc-2` desktop palette: dark `#161616` canvas, `#1c1c1c` surface, `#ededed`/`#a0a0a0` text ladder and peach `#fab283`; light `#ffffff` canvas with cobalt `#3b5cf6` |
+| `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
+| `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
+| `terminal` | Terminal / 终端 | CRT phosphor green (`#33ff66`), zero radius, scanlines |
+| `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii |
+
+## How it works
+
+- **Client half (`client.js`)**:
+  - Registers a `sidebar.panellist` launcher (`id: 'style-switcher'`, `order: 60`)
+    and a corresponding `main` panel (`key: 'style-switcher'`).
+  - Expands each look's compact role palette (`bg`, `surface`, `ink`, `accent`,
+    an optional separate `link`, status colors, radius scale, elevation style,
+    font stacks) into a full `{ light, dark }` token map and applies it through
+    `ctx.theme.overrideTokens('dsh-style-switcher', tokens)`. The map
+    covers the host's skin layer: aliases, `--dsw-specific-*` fills, the menu
+    surface, radii, shadows, elevation, focus and the Shiki syntax variables, so
+    menus, cards and code blocks follow the look instead of staying host blue.
+  - Keeps the composer's `--dsw-specific-input-major` on an opaque neutral
+    derived from the look's lightness, so the input box is never tinted by the
+    palette and the decorative art behind the pane cannot show through it.
+  - Lifts dark-mode `ink-3` and `caption` until they clear 4.5:1 against the
+    surface. Several looks had carried their light-mode low-emphasis steps into
+    the dark palette; light mode only enforces a "not below the host" floor so a
+    quiet paper look keeps its character.
+  - Keeps a code block's fill a visible step away from the page canvas: a look
+    whose declared code fill matched its background lost both the block and its
+    hairline border. The step is enforced in `modeTokens`, not per look.
+  - Keeps status colours legible at dot size. A status colour also paints 4–6px
+    sidebar dots and the approval panel, so `modeTokens` lifts `warn`, `success`
+    and `error` above 3:1 along their own hue (blend toward black on light, white
+    on dark) instead of letting one fall below the UI floor. Open Code's light
+    warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
+    now uses VS Code's real `editorWarning` gold `#cca700`.
+  - Resolves a slot left on "follow the look" against the host's own **baseline**
+    family — the value captured before the plugin first wrote that role — and
+    never against the live value, which is the plugin's own write. A look that
+    ships no font for a slot (GitHub defines only a code family) therefore
+    releases that role back to the host instead of pinning whatever family the
+    reader picked last.
+  - Switching a look is an explicit instruction, for every look and every native
+    role: the plugin drops its stale "the reader edited this role by hand" latch
+    and any settling window, writes what the new look wants, and only re-arms the
+    latch when the host's live value actually **moves** away from what it last
+    observed. A look that carries no font of its own releases the role back to the
+    host, and a remembered baseline that turns out to be one of the looks' own
+    stacks is discarded (a reload during a look font can capture the plugin's own
+    write as "the original", which used to pin that font forever).
+  - Owns its font families end to end: the override layer no longer carries
+    `--dsw-font-family` or `--ds-font-family-code`, so the host's own rebinding to
+    the user's setting is what reaches the page and **Settings → General** is the
+    single source of truth. The look's families and the five slots are written
+    through `setFontFamily` instead.
+  - **Crash containment** (a renderer must never die because of a theme):
+    - `theme/change` is handled through a microtask, and native font writes run
+      under a re-entrancy lock — `setFontFamily` publishes synchronously, so a
+      re-entrant sync would otherwise write again and loop.
+    - `overrideTokens` publishes `theme/change` as well, so the token layer is
+      registered once per selection signature and the `theme/change` reaction
+      only refreshes the scheme-dependent parts. Without that split the plugin
+      re-registered its own layer forever.
+    - A sync storm cools down for 5 s and only suspends the plugin permanently
+      after three trips within a minute, so a startup burst does not leave the
+      panel visible but inert.
+    - Each sync phase runs in its own `try/catch`, so a failure in one part never
+      escapes to the host and the rest of the interface keeps working.
+    - `localStorage.setItem('dsh-style-switcher.safe', '1')` makes the plugin
+      completely inert for the next load, which is the recovery path for a bad
+      build.
+  - Shiki colours are separated, not just themed: every token is pushed at least
+    ΔE 10 from the other core tokens (14 for keywords), so a code block reads as
+    highlighted instead of one flat hue. GitHub, VS Code, Claude, Open Code and
+    Terminal pin their real syntax palettes; the rest derive from the look.
+  - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
+    decorative conversation-area `background-image` watermarks and brand-mark
+    tinting (`--dshss-brand-tint`) follow light/dark switches.
+  - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
+    decorative background rules, so the input box is never tinted or covered by
+    artwork.
+  - **Fonts (`v1.4`, extended through `v1.7`)**:
+    - Five independent slots — interface chrome, conversation body, headings
+      (H1–H4), code & tools, sidebar terminal. Each takes a primary family plus
+      an optional CJK fallback and composes `"Primary", "CJK fallback",
+      fallbacks`, so the primary family serves every glyph it has and Chinese text
+      falls through to the fallback. Both pickers list the same faces — the two
+      roles are not scripts, so a Chinese face is a legitimate primary — and only
+      the ordering prefers one side; code and terminal still filter to families
+      built for that slot.
+    - Interface chrome, code and terminal are pushed through
+      `ctx.theme.setFontFamily(role, value)`, which is the host's own font
+      setting: **Settings → General** then shows the same family and the choice
+      survives a restart. The plugin remembers the value it replaced, restores it
+      on reset or uninstall, and stops writing a role whose value the reader
+      edited by hand. That concession lasts for the current page load: picking a
+      look (or a scheme flip to a different light/dark pick) is an explicit
+      instruction and re-takes the role, and a reload starts from the look again.
+    - Conversation body and headings have no native role, so they are applied
+      with a scoped rule under `html[data-dsh-fonts]`; the panel says so. The
+      heading slot also styles the conversation header's session title, which is
+      shell chrome outside `[data-phase]`: the rule matches the CSS-module local
+      name (`[class*="_titleCluster"]`) because DSH prefixes every class with a
+      per-build hash — see
+      [`docs/dsh-conversation-header-dom.md`](../../docs/dsh-conversation-header-dom.md).
+    - Code gets optional ligatures (`=>`, `!==`) and a weight override.
+    - The switch keeps what you configured: turning custom fonts off only stops
+      applying them, and the section says the picks are still saved. A scoped
+      **Restore default fonts** action clears the font block without touching the
+      selected look (the footer's restore resets both).
+    - A full specimen renders all five slots at once; each slot also previews its
+      own sample while it is expanded.
+    - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
+      `fr`, `de`, `ru`, `pt`). `node scripts/check-copy.mjs` asserts that every
+      locale carries the same key set, that no value is empty or a raw key, and
+      that every key the client asks for — including the ones it builds from look
+      ids and font slots — exists, so switching the UI language never mixes in
+      another language mid-sentence.
+    - The picker is the plugin's own combobox (search field, scrollable list,
+      keyboard navigation) rather than a native `<datalist>`, which cannot scroll
+      or be searched and owns an unstyleable arrow.
+  - Persists the selection in `localStorage` under
+    `dsh-style-switcher.active` (`{ v: 5, same, light, dark, font }`); a `v2`/`v3`
+    entry is migrated by reading each old role as that slot's primary pick, and a
+    `v4` entry's `ligatures: false` is read as "follow the font" so an upgrade
+    never silently turns code ligatures off.
+- **Host half (`index.js`)**:
+  - Serves bundled `.woff2` and `.svg` files from `assets/` at
+    `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
+    (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `src/fonts.js` whenever an
+    asset changes, then rebuild the bundle).
+  - Enumerates installed system font families behind
+    `GET /style-switcher/system-fonts` and `connection.authorizeIndex(req, res)`:
+    the Windows font registry, `system_profiler` (with a stock-directory scan as
+    fallback) on macOS, and `fc-list : family` on Linux. A platform that yields
+    nothing is not an error — only a failed request reports one.
+
+## Source layout and the generated bundle
+
+The Host serves `client.js` as one script and the Module Loader cannot resolve
+relative imports, so the bundle must stay a single file. To keep the sources
+readable, everything lives under `src/` and `client.js` is **generated**:
+
+| Path | What lives there | Lines |
+| --- | --- | --- |
+| `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
+| `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
+| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~560 |
+| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~240 |
+| `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
+| `src/fonts.js` | font model: slots, stacks, options, ligature support | ~240 |
+| `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
+| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~870 |
+| `src/state.js` | persisted selection, store, apply hooks | ~260 |
+| `src/components.js` | shared panel pieces and the font specimen | ~230 |
+| `src/pickers.js` | the combobox font pickers | ~690 |
+| `src/plugin.js` | `apply()`: token layer, attribute, font sync, slots | ~570 |
+| `src/99-tail.js` | the exported `{ inject, apply }` | ~8 |
+
+Rebuild after any edit under `src/`:
+
+```sh
+node scripts/build-client.mjs           # write client.js
+node scripts/build-client.mjs --check   # 1 when client.js is stale or src/ and PARTS disagree
+node scripts/check-copy.mjs             # 1 on a missing, unpaired or used-but-undefined key
+```
+
+`client.js` is committed because the Host serves it directly; never edit it by
+hand. `scripts/gen-default-tokens.mjs` writes `src/host-tokens.js` and then
+rebuilds the bundle, so the snapshot and the artifact stay in one step.
+
+## Plugin page copy
+
+The Plugin Manager detail page renders a **localized** document instead of the
+package README: `locale/en.json` declares `meta.detail: docs/DETAIL.md` and
+`locale/zh.json` declares `docs/DETAIL.zh.md`, each with its own feature image
+(`docs/preview.svg`). Without that declaration the page falls back to this
+README, which is why the bundle ships both. Keep the two documents in sync when
+the feature set changes; `meta.description` in the same locale files carries the
+one-paragraph summary the page shows above the image.
+
+## Regenerating the host token snapshot
+
+`src/host-tokens.js` carries a generated table of the host's own token values,
+which a split light/dark pick needs for whichever side is set to "default". It is
+produced from the installed theme package, never edited by hand:
+
+```sh
+node scripts/gen-default-tokens.mjs --asar "<DSH install>/resources/app.asar"
+```
+
+Re-run it after a DeepSeek Harness upgrade and commit the result. The generated
+block sits between the `GENERATED:BEGIN/END default-tokens` markers and records
+the host version it came from. `--check` verifies that the markers exist and that
+`client.js` matches `src/`; it does **not** know whether the snapshot is older
+than the installed host — only a run with `--asar` recomputes it, so treat the
+recorded host version as the freshness signal.
+
+## Bundled assets and licenses
+
+See [`assets/README.md`](assets/README.md) for the full font and artwork inventory.
+All bundled fonts are distributed under the **SIL Open Font License 1.1** with
+license texts included under `assets/licenses/`.
+
+## Uninstall
+
+Disable or remove the bundle in **Settings → Plugins**. The token override
+layer, `<style>` element, and `data-dsh-style` attribute are cleaned up
+immediately and the interface returns to the default DSH appearance.

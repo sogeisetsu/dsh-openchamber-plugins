@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-label="Jinan: Baotu spring surges beside the Guolan pavilion">
+  <g fill="none" stroke="#e6fff9" stroke-opacity="0.115" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- three spring surges breaking the surface -->
+    <path d="M394 326 C 396 296 404 280 420 268"/>
+    <path d="M438 326 C 436 298 428 282 420 268"/>
+    <path d="M494 326 C 496 288 504 268 522 252"/>
+    <path d="M544 326 C 542 290 532 270 522 252"/>
+    <path d="M596 326 C 598 294 606 276 622 262"/>
+    <path d="M640 326 C 638 296 630 278 622 262"/>
+    <!-- surface line and stone railing -->
+    <path d="M60 326 H 380"/>
+    <path d="M656 326 H 940"/>
+  </g>
+  <g fill="none" stroke="#e6fff9" stroke-opacity="0.094" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Guolan pavilion on the bank -->
+    <path d="M150 266 Q 200 226 250 266"/>
+    <path d="M130 266 Q 200 246 270 266"/>
+    <path d="M200 226 V 202"/>
+    <path d="M156 272 V 326"/>
+    <path d="M244 272 V 326"/>
+    <path d="M138 328 H 262"/>
+    <!-- splash drops -->
+    <circle cx="410" cy="244" r="3.6"/>
+    <circle cx="434" cy="252" r="2.4"/>
+    <circle cx="512" cy="224" r="3.6"/>
+    <circle cx="536" cy="234" r="2.4"/>
+    <circle cx="612" cy="236" r="3.6"/>
+    <circle cx="636" cy="246" r="2.4"/>
+    <!-- pool ripples -->
+    <path d="M40 366 C 190 350 330 350 470 366 C 610 382 750 378 880 362"/>
+    <path d="M150 392 C 300 380 430 380 560 392"/>
+  </g>
+</svg>

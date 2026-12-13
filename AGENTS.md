@@ -29,6 +29,7 @@ plugins/
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
   dsh-model-favorites/  # OpenChamber-style model picker: row stars, favorites shortcut + provider groups, capability hover card
   dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
+  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem
@@ -232,6 +233,10 @@ Never work directly on `main`. Every task starts from a branch of the current
    plugin release installation still follows *Install model*.
 6. Do not commit or push unless the task asked for it. Never run
    `git reset --hard`, `git clean -fd`, or force-push.
+7. Before reverting a file with `git checkout -- <path>` (or any equivalent
+   restore), read `git diff <path>` first: the revert also discards unrelated
+   uncommitted edits in that file. When a multi-file patch is half-applied,
+   commit or copy the whole change before reverting any of it.
 
 ### Git remote and authentication
 
@@ -416,6 +421,21 @@ that needs a neighbour edited first, is the boundary failing this section.
    path (for example: what the UI shows when a Host dependency is unavailable),
    and report anything that stayed unverified — for example when no browser
    control is available.
+6. A new check must be inverted once before it is trusted: break the thing it
+   guards (delete the key, rename the field, empty the file), watch the check
+   fail, then restore. A guard whose failure path was never exercised ships
+   blind spots — a locale check that only compared locales against each other
+   missed keys that were missing from *every* locale, and it then let a
+   user-visible raw key name through.
+7. After moving or renaming a symbol, or changing a count, grep the old name and
+   the old number across `docs/`, the bundle `README.md`, locale files and
+   `todo/` in the same change. Stale references are what a reviewer reliably
+   catches: a version constant documented in the generated bundle, a package
+   description still saying "Twenty" looks, a source-layout table off by 13%.
+8. Run the checks the bundle itself ships (`plugins/<bundle>/scripts/`), not just
+   the repository-wide ones: the style-switcher's `build-client.mjs --check`,
+   `gen-default-tokens.mjs --check` and `check-copy.mjs` each fail on a class of
+   drift that syntax checking and the install result cannot see.
 
 ## Conventions
 
@@ -430,6 +450,15 @@ that needs a neighbour edited first, is the boundary failing this section.
 - Keep patches and config small, and document each override with a comment.
 - Prefer theme tokens and host-native controls over hand-rolled visuals; match
   the surrounding DSH UI.
+- Text files are LF in the repository (`.gitattributes`: `* text=auto eol=lf`).
+  A tool that writes CRLF (PowerShell `Set-Content` on Windows, for example)
+  makes the commit print a normalisation warning — write LF instead of accepting
+  the warning.
+- A bundle may ship its own zero-dependency checks under
+  `plugins/<bundle>/scripts/`; run the ones the slice touches. Where a bundle
+  builds an artifact from sources (the style-switcher's `client.js`), the build
+  script has a `--check` mode that compares the committed artifact with its
+  sources — run it rather than trusting the artifact.
 - Skill frontmatter is YAML and is parsed strictly: a `description` containing
   `: ` (colon followed by a space) must be quoted, or the whole file is invalid
   YAML and DSH silently drops that skill from the catalog. Run

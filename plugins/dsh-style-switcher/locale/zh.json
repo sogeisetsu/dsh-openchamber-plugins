@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "视觉风格",
+    "description": "在左侧栏提供「视觉风格」面板：十八种精调外观（含像素、护眼、蘑菇王国、洛圣都、樱花、深海、报纸、Claude、Open Code、济南、巴黎、终端、ZCode 等），浅色与深色可分别选择；自带思源黑体/宋体、缝合像素、JetBrains Mono 等 12 款 OFL 字体，也可改用本机已安装的字体覆盖界面、代码与终端。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

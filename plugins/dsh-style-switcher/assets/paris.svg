@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-label="Paris: the Eiffel Tower over the Seine">
+  <g fill="none" stroke="#ffe2e2" stroke-opacity="0.115" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Eiffel Tower, drawn as an outline only -->
+    <path d="M452 330 C 466 296 486 290 520 290 C 554 290 574 296 588 330"/>
+    <path d="M452 330 C 484 240 500 170 512 106"/>
+    <path d="M588 330 C 556 240 540 170 528 106"/>
+    <path d="M470 318 H 570"/>
+    <path d="M486 244 H 554"/>
+    <path d="M500 176 H 540"/>
+    <path d="M520 106 V 72"/>
+    <path d="M512 92 H 528"/>
+    <path d="M516 82 H 524"/>
+  </g>
+  <g fill="none" stroke="#ffe2e2" stroke-opacity="0.094" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- river bank, two bridge arches and a small boat -->
+    <path d="M40 352 H 960"/>
+    <path d="M40 380 H 960"/>
+    <path d="M96 352 C 118 326 158 326 180 352"/>
+    <path d="M196 352 C 218 326 258 326 280 352"/>
+    <path d="M700 372 C 722 372 762 372 786 366"/>
+    <path d="M722 366 V 358"/>
+  </g>
+</svg>
