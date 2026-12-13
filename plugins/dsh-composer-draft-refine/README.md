@@ -54,8 +54,9 @@ repository's one-capability rule and the backlog idea in
   `span = { start: 0, end: draft.length, draftRev }` — valid because
   plain-text drafts have identical detect and projection offsets. Every
   apply re-checks sessionId, draftRev and draft text against the click
-  snapshot; undo additionally requires the draft to still equal the
-  enhanced text byte-for-byte.
+  snapshot; if the first `insertText` is refused while session and text
+  are unchanged, it retries once at the fresh draftRev. Undo additionally
+  requires the draft to still equal the enhanced text byte-for-byte.
 - **Host** registers one same-origin route,
   `POST /api/dsh-composer-draft-refine/enhance`
   (`ctx.connection.fetch.register`, the same carrier pattern as

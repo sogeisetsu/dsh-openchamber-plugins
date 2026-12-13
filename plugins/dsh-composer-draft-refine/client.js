@@ -73,16 +73,17 @@ window.__ModuleLoader__.load({
 			},
 		};
 
-		const fallbackDict = () => {
-			let active = "";
+		/** The locale service's active language id, or "" when unavailable. */
+		const activeLocaleName = () => {
 			try {
 				const snapshot = services.locale && services.locale.getLocale ? services.locale.getLocale() : null;
-				active = typeof snapshot?.active === "string" ? snapshot.active : "";
+				return typeof snapshot?.active === "string" ? snapshot.active : "";
 			} catch {
-				active = "";
+				return "";
 			}
-			return /^zh/i.test(active) ? DICTS.zh : DICTS.en;
 		};
+
+		const fallbackDict = () => (/^zh/i.test(activeLocaleName()) ? DICTS.zh : DICTS.en);
 
 		const fallbackTranslate = (key) => {
 			const dict = fallbackDict();
@@ -166,13 +167,7 @@ window.__ModuleLoader__.load({
 		}
 
 		function currentLocale() {
-			try {
-				const snapshot = services.locale && services.locale.getLocale ? services.locale.getLocale() : null;
-				const active = typeof snapshot?.active === "string" ? snapshot.active : "";
-				return /^zh/i.test(active) ? "zh" : "en";
-			} catch {
-				return "en";
-			}
+			return /^zh/i.test(activeLocaleName()) ? "zh" : "en";
 		}
 
 		function RefineButton(props) {
