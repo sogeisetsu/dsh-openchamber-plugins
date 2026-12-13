@@ -1,6 +1,6 @@
 ---
 title: 输入框小星星按钮：一键增强提示词
-status: in-progress
+status: done
 created: 2026-11-15
 last_reviewed: 2026-12-14
 owner: 我
@@ -142,3 +142,6 @@ related:
   社区 bundle 占用，故避开 `prompt-enhance` 词干，定名以实现位置为准。
   第一版边界按上文简化方案：只处理纯文本草稿（有 chip 时提示不支持）、
   模型跟随当前会话、插件内缓存撤销；选区优化与独立辅助模型设置未做。
+- 2026-12-14 —— `pnpm pack` 打包真装到 desktop profile（0.1.0，profile 为
+  `file:` 依赖、安装目录为真实目录、与源码哈希一致，其余插件未受影响）。
+  安装返回 `restart-required`，重启后按钮位置与改写/撤销行为待用户亲验。
