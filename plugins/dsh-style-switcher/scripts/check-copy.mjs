@@ -83,7 +83,12 @@ for (const name of sources) {
   const text = await read(name)
   for (const match of text.matchAll(/\bt\(\s*'([^']+)'\s*\)/gu)) used.add(match[1])
   for (const match of text.matchAll(/\bt\(\s*"([^"]+)"\s*\)/gu)) used.add(match[1])
-  // Keys composed from data, which the literal scan cannot see.
+  // Any complete locale key quoted anywhere in the client counts, not only the
+  // ones passed straight to `t()`: `FONT_SLOT_LABEL = { ui: 'panel.fontSlotUi', … }`
+  // and the `panel.fontSyncLocal` branch of the sync hint live outside a `t(...)`
+  // call. A literal followed by `+` is a prefix of a composed key, not a key.
+  for (const match of text.matchAll(/'((?:panel|style)\.[A-Za-z0-9_-]+)'(?!\s*\+)/gu)) used.add(match[1])
+  // Keys composed from data, which no literal scan can see.
   if (text.includes("'style.' + style.id")) {
     for (const id of lookIds) {
       used.add(`style.${id}.name`)
@@ -92,9 +97,6 @@ for (const name of sources) {
   }
   if (text.includes("'panel.fontSample.'")) {
     for (const slot of slots) used.add(`panel.fontSample.${slot}`)
-  }
-  if (text.includes("'panel.fontSlot' +")) {
-    for (const slot of slots) used.add(`panel.fontSlot${capitalize(slot)}`)
   }
   if (text.includes("'panel.fontSync' +")) {
     for (const slot of nativeSlots) used.add(`panel.fontSync${capitalize(slot)}`)

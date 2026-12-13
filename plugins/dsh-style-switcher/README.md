@@ -187,7 +187,7 @@ Rebuild after any edit under `src/`:
 ```sh
 node scripts/build-client.mjs           # write client.js
 node scripts/build-client.mjs --check   # 1 when client.js is stale or src/ and PARTS disagree
-node scripts/check-copy.mjs             # 1 on a missing, unpaired or unused locale key
+node scripts/check-copy.mjs             # 1 on a missing, unpaired or used-but-undefined key
 ```
 
 `client.js` is committed because the Host serves it directly; never edit it by
