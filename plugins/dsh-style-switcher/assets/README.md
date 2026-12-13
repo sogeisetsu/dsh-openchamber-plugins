@@ -67,8 +67,9 @@ artwork properly needs a registered slot component that consumes the host's
 ## Refreshing
 
 Download a replacement `.woff2`/`.svg` with the exact name above, keep
-`client.js`'s `FONT_FACES`/`FONT_CATALOG` and `FONT_FACE_VERSION` in sync, and
-update this table. **Bump `ASSET_VERSION` in `client.js` with every artwork
-change** — the Host serves assets as immutable, so a stable URL keeps the old
-drawing in the page cache. The Host route only accepts lower-case `[a-z0-9-]`
-names with a `.woff2` or `.svg` extension.
+`src/fonts.js`'s `FONT_FACES` and `FONT_FACE_VERSION` in sync, and update this
+table. **Bump `ASSET_VERSION` in `src/fonts.js` with every artwork change**, then
+rebuild the bundle (`node scripts/build-client.mjs`) — the Host serves assets as
+immutable, so a stable URL keeps the old drawing in the page cache. The Host
+route only accepts lower-case `[a-z0-9-]` names with a `.woff2` or `.svg`
+extension.

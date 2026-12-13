@@ -7,14 +7,13 @@
     let applyActive = function () {};
     /** Cleared by every panel interaction so an explicit choice always wins. */
     let resetNativeOverrides = function () {};
-    /** The look in effect and the host's font families, for the panel's labels. */
+    /** The look in effect, for the panel's labels. */
     let activeLook = null;
-    let nativeFamilies = { text: '', code: '', terminal: '' };
     /**
      * What each native role would be without this plugin: the value captured
      * before the first write, or the host's own value while we do not manage it.
-     * "Follow the look" must resolve against this and never against
-     * `nativeFamilies`, which holds our own write and would feed it back.
+     * "Follow the look" must resolve against this and never against the live
+     * value, which holds our own write and would feed it back.
      */
     const nativeBaseline = { text: '', code: '', terminal: '' };
 

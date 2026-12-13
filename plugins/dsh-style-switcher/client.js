@@ -1559,13 +1559,10 @@ window.__ModuleLoader__.load({
       // The desktop shell rounds the conversation column's top-left corner with
       // its own `--dsh-windows-content-radius` (16px) on the layout frame, so a
       // zero-radius look still showed a rounded corner inside the window frame.
-      // That corner follows the look's large radius instead. Both spellings of the
-      // ancestor are listed because the shell may put `data-windows-titlebar` on
-      // <html> (same element as `data-dsh-style`) or on a wrapper below it.
-      'html[data-dsh-style][data-windows-titlebar] [class*="_frame"],html[data-dsh-style] [data-windows-titlebar] [class*="_frame"]{--dsh-windows-content-radius:var(--dsw-radius-lg,16px)}',
-      // Belt and braces: set the variable on the element that *consumes* it, so the
-      // corner no longer depends on winning against the shell's frame rule or on
-      // where the shell puts `data-windows-titlebar`.
+      // Set the variable on the element that *consumes* it (`_centerCol`), which
+      // avoids a specificity fight with the shell's `.frame` rule or any guess
+      // about where the shell puts `data-windows-titlebar`; the installation
+      // contains exactly one `_centerCol` class.
       'html[data-dsh-style] [class*="_centerCol"]{--dsh-windows-content-radius:var(--dsw-radius-lg,16px)}',
       'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
       'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
@@ -2215,6 +2212,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': '不设中文补充',
         'panel.fontCjkNoneHint': '不设中文补充时，中文字形优先用主字体自带的；主字体没有中文字形就回退系统默认中文字体。',
         'panel.fontSystemDefault': '系统默认',
+        'panel.fontGenericSans': '系统界面字体',
+        'panel.fontGenericMono': '系统等宽字体',
         'panel.fontSyncUi': '同时写入 设置 → 通用 的「正文字体」',
         'panel.fontSyncCode': '同时写入 设置 → 通用 的「代码字体」',
         'panel.fontSyncTerminal': '同时写入 设置 → 通用 的「终端字体」',
@@ -2251,6 +2250,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'No CJK fallback',
         'panel.fontCjkNoneHint': 'Left unset, Chinese uses the primary font own glyphs and otherwise falls back to the system CJK font.',
         'panel.fontSystemDefault': 'System default',
+        'panel.fontGenericSans': 'System UI font',
+        'panel.fontGenericMono': 'System monospace',
         'panel.fontSyncUi': 'Also written to Settings → General (body font)',
         'panel.fontSyncCode': 'Also written to Settings → General (code font)',
         'panel.fontSyncTerminal': 'Also written to Settings → General (terminal font)',
@@ -2287,6 +2288,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': '中国語補助なし',
         'panel.fontCjkNoneHint': '中国語補助を設定しない場合、中国語はメインフォントの字形を使い、無ければシステム既定の中国語フォントにフォールバックします。',
         'panel.fontSystemDefault': 'システム既定',
+        'panel.fontGenericSans': 'システム UI フォント',
+        'panel.fontGenericMono': 'システム等幅フォント',
         'panel.fontSyncUi': '設定 → 一般 の「本文フォント」にも書き込みます',
         'panel.fontSyncCode': '設定 → 一般 の「コードフォント」にも書き込みます',
         'panel.fontSyncTerminal': '設定 → 一般 の「ターミナルフォント」にも書き込みます',
@@ -2323,6 +2326,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'Sin respaldo CJK',
         'panel.fontCjkNoneHint': 'Si no se define, el chino usa los glifos de la fuente principal y, si faltan, la fuente CJK predeterminada del sistema.',
         'panel.fontSystemDefault': 'Predeterminada del sistema',
+        'panel.fontGenericSans': 'Fuente del sistema',
+        'panel.fontGenericMono': 'Monoespaciada del sistema',
         'panel.fontSyncUi': 'También se escribe en Ajustes → General (fuente del cuerpo)',
         'panel.fontSyncCode': 'También se escribe en Ajustes → General (fuente del código)',
         'panel.fontSyncTerminal': 'También se escribe en Ajustes → General (fuente de la terminal)',
@@ -2359,6 +2364,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'Pas de repli CJK',
         'panel.fontCjkNoneHint': 'Laissé vide, le chinois utilise les glyphes de la police principale, puis la police CJK système par défaut.',
         'panel.fontSystemDefault': 'Police système par défaut',
+        'panel.fontGenericSans': "Police système de l'interface",
+        'panel.fontGenericMono': 'Police à chasse fixe système',
         'panel.fontSyncUi': 'Écrit aussi dans Paramètres → Général (police du corps)',
         'panel.fontSyncCode': 'Écrit aussi dans Paramètres → Général (police du code)',
         'panel.fontSyncTerminal': 'Écrit aussi dans Paramètres → Général (police du terminal)',
@@ -2395,6 +2402,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'Kein CJK-Ersatz',
         'panel.fontCjkNoneHint': 'Bleibt es leer, nutzt Chinesisch die Glyphen der Hauptschrift und sonst die System-CJK-Schrift.',
         'panel.fontSystemDefault': 'Systemstandard',
+        'panel.fontGenericSans': 'System-Oberflächenschrift',
+        'panel.fontGenericMono': 'System-Monospace',
         'panel.fontSyncUi': 'Wird auch in Einstellungen → Allgemein geschrieben (Textschrift)',
         'panel.fontSyncCode': 'Wird auch in Einstellungen → Allgemein geschrieben (Codeschrift)',
         'panel.fontSyncTerminal': 'Wird auch in Einstellungen → Allgemein geschrieben (Terminalschrift)',
@@ -2431,6 +2440,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'Без шрифта CJK',
         'panel.fontCjkNoneHint': 'Если не задано, китайский берёт глифы основного шрифта, а при их отсутствии — системный шрифт CJK.',
         'panel.fontSystemDefault': 'Системный по умолчанию',
+        'panel.fontGenericSans': 'Системный шрифт интерфейса',
+        'panel.fontGenericMono': 'Системный моноширинный',
         'panel.fontSyncUi': 'Также записывается в Настройки → Общие (шрифт текста)',
         'panel.fontSyncCode': 'Также записывается в Настройки → Общие (шрифт кода)',
         'panel.fontSyncTerminal': 'Также записывается в Настройки → Общие (шрифт терминала)',
@@ -2467,6 +2478,8 @@ window.__ModuleLoader__.load({
         'panel.fontCjkNone': 'Sem substituto CJK',
         'panel.fontCjkNoneHint': 'Se ficar vazio, o chinês usa os glifos da fonte principal e, se faltarem, a fonte CJK padrão do sistema.',
         'panel.fontSystemDefault': 'Padrão do sistema',
+        'panel.fontGenericSans': 'Fonte do sistema',
+        'panel.fontGenericMono': 'Monoespaçada do sistema',
         'panel.fontSyncUi': 'Também é gravado em Configurações → Geral (fonte do corpo)',
         'panel.fontSyncCode': 'Também é gravado em Configurações → Geral (fonte do código)',
         'panel.fontSyncTerminal': 'Também é gravado em Configurações → Geral (fonte do terminal)',
@@ -2504,14 +2517,13 @@ window.__ModuleLoader__.load({
     let applyActive = function () {};
     /** Cleared by every panel interaction so an explicit choice always wins. */
     let resetNativeOverrides = function () {};
-    /** The look in effect and the host's font families, for the panel's labels. */
+    /** The look in effect, for the panel's labels. */
     let activeLook = null;
-    let nativeFamilies = { text: '', code: '', terminal: '' };
     /**
      * What each native role would be without this plugin: the value captured
      * before the first write, or the host's own value while we do not manage it.
-     * "Follow the look" must resolve against this and never against
-     * `nativeFamilies`, which holds our own write and would feed it back.
+     * "Follow the look" must resolve against this and never against the live
+     * value, which holds our own write and would feed it back.
      */
     const nativeBaseline = { text: '', code: '', terminal: '' };
 
@@ -3774,7 +3786,7 @@ window.__ModuleLoader__.load({
       let disposeLayer = null;
       let fontStyleElement = null;
       /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { available: false, saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
+      const nativeFont = { saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
 
       /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
       const GENERIC_FAMILIES = [
@@ -3930,7 +3942,6 @@ window.__ModuleLoader__.load({
               nativeFont.written[role] = current[role];
             }
           }
-          nativeFont.available = true;
         }
         const font = selection.font;
         const desired = {};
@@ -3951,7 +3962,6 @@ window.__ModuleLoader__.load({
         }
         const live = {};
         for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
-        nativeFamilies = { text: live.text, code: live.code, terminal: live.terminal };
         let dirty = false;
         for (const role of ['text', 'code', 'terminal']) {
           if (nativeFont.overridden[role] === true) continue;

@@ -118,9 +118,9 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       setting: **Settings → General** then shows the same family and the choice
       survives a restart. The plugin remembers the value it replaced, restores it
       on reset or uninstall, and stops writing a role whose value the reader
-      edited by hand — until the reader picks a look (or the scheme flips to a
-      different light/dark pick), which counts as an explicit instruction and
-      re-takes that role.
+      edited by hand. That concession lasts for the current page load: picking a
+      look (or a scheme flip to a different light/dark pick) is an explicit
+      instruction and re-takes the role, and a reload starts from the look again.
     - Conversation body and headings have no native role, so they are applied
       with a scoped rule under `html[data-dsh-fonts]`; the panel says so. The
       heading slot also styles the conversation header's session title, which is
@@ -136,9 +136,11 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
-      `fr`, `de`, `ru`, `pt`), and one test asserts every locale carries the same
-      key set, so switching the UI language never mixes in another language
-      mid-sentence.
+      `fr`, `de`, `ru`, `pt`). `node scripts/check-copy.mjs` asserts that every
+      locale carries the same key set, that no value is empty or a raw key, and
+      that every key the client asks for — including the ones it builds from look
+      ids and font slots — exists, so switching the UI language never mixes in
+      another language mid-sentence.
     - The picker is the plugin's own combobox (search field, scrollable list,
       keyboard navigation) rather than a native `<datalist>`, which cannot scroll
       or be searched and owns an unstyleable arrow.
@@ -150,8 +152,8 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
 - **Host half (`index.js`)**:
   - Serves bundled `.woff2` and `.svg` files from `assets/` at
     `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
-    (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `client.js` whenever an asset
-    changes).
+    (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `src/fonts.js` whenever an
+    asset changes, then rebuild the bundle).
   - Enumerates installed system font families behind
     `GET /style-switcher/system-fonts` and `connection.authorizeIndex(req, res)`:
     the Windows font registry, `system_profiler` (with a stock-directory scan as
@@ -168,23 +170,24 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | --- | --- | --- |
 | `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
 | `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
-| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~640 |
-| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~260 |
+| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~560 |
+| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~240 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
-| `src/fonts.js` | font model: slots, stacks, options, ligature support | ~250 |
+| `src/fonts.js` | font model: slots, stacks, options, ligature support | ~240 |
 | `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
-| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~890 |
+| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~870 |
 | `src/state.js` | persisted selection, store, apply hooks | ~260 |
 | `src/components.js` | shared panel pieces and the font specimen | ~230 |
-| `src/pickers.js` | the combobox font pickers | ~610 |
-| `src/plugin.js` | `apply()`: token layer, attribute, font sync, slots | ~580 |
+| `src/pickers.js` | the combobox font pickers | ~690 |
+| `src/plugin.js` | `apply()`: token layer, attribute, font sync, slots | ~570 |
 | `src/99-tail.js` | the exported `{ inject, apply }` | ~8 |
 
 Rebuild after any edit under `src/`:
 
 ```sh
-node scripts/build-client.mjs          # write client.js
-node scripts/build-client.mjs --check  # 1 when client.js is stale
+node scripts/build-client.mjs           # write client.js
+node scripts/build-client.mjs --check   # 1 when client.js is stale or src/ and PARTS disagree
+node scripts/check-copy.mjs             # 1 on a missing, unpaired or unused locale key
 ```
 
 `client.js` is committed because the Host serves it directly; never edit it by
@@ -213,7 +216,10 @@ node scripts/gen-default-tokens.mjs --asar "<DSH install>/resources/app.asar"
 
 Re-run it after a DeepSeek Harness upgrade and commit the result. The generated
 block sits between the `GENERATED:BEGIN/END default-tokens` markers and records
-the host version it came from.
+the host version it came from. `--check` verifies that the markers exist and that
+`client.js` matches `src/`; it does **not** know whether the snapshot is older
+than the installed host — only a run with `--asar` recomputes it, so treat the
+recorded host version as the freshness signal.
 
 ## Bundled assets and licenses
 

@@ -1,9 +1,9 @@
 {
   "name": "dsh-style-switcher",
-  "version": "1.9.5",
+  "version": "1.9.6",
   "private": true,
   "type": "module",
-  "description": "Twenty curated visual styles for the whole Harness interface, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
+  "description": "Eighteen curated visual styles for the whole Harness interface, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
   "main": "index.js",
   "icon": "icon.svg",
   "exports": {

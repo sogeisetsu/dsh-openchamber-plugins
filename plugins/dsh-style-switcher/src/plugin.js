@@ -38,7 +38,7 @@
       let disposeLayer = null;
       let fontStyleElement = null;
       /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { available: false, saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
+      const nativeFont = { saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
 
       /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
       const GENERIC_FAMILIES = [
@@ -194,7 +194,6 @@
               nativeFont.written[role] = current[role];
             }
           }
-          nativeFont.available = true;
         }
         const font = selection.font;
         const desired = {};
@@ -215,7 +214,6 @@
         }
         const live = {};
         for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
-        nativeFamilies = { text: live.text, code: live.code, terminal: live.terminal };
         let dirty = false;
         for (const role of ['text', 'code', 'terminal']) {
           if (nativeFont.overridden[role] === true) continue;

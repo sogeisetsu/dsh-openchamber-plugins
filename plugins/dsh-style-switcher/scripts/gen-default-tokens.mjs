@@ -9,7 +9,7 @@
  *
  * This script reads the theme stylesheets from an installed DeepSeek Harness,
  * keeps the skin layer (aliases, specific fills, radii, shadows, elevation,
- * focus, menu, mask and the two font-family entries) and rewrites the block
+ * focus, menu and mask) and rewrites the block
  * between the `GENERATED:BEGIN/END default-tokens` markers in
  * `src/host-tokens.js`, then rebuilds `client.js` from `src/`.
  *

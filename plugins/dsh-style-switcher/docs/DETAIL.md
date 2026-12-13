@@ -20,8 +20,9 @@ and is saved on this device.
 - **Fonts, five slots** — interface chrome, conversation body, headings, code and
   tools, sidebar terminal. Each slot takes a primary family plus an optional CJK
   fallback, with a specimen that renders all five at once.
-- **Twelve bundled OFL families** (Noto Sans/Serif SC, Fusion Pixel, JetBrains
-  Mono, Fira Code, Inter and others) plus everything installed on this machine.
+- **Twelve bundled OFL font files across eleven families** (Noto Sans/Serif SC,
+  Fusion Pixel, JetBrains Mono, Fira Code, Inter and others) plus everything
+  installed on this machine.
 - **Settings stay in sync**: interface chrome, code and terminal fonts are
   written into **Settings → General**, so both pages show the same family.
 - **Code ligatures and weight** are optional; the toggle is disabled when the
@@ -29,8 +30,9 @@ and is saved on this device.
 
 ## Notes
 
-- A look with no font of its own (minimal, neon, blue, GitHub, VS Code) keeps the
-  font you already use.
+- Three looks ship colour only (minimal, neon, blue) and keep the text font you
+  already use; GitHub ships a code family but no text family. Every other look
+  carries both.
 - Switching custom fonts off stops applying them but keeps your picks; a scoped
   **Restore default fonts** action clears them without changing the look.
 - Everything is local: the panel reads installed font names through the plugin's

@@ -15,7 +15,7 @@
  *
  * No dependencies, no network.
  */
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -48,6 +48,17 @@ export const BANNER =
 
 /** Assemble the bundle text without writing anything. */
 export async function buildBundle() {
+  // `PARTS` is the only registry: a new src file that nobody added there would be
+  // silently dropped, and `--check` would still pass. Refuse to build instead.
+  const present = (await readdir(join(PLUGIN, 'src'))).filter((name) => name.endsWith('.js')).sort()
+  const listed = [...PARTS].sort()
+  const missing = present.filter((name) => !listed.includes(name))
+  const absent = listed.filter((name) => !present.includes(name))
+  if (missing.length > 0 || absent.length > 0) {
+    throw new Error(
+      `src/ and PARTS disagree — add to PARTS: [${missing.join(', ')}]; missing file: [${absent.join(', ')}]`
+    )
+  }
   const chunks = []
   for (const part of PARTS) {
     const text = await readFile(join(PLUGIN, 'src', part), 'utf8')
