@@ -1,0 +1,30 @@
+name: Publish bundles to npm
+
+# Fires when a GitHub Release is published (and on manual dispatch).
+# Publishing is selective and idempotent: scripts/npm-publish.mjs skips any
+# bundle whose exact name@version already exists on npm, so re-runs and
+# unchanged bundles are no-ops. Authentication is OIDC trusted publishing
+# (no stored NPM_TOKEN); each package needs a trusted-publisher entry on
+# npmjs.com naming this workflow file. See docs/npm-publishing.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Upgrade npm (trusted publishing needs a recent CLI)
+        run: npm install -g npm@latest
+      - name: Publish changed bundles (selective, idempotent)
+        run: node scripts/npm-publish.mjs

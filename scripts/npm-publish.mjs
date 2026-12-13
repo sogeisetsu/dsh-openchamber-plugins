@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * Publish every bundle whose exact `name@version` is not on npm yet.
+ *
+ * Selective and idempotent by design: npm can never publish the same
+ * name+version twice, so a repository release only ships the bundles
+ * whose `package.json` version moved since the last publish; unchanged
+ * bundles report `skip` and the job still succeeds. A bundle that fails
+ * to publish fails the run (exit 1) after the rest were attempted, and a
+ * re-run picks up exactly where it stopped.
+ *
+ * Authentication comes from the environment: OIDC trusted publishing in
+ * GitHub Actions (see .github/workflows/publish-npm.yml), or a local
+ * `npm login` session when run by hand. `--dry-run` prints the plan
+ * (including the registry existence check) without publishing.
+ *
+ * Zero dependencies, Node >= 22. Run from the repository root:
+ *   node scripts/npm-publish.mjs [--dry-run]
+ */
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dryRun = process.argv.includes('--dry-run');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+function npmViewExists(spec) {
+  const result = spawnSync(npm, ['view', spec, 'version'], { encoding: 'utf8' });
+  return result.status === 0 && result.stdout.trim().length > 0;
+}
+
+const results = [];
+const pluginDirs = readdirSync(join(root, 'plugins'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+
+for (const dir of pluginDirs) {
+  const bundleDir = join(root, 'plugins', dir);
+  const manifestPath = join(bundleDir, 'package.json');
+  if (!existsSync(manifestPath)) continue;
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const { name, version } = manifest;
+  if (typeof name !== 'string' || typeof version !== 'string') {
+    results.push({ name: dir, version: '?', status: 'bad-manifest' });
+    continue;
+  }
+  const spec = `${name}@${version}`;
+  if (npmViewExists(spec)) {
+    results.push({ name, version, status: 'skip (already on npm)' });
+    continue;
+  }
+  if (dryRun) {
+    results.push({ name, version, status: 'would publish' });
+    continue;
+  }
+  const published = spawnSync(npm, ['publish', '--access', 'public'], {
+    cwd: bundleDir,
+    stdio: 'inherit',
+  });
+  results.push({ name, version, status: published.status === 0 ? 'published' : 'FAILED' });
+}
+
+for (const row of results) {
+  console.log(`${row.status.padEnd(24)} ${row.name}@${row.version}`);
+}
+const failed = results.filter((row) => row.status === 'FAILED' || row.status === 'bad-manifest');
+if (failed.length > 0) {
+  console.error(`\nnpm-publish: ${failed.length} bundle(s) failed`);
+  process.exit(1);
+}
+console.log(`\nnpm-publish: ${results.length} bundle(s) considered${dryRun ? ' (dry run)' : ''}`);
