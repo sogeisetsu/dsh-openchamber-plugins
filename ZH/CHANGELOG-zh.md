@@ -19,11 +19,15 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
+| `dsh-collapse-long-user-messages` | 0.1.11 | 0.1.10 → **0.1.11** |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 
-两处都只是清单改动：现在声明了 `dsh.engines.dsh`，低于 `0.3.0-rc.1` 的 Host 会被点名。
-DSH 0.3.0-rc.1 在安装时不校验这个下限；详见对应 bundle 的变更日志。
+- `dsh-collapse-long-user-messages` 0.1.11 折叠「问题回答」的回显气泡。那个视图既没有
+  `data-message-bubble`，正文又是块结构（`<dl>`），基于席位和基于行数截断的两条路径都够不到它。
+- `dsh-git-operations` 1.4.3 与 `dsh-mermaid` 1.0.1 只是清单改动：现在声明了
+  `dsh.engines.dsh`，低于 `0.3.0-rc.1` 的 Host 会在清单里被点名。DSH 0.3.0-rc.1
+  在安装时不校验这个下限；详见对应 bundle 的变更日志。
 
 ## v0.7.1 — 2026-12-13
 

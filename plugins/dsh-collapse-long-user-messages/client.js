@@ -36,6 +36,14 @@ window.__ModuleLoader__.load({
 		const STEERING_BUBBLE_SELECTOR =
 			'[data-chat-flow-kind="steering"] [data-message-bubble], ' +
 			"[data-pending-steering] [data-message-bubble]";
+		/**
+		 * Question replies (`ask_user_question` answers) render through their own
+		 * view: `[data-question-reply] > <bubbleWidth> > UserMessageBubble`. That
+		 * bubble carries neither `data-message-bubble` nor the user text factory,
+		 * so nothing in the seat-based path above can reach it.
+		 */
+		const REPLY_MARKER = "reply";
+		const REPLY_ROW_SELECTOR = "[data-question-reply]";
 
 		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
 		const MIN_LINES = 2;
@@ -231,6 +239,21 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * The clippable body of a question reply. A reply with questions renders a
+		 * `<dl>` (one `dt`/`dd` pair per question); a free-text reply renders a
+		 * single `<p>`. Both are block content, so the height cap below clips them.
+		 * @param row - the `[data-question-reply]` row.
+		 * @returns the body element, or null when the shipped structure differs.
+		 */
+		function findReplyContent(row) {
+			const details = row.querySelector("dl");
+			if (details) return details;
+			const bubble = row.firstElementChild?.firstElementChild;
+			return bubble?.querySelector("p") ?? null;
+		}
+
+
+		/**
 		 * Whether the row already shows attachments. An attachment-only message
 		 * legitimately has no bubble, so it must not trigger the missing-bubble
 		 * warning that points at a renamed DSH attribute.
@@ -261,21 +284,33 @@ window.__ModuleLoader__.load({
 		// Steering rows
 		// ---------------------------------------------------------------------------
 		// `/plan <message>` (and other steering submissions) call `agent.steer`
-		// instead of creating a normal user node. The shipped steering renderer
-		// deliberately does not consume `conversation.chat.user.before`, so the
-		// React marker above cannot reach it. These rows still expose the same
-		// `[data-message-bubble]` and text span, so a small DOM controller adds the
-		// same marker/control without replacing the shipped renderer.
-		let steeringObserver = null;
-		let steeringScanFrame = null;
-		let steeringRows = new WeakMap();
-		const steeringControllers = new Set();
+		// instead of creating a normal user node, and question replies render
+		// through `[data-question-reply]` rather than the user text factory.
+		// Neither shipped renderer consumes `conversation.chat.user.before`, so the
+		// React marker above cannot reach them. A small DOM controller adds the
+		// same marker/control instead of replacing the shipped renderers.
+		let domObserver = null;
+		let domScanFrame = null;
+		let domRows = new WeakMap();
+		const domControllers = new Set();
 
-		function createSteeringFold(row, stack, bubble, text) {
+		/**
+		 * Attach the fold control to one DOM-managed row.
+		 * @param options.row - the shipped row that owns the content.
+		 * @param options.mountPoint - the element the marker is inserted after; the
+		 *   marker is `display:contents`, so the button becomes a row flex item.
+		 * @param options.content - the element that is clipped and measured.
+		 * @param options.markerName - this row kind's `data-dsh-user-fold` value.
+		 * @param options.cap - optional height cap for block content; without it the
+		 *   stylesheet's line clamp does the clipping.
+		 * @returns the controller, or null when there is nothing to mount on.
+		 */
+		function createDomFold({ row, mountPoint, content, markerName, cap }) {
+			if (!mountPoint || !mountPoint.isConnected || !content) return null;
 			const marker = document.createElement("div");
-			marker.dataset.dshUserFold = STEERING_MARKER;
+			marker.dataset.dshUserFold = markerName;
 			marker.style.display = "contents";
-			stack.insertAdjacentElement("afterend", marker);
+			mountPoint.insertAdjacentElement("afterend", marker);
 
 			let currentSettings = getSettings();
 			let expanded = false;
@@ -294,6 +329,9 @@ window.__ModuleLoader__.load({
 			};
 
 			const render = () => {
+				// Block content is capped inline, before the overflow measurement, so
+				// a collapsed reply reports truncation exactly like a clamped span.
+				if (cap) cap.sync(currentSettings.maxLines, currentSettings.enabled && !expanded);
 				if (currentSettings.enabled && (overflowing || expanded)) {
 					if (!button) {
 						button = document.createElement("button");
@@ -314,7 +352,8 @@ window.__ModuleLoader__.load({
 
 			const measure = () => {
 				if (!currentSettings.enabled || expanded) return;
-				const next = isTruncated(text);
+				if (cap) cap.sync(currentSettings.maxLines, true);
+				const next = isTruncated(content);
 				if (next === overflowing) return;
 				overflowing = next;
 				render();
@@ -355,11 +394,11 @@ window.__ModuleLoader__.load({
 
 			if (typeof ResizeObserver !== "undefined") {
 				resizeObserver = new ResizeObserver(() => { scheduleMeasure(); });
-				resizeObserver.observe(text);
+				resizeObserver.observe(content);
 			}
 			if (typeof MutationObserver !== "undefined") {
 				mutationObserver = new MutationObserver(() => { scheduleMeasure(); });
-				mutationObserver.observe(text, { subtree: true, childList: true, characterData: true });
+				mutationObserver.observe(content, { subtree: true, childList: true, characterData: true });
 			}
 			const onWindowResize = () => { scheduleMeasure(); };
 			window.addEventListener("resize", onWindowResize, { passive: true });
@@ -369,7 +408,7 @@ window.__ModuleLoader__.load({
 
 			return {
 				row,
-				text,
+				content,
 				destroy() {
 					cancelFrame();
 					unsubscribeSettings();
@@ -377,6 +416,7 @@ window.__ModuleLoader__.load({
 					resizeObserver?.disconnect();
 					mutationObserver?.disconnect();
 					window.removeEventListener("resize", onWindowResize);
+					cap?.reset();
 					button?.remove();
 					button = null;
 					marker.remove();
@@ -384,66 +424,136 @@ window.__ModuleLoader__.load({
 			};
 		}
 
-		function scanSteering() {
-			for (const controller of [...steeringControllers]) {
+		/**
+		 * Cap block content by height. `-webkit-line-clamp` only clips an inline
+		 * formatting context, so a `<dl>` of question/answer blocks cannot be cut
+		 * into N lines; one line of the row's own line-height per requested line is
+		 * the closest honest equivalent. The cap is inline (this plugin owns the
+		 * element) and is removed again on expand, on disable and on teardown.
+		 * @param element - the reply body.
+		 * @returns the cap controller.
+		 */
+		function createHeightCap(element) {
+			let applied = null;
+			const reset = () => {
+				if (applied === null) return;
+				applied = null;
+				element.style.maxHeight = "";
+				element.style.overflow = "";
+			};
+			const sync = (maxLines, collapsed) => {
+				if (!collapsed) {
+					reset();
+					return;
+				}
+				const computed = window.getComputedStyle(element);
+				const lineHeight = Number.parseFloat(computed.lineHeight);
+				const fontSize = Number.parseFloat(computed.fontSize);
+				const unit = Number.isFinite(lineHeight) && lineHeight > 0
+					? lineHeight
+					: (Number.isFinite(fontSize) && fontSize > 0 ? fontSize * 1.5 : 21);
+				const value = `${Math.round(unit * maxLines)}px`;
+				if (value === applied) return;
+				applied = value;
+				element.style.maxHeight = value;
+				element.style.overflow = "hidden";
+			};
+			return { sync, reset };
+		}
+
+		function scanDomRows() {
+			for (const controller of [...domControllers]) {
 				if (!controller.row.isConnected) {
 					controller.destroy();
-					steeringControllers.delete(controller);
-					steeringRows.delete(controller.row);
+					domControllers.delete(controller);
+					domRows.delete(controller.row);
 				}
 			}
+			// Steering rows: same bubble and text span as a normal user row.
 			for (const bubble of document.querySelectorAll(STEERING_BUBBLE_SELECTOR)) {
 				const stack = bubble.parentElement;
 				const row = stack?.parentElement;
 				if (!row || !row.isConnected) continue;
-				const previous = steeringRows.get(row);
+				const previous = domRows.get(row);
 				if (previous) {
-					if (previous.text.isConnected) continue;
+					if (previous.content.isConnected) continue;
 					previous.destroy();
-					steeringControllers.delete(previous);
-					steeringRows.delete(row);
+					domControllers.delete(previous);
+					domRows.delete(row);
 				}
 				const existing = row.querySelector(`:scope > [data-dsh-user-fold="${STEERING_MARKER}"]`);
 				if (existing) existing.remove();
-				const text = findText(bubble);
-				if (!text) continue;
-				const controller = createSteeringFold(row, stack, bubble, text);
-				steeringRows.set(row, controller);
-				steeringControllers.add(controller);
+				const content = findText(bubble);
+				if (!content) continue;
+				const controller = createDomFold({
+					row,
+					mountPoint: stack,
+					content,
+					markerName: STEERING_MARKER
+				});
+				if (!controller) continue;
+				domRows.set(row, controller);
+				domControllers.add(controller);
+			}
+			// Question replies: block body, capped by height instead of line clamp.
+			for (const row of document.querySelectorAll(REPLY_ROW_SELECTOR)) {
+				if (!row.isConnected) continue;
+				const mountPoint = row.firstElementChild;
+				const content = findReplyContent(row);
+				if (!mountPoint || !content) continue;
+				const previous = domRows.get(row);
+				if (previous) {
+					if (previous.content.isConnected) continue;
+					previous.destroy();
+					domControllers.delete(previous);
+					domRows.delete(row);
+				}
+				const existing = row.querySelector(`:scope > [data-dsh-user-fold="${REPLY_MARKER}"]`);
+				if (existing) existing.remove();
+				const controller = createDomFold({
+					row,
+					mountPoint,
+					content,
+					markerName: REPLY_MARKER,
+					cap: createHeightCap(content)
+				});
+				if (!controller) continue;
+				domRows.set(row, controller);
+				domControllers.add(controller);
 			}
 		}
 
-		function scheduleSteeringScan() {
-			if (steeringScanFrame !== null) return;
+		function scheduleDomScan() {
+			if (domScanFrame !== null) return;
 			if (typeof requestAnimationFrame !== "function") {
-				scanSteering();
+				scanDomRows();
 				return;
 			}
-			steeringScanFrame = requestAnimationFrame(() => {
-				steeringScanFrame = null;
-				scanSteering();
+			domScanFrame = requestAnimationFrame(() => {
+				domScanFrame = null;
+				scanDomRows();
 			});
 		}
 
-		function startSteeringObserver() {
+		function startDomObserver() {
 			if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
 				return () => {};
 			}
 			const root = document.body ?? document.documentElement;
 			if (!root) return () => {};
-			scanSteering();
-			steeringObserver = new MutationObserver(scheduleSteeringScan);
-			steeringObserver.observe(root, { childList: true, subtree: true });
+			scanDomRows();
+			domObserver = new MutationObserver(scheduleDomScan);
+			domObserver.observe(root, { childList: true, subtree: true });
 			return () => {
-				steeringObserver?.disconnect();
-				steeringObserver = null;
-				if (steeringScanFrame !== null && typeof cancelAnimationFrame === "function") {
-					cancelAnimationFrame(steeringScanFrame);
+				domObserver?.disconnect();
+				domObserver = null;
+				if (domScanFrame !== null && typeof cancelAnimationFrame === "function") {
+					cancelAnimationFrame(domScanFrame);
 				}
-				steeringScanFrame = null;
-				for (const controller of [...steeringControllers]) controller.destroy();
-				steeringControllers.clear();
-				steeringRows = new WeakMap();
+				domScanFrame = null;
+				for (const controller of [...domControllers]) controller.destroy();
+				domControllers.clear();
+				domRows = new WeakMap();
 			};
 		}
 
@@ -999,7 +1109,7 @@ window.__ModuleLoader__.load({
 					};
 				});
 
-				ctx.effect(() => startSteeringObserver());
+				ctx.effect(() => startDomObserver());
 
 				try {
 					ctx.slots.inject("conversation.chat.user.before", () =>

@@ -3,7 +3,9 @@
 Collapses **long user message bubbles** in Chat to a configurable number of
 lines (default **two**) and puts a small **Show more / Show less** control
 directly underneath. Short messages keep their normal height and get no control.
-Steering messages, including prompts sent with `/plan <message>`, are folded too.
+Steering messages, including prompts sent with `/plan <message>`, are folded too,
+and so are the answer bubbles the Question tool renders when you reply
+(`data-question-reply`).
 
 This ports the reading behaviour of OpenChamber's collapsible user messages to
 DeepSeek Harness.
@@ -29,6 +31,10 @@ what was sent to the model or stored in the Session.
 - A steering message that overflows is folded the same way. This includes the
   text sent after `/plan`, which the command handler delivers through
   `agent.steer` rather than through a normal user submission.
+- The bubble that echoes your answer to a Question (`ask_user_question`) is
+  folded too. It lists each question with its answer, so its body is block
+  content rather than one paragraph: the fold caps it at `Lines` rows of the
+  card's own line-height instead of clamping text lines.
 - Press the control to reveal the complete text; its label becomes `Show less` /
   `收起`. Press it again to collapse.
 - Turning the feature off removes the clamp and every control immediately; all
@@ -99,6 +105,14 @@ The plugin is additive and does not replace any shipped component.
    a marker after the shipped message stack, and reuses the same clamp,
    measurement, observers, and control logic. It only annotates those rows; it
    does not replace the shipped renderer.
+9. Question replies are the second seam the same controller covers. Their view
+   renders `[data-question-reply]` → a width wrapper → a `UserMessageBubble` that
+   carries **neither** `data-message-bubble` nor the `conversation.user.text`
+   factory, so every seat- and attribute-based path above misses it. Its body is
+   a `<dl>` of question/answer blocks (or a `<p>` for a free-text reply), which
+   `-webkit-line-clamp` cannot cut into N lines, so the controller caps the body
+   with an inline `max-height` of `Lines × line-height`, re-measures on resize and
+   content change, and removes the cap on expand, on disable and on teardown.
 
 The plugin uses only `--dsw-alias-*` theme tokens and the host's existing
 `--dsh-content-font-*` variables. Visible text is localized through the Client
@@ -108,17 +122,19 @@ locale service (`zh`, `en`).
 
 - **Coverage.** Settled user rows use the chain seat. Steering rows, including
   `/plan <message>` prompts, use the DOM marker described above; pending
-  steering rows are handled as soon as they appear. Local submission echoes are
-  replaced by their durable rows and do not need their own fold.
+  steering rows are handled as soon as they appear. Question replies use the same
+  marker. Local submission echoes are replaced by their durable rows and do not
+  need their own fold.
 - **Shipped implementation details.** The stylesheet depends on
   `[data-slot="conversation.chat.user.before"]`, `[data-message-bubble]`, the
-  direct `span` that carries the shipped user text, and for steering rows
-  `[data-chat-flow-kind="steering"]` / `[data-pending-steering]`. They are stable
+  direct `span` that carries the shipped user text, for steering rows
+  `[data-chat-flow-kind="steering"]` / `[data-pending-steering]`, and for replies
+  `[data-question-reply]` with a `dl`/`p` body. They are stable
   renderer/shipped UI seams in the verified version but are not a public plugin
   API. If a later DSH renames them, the plugin fails soft: no clamp, no control,
   one console warning when the bubble element itself is unavailable, and
-  messages otherwise unaffected. A renamed steering marker only loses folding for
-  steering rows; normal user rows keep working.
+  messages otherwise unaffected. A renamed steering or reply marker only loses
+  folding for that row kind; normal user rows keep working.
 - **Browser-local settings.** The preference is not stored in the DSH profile
   and does not sync between browsers or machines. Clearing site data resets it
   to enabled / two lines.
