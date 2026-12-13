@@ -32,7 +32,10 @@ The button shows the eye glyph while hidden entries are shown, reflects
 
 - DSH `>= 0.2.2-rc.3` with the shipped file browser
   (`@deepseek-ai/dsh-client-ui-sidebar-files`) enabled.
-- Verified against DSH `0.2.2-rc.3`.
+- Verified against DSH `0.2.2-rc.3`. The three DOM hooks it drives
+  (`data-files-page`, `data-files-search-toggle`, `data-files-show-hidden`)
+  and their `aria-pressed` semantics were re-checked statically on
+  `0.2.2-rc.5`; the live toggle has not been re-run on that build.
 
 The plugin is Client-only; its Host half is an empty `apply()`, and it registers
 one entry in the Session-scoped slot `sidebar.right.tab.files.actions` (order

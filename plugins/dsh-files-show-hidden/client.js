@@ -331,7 +331,9 @@ window.__ModuleLoader__.load({
 			inject: ["slots", "locale"],
 			apply(ctx) {
 				try {
-					ctx.locale.register(NS, DICTS);
+					// ctx.effect owns the disposer, so disabling the bundle removes
+					// the dictionary instead of leaving it for the rest of the page.
+					ctx.effect(() => ctx.locale.register(NS, DICTS), 'files-show-hidden: dictionaries');
 				} catch {
 					// dictionary registration must never block activation
 				}
@@ -341,7 +343,9 @@ window.__ModuleLoader__.load({
 					services.translate = (key) => {
 						try {
 							const text = bound(key);
-							return typeof text === "string" && text.length > 0 ? text : fallbackTranslate(key);
+							return typeof text === "string" && text.length > 0 && text !== key
+								? text
+								: fallbackTranslate(key);
 						} catch {
 							return fallbackTranslate(key);
 						}

@@ -7,8 +7,9 @@ non-destructive summary suitable for handing the work off to a new session
 
 The row is localized (`总结` / `Summary`) with its own icon and description, so
 it reads like the first-party slash commands instead of a bare plugin entry.
-The user's draft and attachments are left untouched: the request is submitted
-through the session's own prompt path.
+The user's draft is left untouched, and the request is submitted through the
+session's own prompt path. Attachments are refused with a localized message on
+both paths (typed line and picked claim) instead of being dropped silently.
 
 ## Why it is Client-side
 
@@ -40,4 +41,19 @@ locale service, so it follows the app language immediately.
 
 - DSH `>=0.2.2-rc.3`
 - The browser module table must expose `@deepseek-ai/dsh-client-ui-primitives`
-  (declared in `dsh.client.inject`); without it the row still works, text-only.
+  for the row icon. It is looked up with a guarded `require` at activation, not
+  declared in `dsh.client.inject` (module-table ids must not go there); without
+  it the row still works, text-only.
+
+## Coupling and failure modes
+
+Everything this bundle depends on is a host contract, and each one fails soft.
+The coupling is recorded here because the repository rules require it.
+
+| Dependency | Failure mode | Mitigation |
+| --- | --- | --- |
+| `inputTriggers.registerSource` (Client service) | Service absent in an older or non-Web build | `apply` returns before registering (`client.js`, `typeof ... !== "function"` guard); no row, no error |
+| `sessions.binding(sessionId)` and `session.prompt(...)` | Session gone, binding unavailable, or prompt rejects | Returns a localized `{ kind: "error", text }` outcome that the composer shows as a notice; the draft stays |
+| `@deepseek-ai/dsh-client-ui-primitives` icon module | Module table lacks the id, or the export is renamed | Icon lookup is wrapped; the row falls back to text-only |
+| Client locale service | Registration or bind fails | English fallback dictionary; the dictionary disposer is owned by `ctx.effect` so disabling the bundle removes it |
+| Claim `attachments` flag | Host stops honouring it | Attachments then pass `[]` to `submit`; the guard simply never fires, and the row still sends the summary |

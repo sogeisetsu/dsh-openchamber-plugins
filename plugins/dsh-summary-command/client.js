@@ -169,7 +169,20 @@ Respond in the same language the user used most in the conversation.`;
 				name: "summary",
 				token: "/summary ",
 				hint: services.translate("hint"),
-				submit: (args) => sendSummary(sessionId, String(args ?? "").trim())
+				// Accept attachments into the claim so the submit path can refuse
+				// them visibly. Without this flag the composer drops them silently
+				// and sends the summary anyway, which is a different behaviour from
+				// the typed path's refusal.
+				attachments: true,
+				submit: (args, _actx, attachments) => {
+					if (Array.isArray(attachments) && attachments.length > 0) {
+						return Promise.resolve({
+							kind: "error",
+							text: services.translate("attachments")
+						});
+					}
+					return sendSummary(sessionId, String(args ?? "").trim());
+				}
 			};
 		}
 
@@ -235,7 +248,9 @@ Respond in the same language the user used most in the conversation.`;
 			apply(ctx) {
 				runtime.ctx = ctx;
 				try {
-					ctx.locale.register(NS, DICTS);
+					// ctx.effect owns the disposer, so disabling the bundle removes
+					// the dictionary instead of leaving it for the rest of the page.
+					ctx.effect(() => ctx.locale.register(NS, DICTS), 'summary: dictionaries');
 				} catch {
 					// Dictionary registration must never block activation.
 				}
@@ -245,7 +260,9 @@ Respond in the same language the user used most in the conversation.`;
 					services.translate = (key) => {
 						try {
 							const text = bound(key);
-							return typeof text === "string" && text.length > 0 ? text : fallbackTranslate(key);
+							return typeof text === "string" && text.length > 0 && text !== key
+								? text
+								: fallbackTranslate(key);
 						} catch {
 							return fallbackTranslate(key);
 						}
