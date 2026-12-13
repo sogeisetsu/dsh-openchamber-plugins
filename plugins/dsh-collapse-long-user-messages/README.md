@@ -102,7 +102,7 @@ The plugin is additive and does not replace any shipped component.
    shipped renderer declares it for `user` rows, and a steering row renders the
    same bubble without that seat. A small DOM controller watches for
    `[data-chat-flow-kind="steering"]` and `[data-pending-steering]` rows, inserts
-   a marker after the shipped message stack, and reuses the same clamp,
+   a marker directly after the shipped bubble, and reuses the same clamp,
    measurement, observers, and control logic. It only annotates those rows; it
    does not replace the shipped renderer.
 9. Question replies are the second seam the same controller covers. Their view
