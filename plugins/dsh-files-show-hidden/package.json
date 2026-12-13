@@ -1,7 +1,7 @@
 {
   "name": "dsh-files-show-hidden",
   "description": "Adds a hidden-files toggle to the right Sidebar's files page header by driving the file browser's own hidden-entry control.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -34,7 +34,7 @@
   "license": "MIT",
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.3"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"

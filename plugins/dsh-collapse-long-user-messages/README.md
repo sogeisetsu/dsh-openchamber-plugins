@@ -32,9 +32,10 @@ what was sent to the model or stored in the Session.
   text sent after `/plan`, which the command handler delivers through
   `agent.steer` rather than through a normal user submission.
 - The bubble that echoes your answer to a Question (`ask_user_question`) is
-  folded too. It lists each question with its answer in a `<dl>`, so the fold is
-  applied to that body directly: the engine's own line clamp cuts it at `Lines`
-  lines and draws the same `…` a regular folded message shows.
+  folded too. It lists each question with its answer in a `<dl>`, so the fold
+  is applied to that body directly: instead of the engine's own line clamp
+  (which left this body at its natural height), the plugin caps it by measured
+  line height and draws its own `…`.
 - Press the control to reveal the complete text; its label becomes `Show less` /
   `收起`. Press it again to collapse.
 - Turning the feature off removes the clamp and every control immediately; all

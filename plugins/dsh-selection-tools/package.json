@@ -1,7 +1,7 @@
 {
   "name": "dsh-selection-tools",
   "description": "Translate selected text in DSH chat with an offline word card (US/UK IPA, pronunciation), chunked sentence translation, and optional AI translation through the conversation's own model; also owns the selection bubble's quote action.",
-  "version": "0.5.25",
+  "version": "0.5.26",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -43,7 +43,7 @@
   "license": "MIT",
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.5"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"

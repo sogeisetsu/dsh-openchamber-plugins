@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.4 — 2026-12-14
+
+- **Documentation and dead-code cleanup, no behaviour change.** The README version line had drifted to 1.1.0 and now tracks the package version; a misplaced comment above `isAllowedChainCommand` and one unreachable stdin check inside the file-option validation are removed (the reachable `-F -` rejection above it is unchanged).
+
 ## 1.4.3 — 2026-12-13
 
 - **Declares `engines.dsh: ">=0.3.0-rc.1"`.** The bundle shipped with no engine floor at all, so a Host that predates the surface it is exercised on installed it without a word — and, without the `sandboxPolicy` service, `cwd` fencing silently falls back to the shell sandbox alone.

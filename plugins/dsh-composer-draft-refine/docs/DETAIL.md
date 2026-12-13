@@ -15,5 +15,10 @@ place and the button becomes Undo.
 - Drafts containing reference chips (files, skills, quotes) are not
   rewritten in this version, so no chip can be mangled by the model.
 - Attachments are untouched: only the draft text is replaced.
+- Drafts over 12,000 characters are refused rather than risk a truncated
+  rewrite replacing them.
+- Undo is offered only while the draft still equals the rewritten text
+  exactly; editing after a refinement, or switching sessions mid-request,
+  discards the pending result instead of overwriting newer input.
 
 Requirements: DSH `>= 0.3.0-rc.1` with an `llm` route available.

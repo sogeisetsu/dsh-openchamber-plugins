@@ -3,7 +3,8 @@
 Collapses long user message bubbles in Chat to a configurable number of lines
 (default two) and puts a small Show more / Show less control underneath. Short
 messages keep their normal height and get no control; steering messages,
-including prompts sent with `/plan <message>`, are folded too.
+including prompts sent with `/plan <message>`, are folded too, as is the
+bubble echoing your answer to a Question.
 
 ## Usage
 
@@ -21,11 +22,13 @@ including prompts sent with `/plan <message>`, are folded too.
 
 ## Requirements and notes
 
-- DSH `>= 0.2.2-rc.3` with the shipped Chat view and General settings; a browser
+- DSH `>= 0.3.0-rc.1` with the shipped Chat view and General settings; a browser
   engine with CSS `:has()`.
 - The plugin is additive: it clamps the shipped user text span inside the
   message bubble and never writes into the shipped bubble's DOM beyond its own
-  marker and control. The renderer seams it relies on are documented in the
-  repository README; a DSH upgrade that renames them fails soft (no clamp, no
-  control, messages otherwise unaffected).
-- Verified live on DSH `0.2.2-rc.5` (settled and `/plan` steering rows).
+  marker and control. Question-reply rows are the exception: their body gets
+  an inline height cap and an ellipsis element. The renderer seams it relies
+  on are documented in the repository README; a DSH upgrade that renames them
+  fails soft (no clamp, no control, messages otherwise unaffected).
+- Verified live on DSH `0.2.2-rc.5`; re-verified for the `0.3.0-rc.1` line,
+  including Question reply rows (see the repository README).

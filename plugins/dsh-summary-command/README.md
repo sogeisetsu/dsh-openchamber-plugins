@@ -11,8 +11,9 @@ The user's draft is left untouched, and the request is submitted through the
 session's own prompt path. Attachments and inline file references are refused
 with a localized message on both paths (typed line and picked claim) instead of
 being dropped silently or smuggled in as topic text. A reference is recognised by its
-shape — a quoted `@"…"` token, or an `@` token that contains a dot or a
-backslash, starts with `/`, or ends with `/`. Directory mentions (`@dir/`) and
+shape — a quoted `@"…"` token, an `@` token that contains a dot or a
+backslash, starts with `/`, or ends with `/`, or a `dsh-resource://…` token.
+Directory mentions (`@dir/`) and
 absolute POSIX paths are therefore refused. The claim API only hands over text,
 so the heuristic stays conservative: plain mentions (`@types/node`, `@张三`) and
 extension-less POSIX files (`@LICENSE`, `@src/Makefile`) pass through as topic
@@ -40,13 +41,16 @@ non-Web surfaces, which have no Client module, cannot run it.
 | `index.js` | Host half; intentionally empty (`apply()` only). |
 | `cordis.patch.yml` | Insert-only row, so the package enters the Web boot graph. |
 | `locale/en.json`, `locale/zh.json` | Plugin metadata dictionaries (plugin list copy). |
+| `docs/DETAIL.md`, `docs/DETAIL.zh.md` | Detail-page copy (English / Chinese). |
+| `icon.svg` | The row icon's bundle artwork. |
+| `LICENSE` | MIT license text. |
 
 The menu copy itself lives in `client.js` (`DICTS`) and goes through the Client
 locale service, so it follows the app language immediately.
 
 ## Requirements
 
-- DSH `>=0.2.2-rc.3`
+- DSH `>=0.3.0-rc.1`
 - The browser module table must expose `@deepseek-ai/dsh-client-ui-primitives`
   for the row icon. It is looked up with a guarded `require` at activation, not
   declared in `dsh.client.inject` (module-table ids must not go there); without
@@ -64,3 +68,18 @@ The coupling is recorded here because the repository rules require it.
 | `@deepseek-ai/dsh-client-ui-primitives` icon module | Module table lacks the id, or the export is renamed | Icon lookup is wrapped; the row falls back to text-only |
 | Client locale service | Registration or bind fails | English fallback dictionary; the dictionary disposer is owned by `ctx.effect` so disabling the bundle removes it |
 | Claim `attachments` flag | Host stops honouring it | Attachments then pass `[]` to `submit`; the guard simply never fires, and the row still sends the summary |
+
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-summary-command@2.1.5
+```
+
+Or install the release tarball from
+<https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
+downloaded `.tgz` path to the same command. Restart DSH once after installing.
+
+## Uninstall
+
+Disable or remove the bundle in **Settings → Plugins**; the `/summary` row
+leaves the menu with it.

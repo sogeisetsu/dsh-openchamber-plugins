@@ -23,10 +23,10 @@ page starts with the search bar collapsed, so the control is easy to miss.
 
 ## Requirements and notes
 
-- DSH `>= 0.2.2-rc.3` with the shipped file browser enabled. Client-only; the
+- DSH `>= 0.3.0-rc.1` with the shipped file browser enabled. Client-only; the
   Host half is an empty `apply()`.
 - Verified live on DSH `0.2.2-rc.5` (dotfiles show and hide, search bar stays
-  collapsed).
+  collapsed); also user-confirmed working on the `0.3.0-rc.1` line.
 - The coupling to the browser's DOM hooks (`data-files-page`,
   `data-files-search-toggle`, `data-files-show-hidden`) is intentional but not
   a public API; a DSH upgrade that renames them makes the button take its

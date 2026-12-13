@@ -19,10 +19,24 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `@sogeisetsu/dsh-mermaid` | 1.0.2 | 由 `dsh-mermaid` **1.0.1** 改名 |
+| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
+| `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
+| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
+| `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
+| `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
+| `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
+| `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
+| `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
+| `dsh-style-switcher` | 1.9.8 | 1.9.7 → **1.9.8** |
+| `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
-- `@sogeisetsu/dsh-mermaid` 1.0.2 改了包名：无作用域的 `dsh-mermaid` 已有他人在
+- `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
+- 每个 bundle 都带上 2026-12-14 审计的修复：与实际行为对不上的文档全部纠正
+  （重试条件、子席位数、路由与设置清单、验证记录），缺失的安装章节补齐，有测试或
+  守卫兜底的死代码与重复小幅清理，其余 `engines.dsh` 下限统一到 `>=0.3.0-rc.1`。
 
 ## v0.7.2 — 2026-12-14
 

@@ -20,8 +20,9 @@
  *
  * Serializer rules (aligned with OpenChamber's table copy): links survive as
  * `[label](url)`, inline code keeps its backticks, bold/italic markers are
- * dropped (cells copy as plain text), column alignment is not carried over.
- * `colspan`/`rowspan` are flattened: spans render as ordinary cells.
+ * dropped (cells copy as plain text), column alignment is carried over when
+ * the renderer marks it, and `colspan`/`rowspan` are flattened: spans render
+ * as ordinary cells.
  */
 
 window.__ModuleLoader__.load({
@@ -59,16 +60,8 @@ window.__ModuleLoader__.load({
 			}
 		};
 
-		/** Fallback dictionary that also expands `{name}` placeholders. */
-		const fallbackTranslate = (key, params) => {
-			let text = DICTS.en[key] ?? key;
-			if (params && typeof text === "string") {
-				for (const [name, value] of Object.entries(params)) {
-					text = text.split(`{${name}}`).join(String(value));
-				}
-			}
-			return text;
-		};
+		/** Bundled fallback dictionary; the bound locale service wins when available. */
+		const fallbackTranslate = (key) => DICTS.en[key] ?? key;
 
 		/** Locale face captured in `apply`; DOM controls are created outside React. */
 		const services = {

@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-operations",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Adds a git tool that runs clone, fetch, pull, push and local Git under workspace-write with no repeated escalation, batching independent read-only checks into one shell process and running dependent local writes as a fail-fast chain. Bundles a git-usage-report skill that reads session archives to report how the tool is actually used.",
   "type": "module",
   "exports": {

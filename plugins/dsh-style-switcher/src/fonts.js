@@ -10,12 +10,6 @@
     const FONT_FACE_VERSION = '1.4.5';
     const ASSET_VERSION = '1.4.5';
 
-    // `adjust` is emitted as the `size-adjust` descriptor. The bundled mono faces
-    // (and the 12px pixel face) carry noticeably larger glyphs than the Windows
-    // fallback the UI used before they loaded, so at the same font-size the code
-    // block and the file preview looked bigger. These factors bring them back to
-    // the fallback's optical size: font-size itself is untouched, so the user's
-    // own text-size preference keeps working.
     const FONT_FACES = [
       { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
       { family: 'Noto Sans SC', file: 'noto-sans-sc-400.woff2', weight: 400 },
@@ -33,7 +27,6 @@
 
     const FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
-        + (face.adjust === undefined ? '' : ';size-adjust:' + face.adjust + '%')
         + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 

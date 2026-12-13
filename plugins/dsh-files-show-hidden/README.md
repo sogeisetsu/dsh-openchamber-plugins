@@ -30,13 +30,17 @@ The button shows the eye glyph while hidden entries are shown, reflects
 
 ## Requirements and compatibility
 
-- DSH `>= 0.2.2-rc.3` with the shipped file browser
+- DSH `>= 0.3.0-rc.1` with the shipped file browser
   (`@deepseek-ai/dsh-client-ui-sidebar-files`) enabled.
 - Verified live on DSH `0.2.2-rc.5`: the eye toggle shows and hides dotfiles
   and dot-directories, and the search bar stays collapsed. The three DOM hooks
   it drives (`data-files-page`, `data-files-search-toggle`,
   `data-files-show-hidden`) were also read in the rc.5 build; the eye control
   signals state with `aria-pressed`, the search toggle with `aria-expanded`.
+  The toggle has since been confirmed working on the 0.3.0-rc.1 line
+  (user-tested, 2026-12-14); on a build where the hooks were renamed the
+  button takes its unsupported path (see Known limitations) and messages
+  are unaffected.
 
 The plugin is Client-only; its Host half is an empty `apply()`, and it registers
 one entry in the Session-scoped slot `sidebar.right.tab.files.actions` (order
@@ -71,6 +75,15 @@ opener).
   same task, forcing React to commit with `flushSync`, so no frame shows the open
   bar. If a build does not expose `flushSync`, the fallback may show a brief
   flash.
+
+## Development checks
+
+Zero-dependency, run from the repository root:
+
+```sh
+node --check plugins/dsh-files-show-hidden/client.js
+node --check plugins/dsh-files-show-hidden/index.js
+```
 
 ## Uninstall
 

@@ -227,6 +227,17 @@ See [`assets/README.md`](assets/README.md) for the full font and artwork invento
 All bundled fonts are distributed under the **SIL Open Font License 1.1** with
 license texts included under `assets/licenses/`.
 
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-style-switcher@1.9.8
+```
+
+Or install the release tarball from
+<https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
+restart DSH once after installing.
+
 ## Uninstall
 
 Disable or remove the bundle in **Settings → Plugins**. The token override

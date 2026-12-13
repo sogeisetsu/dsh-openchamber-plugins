@@ -228,6 +228,13 @@ Respond in the same language the user used most in the conversation.`;
 			return Promise.resolve([row]);
 		}
 
+		/** Typed-line command shape, compiled once. */
+		const SUMMARY_LINE_RE = new RegExp(`^/${NAME}(?:\\s|$)`, "u");
+
+		/** Shared synchronous core of the space/claim token matchers. */
+		const matchToken = (session, token) =>
+			String(token).trim().toLowerCase() === `/${NAME}` ? { claim: claimFor(session.sessionId) } : undefined;
+
 		const source = {
 			trigger: "/",
 			name: NS,
@@ -238,18 +245,16 @@ Respond in the same language the user used most in the conversation.`;
 			showGroupTitle: false,
 			candidates,
 			onPick: (pick) => ({ claim: claimFor(pick.session.sessionId) }),
-			matchSpace: (session, token) =>
-				String(token).trim().toLowerCase() === `/${NAME}` ? { claim: claimFor(session.sessionId) } : undefined,
+			matchSpace: matchToken,
 			matchEnter: async (session, line, _signal, envelope) => {
 				const trimmed = String(line).trim();
-				if (!new RegExp(`^/${NAME}(?:\\s|$)`, "u").test(trimmed)) return undefined;
+				if (!SUMMARY_LINE_RE.test(trimmed)) return undefined;
 				if ((envelope?.attachments ?? 0) > 0 || REFERENCE_RE.test(trimmed)) {
 					throw new Error(services.translate("attachments"));
 				}
 				return { claim: claimFor(session.sessionId) };
 			},
-			matchClaim: async (session, token) =>
-				String(token).trim().toLowerCase() === `/${NAME}` ? { claim: claimFor(session.sessionId) } : undefined
+			matchClaim: async (session, token) => matchToken(session, token)
 		};
 
 		// ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai-rename",
   "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three completed turns plus two random older turns, then written back as a user rename.",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -35,7 +35,7 @@
   "license": "MIT",
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.3"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"

@@ -413,7 +413,6 @@ async function generate(ctx, sessionId, runId) {
     // about a cold Session crashed the whole rename (snapshotEvents of
     // undefined), which is why cold sessions failed while open ones worked.
     const currentTitle = foldTitle(log);
-    const live = ctx.sessions?.get?.(sessionId);
 
     // Each attempt either yields a usable title or increases the budget; the
     // probe showed a reasoning model can consume a small budget entirely before

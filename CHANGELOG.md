@@ -22,12 +22,29 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `@sogeisetsu/dsh-mermaid` | 1.0.2 | renamed from `dsh-mermaid` **1.0.1** |
+| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
+| `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
+| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
+| `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
+| `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
+| `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
+| `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
+| `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
+| `dsh-style-switcher` | 1.9.8 | 1.9.7 → **1.9.8** |
+| `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
-- `@sogeisetsu/dsh-mermaid` 1.0.2 renames the package: the unscoped
+- `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
+- Every bundle also takes the 2026-12-14 audit fixes: documentation that had
+  drifted from the shipped behaviour is corrected (retry conditions, seat
+  counts, route and setting lists, verification records), missing install
+  sections are added, small dead-code and duplication cleanups land where
+  tests or guards cover them, and the remaining `engines.dsh` floors move to
+  `>=0.3.0-rc.1`.
 
 ## v0.7.2 — 2026-12-14
 

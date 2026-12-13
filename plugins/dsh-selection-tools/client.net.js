@@ -15,8 +15,8 @@ window.__ModuleLoader__.load({
 		const AUDIO_START_TIMEOUT_MS = 4000;
 
 		/**
-		 * Build the transport bound to this bundle's two Host routes.
-		 * @param {object} routes - `{ limits, translate }` same-origin paths.
+		 * Build the transport bound to this bundle's Host routes.
+		 * @param {object} routes - same-origin paths (limits, translate, models, AI).
 		 */
 		function createNet(routes) {
 			let cachedLimits = null;
