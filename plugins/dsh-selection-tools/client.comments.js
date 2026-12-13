@@ -253,9 +253,18 @@ window.__ModuleLoader__.load({
 		 * op runs in the 'plain' phase only; anything else reports instead of
 		 * acting.
 		 */
-		function createComments({ sessions }) {
-			/** The session-scoped conversation service, for queue steering. */
+		function createComments({ sessions, clientCtx }) {
+			/**
+			 * The queue-steering face. QueueDock resolves `conversation` from the
+			 * plugin-level client context, where `updateQueue` routes by global
+			 * item id; the session-scoped face is the fallback.
+			 */
 			function conversationOf(sessionId) {
+				try {
+					const root = clientCtx !== null && typeof clientCtx === 'object' && typeof clientCtx.get === 'function'
+						? clientCtx.get('conversation') : undefined;
+					if (root !== null && root !== undefined && typeof root === 'object' && typeof root.updateQueue === 'function') return root;
+				} catch { /* fall through to the session scope */ }
 				try {
 					const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined;
 					const conversation = scope && typeof scope.get === 'function' ? scope.get('conversation') : undefined;
@@ -670,36 +679,28 @@ window.__ModuleLoader__.load({
 						if (text === '') return null;
 						return { range, selection, text };
 					};
-					/** Place the pill at a pointer point; a keyboard selection falls back to the caret line. */
+					/** Place the pill above the selection block, like the chat bar; the
+					 * mouse picks the horizontal spot, and a keyboard selection falls
+					 * back to the selection's right edge. Flips below when there is no
+					 * room above. */
 					const update = (anchor) => {
 						frame = 0;
 						try {
 							const qualified = qualify();
 							if (qualified === null) { setPill(null); return; }
-							let left = null;
-							let top = null;
+							const union = qualified.range.getBoundingClientRect();
+							if (union.width === 0 && union.height === 0) { setPill(null); return; }
 							const width = 64;
 							const height = 28;
 							const vw = window.innerWidth;
 							const vh = window.innerHeight;
-							if (anchor !== null && typeof anchor.x === 'number') {
-								left = Math.max(8, Math.min(anchor.x - width / 2, vw - width - 8));
-								const below = anchor.y + 12;
-								top = below + height <= vh ? below : Math.max(8, anchor.y - height - 12);
-							} else {
-								let box = null;
-								try {
-									const marker = document.createRange();
-									marker.setStart(qualified.selection.focusNode, qualified.selection.focusOffset);
-									marker.setEnd(qualified.selection.focusNode, qualified.selection.focusOffset);
-									box = marker.getBoundingClientRect();
-								} catch { box = null; }
-								if (box === null || (box.width === 0 && box.height === 0)) box = qualified.range.getBoundingClientRect();
-								if (box.width === 0 && box.height === 0) { setPill(null); return; }
-								left = Math.max(8, Math.min(box.right - width, vw - width - 8));
-								const below = box.bottom + 8;
-								top = below + height <= vh ? below : Math.max(8, box.top - height - 8);
-							}
+							let left = anchor !== null && typeof anchor.x === 'number'
+								? anchor.x - width / 2
+								: union.right - width;
+							left = Math.max(8, Math.min(left, vw - width - 8));
+							let top = union.top - height - 8;
+							if (top < 8) top = Math.min(union.bottom + 8, vh - height - 8);
+							top = Math.max(8, top);
 							setPill({ left, top, text: qualified.text });
 						} catch { setPill(null); }
 					};
