@@ -21,9 +21,12 @@ arithmetic is only trustworthy without it.
 
 The Markdown file preview carries no host selection pipeline, so the plugin
 provides its own: selecting text inside the preview floats a small **Comment**
-pill beside the selection — the same select-then-act gesture as the chat bar.
+pill above the selection — the same select-then-act gesture as the chat bar.
 Clicking the pill opens the same editor, and the staged comment flows into the
-session composer; Escape or clicking elsewhere dismisses the pill.
+session composer; Escape or clicking elsewhere dismisses the pill. A comment
+staged from a file carries the previewed file's absolute path in its payload,
+and the send-time serialization emits a `[评论位置: <path>]` line ahead of the
+comment, so the model knows where the quote came from without searching.
 
 While the session is running, the input is empty and a queue exists, pressing
 Enter steers the whole queue into the current turn — the same gesture the host

@@ -70,14 +70,19 @@ window.__ModuleLoader__.load({
 			return REF_PREFIX + toBase64Url(JSON.stringify(payload));
 		}
 
-		/** @returns `{ quote, comment, id }` or undefined for anything unreadable. */
+		/** @returns `{ quote, comment, id, file? }` or undefined for anything unreadable. */
 		function decodeRef(ref) {
 			try {
 				if (typeof ref !== 'string' || !ref.startsWith(REF_PREFIX)) return undefined;
 				const payload = JSON.parse(fromBase64Url(ref.slice(REF_PREFIX.length)));
 				if (payload === null || typeof payload !== 'object') return undefined;
 				if (typeof payload.quote !== 'string' || typeof payload.comment !== 'string') return undefined;
-				return { quote: payload.quote, comment: payload.comment, id: typeof payload.id === 'string' ? payload.id : '' };
+				return {
+					quote: payload.quote,
+					comment: payload.comment,
+					id: typeof payload.id === 'string' ? payload.id : '',
+					file: typeof payload.file === 'string' && payload.file !== '' ? payload.file : undefined,
+				};
 			} catch {
 				return undefined;
 			}
@@ -98,7 +103,9 @@ window.__ModuleLoader__.load({
 		/**
 		 * Model-visible text of one comment: every quote line prefixed, one blank
 		 * line, then the comment, then one blank line so following text starts a
-		 * new paragraph instead of joining the last quoted line.
+		 * new paragraph instead of joining the last quoted line. A comment that
+		 * was staged from a file preview carries a provenance line naming the
+		 * file, so the model never has to guess where the quote came from.
 		 */
 		function blockFor(ref) {
 			const decoded = decodeRef(ref);
@@ -106,7 +113,10 @@ window.__ModuleLoader__.load({
 			const quote = String(decoded.quote).replace(/\r\n?/gu, '\n');
 			const body = quote.split('\n').map((line) => '> ' + line).join('\n');
 			const comment = String(decoded.comment).trim();
-			return body + '\n\n' + comment + '\n\n';
+			const provenance = typeof decoded.file === 'string' && decoded.file !== ''
+				? '[评论位置: ' + decoded.file + ']\n'
+				: '';
+			return body + '\n\n' + provenance + comment + '\n\n';
 		}
 
 		/**
@@ -276,12 +286,14 @@ window.__ModuleLoader__.load({
 			}
 
 			/** Insert one comment chip at the composer caret. */
-			async function stage({ sessionId, inputActions, quote, comment }) {
+			async function stage({ sessionId, inputActions, quote, comment, file }) {
 				const facade = inputFacade(sessions, sessionId);
 				if (facade === null || !inputActions || typeof inputActions.captureInsertion !== 'function') return 'unavailable';
 				const span = inputActions.captureInsertion();
 				if (!span || typeof span.draftRev !== 'number') return 'unavailable';
-				const ref = encodeRef({ id: freshId(), quote: String(quote ?? ''), comment: String(comment ?? ''), at: Date.now() });
+				const payload = { id: freshId(), quote: String(quote ?? ''), comment: String(comment ?? ''), at: Date.now() };
+				if (typeof file === 'string' && file !== '') payload.file = file;
+				const ref = encodeRef(payload);
 				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
 				if (facade.insertReference(insert, span) !== true) return 'phase';
 				// The host appends one separating space after a chip so typed text
@@ -311,17 +323,21 @@ window.__ModuleLoader__.load({
 			}
 
 			/** Replace one chip's payload in place (edit). */
-			function replace({ sessionId, state, target, quote, comment }) {
+			function replace({ sessionId, state, target, quote, comment, file }) {
 				if (!state || state.phase !== 'plain') return 'phase';
 				const facade = inputFacade(sessions, sessionId);
 				if (facade === null) return 'unavailable';
 				if (hasQuotePollution(state)) return 'polluted';
-				const ref = encodeRef({
+				const payload = {
 					id: target.decoded?.id || freshId(),
 					quote: String(quote ?? ''),
 					comment: String(comment ?? ''),
 					at: Date.now(),
-				});
+				};
+				const source = target.decoded?.file;
+				if (typeof file === 'string' && file !== '') payload.file = file;
+				else if (typeof source === 'string' && source !== '') payload.file = source;
+				const ref = encodeRef(payload);
 				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
 				if (facade.insertReference(insert, detectSpanOf(state, target)) !== true) return 'phase';
 				try { facade.focus(); } catch { /* best effort */ }
@@ -447,16 +463,16 @@ window.__ModuleLoader__.load({
 						outcome = row === null
 							? await ops.stage({
 								sessionId: entry.sessionId, inputActions: entry.inputActions,
-								quote: entry.quote, comment: value,
+								quote: entry.quote, comment: value, file: entry.file,
 							})
 							: ops.replace({
 								sessionId: entry.sessionId, state, target: row,
-								quote: entry.quote, comment: value,
+								quote: entry.quote, comment: value, file: entry.file,
 							});
 					} else {
 						outcome = await ops.stage({
 							sessionId: entry.sessionId, inputActions: entry.inputActions,
-							quote: entry.quote, comment: value,
+							quote: entry.quote, comment: value, file: entry.file,
 						});
 					}
 					setBusy(false);
@@ -529,34 +545,43 @@ window.__ModuleLoader__.load({
 				// text, staged comment chips, or a busy machine all fall through.
 				const queueRows = typeof props.useProjection === 'function' ? props.useProjection('inbox')?.['next-turn'] : null;
 				React.useEffect(() => {
+					/** TEMPORARY DIAGNOSTIC: every failed gate speaks, so a silent
+					 * interception is observable. Removed once the gesture lands. */
+					const diagnose = (facade, text) => {
+						try { facade.notify('info', 'selection-tools: ' + text); } catch { /* diagnostics only */ }
+					};
 					const onKey = (event) => {
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
 						try {
-							const active = document.activeElement;
-							if (active === null || typeof active.closest !== 'function') return;
-							if (active.closest('[data-composer-input]') === null) return;
-							if (active.closest('[data-queue-dock]') !== null) return;
-							if (document.querySelector('[data-trigger-menu]') !== null) return;
 							const facade = inputFacade(sessions, sessionId);
 							if (facade === null) return;
 							const fresh = facade.state.getSnapshot();
-							if (fresh === null || fresh.phase !== 'plain') return;
-							if (typeof fresh.draft !== 'string' || fresh.draft.trim() !== '') return;
-							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) return;
+							if (fresh === null) { diagnose(facade, 'input snapshot unavailable'); return; }
+							if (fresh.phase !== 'plain') { diagnose(facade, 'phase is ' + String(fresh.phase)); return; }
+							if (typeof fresh.draft !== 'string') { diagnose(facade, 'draft is not a string'); return; }
+							if (fresh.draft.trim() !== '') { diagnose(facade, 'draft not empty (length ' + fresh.draft.length + ')'); return; }
+							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) { diagnose(facade, 'staged comments present: ' + fresh.occurrences.length); return; }
 							const rows = Array.isArray(queueRows) ? queueRows : [];
 							if (rows.length === 0) {
-								// TEMPORARY DIAGNOSTIC: report why the steer gesture did not
-								// run, so a failed interception is observable in the composer.
-								try { facade.notify('info', 'selection-tools: ' + (Array.isArray(queueRows)
-									? 'queue projection is empty' : 'queue projection missing: ' + typeof queueRows)); } catch { /* diagnostics only */ }
+								diagnose(facade, 'queue projection ' + (Array.isArray(queueRows) ? 'is empty' : 'missing: ' + typeof queueRows));
 								return;
 							}
 							const conversation = ops.conversationOf(sessionId);
-							if (conversation === null) {
-								try { facade.notify('info', 'selection-tools: updateQueue face unavailable'); } catch { /* diagnostics only */ }
+							if (conversation === null) { diagnose(facade, 'updateQueue face unavailable'); return; }
+							const active = document.activeElement;
+							const inComposer = active !== null && typeof active.closest === 'function'
+								&& active.closest('[data-composer-input]') !== null;
+							const inQueueDock = active !== null && typeof active.closest === 'function'
+								&& active.closest('[data-queue-dock]') !== null;
+							const menuOpen = document.querySelector('[data-trigger-menu]') !== null;
+							if (!inComposer) {
+								const tag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
+								diagnose(facade, 'focus not in the composer (' + tag + ')');
 								return;
 							}
+							if (inQueueDock) { diagnose(facade, 'focus inside the queue dock'); return; }
+							if (menuOpen) { diagnose(facade, 'trigger menu is open'); return; }
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
@@ -588,7 +613,7 @@ window.__ModuleLoader__.load({
 				} else {
 					for (const row of rows) {
 						if (row.decoded !== undefined && row.decoded.id !== '') {
-							cache.set(row.decoded.id, { quote: row.decoded.quote, comment: row.decoded.comment });
+							cache.set(row.decoded.id, { quote: row.decoded.quote, comment: row.decoded.comment, file: row.decoded.file });
 						}
 					}
 				}
@@ -622,7 +647,7 @@ window.__ModuleLoader__.load({
 					const entry = cache.get(id);
 					if (entry === undefined) return;
 					const outcome = await ops.stage({
-						sessionId, inputActions: props.inputActions, quote: entry.quote, comment: entry.comment,
+						sessionId, inputActions: props.inputActions, quote: entry.quote, comment: entry.comment, file: entry.file,
 					});
 					if (outcome === 'ok') cache.delete(id);
 					else flash(outcome === 'polluted' ? 'comment.errorPolluted'
@@ -639,7 +664,9 @@ window.__ModuleLoader__.load({
 							const decoded = row.decoded;
 							const quote = decoded === undefined ? api.t('comment.broken') : decoded.quote;
 							const comment = decoded === undefined ? row.ref : decoded.comment;
-							const title = decoded === undefined ? comment : decoded.quote + '\n——\n' + decoded.comment;
+							const title = decoded === undefined
+								? comment
+								: (decoded.file !== undefined ? decoded.file + '\n' : '') + decoded.quote + '\n——\n' + decoded.comment;
 							return h('div', { key: row.ref, className: 'sr-comment-row', role: 'listitem', title },
 								h('span', { className: 'sr-comment-quote' }, quote),
 								decoded === undefined ? null : h('span', { className: 'sr-comment-sep', 'aria-hidden': 'true' }, '·'),
@@ -773,6 +800,7 @@ window.__ModuleLoader__.load({
 						quote: pill.text,
 						sessionId: props.sessionId,
 						inputActions: props.inputActions,
+						file: typeof props.absolutePath === 'string' ? props.absolutePath : undefined,
 						rect: null,
 					});
 				};
