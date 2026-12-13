@@ -1,4 +1,4 @@
-# Git tool
+# Git operations
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 

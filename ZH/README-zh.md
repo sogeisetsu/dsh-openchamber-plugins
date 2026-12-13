@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 把超长的用户消息气泡折叠为可配置的行数（默认两行），下方提供小号 Show more / Show less 控件；也覆盖 `/plan` 这类 steering 提示。可在「设置 → 通用」中启用并选择 2–10 行。 | 已交付 —— 打包安装 |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
-| [`dsh-git-tool`](../plugins/dsh-git-tool) | 新增 git 工具：只有工作区写权限也能完成 clone、fetch、pull、push 和本地 Git，不必反复提权——支持单条命令、单进程批量只读、失败即停的写命令链；凭据只用于单次调用，输出自动打码，工作区外路径仍拒绝。随包附带 `git-usage-report` 技能（读取会话归档统计该工具的实际使用情况）。 | 已交付 —— 打包安装 |
+| [`dsh-git-operations`](../plugins/dsh-git-operations) | 新增 Git 操作工具：只有工作区写权限也能完成 clone、fetch、pull、push 和本地 Git，不必反复提权——支持单条命令、单进程批量只读、失败即停的写命令链；凭据只用于单次调用，输出自动打码，工作区外路径仍拒绝。随包附带 `git-usage-report` 技能（读取会话归档统计该工具的实际使用情况）。 | 已交付 —— 打包安装 |
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 已交付 —— 打包安装 |
 | [`dsh-mermaid`](../plugins/dsh-mermaid) | 把对话和右侧栏 Markdown 预览里的 Mermaid 代码块渲染成图表：配色实时取自 DSH 主题变量，支持查看源码、点击放大浮层、导出 SVG / PNG，内置离线的 Mermaid 11。客户端包由 `build.mjs` 从 `src/client-body.js` 与内置发行版构建。 | 已交付 —— 打包安装 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
@@ -119,7 +119,7 @@ docs/                   # durable knowledge notes on DSH internals; see docs/REA
 plugins/
   dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
-  dsh-git-tool/ # workspace-write git tool (clone/fetch/pull/push/local) + git-usage-report skill
+  dsh-git-operations/ # workspace-write git operations tool (clone/fetch/pull/push/local) + git-usage-report skill
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
   dsh-mermaid/ # mermaid fence renderer for chat and markdown preview (vendored mermaid, built client)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
