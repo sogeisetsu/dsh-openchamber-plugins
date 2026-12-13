@@ -50,7 +50,7 @@ skills/
   ai-estimates/         # user-level DSH skill: human + AI collaboration estimates
   deanchor/             # user-level DSH skill: examples as intent evidence, not copy targets
   handoff-review/       # user-level DSH skill: subagent-driven handoff review with rebuttal rounds
-ZH/                     # Chinese docs: README-zh.md and skills-README-zh.md are committed; AGENTS-zh.md is local-only (git-ignored)
+ZH/                     # Chinese docs: README-zh.md, CHANGELOG-zh.md and skills-README-zh.md are committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
 CHANGELOG.md
