@@ -2257,12 +2257,12 @@ window.__ModuleLoader__.load({
       return merged;
     })();
 
-    /* Copy for the five-slot font panel (v1.4). Chinese and English are the
-       authored pair; every other locale inherits the English strings it does
-       not carry yet, so a missing translation never renders a raw key. */
+    /* Copy for the five-slot font panel (v1.4–v1.7). Chinese and English are the
+       authored pair and every other locale carries the same keys, so the panel
+       never falls back to another language mid-sentence. */
     const EXTRA_COPY_V14 = {
       zh: {
-        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体，每个区域还能单独指定中西文字体。',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体，每个区域可选一个主字体和一个可选的中文补充字体。',
         'panel.fontSlotUi': '界面骨架',
         'panel.fontSlotBody': '对话正文',
         'panel.fontSlotHeading': '标题 H1–H4',
@@ -2298,7 +2298,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': '恢复默认字体',
       },
       en: {
-        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, with an optional CJK partner for each.',
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, each with a primary family and an optional CJK fallback.',
         'panel.fontSlotUi': 'Interface chrome',
         'panel.fontSlotBody': 'Conversation body',
         'panel.fontSlotHeading': 'Headings H1–H4',
@@ -2332,6 +2332,222 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Restore default fonts below.',
         'panel.fontReset': 'Restore default fonts',
+      },
+      ja: {
+        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域を個別に設定でき、各領域にメインフォントと任意の中国語補助フォントを選べます。',
+        'panel.fontSlotUi': 'インターフェース',
+        'panel.fontSlotBody': '会話本文',
+        'panel.fontSlotHeading': '見出し H1–H4',
+        'panel.fontSlotCode': 'コードとツール',
+        'panel.fontSlotTerminal': 'サイドバーのターミナル',
+        'panel.fontSample.ui': 'サイドバー · メニュー · ボタン · 設定',
+        'panel.fontSample.body': '会話本文の見本：中文と English の混在、数字 0123、約物「，。？！」。',
+        'panel.fontSample.heading': '見出しの見本 Heading',
+        'panel.fontSample.headingShort': '第2見出し Heading',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // コメント',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': '現在のスタイルに従う',
+        'panel.fontFollow': '従う',
+        'panel.fontCjkNone': '中国語補助なし',
+        'panel.fontCjkNoneHint': '中国語補助を設定しない場合、中国語はメインフォントの字形を使い、無ければシステム既定の中国語フォントにフォールバックします。',
+        'panel.fontSystemDefault': 'システム既定',
+        'panel.fontSyncUi': '設定 → 一般 の「本文フォント」にも書き込みます',
+        'panel.fontSyncCode': '設定 → 一般 の「コードフォント」にも書き込みます',
+        'panel.fontSyncTerminal': '設定 → 一般 の「ターミナルフォント」にも書き込みます',
+        'panel.fontSyncLocal': '本プラグインのみに適用され、設定には書き込みません',
+        'panel.fontLigaturesUnsupported': 'このコードフォントは合字に対応していません',
+        'panel.fontLigaturesUnknown': '合字の対応はフォント次第です',
+        'panel.fontLatin': 'メイン',
+        'panel.fontCjk': '中国語補助',
+        'panel.fontSearch': 'フォントを検索',
+        'panel.fontNoMatch': '一致するフォントがありません',
+        'panel.fontLigatures': 'コード合字（=> !== など）',
+        'panel.fontWeight': 'コードの太さ',
+        'panel.fontWeightAuto': '自動',
+        'panel.specimenTitle': '全体プレビュー',
+        'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
+        'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「既定のフォントに戻す」を押してください。',
+        'panel.fontReset': '既定のフォントに戻す',
+      },
+      es: {
+        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para configurar por separado la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal, con una fuente principal y un respaldo CJK opcional en cada uno.',
+        'panel.fontSlotUi': 'Interfaz',
+        'panel.fontSlotBody': 'Cuerpo de la conversación',
+        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotCode': 'Código y herramientas',
+        'panel.fontSlotTerminal': 'Terminal lateral',
+        'panel.fontSample.ui': 'Barra lateral · menús · botones · ajustes',
+        'panel.fontSample.body': 'Muestra del cuerpo: 中文 y English mezclados, dígitos 0123, puntuación «, . ? !».',
+        'panel.fontSample.heading': 'Muestra de título Heading',
+        'panel.fontSample.headingShort': 'Título de segundo nivel',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentario',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Seguir el estilo actual',
+        'panel.fontFollow': 'Seguir',
+        'panel.fontCjkNone': 'Sin respaldo CJK',
+        'panel.fontCjkNoneHint': 'Si no se define, el chino usa los glifos de la fuente principal y, si faltan, la fuente CJK predeterminada del sistema.',
+        'panel.fontSystemDefault': 'Predeterminada del sistema',
+        'panel.fontSyncUi': 'También se escribe en Ajustes → General (fuente del cuerpo)',
+        'panel.fontSyncCode': 'También se escribe en Ajustes → General (fuente del código)',
+        'panel.fontSyncTerminal': 'También se escribe en Ajustes → General (fuente de la terminal)',
+        'panel.fontSyncLocal': 'Solo afecta a este plugin; no se escribe en Ajustes',
+        'panel.fontLigaturesUnsupported': 'Esta fuente de código no tiene ligaduras',
+        'panel.fontLigaturesUnknown': 'Las ligaduras dependen de la fuente',
+        'panel.fontLatin': 'Principal',
+        'panel.fontCjk': 'Respaldo CJK',
+        'panel.fontSearch': 'Buscar fuentes',
+        'panel.fontNoMatch': 'Ninguna fuente coincide',
+        'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
+        'panel.fontWeight': 'Grosor del código',
+        'panel.fontWeightAuto': 'Automático',
+        'panel.specimenTitle': 'Vista completa',
+        'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
+        'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa Restaurar fuentes predeterminadas abajo.',
+        'panel.fontReset': 'Restaurar fuentes predeterminadas',
+      },
+      fr: {
+        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour régler séparément l'interface, le corps de la conversation, les titres, le code et le terminal, avec une police principale et un repli CJK facultatif.",
+        'panel.fontSlotUi': 'Interface',
+        'panel.fontSlotBody': 'Corps de la conversation',
+        'panel.fontSlotHeading': 'Titres H1–H4',
+        'panel.fontSlotCode': 'Code et outils',
+        'panel.fontSlotTerminal': 'Terminal latéral',
+        'panel.fontSample.ui': 'Barre latérale · menus · boutons · réglages',
+        'panel.fontSample.body': 'Aperçu du corps : 中文 et English mêlés, chiffres 0123, ponctuation « , . ? ! ».',
+        'panel.fontSample.heading': 'Aperçu de titre Heading',
+        'panel.fontSample.headingShort': 'Titre de deuxième niveau',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // commentaire',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Suivre le style actuel',
+        'panel.fontFollow': 'Suivre',
+        'panel.fontCjkNone': 'Pas de repli CJK',
+        'panel.fontCjkNoneHint': 'Laissé vide, le chinois utilise les glyphes de la police principale, puis la police CJK système par défaut.',
+        'panel.fontSystemDefault': 'Police système par défaut',
+        'panel.fontSyncUi': 'Écrit aussi dans Paramètres → Général (police du corps)',
+        'panel.fontSyncCode': 'Écrit aussi dans Paramètres → Général (police du code)',
+        'panel.fontSyncTerminal': 'Écrit aussi dans Paramètres → Général (police du terminal)',
+        'panel.fontSyncLocal': 'Ne concerne que ce plugin ; non écrit dans les paramètres',
+        'panel.fontLigaturesUnsupported': "Cette police de code n'a pas de ligatures",
+        'panel.fontLigaturesUnknown': 'Les ligatures dépendent de la police',
+        'panel.fontLatin': 'Principale',
+        'panel.fontCjk': 'Repli CJK',
+        'panel.fontSearch': 'Rechercher des polices',
+        'panel.fontNoMatch': 'Aucune police correspondante',
+        'panel.fontLigatures': 'Ligatures de code (=> !== …)',
+        'panel.fontWeight': 'Graisse du code',
+        'panel.fontWeightAuto': 'Automatique',
+        'panel.specimenTitle': 'Aperçu complet',
+        'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
+        'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez Restaurer les polices par défaut ci-dessous.',
+        'panel.fontReset': 'Restaurer les polices par défaut',
+      },
+      de: {
+        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert lassen sich Oberfläche, Gesprächstext, Überschriften, Code und Terminal getrennt einstellen – je mit Hauptschrift und optionaler CJK-Ersatzschrift.',
+        'panel.fontSlotUi': 'Oberfläche',
+        'panel.fontSlotBody': 'Gesprächstext',
+        'panel.fontSlotHeading': 'Überschriften H1–H4',
+        'panel.fontSlotCode': 'Code und Werkzeuge',
+        'panel.fontSlotTerminal': 'Seitenleisten-Terminal',
+        'panel.fontSample.ui': 'Seitenleiste · Menüs · Schaltflächen · Einstellungen',
+        'panel.fontSample.body': 'Textmuster: 中文 und English gemischt, Ziffern 0123, Zeichen „, . ? !“.',
+        'panel.fontSample.heading': 'Überschriftenmuster Heading',
+        'panel.fontSample.headingShort': 'Überschrift zweiter Ebene',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // Kommentar',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Aktuellem Stil folgen',
+        'panel.fontFollow': 'Folgen',
+        'panel.fontCjkNone': 'Kein CJK-Ersatz',
+        'panel.fontCjkNoneHint': 'Bleibt es leer, nutzt Chinesisch die Glyphen der Hauptschrift und sonst die System-CJK-Schrift.',
+        'panel.fontSystemDefault': 'Systemstandard',
+        'panel.fontSyncUi': 'Wird auch in Einstellungen → Allgemein geschrieben (Textschrift)',
+        'panel.fontSyncCode': 'Wird auch in Einstellungen → Allgemein geschrieben (Codeschrift)',
+        'panel.fontSyncTerminal': 'Wird auch in Einstellungen → Allgemein geschrieben (Terminalschrift)',
+        'panel.fontSyncLocal': 'Gilt nur für dieses Plugin, nicht für die Einstellungen',
+        'panel.fontLigaturesUnsupported': 'Diese Codeschrift hat keine Ligaturen',
+        'panel.fontLigaturesUnknown': 'Ligaturen hängen von der Schrift ab',
+        'panel.fontLatin': 'Hauptschrift',
+        'panel.fontCjk': 'CJK-Ersatz',
+        'panel.fontSearch': 'Schriften suchen',
+        'panel.fontNoMatch': 'Keine passende Schrift',
+        'panel.fontLigatures': 'Code-Ligaturen (=> !== …)',
+        'panel.fontWeight': 'Code-Schriftstärke',
+        'panel.fontWeightAuto': 'Automatisch',
+        'panel.specimenTitle': 'Gesamtvorschau',
+        'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
+        'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Standardschriften wiederherstellen“ verwenden.',
+        'panel.fontReset': 'Standardschriften wiederherstellen',
+      },
+      ru: {
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать отдельно интерфейс, текст беседы, заголовки, код и терминал — с основным шрифтом и необязательным запасным шрифтом CJK.',
+        'panel.fontSlotUi': 'Интерфейс',
+        'panel.fontSlotBody': 'Текст беседы',
+        'panel.fontSlotHeading': 'Заголовки H1–H4',
+        'panel.fontSlotCode': 'Код и инструменты',
+        'panel.fontSlotTerminal': 'Терминал на боковой панели',
+        'panel.fontSample.ui': 'Боковая панель · меню · кнопки · настройки',
+        'panel.fontSample.body': 'Образец текста: 中文 и English вместе, цифры 0123, знаки «, . ? !».',
+        'panel.fontSample.heading': 'Образец заголовка Heading',
+        'panel.fontSample.headingShort': 'Заголовок второго уровня',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // комментарий',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Следовать текущему стилю',
+        'panel.fontFollow': 'Следовать',
+        'panel.fontCjkNone': 'Без шрифта CJK',
+        'panel.fontCjkNoneHint': 'Если не задано, китайский берёт глифы основного шрифта, а при их отсутствии — системный шрифт CJK.',
+        'panel.fontSystemDefault': 'Системный по умолчанию',
+        'panel.fontSyncUi': 'Также записывается в Настройки → Общие (шрифт текста)',
+        'panel.fontSyncCode': 'Также записывается в Настройки → Общие (шрифт кода)',
+        'panel.fontSyncTerminal': 'Также записывается в Настройки → Общие (шрифт терминала)',
+        'panel.fontSyncLocal': 'Действует только в этом плагине и не пишется в настройки',
+        'panel.fontLigaturesUnsupported': 'У этого шрифта кода нет лигатур',
+        'panel.fontLigaturesUnknown': 'Поддержка лигатур зависит от шрифта',
+        'panel.fontLatin': 'Основной',
+        'panel.fontCjk': 'Доп. CJK',
+        'panel.fontSearch': 'Поиск шрифтов',
+        'panel.fontNoMatch': 'Подходящих шрифтов нет',
+        'panel.fontLigatures': 'Лигатуры кода (=> !== …)',
+        'panel.fontWeight': 'Насыщенность кода',
+        'panel.fontWeightAuto': 'Авто',
+        'panel.specimenTitle': 'Общий предпросмотр',
+        'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
+        'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Сбросить шрифты» ниже.',
+        'panel.fontReset': 'Сбросить шрифты',
+      },
+      pt: {
+        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para definir separadamente a interface, o corpo da conversa, os títulos, o código e o terminal, com uma fonte principal e um substituto CJK opcional.',
+        'panel.fontSlotUi': 'Interface',
+        'panel.fontSlotBody': 'Corpo da conversa',
+        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotCode': 'Código e ferramentas',
+        'panel.fontSlotTerminal': 'Terminal lateral',
+        'panel.fontSample.ui': 'Barra lateral · menus · botões · configurações',
+        'panel.fontSample.body': 'Amostra do corpo: 中文 e English misturados, dígitos 0123, pontuação «, . ? !».',
+        'panel.fontSample.heading': 'Amostra de título Heading',
+        'panel.fontSample.headingShort': 'Título de segundo nível',
+        'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentário',
+        'panel.fontSample.terminal': 'PS> npm run build',
+        'panel.fontFollowLook': 'Seguir o estilo atual',
+        'panel.fontFollow': 'Seguir',
+        'panel.fontCjkNone': 'Sem substituto CJK',
+        'panel.fontCjkNoneHint': 'Se ficar vazio, o chinês usa os glifos da fonte principal e, se faltarem, a fonte CJK padrão do sistema.',
+        'panel.fontSystemDefault': 'Padrão do sistema',
+        'panel.fontSyncUi': 'Também é gravado em Configurações → Geral (fonte do corpo)',
+        'panel.fontSyncCode': 'Também é gravado em Configurações → Geral (fonte do código)',
+        'panel.fontSyncTerminal': 'Também é gravado em Configurações → Geral (fonte do terminal)',
+        'panel.fontSyncLocal': 'Afeta apenas este plugin; não é gravado nas configurações',
+        'panel.fontLigaturesUnsupported': 'Esta fonte de código não tem ligaduras',
+        'panel.fontLigaturesUnknown': 'As ligaduras dependem da fonte',
+        'panel.fontLatin': 'Principal',
+        'panel.fontCjk': 'Substituto CJK',
+        'panel.fontSearch': 'Pesquisar fontes',
+        'panel.fontNoMatch': 'Nenhuma fonte encontrada',
+        'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
+        'panel.fontWeight': 'Peso do código',
+        'panel.fontWeightAuto': 'Automático',
+        'panel.specimenTitle': 'Pré-visualização completa',
+        'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
+        'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use Restaurar fontes padrão abaixo.',
+        'panel.fontReset': 'Restaurar fontes padrão',
       },
     };
 
@@ -3520,12 +3736,18 @@ window.__ModuleLoader__.load({
        * original turns every later release into a no-op ("restore" rewrites the
        * same stack), which is how the interface got stuck on one look's font.
        */
-      const looksOwnedStack = function (value) {
+      const looksOwnedStack = function (role, value) {
         if (typeof value !== 'string' || value === '') return false;
+        // Compare only within the same role: a look's code stack must never be
+        // mistaken for a text baseline (or the reverse) just because it is one of
+        // the looks' families. No look declares a terminal font.
+        if (role === 'terminal') return false;
         const key = familySet(value);
         return STYLES.some(function (style) {
-          return (typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key)
-            || (typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key);
+          if (role === 'code') {
+            return typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key;
+          }
+          return typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key;
         });
       };
 
@@ -3633,7 +3855,7 @@ window.__ModuleLoader__.load({
           // role over as well, so the next "no look font here" releases it even
           // when the stored write record was lost with the memory key.
           for (const role of ['text', 'code', 'terminal']) {
-            if (!looksOwnedStack(nativeFont.saved[role])) continue;
+            if (!looksOwnedStack(role, nativeFont.saved[role])) continue;
             nativeFont.saved[role] = '';
             if (nativeFont.written[role] === undefined && typeof current[role] === 'string' && current[role] !== '') {
               nativeFont.written[role] = current[role];
@@ -3675,7 +3897,7 @@ window.__ModuleLoader__.load({
             written === undefined
             && previousLive !== undefined
             && familySet(live[role]) !== familySet(previousLive)
-            && !looksOwnedStack(live[role])
+            && !looksOwnedStack(role, live[role])
           ) {
             nativeFont.saved[role] = live[role];
           }
@@ -3952,8 +4174,29 @@ window.__ModuleLoader__.load({
           document.documentElement.removeAttribute(STYLE_ATTR);
           document.documentElement.removeAttribute(FONTS_ATTR);
           if (nativeFont.saved !== null) {
+            // Restore only the roles whose live value is still the one we wrote.
+            // A role the reader edited in Settings after us keeps their choice,
+            // so uninstalling never overwrites a later manual change.
+            let liveFamilies = null;
+            try {
+              const snapshot = ctx.theme.getTheme();
+              liveFamilies = snapshot !== null && typeof snapshot === 'object'
+                && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+                ? snapshot.fontFamilies
+                : null;
+            } catch (_error) {
+              liveFamilies = null;
+            }
             for (const role of ['text', 'code', 'terminal']) {
-              if (nativeFont.written[role] === undefined) continue;
+              const written = nativeFont.written[role];
+              if (written === undefined) continue;
+              if (
+                liveFamilies !== null
+                && typeof liveFamilies[role] === 'string'
+                && familySet(liveFamilies[role]) !== familySet(written)
+              ) {
+                continue;
+              }
               try {
                 ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
               } catch (error) {

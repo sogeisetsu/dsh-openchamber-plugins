@@ -106,7 +106,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
   - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
     decorative background rules, so the input box is never tinted or covered by
     artwork.
-  - **Fonts (`v1.4`, extended through `v1.6`)**:
+  - **Fonts (`v1.4`, extended through `v1.7`)**:
     - Five independent slots — interface chrome, conversation body, headings
       (H1–H4), code & tools, sidebar terminal. Each takes a primary family plus
       an optional CJK fallback and composes `"Primary", "CJK fallback",
@@ -137,6 +137,10 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       selected look (the footer's restore resets both).
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
+    - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
+      `fr`, `de`, `ru`, `pt`), and one test asserts every locale carries the same
+      key set, so switching the UI language never mixes in another language
+      mid-sentence.
     - The picker is the plugin's own combobox (search field, scrollable list,
       keyboard navigation) rather than a native `<datalist>`, which cannot scroll
       or be searched and owns an unstyleable arrow.
