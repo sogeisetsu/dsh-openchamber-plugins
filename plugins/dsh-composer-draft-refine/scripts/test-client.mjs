@@ -81,4 +81,15 @@ check('en and zh dictionaries carry identical keys and cover every used key', ()
   }
 });
 
+check('factory inject declares every ctx service apply touches (slots, locale)', () => {
+  // Regression guard: 0.1.0 shipped with inject: ["locale"] only, so
+  // `ctx.slots` threw "cannot get property \"slots\" without inject" and
+  // the whole Client half failed to apply.
+  const match = source.match(/inject:\s*\[([^\]]*)\]/);
+  assert.ok(match, 'factory inject list not found');
+  for (const service of ['slots', 'locale']) {
+    assert.match(match[1], new RegExp(`["']${service}["']`), `inject missing ${service}`);
+  }
+});
+
 console.log(`\n${passed} client checks passed`);

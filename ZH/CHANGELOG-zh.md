@@ -23,7 +23,7 @@
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 | `dsh-markdown-table-to-clipboard` | 0.1.1 | 新增 |
-| `dsh-composer-draft-refine` | 0.1.0 | 新增 |
+| `dsh-composer-draft-refine` | 0.1.1 | 新增 |
 
 - `dsh-collapse-long-user-messages` 0.1.11 折叠「问题回答」的回显气泡。那个视图没有
   `data-message-bubble`，正文是逐个「问题 + 回答」的 `<dl>`，所以原有两条路径都够不到它。
@@ -36,7 +36,7 @@
   表格加复制按钮，只把这张表格复制为 Markdown（保留链接，渲染器标记对齐时
   保留对齐）。官方 Chat 契约没有表格级 slot，所以它用 DOM 观察器给渲染后的
   表格挂按钮；reasoning 和工具结果里的表格不加按钮。
-- `dsh-composer-draft-refine` 0.1.0 是新插件：输入框旁的小星星按钮让当前
+- `dsh-composer-draft-refine` 0.1.1 是新插件：输入框旁的小星星按钮让当前
   会话模型把草稿改写成更清晰的同一条请求，当场替换并可一键撤销；调用期间
   草稿被改过就丢弃结果。只处理纯文本草稿——含引用 chip 的草稿会被拒绝，
   附件从不触碰。提取自 `dsh-agent-enhancer` 的提示词优化功能；同类已存在

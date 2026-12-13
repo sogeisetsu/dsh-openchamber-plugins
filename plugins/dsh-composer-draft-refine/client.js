@@ -334,7 +334,7 @@ window.__ModuleLoader__.load({
 		}
 
 		return {
-			inject: ["locale"],
+			inject: ["slots", "locale"],
 			apply(ctx) {
 				services.locale = ctx.locale ?? null;
 				try {

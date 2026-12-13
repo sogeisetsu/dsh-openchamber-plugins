@@ -145,3 +145,7 @@ related:
 - 2026-12-14 —— `pnpm pack` 打包真装到 desktop profile（0.1.0，profile 为
   `file:` 依赖、安装目录为真实目录、与源码哈希一致，其余插件未受影响）。
   安装返回 `restart-required`，重启后按钮位置与改写/撤销行为待用户亲验。
+- 2026-12-14 —— 重启后未见按钮，插件页报错
+  `cannot get property "slots" without inject`：Client factory 的 `inject`
+  漏声明 `slots`，`apply` 访问 `ctx.slots` 时整块失败。已修（0.1.1）并
+  重新打包真装，重启后行为仍待用户亲验。

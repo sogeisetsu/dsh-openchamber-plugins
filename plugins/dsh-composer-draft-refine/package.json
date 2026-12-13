@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-draft-refine",
   "description": "Adds a small sparkle button to the composer: one click asks the current session model to rewrite the draft into a clearer, more specific prompt for the same request, then replaces the draft with one-click undo. The draft is never sent.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "index.js",
