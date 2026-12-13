@@ -44,6 +44,12 @@ window.__ModuleLoader__.load({
 		 */
 		const REPLY_MARKER = "reply";
 		const REPLY_ROW_SELECTOR = "[data-question-reply]";
+		/**
+		 * Temporary diagnosis switch: while true, the reply seam prints its decision
+		 * into the page so a screenshot carries the numbers. Remove once the seam is
+		 * verified in the running app; it is never part of a release.
+		 */
+		const DEBUG_FOLD = true;
 
 		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
 		const MIN_LINES = 2;
@@ -356,6 +362,8 @@ window.__ModuleLoader__.load({
 				if (!currentSettings.enabled || expanded) return;
 				if (cap) cap.sync(currentSettings.maxLines, true);
 				const next = isTruncated(content);
+				debugFold(row, `lines=${currentSettings.maxLines} sh=${content.scrollHeight} ch=${content.clientHeight} `
+					+ `truncated=${next} ${JSON.stringify(cap ? cap.describe() : { mode: "span" })}`);
 				if (next === overflowing) return;
 				overflowing = next;
 				render();
@@ -454,9 +462,27 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/**
+		 * Render one line of diagnosis inside a reply row (temporary, DEBUG_FOLD).
+		 * @param row - the reply row.
+		 * @param text - what the seam decided.
+		 */
+		function debugFold(row, text) {
+			if (!DEBUG_FOLD || !row || !row.isConnected) return;
+			let node = row.querySelector("[data-dsh-fold-debug]");
+			if (!node) {
+				node = document.createElement("div");
+				node.dataset.dshFoldDebug = "";
+				node.style.cssText = "font:11px/16px ui-monospace,monospace;color:#f0b429;padding:2px 6px;";
+				row.appendChild(node);
+			}
+			node.textContent = `fold-debug: ${text}`;
+		}
+
 		function createBodyCap(element) {
 			let mode = null;
 			let ellipsis = null;
+			const diag = {};
 
 			const dropEllipsis = () => {
 				ellipsis?.remove();
@@ -466,43 +492,70 @@ window.__ModuleLoader__.load({
 
 			/**
 			 * Distance from the body's top to the top of the first line that must be
-			 * hidden, measured from the body's own text line boxes. That boundary keeps
-			 * a fallback cut between lines instead of through a glyph.
+			 * hidden.
 			 *
-			 * Fragments of one visual line are grouped by vertical overlap, not by a
-			 * near-equal top: a bold header span and the question text beside it have
-			 * different heights, so their rect tops differ by several pixels and any
-			 * "same top" tolerance counts one line twice.
+			 * Line boxes of one visual line are merged with a threshold derived from the
+			 * measured line height (half a line), because neither a fixed 1px tolerance
+			 * nor "does it overlap" is safe: a bold run beside normal text differs by a
+			 * few pixels, while adjacent lines under a tight line-height overlap
+			 * vertically. If that clustering still cannot see enough lines, the raw
+			 * per-line rects are used, which are one rect per line in the common case.
 			 * @param maxLines - the configured line budget.
-			 * @returns the pixel offset, or null when the body is not over budget.
+			 * @returns `{ offset, right }`, or null when the body is not over budget.
 			 */
 			const hiddenLineOffset = (maxLines) => {
-				const range = document.createRange();
-				range.selectNodeContents(element);
+				// Only text nodes are measured. A range over the whole body also returns
+				// the boxes of block children, and a `dt` that wraps two lines is one
+				// 36px box — counting it as a "line" inflates the median height and makes
+				// the clustering threshold swallow the next visual line.
 				const rects = [];
-				for (const rect of range.getClientRects()) {
-					if (rect.height > 1) rects.push({ top: rect.top, bottom: rect.bottom });
+				const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+				for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+					if (!node.nodeValue || node.nodeValue.trim() === "") continue;
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					for (const rect of range.getClientRects()) {
+						if (rect.height > 1) rects.push({ top: rect.top, bottom: rect.bottom, right: rect.right });
+					}
+					if (typeof range.detach === "function") range.detach();
 				}
-				if (typeof range.detach === "function") range.detach();
 				if (rects.length === 0) return null;
 				rects.sort((a, b) => a.top - b.top);
+				diag.rects = rects.length;
+				const heights = rects.map((rect) => rect.bottom - rect.top).sort((a, b) => a - b);
+				const median = heights[Math.floor(heights.length / 2)];
+				const tolerance = Math.max(2, median * 0.5);
 				const lines = [];
 				for (const rect of rects) {
 					const line = lines[lines.length - 1];
-					if (line && rect.top < line.bottom - 1) {
+					if (line && rect.top - line.top < tolerance) {
 						line.bottom = Math.max(line.bottom, rect.bottom);
 						line.right = Math.max(line.right, rect.right);
 						continue;
 					}
 					lines.push({ top: rect.top, bottom: rect.bottom, right: rect.right });
 				}
-				if (lines.length <= maxLines) return null;
-				const firstHidden = lines[maxLines];
-				return {
-					offset: Math.round(firstHidden.top - element.getBoundingClientRect().top),
-					// End of the last line that stays visible, for the substituted ellipsis.
-					last: lines[maxLines - 1]
-				};
+				diag.lines = lines.length;
+				const origin = element.getBoundingClientRect().top;
+				if (lines.length > maxLines) {
+					diag.by = "cluster";
+					return {
+						offset: Math.round(lines[maxLines].top - origin),
+						lastTop: Math.round(lines[maxLines - 1].top - origin),
+						right: lines[maxLines - 1].right,
+					};
+				}
+				// Clustering collapsed adjacent lines: fall back to the raw rect order.
+				if (rects.length > maxLines) {
+					diag.by = "rects";
+					return {
+						offset: Math.round(rects[maxLines].top - origin),
+						lastTop: Math.round(rects[maxLines - 1].top - origin),
+						right: rects[maxLines - 1].right,
+					};
+				}
+				diag.by = "none";
+				return null;
 			};
 
 			/**
@@ -528,39 +581,17 @@ window.__ModuleLoader__.load({
 					Math.max(0, bodyRect.width - 18)
 				));
 				ellipsis.style.left = `${left}px`;
-				ellipsis.style.top = `${Math.round(line.top - bodyRect.top)}px`;
+				ellipsis.style.top = `${line.lastTop}px`;
 			};
 
 			const clear = () => {
 				if (mode === null) return;
 				mode = null;
-				for (const property of [
-					"display", "-webkit-box-orient", "-webkit-line-clamp", "max-height", "overflow", "position",
-				]) {
+				for (const property of ["max-height", "overflow", "position"]) {
 					element.style.removeProperty(property);
 				}
 				dropEllipsis();
 				delete element.dataset.dshFoldMode;
-			};
-
-			/**
-			 * The engine clamp, marked important. A stylesheet rule outranks a plain
-			 * inline declaration, and the shipped reply stylesheet is free to set
-			 * `display` on this body; an important inline declaration is the one
-			 * author-level form it cannot lose to.
-			 * @param maxLines - the line budget.
-			 */
-			const applyClamp = (maxLines) => {
-				element.style.setProperty("display", "-webkit-box", "important");
-				element.style.setProperty("-webkit-box-orient", "vertical", "important");
-				element.style.setProperty("-webkit-line-clamp", String(maxLines), "important");
-				element.style.setProperty("overflow", "hidden", "important");
-			};
-
-			const dropClamp = () => {
-				for (const property of ["display", "-webkit-box-orient", "-webkit-line-clamp"]) {
-					element.style.removeProperty(property);
-				}
 			};
 
 			const sync = (maxLines, collapsed) => {
@@ -568,26 +599,11 @@ window.__ModuleLoader__.load({
 					clear();
 					return;
 				}
-				// 1) The engine's own line clamp, which is what draws the ellipsis and is
-				// the mechanism a normal folded user message uses. Whether it also clamps
-				// block children is an engine detail here, so the result is measured
-				// instead of assumed. A leftover pixel cap from the fallback would fake a
-				// truncation, so it is removed before the clamp is measured.
-				element.style.removeProperty("max-height");
-				applyClamp(maxLines);
-				const clampedHeight = element.clientHeight;
-				const naturalHeight = element.scrollHeight;
-				if (isTruncated(element)) {
-					dropEllipsis();
-					mode = "clamp";
-					element.dataset.dshFoldMode = "clamp";
-					return;
-				}
-				// 2) Fallback: this body keeps its natural height under the clamp. Cap at
-				// the first hidden line so a glyph is never cut in half, and mark the cut
-				// with a placed ellipsis because this path gets none from the engine.
-				dropClamp();
-				dropEllipsis();
+				// The engine clamp is deliberately NOT used for this body. It applies to
+				// block children in a clean page, but on the shipped reply card it was
+				// observed to leave clientHeight at the natural height, so relying on it
+				// meant the card either folded to the wrong count or not at all. The cap
+				// below is measured here and always lands between two lines.
 				const cut = hiddenLineOffset(maxLines);
 				if (cut === null || cut.offset < 4) {
 					clear();
@@ -595,18 +611,13 @@ window.__ModuleLoader__.load({
 				}
 				element.style.maxHeight = `${cut.offset}px`;
 				element.style.overflow = "hidden";
-				placeEllipsis(cut.last);
+				placeEllipsis(cut);
 				mode = "height";
-				reportFallbackCap(element, {
-					maxLines,
-					clampedHeight,
-					naturalHeight,
-					cap: cut.offset,
-					computedDisplay: window.getComputedStyle(element).display,
-				});
+				element.dataset.dshFoldMode = "height";
+				diag.offset = cut.offset;
 			};
 
-			return { sync, reset: clear };
+			return { sync, reset: clear, mode: () => mode, describe: () => ({ mode, ...diag }) };
 		}
 
 		const domScanFailures = new Set();
@@ -674,7 +685,10 @@ window.__ModuleLoader__.load({
 					// a normal folded message puts it.
 					const mountPoint = wrapper?.firstElementChild ?? wrapper;
 					const content = findReplyContent(row);
-					if (!mountPoint || !content) continue;
+					if (!mountPoint || !content) {
+						debugFold(row, `no target mount=${Boolean(mountPoint)} content=${Boolean(content)}`);
+						continue;
+					}
 					const previous = domRows.get(row);
 					if (previous) {
 						if (previous.content.isConnected) continue;
@@ -697,6 +711,8 @@ window.__ModuleLoader__.load({
 				}
 			} catch (error) {
 				reportDomScanFailure(REPLY_MARKER, error);
+				const broken = document.querySelector(REPLY_ROW_SELECTOR);
+				if (broken) debugFold(broken, `threw: ${error && (error.message || String(error))}`);
 			}
 		}
 
