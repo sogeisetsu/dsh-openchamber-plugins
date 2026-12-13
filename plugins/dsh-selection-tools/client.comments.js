@@ -567,49 +567,59 @@ window.__ModuleLoader__.load({
 					 * itself (setDiag), so nothing can be missed — no console needed.
 					 * Removed once the gesture lands. */
 					const onKey = (event) => {
-						// TEMPORARY: the raw event, printed before any filter — the
-						// filter result is then appended by the gate diagnostics.
-						flashDiag('keydown: key=' + String(event.key) + ' composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing) + ' shift=' + String(event.shiftKey) + ' ctrl=' + String(event.ctrlKey) + ' alt=' + String(event.altKey) + ' meta=' + String(event.metaKey));
-						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
-						let reason = null;
+						// TEMPORARY: one line per Enter keydown — the raw event plus the
+						// verdict (which filter/gate stopped it, or steering ran). Other
+						// keys no longer overwrite the strip.
+						if (event.key !== 'Enter') return;
+						const parts = [
+							'composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing),
+							'shift=' + String(event.shiftKey),
+							'ctrl=' + String(event.ctrlKey),
+							'alt=' + String(event.altKey),
+							'meta=' + String(event.metaKey),
+						];
+						let verdict = null;
 						let facade = null;
 						let rows = [];
 						let conversation = null;
 						try {
-							facade = inputFacade(sessions, sessionId);
-							if (facade === null) {
-								setDiag('无法访问输入框门面');
-								return;
-							}
-							const fresh = facade.state.getSnapshot();
-							rows = Array.isArray(fresh?.queue) ? fresh.queue : [];
-							const active = document.activeElement;
-							const activeTag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
-							const inComposer = active !== null && typeof active.closest === 'function'
-								&& active.closest('[data-composer-input]') !== null;
-							const inQueueDock = active !== null && typeof active.closest === 'function'
-								&& active.closest('[data-queue-dock]') !== null;
-							const menuOpen = document.querySelector('[data-trigger-menu]') !== null;
-							if (fresh === null) reason = '输入快照不可用';
-							else if (fresh.phase !== 'plain') reason = '相位是 ' + String(fresh.phase);
-							else if (typeof fresh.draft !== 'string') reason = '草稿不是字符串';
-							else if (fresh.draft.trim() !== '') reason = '草稿非空（长度 ' + fresh.draft.length + '）';
-							else if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) reason = '存在已暂存评论 ' + fresh.occurrences.length + ' 条';
-							else if (rows.length === 0) reason = '队列投影' + (Array.isArray(fresh.queue) ? '为空' : '缺失: ' + typeof fresh.queue);
+							if (event.shiftKey === true) verdict = '被过滤：shift';
+							else if (event.ctrlKey === true || event.altKey === true || event.metaKey === true) verdict = '被过滤：修饰键';
+							else if (event.nativeEvent.isComposing === true || event.isComposing === true) verdict = '被过滤：composing';
 							else {
-								conversation = ops.conversationOf(sessionId);
-								if (conversation === null) reason = 'updateQueue 面不可用';
-								else if (!inComposer) reason = '焦点不在输入框（' + activeTag + '）';
-								else if (inQueueDock) reason = '焦点在队列行内';
-								else if (menuOpen) reason = '触发菜单开着';
-								else if (steerable === false) reason = '本会话 steering 不可用（会话寻址）';
+								facade = inputFacade(sessions, sessionId);
+								if (facade === null) verdict = '无法访问输入框门面';
+								else {
+									const fresh = facade.state.getSnapshot();
+									rows = Array.isArray(fresh?.queue) ? fresh.queue : [];
+									const active = document.activeElement;
+									const activeTag = active === null ? 'none' : (typeof active.tagName === 'string' ? active.tagName.toLowerCase() : 'unknown');
+									const inComposer = active !== null && typeof active.closest === 'function'
+										&& active.closest('[data-composer-input]') !== null;
+									const inQueueDock = active !== null && typeof active.closest === 'function'
+										&& active.closest('[data-queue-dock]') !== null;
+									const menuOpen = document.querySelector('[data-trigger-menu]') !== null;
+									if (fresh === null) verdict = '输入快照不可用';
+									else if (fresh.phase !== 'plain') verdict = '相位是 ' + String(fresh.phase);
+									else if (typeof fresh.draft !== 'string') verdict = '草稿不是字符串';
+									else if (fresh.draft.trim() !== '') verdict = '草稿非空（长度 ' + fresh.draft.length + '）';
+									else if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) verdict = '存在已暂存评论 ' + fresh.occurrences.length + ' 条';
+									else if (rows.length === 0) verdict = '队列投影' + (Array.isArray(fresh.queue) ? '为空' : '缺失: ' + typeof fresh.queue);
+									else {
+										conversation = ops.conversationOf(sessionId);
+										if (conversation === null) verdict = 'updateQueue 面不可用';
+										else if (!inComposer) verdict = '焦点不在输入框（' + activeTag + '）';
+										else if (inQueueDock) verdict = '焦点在队列行内';
+										else if (menuOpen) verdict = '触发菜单开着';
+										else if (steerable === false) verdict = '本会话 steering 不可用（会话寻址）';
+									}
+								}
 							}
 						} catch (error) {
-							reason = '异常: ' + String(error?.message ?? error).slice(0, 90);
+							verdict = '异常: ' + String(error?.message ?? error).slice(0, 90);
 						}
-						if (reason === null) {
-							flashDiag('已拦截，正在 steer ' + rows.length + ' 条排队消息');
+						if (verdict === null) {
+							flashDiag('Enter: ' + parts.join(' ') + ' → 已拦截，正在 steer ' + rows.length + ' 条排队消息');
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
@@ -626,10 +636,10 @@ window.__ModuleLoader__.load({
 										break;
 									}
 								}
-								if (failed > 0) flashDiag('steer 失败：' + failed + ' / ' + rows.length + ' 条');
+								flashDiag('Enter: steer 完成' + (failed > 0 ? '，失败 ' + failed + ' / ' + rows.length + ' 条' : ''));
 							})();
 						} else {
-							flashDiag(reason);
+							flashDiag('Enter: ' + parts.join(' ') + ' → ' + verdict);
 						}
 					};
 					document.addEventListener('keydown', onKey, true);
