@@ -188,6 +188,10 @@ git-ignored and is not part of this repository.
 - Long user message collapsing is modelled on OpenChamber's `UserTextPart.tsx`
   (two-line clamp plus overflow detection) and `MessageBody.tsx` (one shared
   Show more / Show less control), MIT licensed.
+- The selection quote-comment flow in `dsh-selection-tools` (staged comments
+  above the composer, serialized into the outgoing message) is modelled on
+  OpenChamber's inline comments (`InlineCommentDraft` and the composer chips),
+  MIT licensed.
 
 ## License
 

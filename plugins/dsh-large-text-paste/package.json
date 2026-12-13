@@ -1,7 +1,7 @@
 {
   "name": "dsh-large-text-paste",
   "description": "Turns a large pasted plain-text block into a pasted-context-N.txt attachment instead of filling the composer, with an ask / attach / inline preference in General settings.",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -18,6 +18,8 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
     "locale/*.json",
     "icon.svg"
   ],

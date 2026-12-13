@@ -173,6 +173,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   OpenChamber 的搜索界面。
 - 长用户消息折叠参考了 OpenChamber 的 `UserTextPart.tsx`（两行 clamp 与溢出检测）
   和 `MessageBody.tsx`（共享的 Show more / Show less 控件），MIT 许可。
+- `dsh-selection-tools` 的划词评论流程（评论暂存在输入框上方、发送时拼进消息）
+  参考 OpenChamber 的行内评论（`InlineCommentDraft` 与 composer chips），MIT 许可。
 
 ## 许可
 

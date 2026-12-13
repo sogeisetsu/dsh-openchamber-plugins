@@ -1,0 +1,31 @@
+# Long user message collapsing
+
+Collapses long user message bubbles in Chat to a configurable number of lines
+(default two) and puts a small Show more / Show less control underneath. Short
+messages keep their normal height and get no control; steering messages,
+including prompts sent with `/plan <message>`, are folded too.
+
+## Usage
+
+- **Settings → General → Long user messages**: turn the feature on with
+  **Enable** and choose **Lines** from 2 to 10. The same number is both the
+  trigger and the folded height; the default `2` keeps the original behaviour.
+  A small ⓘ button beside the selector explains the rule in place.
+- A durable user message that overflows shows folded with `Show more`; steering
+  rows (`/plan` prompts) fold the same way.
+- The control reveals the complete text and toggles back. Copy still copies the
+  complete text — clipping is visual only. Turning the feature off removes the
+  clamp immediately.
+- The preference is browser-local (`localStorage`), per profile, and applies
+  immediately.
+
+## Requirements and notes
+
+- DSH `>= 0.2.2-rc.3` with the shipped Chat view and General settings; a browser
+  engine with CSS `:has()`.
+- The plugin is additive: it clamps the shipped user text span inside the
+  message bubble and never writes into the shipped bubble's DOM beyond its own
+  marker and control. The renderer seams it relies on are documented in the
+  repository README; a DSH upgrade that renames them fails soft (no clamp, no
+  control, messages otherwise unaffected).
+- Verified live on DSH `0.2.2-rc.5` (settled and `/plan` steering rows).
