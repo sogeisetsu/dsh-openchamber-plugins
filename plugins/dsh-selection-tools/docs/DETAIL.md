@@ -7,9 +7,10 @@ Select text in a settled chat message: the floating bar shows **Comment** and
 
 **Comment** opens a small editor over the selection (Enter adds, Shift+Enter
 breaks a line, Escape cancels; an IME composition never submits). Confirming
-stages the quote and the comment as one reference chip in the draft, and the
-comment row above the composer lists every staged comment in draft order with
-in-place edit and remove. On send, the plugin's codec serializes each chip into
+stages the quote and the comment as one reference chip in the draft — hidden
+to zero width inside the input box, OpenChamber-style — and the comment row
+above the composer lists every staged comment in draft order with in-place
+edit and remove. On send, the plugin's codec serializes each chip into
 a Markdown quote block, a blank line and the comment; the host clears the draft
 only after the message is accepted, so a refused or failed send keeps every
 comment. The draft is the single source of truth: the rows decode the chips'

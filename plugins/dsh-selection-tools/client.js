@@ -235,6 +235,15 @@ window.__ModuleLoader__.load({
   font:inherit;font-size:13px;line-height:20px}
 .sr-comment-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .sr-comment-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+/* OpenChamber 形态：评论 chip 留在草稿里作为发送载体，但在输入框里收为零宽，
+   只由上方评论行呈现。宿主 portal 渲染进 span，因此隐藏子内容而非 span 本身；
+   失效后果只是 chip 重新可见，功能不受影响。 */
+[data-composer-chip='selection-tools-comment']{font-size:0;line-height:0;
+  padding:0 !important;margin:0 !important;border:0 !important;
+  background:transparent !important;box-shadow:none !important;vertical-align:baseline}
+[data-composer-chip='selection-tools-comment'] *{display:none}
+[data-composer-chip='selection-tools-comment']::before,
+[data-composer-chip='selection-tools-comment']::after{content:none}
 `;
 
 		/** One-time move of pre-rename settings to the current storage key. */
