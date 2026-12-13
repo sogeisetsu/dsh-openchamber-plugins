@@ -221,14 +221,19 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 已确认（DSH `0.2.2-rc.5` 界面，用户目测）：信息按钮（ⓘ）的形态、悬停/键盘焦点
 表现与可见焦点轮廓正常。
 
+已确认（0.5.x 迭代期间，用户在真实界面实测）：划词浮条出现评论/翻译按钮；评论
+编辑器、输入框上方评论行、chip 隐藏（输入框无可占位）与幽灵恢复规则；**发送时
+序列化在真实消息里跑通**（引用卡片 + 评论完整呈现）；Markdown 预览划词浮标出现
+并可打开编辑器；重载后草稿 chip 恢复。
+
 未验证（不冒充通过）：
 
-- **划词评论整条链路尚未在真实界面跑过**（0.5.0 新增）：气泡「评论」按钮 → 编辑器 →
-  chip 入草稿 → 评论行显示/编辑/删除 → 发送后序列化成引用块+评论。源码级机制均已考证
-  （`docs/dsh-reference-chips-from-plugins.md`），但 insertReference / insertText('', span) /
-  codec.serialize 的实际行为需要重启 DSH 后逐条实测。
-- 0.5.0 改名后的 Host 路由（`selection-tools/*`）同样待重启验证；改名 slice 的
-  install_bundle 已 `application: applied` 且无 warning。
+- **队列 Enter 手势（0.5.5–0.5.17 多轮迭代中）**：空输入 + 会话运行 + 存在排队时按
+  Enter 应整队 steer。机制已源码级考据（steer 走 session-scope `updateQueue`，根 face
+  必抛——0.5.9 曾误用，fresh-eyes 定位后已修）；0.5.16/0.5.17 带常驻诊断（挂载标记 +
+  每次 Enter 的闸位提示，渲染在评论行里），等待用户回报诊断结果。
+- 0.5.13 的文件评论出处（serialize 带 `[评论位置: <路径>]` 行）：格式已经 Node 实测
+  （见下），真实发送未单独验证。
 - AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）
   **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
   `/selection-reader/ai-translate` 后未重启，客户端拿到空 404 才报解析错误；此后
