@@ -20,18 +20,18 @@
 
 | 插件 | 功能 | 状态 |
 | --- | --- | --- |
-| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 把超长的用户消息气泡折叠为可配置的行数（默认两行），下方提供小号 Show more / Show less 控件；也覆盖 `/plan` 这类 steering 提示。可在「设置 → 通用」中启用并选择 2–10 行。 | 已交付 —— 打包安装 |
-| [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 已交付 —— 打包安装 |
-| [`dsh-git-operations`](../plugins/dsh-git-operations) | 新增 Git 操作工具：只有工作区写权限也能完成 clone、fetch、pull、push 和本地 Git，不必反复提权——支持单条命令、单进程批量只读、失败即停的写命令链；凭据只用于单次调用，输出自动打码，工作区外路径仍拒绝。随包附带 `git-usage-report` 技能（读取会话归档统计该工具的实际使用情况）。 | 已交付 —— 打包安装 |
-| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 已交付 —— 打包安装 |
-| [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 把对话和右侧栏 Markdown 预览里的 Mermaid 代码块渲染成图表：配色实时取自 DSH 主题变量，支持查看源码、点击放大浮层、导出 SVG / PNG，内置离线的 Mermaid 11。客户端包由 `build.mjs` 从 `src/client-body.js` 与内置发行版构建。 | 已交付 —— 打包安装 |
-| [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 已交付 —— 打包安装 |
-| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁用品牌色脉冲星标汇报进度（结束变绿勾 / 红叉），与行自身的转圈运行圆点明显区分；模型输出期间改走尾随位与悬停卡，状态不会被盖住。 | 已交付 —— 打包安装 |
-| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | OpenChamber 风格模型选择器：替换输入框官方模型选择器的插件，每个模型行都有星标；收藏的模型在顶部获得快捷区，同时保留在所属提供商分组中，之后是最近使用；内置搜索、模糊匹配、分组折叠、思考、行内上下文、提供商/能力详情、拖拽排序，以及贴合 DSH 的菜单材质与字体。官方 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队）继续工作。 | 已交付 —— 打包安装 |
-| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 翻译在对话里选中的文字。单个单词弹出卡片，给出美/英音标、按词性分组的中文释义与发音；句子分段翻译并显示进度、支持重试与切换目标语言，离线词典（ECDICT / ipa-dict）让单词卡断网也能用。可选的 AI 翻译把选中文字（单词还带上所在句子作为语境）发给设置里选定的模型——可跟随当前对话，也可固定一个；按该路由的最低思考档发起，并分别显示输入、输出与「其中推理」token。同一气泡还支持划词评论：选中文字加一句评论暂存为草稿芯片，列在输入框上方，可就地编辑与删除，发送时序列化成引用块加评论。评论也支持 Markdown 文件预览（自带文件路径出处）；会话运行时输入框留空按 Enter 可整队插话。 | 已交付 —— 打包安装 |
-| [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 在左侧栏提供「视觉风格」面板：18 套精调外观、浅色与深色可分别选择、内置 12 个 SIL OFL 1.1 字体文件，并把字体拆成界面骨架、对话正文、标题、代码与终端五个槽位，每槽可选一个主字体加可选的中文补充字体，且与宿主「设置 → 通用」的字体设置双向一致。标题槽位同时作用于会话头标题，代码支持连字与字重，关掉自定义字体时仍保留已选配置。 | 已交付 —— 打包安装 |
-| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 给助手回复里的 Markdown 表格加复制按钮：点一下只复制这张表格为 Markdown（保留链接，渲染器标记对齐时保留对齐），成功后短暂闪对勾。reasoning、工具结果和产品界面里的表格不加按钮。 | 已交付 —— 打包安装 |
-| [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 在输入框旁加一个小星星按钮：点一下，当前会话模型把草稿改写成更清晰、更具体的同一条请求（不翻译、不虚构），当场替换并可一键撤销；期间草稿被改过就丢弃结果。草稿不会被发送；含引用 chip 的草稿本版本拒绝处理。 | 已交付 —— 打包安装 |
+| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 把超长的用户消息气泡折叠为可配置的行数（默认两行），下方提供小号 Show more / Show less 控件；也覆盖 `/plan` 这类 steering 提示。可在「设置 → 通用」中启用并选择 2–10 行。 | 可用 |
+| [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 在右侧栏文件页的头部加一个眼睛开关；通过驱动文件浏览器自己的隐藏项设置来显示或隐藏以点开头的文件和文件夹，偏好仍由文件浏览器自己保存。 | 可用 |
+| [`dsh-git-operations`](../plugins/dsh-git-operations) | 新增 Git 操作工具：只有工作区写权限也能完成 clone、fetch、pull、push 和本地 Git，不必反复提权——支持单条命令、单进程批量只读、失败即停的写命令链；凭据只用于单次调用，输出自动打码，工作区外路径仍拒绝。随包附带 `git-usage-report` 技能（读取会话归档统计该工具的实际使用情况）。 | 可用 |
+| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 粘贴大段纯文本时转成 `pasted-context-N.txt` 附件，而不是塞满输入框；「通用」设置里可选每次询问 / 总是附加为文件 / 总是直接粘贴，发送后点击附件即可预览文本；还有一个开关让未发送的粘贴文件和图片在切换对话后保留。 | 可用 |
+| [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 把对话和右侧栏 Markdown 预览里的 Mermaid 代码块渲染成图表：配色实时取自 DSH 主题变量，支持查看源码、点击放大浮层、导出 SVG / PNG，内置离线的 Mermaid 11。客户端包由 `build.mjs` 从 `src/client-body.js` 与内置发行版构建。 | 可用 |
+| [`dsh-summary-command`](../plugins/dsh-summary-command) | 在输入框的斜杠菜单里加一行本地化的 `/summary [topic]`（图标、`总结` / `Summary`、说明文字），让当前会话产出一份非破坏性、可直接交接的摘要，且不动用户正在写的草稿；提示词移植自 OpenChamber 的 `/summary` magic prompt。 | 可用 |
+| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 在侧栏会话菜单（右键与 `⋯`）加入「AI 重命名」：用最近三个已完成轮次加随机抽取的两条更早轮次生成标题；实测的 token 阶梯保证思考型模型也能产出正文；输出语言跟随会话。侧栏标题旁用品牌色脉冲星标汇报进度（结束变绿勾 / 红叉），与行自身的转圈运行圆点明显区分；模型输出期间改走尾随位与悬停卡，状态不会被盖住。 | 可用 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | OpenChamber 风格模型选择器：替换输入框官方模型选择器的插件，每个模型行都有星标；收藏的模型在顶部获得快捷区，同时保留在所属提供商分组中，之后是最近使用；内置搜索、模糊匹配、分组折叠、思考、行内上下文、提供商/能力详情、拖拽排序，以及贴合 DSH 的菜单材质与字体。官方 label 席位（OpenCode Go 额度倍率）与 options 席位（智能体团队）继续工作。 | 可用 |
+| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 翻译在对话里选中的文字。单个单词弹出卡片，给出美/英音标、按词性分组的中文释义与发音；句子分段翻译并显示进度、支持重试与切换目标语言，离线词典（ECDICT / ipa-dict）让单词卡断网也能用。可选的 AI 翻译把选中文字（单词还带上所在句子作为语境）发给设置里选定的模型——可跟随当前对话，也可固定一个；按该路由的最低思考档发起，并分别显示输入、输出与「其中推理」token。同一气泡还支持划词评论：选中文字加一句评论暂存为草稿芯片，列在输入框上方，可就地编辑与删除，发送时序列化成引用块加评论。评论也支持 Markdown 文件预览（自带文件路径出处）；会话运行时输入框留空按 Enter 可整队插话。 | 可用 |
+| [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 在左侧栏提供「视觉风格」面板：18 套精调外观、浅色与深色可分别选择、内置 12 个 SIL OFL 1.1 字体文件，并把字体拆成界面骨架、对话正文、标题、代码与终端五个槽位，每槽可选一个主字体加可选的中文补充字体，且与宿主「设置 → 通用」的字体设置双向一致。标题槽位同时作用于会话头标题，代码支持连字与字重，关掉自定义字体时仍保留已选配置。 | 可用 |
+| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 给助手回复里的 Markdown 表格加复制按钮：点一下只复制这张表格为 Markdown（保留链接，渲染器标记对齐时保留对齐），成功后短暂闪对勾。reasoning、工具结果和产品界面里的表格不加按钮。 | 可用 |
+| [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 在输入框旁加一个小星星按钮：点一下，当前会话模型把草稿改写成更清晰、更具体的同一条请求（不翻译、不虚构），当场替换并可一键撤销；期间草稿被改过就丢弃结果。草稿不会被发送；含引用 chip 的草稿本版本拒绝处理。 | 可用 |
 
 ## 暂停的工作
 
