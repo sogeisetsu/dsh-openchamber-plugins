@@ -78,10 +78,8 @@ window.__ModuleLoader__.load({
 				'comment.errorPolluted': 'The draft contains quote-shaped text, so editing is disabled to protect it.',
 				'comment.errorUnavailable': 'The composer is not available right now.',
 				'comment.broken': 'Unreadable comment',
+				'comment.ghost': 'Removed from the input', 'comment.restore': 'Restore',
 				'comment.fileAction': 'Comment',
-				'comment.fileHint': 'Arm selection capture, then select text in the Markdown preview to comment on it',
-				'comment.captureArmed': 'Select text…',
-				'comment.captureCancel': 'Click to cancel capture; Escape also cancels',
 			},
 			zh: {
 				'translate.add': '翻译',
@@ -135,10 +133,8 @@ window.__ModuleLoader__.load({
 				'comment.errorPolluted': '草稿里有引用样式的文字，为保护内容已停用编辑。',
 				'comment.errorUnavailable': '输入框当前不可用。',
 				'comment.broken': '无法读取的评论',
+				'comment.ghost': '已从输入框移除', 'comment.restore': '恢复',
 				'comment.fileAction': '评论',
-				'comment.fileHint': '进入划词模式，在 Markdown 预览里选中要评论的文字',
-				'comment.captureArmed': '选择文字…',
-				'comment.captureCancel': '再点一次取消；按 Esc 也可取消',
 			},
 		};
 
@@ -212,37 +208,36 @@ window.__ModuleLoader__.load({
 .sr-picker-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .sr-picker-item.is-active{background:var(--dsw-alias-bg-layer-2);font-weight:600}
 .sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
-.sr-dock{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;
+.sr-dock{box-sizing:border-box;display:flex;flex-direction:column;
   width:calc(100% - var(--dsh-composer-side-clearance) * 2 - var(--dsh-composer-dock-inset) * 4);
   max-width:calc(var(--dsh-composer-card-max-width) - var(--dsh-composer-dock-inset) * 4);
-  margin:0 auto;padding:10px var(--dsh-composer-dock-inset);
+  margin:0 auto;padding:6px var(--dsh-composer-dock-inset);
   border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);
   background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-panel)}
-.sr-dock-head{display:flex;align-items:center;gap:8px}
-.sr-dock-title{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-dock-head{display:flex;align-items:center;gap:8px;padding:0 2px 4px}
+.sr-dock-title{color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}
 .sr-dock-hint{color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
-.sr-comment-row{display:flex;align-items:flex-start;gap:4px;
-  border-top:1px solid var(--dsw-alias-border-l1);padding-top:6px}
-.sr-comment-row:first-of-type{border-top:0;padding-top:0}
-.sr-comment-quote{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sr-comment-text{color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;
-  margin-top:2px;white-space:pre-wrap}
+.sr-dock-rows{display:flex;flex-direction:column;max-height:96px;overflow-y:auto;
+  scrollbar-gutter:stable;scrollbar-width:thin}
+.sr-comment-row{display:flex;align-items:center;gap:6px;flex:none;height:24px;
+  min-width:0;overflow:hidden}
+.sr-comment-row + .sr-comment-row{border-top:1px solid var(--dsw-alias-border-l1)}
+.sr-comment-quote{flex:0 1 auto;max-width:38%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:24px}
+.sr-comment-sep{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px}
+.sr-comment-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12px;line-height:24px}
+.sr-comment-ghost{opacity:.55}
 .sr-comment-input{box-sizing:border-box;width:100%;margin-top:8px;padding:8px 10px;
   border:1px solid var(--dsw-alias-border-l1);border-radius:8px;resize:vertical;
   background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);
   font:inherit;font-size:13px;line-height:20px}
 .sr-comment-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .sr-comment-input::placeholder{color:var(--dsw-alias-label-tertiary)}
-/* OpenChamber 形态：评论 chip 留在草稿里作为发送载体，但在输入框里收为零宽，
-   只由上方评论行呈现。宿主 portal 渲染进 span，因此隐藏子内容而非 span 本身；
-   失效后果只是 chip 重新可见，功能不受影响。 */
-[data-composer-chip='selection-tools-comment']{font-size:0;line-height:0;
-  padding:0 !important;margin:0 !important;border:0 !important;
-  background:transparent !important;box-shadow:none !important;vertical-align:baseline}
-[data-composer-chip='selection-tools-comment'] *{display:none}
-[data-composer-chip='selection-tools-comment']::before,
-[data-composer-chip='selection-tools-comment']::after{content:none}
+/* OpenChamber 形态：评论 chip 留在草稿里作为发送载体，但在输入框里彻底不占布局。
+   宿主 portal 渲染进 span，因此隐藏 span 本身；失效后果只是 chip 重新可见，
+   功能不受影响。 */
+[data-composer-chip='selection-tools-comment']{display:none !important}
 `;
 
 		/** One-time move of pre-rename settings to the current storage key. */

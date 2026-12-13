@@ -19,10 +19,11 @@ with Backspace simply drops its row. Editing and removing a row are disabled
 with a hint while the draft carries quote-shaped text, because the detect-span
 arithmetic is only trustworthy without it.
 
-The Markdown file preview carries a **Comment** button in its toolbar: one click
-arms selection capture (the button reads "Select text…"), the next selection
-inside the preview opens the same editor, and the staged comment flows into the
-session composer. Escape or a second click cancels.
+The Markdown file preview carries no host selection pipeline, so the plugin
+provides its own: selecting text inside the preview floats a small **Comment**
+pill beside the selection — the same select-then-act gesture as the chat bar.
+Clicking the pill opens the same editor, and the staged comment flows into the
+session composer; Escape or clicking elsewhere dismisses the pill.
 
 - **One English word** opens a word card: US and UK IPA, the currently selected
   default accent marked, a 🔊 button, and Chinese senses grouped by part of

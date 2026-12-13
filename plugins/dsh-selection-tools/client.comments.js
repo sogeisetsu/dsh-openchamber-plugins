@@ -219,6 +219,31 @@ window.__ModuleLoader__.load({
 			return { start, end: start + 1, draftRev: state.draftRev };
 		}
 
+		/** Per-session memory of decoded comments: ghost rows make an invisible
+		 * chip's accidental Backspace deletion recoverable. */
+		const commentCache = new Map();
+
+		function ensureCache(sessionId) {
+			let inner = commentCache.get(sessionId);
+			if (inner === undefined) {
+				inner = new Map();
+				commentCache.set(sessionId, inner);
+			}
+			return inner;
+		}
+
+		/** Ids the user removed on purpose (× in a row); they never become ghosts. */
+		const dismissedComments = new Map();
+
+		function dismissedOf(sessionId) {
+			let inner = dismissedComments.get(sessionId);
+			if (inner === undefined) {
+				inner = new Set();
+				dismissedComments.set(sessionId, inner);
+			}
+			return inner;
+		}
+
 		/**
 		 * Staging behaviour shared by the bubble and the dock. Every destructive
 		 * op runs in the 'plain' phase only; anything else reports instead of
@@ -233,7 +258,23 @@ window.__ModuleLoader__.load({
 				if (!span || typeof span.draftRev !== 'number') return 'unavailable';
 				const ref = encodeRef({ id: freshId(), quote: String(quote ?? ''), comment: String(comment ?? ''), at: Date.now() });
 				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
-				return facade.insertReference(insert, span) === true ? 'ok' : 'phase';
+				if (facade.insertReference(insert, span) !== true) return 'phase';
+				// The host appends one separating space after a chip so typed text
+				// never glues to a visible label; with chips hidden that space is the
+				// only visible residue. Remove it when the arithmetic is trustworthy.
+				try {
+					const fresh = facade.state.getSnapshot();
+					const occurrence = (fresh.occurrences ?? []).find((entry) => entry !== null && typeof entry === 'object' && entry.ref === ref);
+					if (occurrence !== undefined && !hasQuotePollution(fresh)
+						&& fresh.draft[occurrence.offset + occurrence.length] === ' ') {
+						const chipStart = detectSpanOf(fresh, occurrence).start;
+						inputActions.insertText('', { start: chipStart + 1, end: chipStart + 2, draftRev: fresh.draftRev });
+					}
+				} catch { /* the space is cosmetic; a failed cleanup is harmless */ }
+				// Hand focus back to the composer: the editor overlay took it, and
+				// without it the next Enter never reaches the composer's keymap.
+				try { facade.focus(); } catch { /* best effort */ }
+				return 'ok';
 			}
 
 			/** Delete one chip through its detect span. */
@@ -257,7 +298,9 @@ window.__ModuleLoader__.load({
 					at: Date.now(),
 				});
 				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
-				return facade.insertReference(insert, detectSpanOf(state, target)) === true ? 'ok' : 'phase';
+				if (facade.insertReference(insert, detectSpanOf(state, target)) !== true) return 'phase';
+				try { facade.focus(); } catch { /* best effort */ }
+				return 'ok';
 			}
 
 			return { stage, remove, replace };
@@ -424,7 +467,13 @@ window.__ModuleLoader__.load({
 						}, api.t('comment.submit')))));
 			}
 
-			/** The staged-comment rows above the composer; hidden while nothing is staged. */
+			/**
+			 * The staged-comment rows above the composer: one narrow line per
+			 * comment (quote excerpt · comment excerpt, ellipsized, full text on
+			 * hover), scrolling after a few rows. The draft is the single source
+			 * of truth: a chip the user deleted with Backspace simply stops
+			 * producing a row.
+			 */
 			function CommentsDock(props) {
 				useLocaleTick();
 				const sessionId = props.sessionId;
@@ -440,7 +489,16 @@ window.__ModuleLoader__.load({
 
 				if (state === null) return null;
 				const rows = commentRows(state);
-				if (rows.length === 0 && hint === '') return null;
+				const dismissed = dismissedOf(sessionId);
+				const cache = ensureCache(sessionId);
+				for (const row of rows) {
+					if (row.decoded !== undefined && row.decoded.id !== '') {
+						cache.set(row.decoded.id, { quote: row.decoded.quote, comment: row.decoded.comment });
+					}
+				}
+				const ghosts = [...cache.entries()]
+					.filter(([id]) => !rows.some((row) => row.decoded !== undefined && row.decoded.id === id) && !dismissed.has(id));
+				if (rows.length === 0 && ghosts.length === 0 && hint === '') return null;
 
 				const editRow = (row, anchor) => {
 					let rect = null;
@@ -459,8 +517,19 @@ window.__ModuleLoader__.load({
 					});
 				};
 				const removeRow = (row) => {
+					if (row.decoded !== undefined && row.decoded.id !== '') dismissed.add(row.decoded.id);
 					const outcome = ops.remove({ inputActions: props.inputActions, state, target: row });
 					if (outcome !== 'ok') flash(outcome === 'polluted' ? 'comment.errorPolluted'
+						: outcome === 'phase' ? 'comment.errorPhase' : 'comment.errorUnavailable');
+				};
+				const restore = async (id) => {
+					const entry = cache.get(id);
+					if (entry === undefined) return;
+					const outcome = await ops.stage({
+						sessionId, inputActions: props.inputActions, quote: entry.quote, comment: entry.comment,
+					});
+					if (outcome === 'ok') cache.delete(id);
+					else flash(outcome === 'polluted' ? 'comment.errorPolluted'
 						: outcome === 'phase' ? 'comment.errorPhase' : 'comment.errorUnavailable');
 				};
 
@@ -469,74 +538,127 @@ window.__ModuleLoader__.load({
 						h('span', { className: 'sr-dock-title' }, api.t('comment.dockTitle')),
 						h('span', { style: { flex: 1 } }),
 						hint !== '' ? h('span', { className: 'sr-dock-hint' }, hint) : null),
-					rows.map((row) => {
-						const decoded = row.decoded;
-						return h('div', { key: row.ref, className: 'sr-comment-row', role: 'listitem' },
-							h('div', { style: { flex: 1, minWidth: 0 } },
-								h('div', { className: 'sr-comment-quote' },
-									decoded === undefined ? api.t('comment.broken') : decoded.quote),
-								h('div', { className: 'sr-comment-text' },
-									decoded === undefined ? row.ref : decoded.comment)),
-							decoded === undefined ? null : h('button', {
+					h('div', { className: 'sr-dock-rows' },
+						rows.map((row) => {
+							const decoded = row.decoded;
+							const quote = decoded === undefined ? api.t('comment.broken') : decoded.quote;
+							const comment = decoded === undefined ? row.ref : decoded.comment;
+							const title = decoded === undefined ? comment : decoded.quote + '\n——\n' + decoded.comment;
+							return h('div', { key: row.ref, className: 'sr-comment-row', role: 'listitem', title },
+								h('span', { className: 'sr-comment-quote' }, quote),
+								decoded === undefined ? null : h('span', { className: 'sr-comment-sep', 'aria-hidden': 'true' }, '·'),
+								h('span', { className: 'sr-comment-text' }, comment),
+								decoded === undefined ? null : h('button', {
+									type: 'button', className: 'sr-btn sr-icon-btn',
+									title: api.t('comment.edit'), 'aria-label': api.t('comment.edit'),
+									onClick: (event) => editRow(row, event.currentTarget),
+								}, '✎'),
+								decoded === undefined ? null : h('button', {
+									type: 'button', className: 'sr-btn sr-icon-btn',
+									title: api.t('comment.remove'), 'aria-label': api.t('comment.remove'),
+									onClick: () => removeRow(row),
+								}, '×'));
+						}),
+						ghosts.map(([id, entry]) => h('div', {
+							key: 'ghost:' + id, className: 'sr-comment-row sr-comment-ghost', role: 'listitem',
+							title: entry.quote + '\n——\n' + entry.comment,
+						},
+							h('span', { className: 'sr-comment-quote' }, api.t('comment.ghost')),
+							h('span', { className: 'sr-comment-sep', 'aria-hidden': 'true' }, '·'),
+							h('span', { className: 'sr-comment-text' }, clip(entry.comment, 80)),
+							h('button', {
 								type: 'button', className: 'sr-btn sr-icon-btn',
-								title: api.t('comment.edit'), 'aria-label': api.t('comment.edit'),
-								onClick: (event) => editRow(row, event.currentTarget),
-							}, '✎'),
-							decoded === undefined ? null : h('button', {
+								title: api.t('comment.restore'), 'aria-label': api.t('comment.restore'),
+								onClick: () => void restore(id),
+							}, '↺'),
+							h('button', {
 								type: 'button', className: 'sr-btn sr-icon-btn',
 								title: api.t('comment.remove'), 'aria-label': api.t('comment.remove'),
-								onClick: () => removeRow(row),
-							}, '×'));
-					}));
+								onClick: () => dismissed.add(id),
+							}, '×')))));
 			}
 
 			/**
-			 * The Markdown preview has no host selection pipeline, so the entry is a
-			 * toolbar button that arms capture: the next selection inside
-			 * `[data-document-markdown]` opens the same editor and stages into the
-			 * session composer. Escape or a second click cancels.
+			 * The Markdown preview has no host selection pipeline, so this
+			 * component owns one: while a selection lives inside
+			 * `[data-document-markdown]`, a small 评论 pill floats beside it —
+			 * the same select-then-act gesture the chat bar uses. Clicking the
+			 * pill opens the same editor and stages into the session composer.
 			 */
 			function FileCommentAction(props) {
 				useLocaleTick();
-				const [armed, setArmed] = React.useState(false);
+				const [pill, setPill] = React.useState(null);
+				const pillRef = React.useRef(null);
 				React.useEffect(() => {
-					if (!armed) return undefined;
-					const capture = () => {
+					let frame = 0;
+					const update = () => {
+						frame = 0;
 						try {
 							const selection = window.getSelection();
-							if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return;
-							const node = selection.getRangeAt(0).startContainer;
+							if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) { setPill(null); return; }
+							const range = selection.getRangeAt(0);
+							const node = range.startContainer;
 							const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-							if (element === null || element.closest('[data-document-markdown]') === null) return;
+							if (element === null || element.closest('[data-document-markdown]') === null) { setPill(null); return; }
 							const text = String(selection.toString() ?? '').trim();
-							if (text === '') return;
-							setArmed(false);
-							commentStore.open({
-								key: 'file:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-								quote: text,
-								sessionId: props.sessionId,
-								inputActions: props.inputActions,
-								rect: null,
-							});
-						} catch { /* stay armed for the next selection */ }
+							if (text === '') { setPill(null); return; }
+							const box = range.getBoundingClientRect();
+							if (box.width === 0 && box.height === 0) { setPill(null); return; }
+							const width = 64;
+							const height = 28;
+							const vw = window.innerWidth;
+							const vh = window.innerHeight;
+							const left = Math.max(8, Math.min(box.right - width, vw - width - 8));
+							const below = box.bottom + 8;
+							const top = below + height <= vh ? below : Math.max(8, box.top - height - 8);
+							setPill({ left, top, text });
+						} catch { setPill(null); }
+					};
+					const schedule = () => {
+						if (frame !== 0) return;
+						frame = requestAnimationFrame(update);
+					};
+					const onDown = (event) => {
+						const node = pillRef.current;
+						if (node !== null && node.contains(event.target)) return;
+						setPill(null);
 					};
 					const onKey = (event) => {
-						if (event.key === 'Escape') setArmed(false);
+						if (event.key === 'Escape') setPill(null);
 					};
-					document.addEventListener('pointerup', capture, true);
+					document.addEventListener('selectionchange', schedule, true);
+					document.addEventListener('pointerdown', onDown, true);
 					document.addEventListener('keydown', onKey, true);
+					window.addEventListener('scroll', schedule, true);
+					window.addEventListener('resize', schedule);
 					return () => {
-						document.removeEventListener('pointerup', capture, true);
+						if (frame !== 0) cancelAnimationFrame(frame);
+						document.removeEventListener('selectionchange', schedule, true);
+						document.removeEventListener('pointerdown', onDown, true);
 						document.removeEventListener('keydown', onKey, true);
+						window.removeEventListener('scroll', schedule, true);
+						window.removeEventListener('resize', schedule);
 					};
-				}, [armed]);
-				return h('button', {
-					type: 'button',
-					className: 'sr-btn sr-chip' + (armed ? ' sr-chip-on' : ''),
-					onClick: () => setArmed(value => !value),
-					title: api.t(armed ? 'comment.captureCancel' : 'comment.fileHint'),
-					'aria-pressed': armed ? 'true' : 'false',
-				}, api.t(armed ? 'comment.captureArmed' : 'comment.fileAction'));
+				}, []);
+				const openEditor = () => {
+					if (pill === null) return;
+					setPill(null);
+					commentStore.open({
+						key: 'file:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+						quote: pill.text,
+						sessionId: props.sessionId,
+						inputActions: props.inputActions,
+						rect: null,
+					});
+				};
+				return pill === null ? null : h('div', {
+					ref: pillRef,
+					style: { left: pill.left + 'px', pointerEvents: 'auto', position: 'fixed', top: pill.top + 'px', zIndex: 9500 },
+				},
+				h('button', {
+					type: 'button', className: 'sr-btn sr-floating',
+					onClick: openEditor,
+				}, api.t('comment.add')));
 			}
 
 			return { CommentEditor, CommentsDock, FileCommentAction };
