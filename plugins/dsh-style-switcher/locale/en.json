@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Visual styles",
-    "description": "Adds a Visual styles panel to the left sidebar with eighteen curated looks (pixel, eye comfort, Mushroom Kingdom, Los Santos, sakura, deep sea, newsprint, Claude, Open Code, Jinan, Paris, terminal, ZCode and more), separate light and dark picks, twelve bundled OFL fonts (Noto Sans/Serif SC, Fusion Pixel, JetBrains Mono and others) and an optional custom-font override that can also use fonts installed on this machine for the interface, code and terminal."
+    "description": "Adds a Visual styles panel to the left sidebar with eighteen curated looks (pixel, eye comfort, Mushroom Kingdom, Los Santos, sakura, deep sea, newsprint, Claude, Open Code, Jinan, Paris, terminal, ZCode and more), separate light and dark picks, twelve bundled OFL fonts (Noto Sans/Serif SC, Fusion Pixel, JetBrains Mono and others) and an optional custom-font override that can also use fonts installed on this machine for the interface, code and terminal.",
+    "detail": "docs/DETAIL.md"
   }
 }

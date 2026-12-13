@@ -1,0 +1,37 @@
+# Visual styles
+
+Eighteen curated looks for the whole DeepSeek Harness interface, picked
+independently for light and dark, plus a five-slot font override.
+
+![The style panel with two look cards and a font sample](preview.svg)
+
+## Where it lives
+
+The palette icon in the left sidebar opens **Visual styles**. A pick applies
+immediately — tokens, code highlighting, menus and the window frame all follow —
+and is saved on this device.
+
+## What you get
+
+- **Eighteen looks** — from a plain paper surface to Claude, Open Code, GitHub,
+  VS Code, ZCode, pixel, terminal, city and illustrated themes.
+- **Independent light and dark picks**: one look for both, or a different one per
+  side.
+- **Fonts, five slots** — interface chrome, conversation body, headings, code and
+  tools, sidebar terminal. Each slot takes a primary family plus an optional CJK
+  fallback, with a specimen that renders all five at once.
+- **Twelve bundled OFL families** (Noto Sans/Serif SC, Fusion Pixel, JetBrains
+  Mono, Fira Code, Inter and others) plus everything installed on this machine.
+- **Settings stay in sync**: interface chrome, code and terminal fonts are
+  written into **Settings → General**, so both pages show the same family.
+- **Code ligatures and weight** are optional; the toggle is disabled when the
+  resolved font cannot draw ligatures.
+
+## Notes
+
+- A look with no font of its own (minimal, neon, blue, GitHub, VS Code) keeps the
+  font you already use.
+- Switching custom fonts off stops applying them but keeps your picks; a scoped
+  **Restore default fonts** action clears them without changing the look.
+- Everything is local: the panel reads installed font names through the plugin's
+  own Host route and stores your choice in the page's storage.

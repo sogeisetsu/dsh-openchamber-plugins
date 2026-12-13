@@ -191,6 +191,16 @@ node scripts/build-client.mjs --check  # 1 when client.js is stale
 hand. `scripts/gen-default-tokens.mjs` writes `src/host-tokens.js` and then
 rebuilds the bundle, so the snapshot and the artifact stay in one step.
 
+## Plugin page copy
+
+The Plugin Manager detail page renders a **localized** document instead of the
+package README: `locale/en.json` declares `meta.detail: docs/DETAIL.md` and
+`locale/zh.json` declares `docs/DETAIL.zh.md`, each with its own feature image
+(`docs/preview.svg`). Without that declaration the page falls back to this
+README, which is why the bundle ships both. Keep the two documents in sync when
+the feature set changes; `meta.description` in the same locale files carries the
+one-paragraph summary the page shows above the image.
+
 ## Regenerating the host token snapshot
 
 `src/host-tokens.js` carries a generated table of the host's own token values,
