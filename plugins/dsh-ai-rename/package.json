@@ -2,7 +2,6 @@
   "name": "dsh-ai-rename",
   "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three completed turns plus two random older turns, then written back as a user rename.",
   "version": "0.2.8",
-  "private": true,
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -21,13 +20,26 @@
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "locale/*.json",
-    "icon.svg"
+    "icon.svg",
+    "LICENSE"
   ],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "session", "rename", "title", "openchamber"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "session",
+    "rename",
+    "title",
+    "openchamber"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.2.2-rc.3" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.2.2-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -36,5 +48,10 @@
         "@deepseek-ai/dsh-client-ui-context-menu"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-ai-rename"
   }
 }

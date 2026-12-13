@@ -1,7 +1,6 @@
 {
   "name": "dsh-style-switcher",
   "version": "1.9.7",
-  "private": true,
   "type": "module",
   "description": "Eighteen curated visual styles for the whole Harness interface, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
   "main": "index.js",
@@ -23,12 +22,22 @@
     "icon.svg",
     "assets",
     "docs",
-    "scripts/*.mjs"
+    "scripts/*.mjs",
+    "LICENSE"
   ],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "theme", "style", "fonts"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "theme",
+    "style",
+    "fonts"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.2.2-rc.5" },
+    "engines": {
+      "dsh": ">=0.2.2-rc.5"
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -42,5 +51,10 @@
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-style-switcher"
   }
 }

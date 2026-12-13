@@ -2,7 +2,6 @@
   "name": "dsh-markdown-table-to-clipboard",
   "description": "Adds a small copy button to Markdown tables in assistant replies. One click copies only that table as Markdown text, ready to paste into documents, issues, or spreadsheets.",
   "version": "0.1.1",
-  "private": true,
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -21,13 +20,27 @@
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "locale/*.json",
-    "icon.svg"
+    "icon.svg",
+    "LICENSE"
   ],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "chat", "markdown", "table", "copy", "clipboard"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "chat",
+    "markdown",
+    "table",
+    "copy",
+    "clipboard"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.1" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.1"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -35,5 +48,10 @@
         "@deepseek-ai/dsh-client-locale"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-markdown-table-to-clipboard"
   }
 }

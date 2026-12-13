@@ -1,7 +1,6 @@
 {
   "name": "dsh-git-operations",
   "version": "1.4.3",
-  "private": true,
   "description": "Adds a git tool that runs clone, fetch, pull, push and local Git under workspace-write with no repeated escalation, batching independent read-only checks into one shell process and running dependent local writes as a fail-fast chain. Bundles a git-usage-report skill that reads session archives to report how the tool is actually used.",
   "type": "module",
   "exports": {
@@ -19,12 +18,20 @@
     "assets",
     "README.md",
     "README.zh.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.1" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.1"
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-git-operations"
   }
 }

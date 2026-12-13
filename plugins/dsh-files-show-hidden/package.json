@@ -2,7 +2,6 @@
   "name": "dsh-files-show-hidden",
   "description": "Adds a hidden-files toggle to the right Sidebar's files page header by driving the file browser's own hidden-entry control.",
   "version": "0.1.5",
-  "private": true,
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -21,13 +20,25 @@
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "locale/*.json",
-    "icon.svg"
+    "icon.svg",
+    "LICENSE"
   ],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "files", "sidebar", "hidden-files"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "files",
+    "sidebar",
+    "hidden-files"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.2.2-rc.3" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.2.2-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -36,5 +47,10 @@
         "@deepseek-ai/dsh-client-ui-sidebar-files"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-files-show-hidden"
   }
 }

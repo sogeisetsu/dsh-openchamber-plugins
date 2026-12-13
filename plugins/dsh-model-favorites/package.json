@@ -2,7 +2,6 @@
   "name": "dsh-model-favorites",
   "description": "OpenChamber-style model picker: a replacement for the DSH composer model selector with stars/favorites, Recent, fuzzy search, collapsible groups, thinking, inline context, provider/capability details, drag reordering and DSH-matched UI.",
   "version": "2.4.2",
-  "private": true,
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -13,12 +12,35 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "README.md", "README.zh.md", "locale/*.json", "docs", "icon.svg"],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "model", "picker", "favorites", "star", "openchamber"],
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "model",
+    "picker",
+    "favorites",
+    "star",
+    "openchamber"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.1" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.1"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -27,5 +49,10 @@
         "@deepseek-ai/dsh-client-ui-model-selection"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-model-favorites"
   }
 }

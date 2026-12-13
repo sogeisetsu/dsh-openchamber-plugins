@@ -1,7 +1,6 @@
 {
-  "name": "dsh-mermaid",
-  "version": "1.0.1",
-  "private": true,
+  "name": "@sogeisetsu/dsh-mermaid",
+  "version": "1.0.2",
   "description": "Renders Mermaid fences as diagrams in the DSH conversation and in the right sidebar Markdown preview.",
   "type": "module",
   "main": "index.js",
@@ -18,10 +17,13 @@
     "locale/*.json",
     "docs",
     "examples",
-    "icon.svg"
+    "icon.svg",
+    "LICENSE"
   ],
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.1" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.1"
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -29,5 +31,13 @@
       "platform": "web",
       "immediately": true
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-mermaid"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
