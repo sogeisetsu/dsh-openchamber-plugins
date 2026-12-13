@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Markdown 表格复制按钮",
+    "description": "给助手回复里的 Markdown 表格右上角加一个小复制按钮。点一下只把这张表格复制为 Markdown 文本：链接保留为 [label](url) 形式，粗体/斜体标记丢弃，列对齐在渲染器标记时会保留。可以干净地粘到文档、Issue 或表格软件里，不带走周围的解释文字。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

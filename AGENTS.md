@@ -32,6 +32,7 @@ plugins/
   dsh-model-favorites/  # OpenChamber-style model picker: row stars, favorites shortcut + provider groups, capability hover card
   dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
+  dsh-markdown-table-to-clipboard/ # assistant-reply Markdown table copy button (client half, host stub)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

@@ -1,0 +1,39 @@
+{
+  "name": "dsh-markdown-table-to-clipboard",
+  "description": "Adds a small copy button to Markdown tables in assistant replies. One click copies only that table as Markdown text, ready to paste into documents, issues, or spreadsheets.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "chat", "markdown", "table", "copy", "clipboard"],
+  "license": "MIT",
+  "dsh": {
+    "engines": { "dsh": ">=0.3.0-rc.1" },
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

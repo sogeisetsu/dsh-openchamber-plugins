@@ -1,10 +1,11 @@
 ---
 title: 表格上加一个复制按钮，只复制这张表格
-status: backlog
+status: in-progress
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-14
 owner: 我
-related: []
+related:
+  - plugins/dsh-markdown-table-to-clipboard/
 ---
 
 # 表格上加一个复制按钮，只复制这张表格
@@ -80,3 +81,11 @@ Excel 里时是干净的表格。
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-12-14 —— 已在分支 `feature/markdown-table-to-clipboard` 实现为
+  `plugins/dsh-markdown-table-to-clipboard/`（v0.1.0，纯 client）：安装包源码
+  证实没有表格级 slot（只有 `markdown.fence` 管代码块），走 DOM 路线。范围键 =
+  最近的 `[data-chat-flow-kind]` 祖先为 `assistant-step` 且非 reasoning
+  （`data-chat-group-part="reasoning"` / compact 变体排除）；注入用 `<table>`
+  内的 `<caption>` 工具条；序列化保留链接与行内代码、粗斜体丢弃、对齐按
+  渲染器标记保留。已打包真装（`.tmp/packs` tarball），重启 DSH 后生效；活 DOM
+  视觉效果待重启后由用户确认。
