@@ -567,6 +567,9 @@ window.__ModuleLoader__.load({
 					 * itself (setDiag), so nothing can be missed — no console needed.
 					 * Removed once the gesture lands. */
 					const onKey = (event) => {
+						// TEMPORARY: the raw event, printed before any filter — the
+						// filter result is then appended by the gate diagnostics.
+						flashDiag('keydown: key=' + String(event.key) + ' composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing) + ' shift=' + String(event.shiftKey) + ' ctrl=' + String(event.ctrlKey) + ' alt=' + String(event.altKey) + ' meta=' + String(event.metaKey));
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
 						let reason = null;
