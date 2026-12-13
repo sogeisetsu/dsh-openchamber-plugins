@@ -1,10 +1,11 @@
 ---
 title: 输入框小星星按钮：一键增强提示词
-status: backlog
+status: in-progress
 created: 2026-11-15
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-14
 owner: 我
-related: []
+related:
+  - plugins/dsh-composer-draft-refine/
 ---
 
 # 输入框小星星按钮：一键增强提示词
@@ -134,3 +135,10 @@ related: []
 ## 实现记录
 
 - 2026-11-15 —— 创建。
+- 2026-12-14 —— 在分支 `feature/composer-draft-refine` 实现为独立插件
+  `plugins/dsh-composer-draft-refine/`（0.1.0）。命名审计发现
+  `dsh-prompt-enhance`、`dsh-prompt-enhancer`、`dsh-enhance-prompt`、
+  `dsh-prompt-rewrite`、`dsh-prompt-refine`、`dsh-prompt-reforge` 已被同类
+  社区 bundle 占用，故避开 `prompt-enhance` 词干，定名以实现位置为准。
+  第一版边界按上文简化方案：只处理纯文本草稿（有 chip 时提示不支持）、
+  模型跟随当前会话、插件内缓存撤销；选区优化与独立辅助模型设置未做。

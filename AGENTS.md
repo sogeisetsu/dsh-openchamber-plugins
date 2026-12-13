@@ -25,6 +25,8 @@ docs/                   # durable knowledge notes on DSH internals; README.md is
 scripts/                # zero-dependency repository checks (skill frontmatter, reference guard)
 plugins/
   dsh-ai-rename/        # session-menu AI rename (host route + client action)
+  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
+  dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-git-operations/   # workspace-write git operations tool (clone/fetch/pull/push/local) + git-usage-report skill
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches

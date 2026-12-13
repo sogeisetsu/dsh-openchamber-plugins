@@ -1,24 +1,103 @@
 # Composer draft refine
 
-Adds a small sparkle button beside the composer input. One click sends the
-current draft — and nothing else is sent as a message — to the current
-session model for a rewrite into a clearer, more specific prompt for the
-**same** request, replaces the draft in place, and turns the button into
-**Undo** so the original restores with one more click.
+Adds a small sparkle button to the composer's right-hand controls. One
+click sends the current draft to the current session model for a rewrite
+into a clearer, more specific prompt for the **same** request, replaces
+the draft in place, and turns the button into **Undo** so the original
+restores with one more click. The draft is never sent as a message.
 
-This is the extracted "optimize prompt" capability of the community bundle
-`dsh-agent-enhancer`, rebuilt as a single-purpose bundle per this
-repository's one-capability rule; see
+This is the extracted "optimize prompt" capability of the community
+bundle `dsh-agent-enhancer`, rebuilt as a single-purpose bundle per this
+repository's one-capability rule and the backlog idea in
 [`todo/prompt-enhance-button.md`](../../todo/prompt-enhance-button.md).
 
-Status: Host half first slice. Usage and internals are documented in full
-once the Client button lands (next slice).
+## Usage
+
+- Type a draft, then click the sparkle (or Tab to it and press Enter).
+  The button spins while the model rewrites; on success the draft is
+  replaced and the button becomes an undo arrow.
+- Click undo to restore the exact original text. Typing anything after a
+  refinement invalidates the undo offer — the button goes back to
+  "refine" rather than overwriting your edit.
+- If you edit, send, or switch sessions while a rewrite is in flight,
+  the result is discarded with a short status note; your newer input is
+  never overwritten.
+- Failures (no model, timeout, provider error, …) show a one-line status
+  beside the button and leave the draft untouched.
+
+## Boundaries of this version
+
+- **Plain-text drafts only.** A draft carrying reference chips (files,
+  skills, staged quotes) is refused with a status hint. `InputState.draft`
+  is the clipboard projection while `insertText` spans use detect
+  coordinates, so a whole-draft replace over chips could delete the wrong
+  range; masking chips for the model is future work, not this version.
+- **Attachments are untouched.** Only draft text is replaced.
+- **Model follows the session.** There is no separate auxiliary-model
+  setting yet: the rewrite uses the route of the most recent
+  request/assistant in the session log, else the configured default model.
+- **Long drafts are refused** past 12,000 characters rather than risk a
+  truncated rewrite replacing them.
+- **Privacy:** the draft text — plus the last completed turn, as
+  reference-only context for resolving pronouns — is sent to the model
+  provider of that route. Nothing else leaves the machine.
+
+## How it works
+
+- **Client** registers one cell in the Session-scoped
+  `conversation.input.right` slot (order 120). The slot's standard props
+  (verified live against DSH 0.3.0-rc.1 via `cordis_inspect`) provide
+  `useInput` (draft, draftRev, phase, occurrences), `inputActions` and
+  `sessionId`. The button state machine is `optimize | pending | undo`
+  plus a transient status line.
+- **Apply/undo** go through `inputActions.insertText(text, span)` with
+  `span = { start: 0, end: draft.length, draftRev }` — valid because
+  plain-text drafts have identical detect and projection offsets. Every
+  apply re-checks sessionId, draftRev and draft text against the click
+  snapshot; undo additionally requires the draft to still equal the
+  enhanced text byte-for-byte.
+- **Host** registers one same-origin route,
+  `POST /api/dsh-composer-draft-refine/enhance`
+  (`ctx.connection.fetch.register`, the same carrier pattern as
+  `dsh-ai-rename`). It folds the session log for the latest model route
+  and last completed turn, then runs one auxiliary call through
+  `ctx.llm.prepareCall(...).stream(...)` at the route's lowest reasoning
+  effort, collecting `text-delta` chunks only. Output budgets ladder
+  2048 → 4096; a `max-tokens` finish is never applied as a truncated
+  draft. Optional services are read with `ctx.get`, so a missing `llm`
+  yields an explicit `ai-unavailable` reason instead of a dead bundle.
+- **Rewrite rules** (system prompt, zh/en by UI locale; output language
+  always follows the draft): same request, never answered or executed;
+  preserve intent, facts, negations, quantities, order, paths, code and
+  identifiers; invent nothing the user did not say; add steps, coverage
+  and output shape only where a vague request implies them; minimal
+  edits when the draft is already clear; output replacement text only.
+- **Uninstall** removes the button, the route and the stylesheet; drafts
+  and sessions are never modified on disk by this plugin.
+
+## Not the same as
+
+The 2026-12-14 naming audit found this exact feature already shipping
+under several community names, which is why this bundle is called
+`dsh-composer-draft-refine` (npm 404 and no web hit for the exact name
+on that date) instead of any `*-prompt-enhance*` variant:
+
+- `dsh-agent-enhancer` (community): the 15-switch bundle this feature is
+  extracted from — next-message prediction, input history, quote staging,
+  checkpoints and more. This plugin is only the refine button.
+- [`dsh-prompt-enhance`](https://github.com/rongxingda/dsh-prompt-enhance)
+  (npm 0.3.6): same idea with a before/after preview step. This plugin
+  applies in place with undo instead of a preview surface.
+- `dsh-enhance-prompt` (npm 1.0.0, devilzyl): composer rewrite button
+  with a self-configured model. This plugin follows the session model
+  and has no settings.
+- `dsh-prompt-rewrite` (npm 0.2.10), `dsh-prompt-refine`,
+  `dsh-prompt-reforge`: further same-concept bundles under the contested
+  `prompt-*` stems.
 
 ## Requirements
 
-- DSH `>= 0.3.0-rc.1` (see `engines.dsh`).
-- An `llm` service with a usable route: the rewrite follows the current
-  session's model, falling back to the configured default model.
+- DSH `>= 0.3.0-rc.1` with an `llm` route available (see `engines.dsh`).
 
 ## Development checks
 
@@ -28,4 +107,16 @@ Zero-dependency, run from the repository root:
 node --check plugins/dsh-composer-draft-refine/index.js
 node --check plugins/dsh-composer-draft-refine/client.js
 node plugins/dsh-composer-draft-refine/scripts/test-host.mjs
+node plugins/dsh-composer-draft-refine/scripts/test-client.mjs
 ```
+
+`test-host.mjs` exercises the Host pure functions (prompt building,
+output cleaning, session folding, mutation-free). `test-client.mjs`
+lifts the `BEGIN/END PURE REFINE` section out of `client.js` and checks
+the span/discard rules, plus en/zh dictionary completeness against every
+key the Client uses.
+
+## Uninstall
+
+Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
+`dsh-composer-draft-refine`.

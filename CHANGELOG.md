@@ -26,6 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 | `dsh-markdown-table-to-clipboard` | 0.1.1 | new |
+| `dsh-composer-draft-refine` | 0.1.0 | new |
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
   Question answer. That view has no `data-message-bubble` and lists each question
@@ -42,6 +43,14 @@ Not in any `v*` tag yet.
   preserved, alignment kept when the renderer marks it). The shipped Chat
   contracts have no table-level slot, so it decorates rendered tables through
   a DOM observer; reasoning and tool-result tables stay undecorated.
+- `dsh-composer-draft-refine` 0.1.0 is new: a sparkle button beside the
+  composer asks the current session model to rewrite the draft into a
+  clearer prompt for the same request, replaces it in place with one-click
+  undo, and discards the result if the draft changed while the call ran.
+  Plain-text drafts only — drafts with reference chips are refused, and
+  attachments are never touched. Extracted from `dsh-agent-enhancer`'s
+  prompt-optimize feature; see the 2026-12-14 naming audit in its README
+  for the same-concept bundles it is not.
 
 ## v0.7.1 — 2026-12-13
 
