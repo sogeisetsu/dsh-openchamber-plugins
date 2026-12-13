@@ -7,11 +7,14 @@
  * only supported way to put an independent, clickable star on every model row,
  * because the shipped list has no per-row extension point.
  *
- * Two child seats are rendered by this component exactly as the shipped one
+ * Three child seats are rendered by this component exactly as the shipped one
  * does, so existing contributions keep working:
  *   - `conversation.input.model.label` (inline, single) — e.g. dsh-opencode-go's
  *     quota multiplier inside each row and the trigger caption;
- *   - `conversation.input.model.options` (list) — e.g. the Agent Teams switch.
+ *   - `conversation.input.model.options` (list) — e.g. the Agent Teams switch;
+ *   - `conversation.input.model.pane` (keyed) — the pane the shipped selector
+ *     opens from its options row (e.g. Agent Teams settings). Omitting it
+ *     sends the row's `openPane` call into nothing.
  *
  * Data and writes ride the same per-session `ctx.modelDirectories` controller
  * the shipped selector and the `/model` popup share, so the three entries stay
@@ -188,7 +191,9 @@ window.__ModuleLoader__.load({
       catch { return null; }
     }
 
-    function parse(raw) {
+    // Shared parser for the favorites and recent lists: de-duplicated
+    // {provider, model} entries, capped; recent entries also keep `at`.
+    function parseModelList(raw, limit, withAt) {
       if (!raw) return [];
       try {
         const value = JSON.parse(raw);
@@ -201,12 +206,16 @@ window.__ModuleLoader__.load({
           const key = `${item.provider}\u0000${item.model}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          out.push({ provider: item.provider, model: item.model });
-          if (out.length >= MAX_FAVORITES) break;
+          out.push(withAt
+            ? { provider: item.provider, model: item.model, at: typeof item.at === 'number' ? item.at : 0 }
+            : { provider: item.provider, model: item.model });
+          if (out.length >= limit) break;
         }
         return out;
       } catch { return []; }
     }
+
+    const parse = (raw) => parseModelList(raw, MAX_FAVORITES, false);
 
     let snapshot = parse(readRaw());
     const listeners = new Set();
@@ -270,25 +279,7 @@ window.__ModuleLoader__.load({
     // Recent models (localStorage, newest first, favorites are filtered out at
     // render time rather than deleted from the history)
     // -------------------------------------------------------------------------
-    function parseRecent(raw) {
-      if (!raw) return [];
-      try {
-        const value = JSON.parse(raw);
-        if (!Array.isArray(value)) return [];
-        const seen = new Set();
-        const out = [];
-        for (const item of value) {
-          if (!item || typeof item.provider !== 'string' || typeof item.model !== 'string') continue;
-          if (item.provider === '' || item.model === '') continue;
-          const key = `${item.provider}\u0000${item.model}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          out.push({ provider: item.provider, model: item.model, at: typeof item.at === 'number' ? item.at : 0 });
-          if (out.length >= MAX_RECENT) break;
-        }
-        return out;
-      } catch { return []; }
-    }
+    const parseRecent = (raw) => parseModelList(raw, MAX_RECENT, true);
 
     let recentSnapshot = parseRecent(readRaw(RECENT_STORAGE_KEY));
     const recentListeners = new Set();
