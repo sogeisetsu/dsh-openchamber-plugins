@@ -34,8 +34,9 @@ showed that reasoning models spend the entire output budget thinking before they
 emit any text: with `maxTokens: 64` every attempt ended `finish: max-tokens` and
 produced **no** text at all, which is why most renames failed. With 1024 tokens
 the same route finishes and returns a title. The plugin therefore uses a ladder
-of `[1024, 2048, 4096]`: it retries only when the finish reason is `max-tokens`
-or the cleaned result is empty, and it stops as soon as a title is produced.
+of `[1024, 2048, 4096]`: it climbs the ladder only when the finish reason is
+`max-tokens` (an empty result with any other finish stops as `empty-output`),
+and it stops as soon as a title is produced.
 
 The stream loop accepts `text-delta` (plus a third-party adapter's typed text
 chunk), drops DSH's duplicate full-text `block-end`, and rejects every reasoning
@@ -158,3 +159,4 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
 | `locale/en.json`, `locale/zh.json` | Plugin Manager metadata. Visible UI strings live in `client.js` and go through `ctx.locale`. |
 | `icon.svg` | Original bundle artwork. |
 | `docs/DETAIL.md` | Detail-page copy. |
+| `docs/DETAIL.zh.md` | Chinese detail-page copy. |
