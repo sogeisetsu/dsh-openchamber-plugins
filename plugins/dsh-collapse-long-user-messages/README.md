@@ -41,7 +41,7 @@ what was sent to the model or stored in the Session.
 
 ## Requirements and compatibility
 
-- DSH `>= 0.2.2-rc.3` with the shipped Chat view
+- DSH `>= 0.3.0-rc.1` with the shipped Chat view
   (`@deepseek-ai/dsh-client-ui-chat`) and General settings
   (`@deepseek-ai/dsh-client-ui-settings-general`).
 - A browser engine with CSS `:has()` (current Chromium, WebKit, and Firefox).
@@ -53,6 +53,13 @@ what was sent to the model or stored in the Session.
   settled user rows and steering rows (`/plan` prompts) both clamp to the
   configured lines, and the Show more / Show less control renders and toggles.
   The shared ⓘ marker and its keyboard focus ring were checked live there too.
+- `0.1.10` adapts the clamp to DSH `0.3.0-rc.1`, which renders the user text
+  through the `conversation.user.text` factory: its slot anchor is the bubble's
+  direct `span` but carries an **inline** `style="display:contents"`, and an
+  inline declaration wins over the stylesheet, so the clamp had silently stopped
+  applying. The clamp (and its expanded reset) now declares `display` with
+  `!important`; the text lookup also falls back to the anchor's
+  `data-slot-factory="conversation.user.text"` attribute.
 
 ## How it works
 
