@@ -390,6 +390,10 @@ Start from the DSH-generated docs and inspection, never from guesswork:
    `todo/` in the same change. Stale references are what a reviewer reliably
    catches: a version constant documented in the generated bundle, a package
    description still saying "Twenty" looks, a source-layout table off by 13%.
+8. Run the checks the bundle itself ships (`plugins/<bundle>/scripts/`), not just
+   the repository-wide ones: the style-switcher's `build-client.mjs --check`,
+   `gen-default-tokens.mjs --check` and `check-copy.mjs` each fail on a class of
+   drift that syntax checking and the install result cannot see.
 
 ## Conventions
 
@@ -404,6 +408,15 @@ Start from the DSH-generated docs and inspection, never from guesswork:
 - Keep patches and config small, and document each override with a comment.
 - Prefer theme tokens and host-native controls over hand-rolled visuals; match
   the surrounding DSH UI.
+- Text files are LF in the repository (`.gitattributes`: `* text=auto eol=lf`).
+  A tool that writes CRLF (PowerShell `Set-Content` on Windows, for example)
+  makes the commit print a normalisation warning — write LF instead of accepting
+  the warning.
+- A bundle may ship its own zero-dependency checks under
+  `plugins/<bundle>/scripts/`; run the ones the slice touches. Where a bundle
+  builds an artifact from sources (the style-switcher's `client.js`), the build
+  script has a `--check` mode that compares the committed artifact with its
+  sources — run it rather than trusting the artifact.
 - Skill frontmatter is YAML and is parsed strictly: a `description` containing
   `: ` (colon followed by a space) must be quoted, or the whole file is invalid
   YAML and DSH silently drops that skill from the catalog. Run
