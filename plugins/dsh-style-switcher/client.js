@@ -1,3 +1,4 @@
+// GENERATED FILE — do not edit. Built from src/ by `node scripts/build-client.mjs`.
 window.__ModuleLoader__.load({
   id: 'dsh-style-switcher',
   factory(require) {

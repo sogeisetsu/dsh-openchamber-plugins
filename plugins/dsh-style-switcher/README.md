@@ -160,10 +160,43 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     fallback) on macOS, and `fc-list : family` on Linux. A platform that yields
     nothing is not an error — only a failed request reports one.
 
+## Source layout and the generated bundle
+
+The Host serves `client.js` as one script and the Module Loader cannot resolve
+relative imports, so the bundle must stay a single file. To keep the sources
+readable, everything lives under `src/` and `client.js` is **generated**:
+
+| Path | What lives there | Lines |
+| --- | --- | --- |
+| `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
+| `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
+| `src/looks-base.js`, `src/looks-added.js` | the twenty looks' role palettes | ~600 |
+| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~260 |
+| `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
+| `src/fonts.js` | font model: slots, stacks, options, ligature support | ~250 |
+| `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
+| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~890 |
+| `src/state.js` | persisted selection, store, apply hooks | ~260 |
+| `src/components.js` | shared panel pieces and the font specimen | ~230 |
+| `src/pickers.js` | the combobox font pickers | ~610 |
+| `src/plugin.js` | `apply()`: token layer, attribute, font sync, slots | ~580 |
+| `src/99-tail.js` | the exported `{ inject, apply }` | ~8 |
+
+Rebuild after any edit under `src/`:
+
+```sh
+node scripts/build-client.mjs          # write client.js
+node scripts/build-client.mjs --check  # 1 when client.js is stale
+```
+
+`client.js` is committed because the Host serves it directly; never edit it by
+hand. `scripts/gen-default-tokens.mjs` writes `src/host-tokens.js` and then
+rebuilds the bundle, so the snapshot and the artifact stay in one step.
+
 ## Regenerating the host token snapshot
 
-`client.js` carries a generated table of the host's own token values, which a
-split light/dark pick needs for whichever side is set to "default". It is
+`src/host-tokens.js` carries a generated table of the host's own token values,
+which a split light/dark pick needs for whichever side is set to "default". It is
 produced from the installed theme package, never edited by hand:
 
 ```sh

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerate the host-token snapshot inside `client.js`.
+ * Regenerate the host-token snapshot inside `src/host-tokens.js`.
  *
  * A split light/dark pick needs the untouched host value for whichever side is
  * set to "default", because `theme.overrideTokens()` always carries both
@@ -10,24 +10,26 @@
  * This script reads the theme stylesheets from an installed DeepSeek Harness,
  * keeps the skin layer (aliases, specific fills, radii, shadows, elevation,
  * focus, menu, mask and the two font-family entries) and rewrites the block
- * between the `GENERATED:BEGIN/END default-tokens` markers in `client.js`.
+ * between the `GENERATED:BEGIN/END default-tokens` markers in
+ * `src/host-tokens.js`, then rebuilds `client.js` from `src/`.
  *
  * Usage (from the plugin directory):
  *   node scripts/gen-default-tokens.mjs --asar "<DSH install>/resources/app.asar"
  *   node scripts/gen-default-tokens.mjs --css  "<path to the theme src/styles>"
- *   node scripts/gen-default-tokens.mjs --check   # 1 when client.js is stale
+ *   node scripts/gen-default-tokens.mjs --check   # 1 when the snapshot or the bundle is stale
  *
  * Only Node built-ins are used, and no path is baked into the output: the
  * snapshot carries the host version instead.
  */
 import { readFile, writeFile } from 'node:fs/promises'
+import { buildBundle } from './build-client.mjs'
 import { open } from 'node:fs/promises'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN = resolve(HERE, '..')
-const CLIENT = join(PLUGIN, 'client.js')
+const SOURCE = join(PLUGIN, 'src', 'host-tokens.js')
 const BEGIN = '// GENERATED:BEGIN default-tokens'
 const END = '// GENERATED:END default-tokens'
 const THEME_PACKAGE = '@deepseek-ai/dsh-client-ui-theme'
@@ -199,7 +201,7 @@ function renderTable({ light, dark }) {
 function replaceBlock(source, table) {
   const begin = source.indexOf(BEGIN)
   const end = source.indexOf(END)
-  if (begin < 0 || end < begin) fail(`could not find the ${BEGIN} / ${END} markers in client.js`)
+  if (begin < 0 || end < begin) fail(`could not find the ${BEGIN} / ${END} markers in src/host-tokens.js`)
   const lineStart = source.lastIndexOf('\n', begin) + 1
   const lineAfterEnd = source.indexOf('\n', end)
   const block = [
@@ -217,13 +219,16 @@ function replaceBlock(source, table) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2))
-  const client = await readFile(CLIENT, 'utf8')
+  const source = await readFile(SOURCE, 'utf8')
 
   if (options.check) {
-    const begin = client.indexOf(BEGIN)
-    const end = client.indexOf(END)
-    if (begin < 0 || end < begin) fail('client.js is missing the generated-token markers')
-    process.stdout.write('gen-default-tokens: markers present (run without --check to regenerate)\n')
+    const begin = source.indexOf(BEGIN)
+    const end = source.indexOf(END)
+    if (begin < 0 || end < begin) fail('src/host-tokens.js is missing the generated-token markers')
+    const built = await buildBundle()
+    const bundled = await readFile(join(PLUGIN, 'client.js'), 'utf8').catch(() => '')
+    if (built !== bundled) fail('client.js is stale — run: node scripts/build-client.mjs')
+    process.stdout.write('gen-default-tokens: snapshot present and client.js matches src/\n')
     return
   }
 
@@ -253,12 +258,13 @@ async function main() {
 
   if (cssFiles.length === 0) fail('no theme stylesheets were found')
   const table = renderTable(collect(cssFiles))
-  const rendered = replaceBlock(client, table)
-  if (rendered === client) {
+  const rendered = replaceBlock(source, table)
+  if (rendered === source) {
     process.stdout.write(`gen-default-tokens: up to date (${THEME_PACKAGE} ${version})\n`)
     return
   }
-  await writeFile(CLIENT, rendered)
+  await writeFile(SOURCE, rendered)
+  await writeFile(join(PLUGIN, 'client.js'), await buildBundle(), 'utf8')
   const count = table.split('\n').length
   process.stdout.write(`gen-default-tokens: rewrote ${count} rows from ${THEME_PACKAGE} ${version}\n`)
 }
