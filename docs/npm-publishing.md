@@ -29,14 +29,17 @@ trusted publishing (no stored token).
 - **Trigger.** `.github/workflows/publish-npm.yml` runs on
   `release: [published]` (plus manual `workflow_dispatch`). It checks
   out the release tag, upgrades npm, and runs the script above.
-- **Auth is trusted publishing.** The workflow holds only
-  `id-token: write`; npm mints provenance automatically for public
-  packages published from a public repository this way. No
-  `NPM_TOKEN` secret exists. Each package needs a trusted-publisher
-  entry on npmjs.com naming the GitHub owner, this repository, and the
-  workflow filename — a one-time manual step per package, plus a first
-  manual publish to claim the name. Renaming the repository or the
-  workflow file breaks the binding and every publish fails closed.
+- **Auth is a repository secret.** The workflow reads
+  `NODE_AUTH_TOKEN` from the `NPM_TOKEN` secret, and the
+  `id-token: write` permission additionally mints provenance
+  attestations for public packages published from this public
+  repository. The token must bypass 2FA (an automation token, or a
+  granular token with 2FA bypass): a plain publish token fails every
+  publish with `EOTP`, because CI cannot answer an authenticator
+  prompt. Rotating the token means replacing the one secret; nothing
+  else changes. (OIDC trusted publishing would avoid the stored
+  token, at the price of a manual trusted-publisher entry per package
+  on npmjs.com.)
 - **First-publish shape.** Scoped packages default to restricted
   access on npm, so the scoped bundle declares
   `publishConfig.access: public` (and the script passes
@@ -63,10 +66,14 @@ trusted publishing (no stored token).
 
 ## Failure modes worth knowing
 
-- A bundle whose trusted-publisher entry is missing fails its publish
-  with an auth error while the others succeed; the job exits non-zero
-  and a re-run after fixing npmjs.com finishes the rest. Nothing is
-  half-published at the same version twice.
+- A missing, expired, or non-automation token fails every publish
+  (auth error or `EOTP`) while the existence checks still pass; the
+  job exits non-zero and a re-run after fixing the secret finishes
+  the rest. Nothing is half-published at the same version twice.
+  Locally, `NODE_AUTH_TOKEN` alone does nothing — npm only reads it
+  through an `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}`
+  entry (setup-node writes one in Actions; a hand run needs the same
+  placeholder line in the bundle's `.npmrc`).
 - Publishing is skipped, never forced, when the version exists — so
   a wrong tarball under a released version cannot be repaired in
   place; bump the bundle patch version instead. The
@@ -83,6 +90,8 @@ trusted publishing (no stored token).
 - `scripts/npm-publish.mjs --dry-run` reported all twelve bundles as
   "would publish" against the live registry, and `npm pack --dry-run`
   on the renamed bundle showed the scoped name with LICENSE and
-  README inside. No package has been published from automation yet;
-  the npmjs.com trusted-publisher setup and first publishes are the
-  remaining manual prerequisites.
+  README inside. A first real publish attempt with a non-automation
+  token reached the registry and failed with `EOTP` (2FA required),
+  which is what decided the token must bypass 2FA. No package has
+  been published yet; the remaining manual prerequisite is replacing
+  the `NPM_TOKEN` secret with a 2FA-bypassing token.

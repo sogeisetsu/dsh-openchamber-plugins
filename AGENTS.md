@@ -311,9 +311,9 @@ The same release also syncs npm. `.github/workflows/publish-npm.yml` runs on
 `release: [published]` and executes `scripts/npm-publish.mjs`, which publishes
 each bundle whose exact `name@version` is missing from npm and skips the rest —
 npm can never republish a version, so a whole-repo release never bumps bundle
-versions by itself. Auth is OIDC trusted publishing (no stored token); each
-package needs a one-time trusted-publisher entry on npmjs.com naming
-`sogeisetsu/dsh-openchamber-plugins` and `publish-npm.yml`. Generate the
+versions by itself. Auth is the `NPM_TOKEN` repository secret (a token that
+bypasses 2FA — a plain publish token fails CI with `EOTP`); the workflow's
+`id-token: write` permission additionally mints provenance. Generate the
 per-bundle install commands for the release notes with
 `node scripts/release-install-commands.mjs`. `@sogeisetsu/dsh-mermaid` is the
 one scoped package (the unscoped name is taken on npm); the user-level skills
