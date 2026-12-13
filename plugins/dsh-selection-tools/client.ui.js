@@ -1,5 +1,5 @@
 /**
- * Selection-bar and settings components for dsh-selection-reader.
+ * Selection-bar and settings components for dsh-selection-tools.
  *
  * The result card is a separate chunk (client.card.js): the bar is a tiny
  * surface the host dismisses often, while the card lives in shell.overlay and
@@ -7,7 +7,7 @@
  * card store, and this module publishes the style values they share.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	chunk: 'client.ui.js',
 	factory(require) {
 		const React = require('react');

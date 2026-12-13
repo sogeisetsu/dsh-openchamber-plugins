@@ -1,4 +1,4 @@
-# Selection reader
+# Selection tools
 
 Select text in a settled chat message: the floating bar shows **Quote text**
 and **Translate** side by side. Nothing is translated until you click Translate.
@@ -13,7 +13,7 @@ and **Translate** side by side. Nothing is translated until you click Translate.
   if a later fragment fails; retry starts from the failed one.
 - The result card opens as a stand-alone overlay so its text stays selectable
   and clicking inside it never closes it. Escape or an outside click closes it.
-- **Settings** → **Selection reader** holds the default accent, engine, target
+- **Settings** → **Selection tools** holds the default accent, engine, target
   language and the offline-dictionary switch. It follows the host theme. The
   AI-translation row carries a small ⓘ button instead of a permanent note
   line: hover or focus previews the explanation, a click pins it, and an

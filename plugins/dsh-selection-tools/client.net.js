@@ -1,5 +1,5 @@
 /**
- * Network and audio helpers for dsh-selection-reader.
+ * Network and audio helpers for dsh-selection-tools.
  *
  * All translation traffic goes to this bundle's own same-origin Host routes,
  * whose paths the caller supplies — this module never hard-codes a route, so
@@ -8,7 +8,7 @@
  * Pronunciation is the one external audio GET, with a system-voice fallback.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	chunk: 'client.net.js',
 	factory() {
 		const DEFAULT_MAX_TEXT_CHARS = 4000;

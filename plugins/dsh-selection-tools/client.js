@@ -1,5 +1,5 @@
 /**
- * Client half of dsh-selection-reader.
+ * Client half of dsh-selection-tools.
  *
  * Contributes a floating selection action, a result card and a Settings page.
  * The dictionary is a package-local chunk loaded on demand, so a normal page
@@ -8,18 +8,20 @@
  * profile's localStorage); no selected or translated text is ever stored.
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-selection-reader',
+	id: 'dsh-selection-tools',
 	factory(require) {
 		const React = require('react');
-		const NS = 'selectionReader';
-		const STORAGE_KEY = 'dsh.selection-reader.settings.v1';
+		const NS = 'selectionTools';
+		const STORAGE_KEY = 'dsh.selection-tools.settings.v1';
+		/** Settings saved before the rename from dsh-selection-reader; migrated once, then the old key is dropped. */
+		const LEGACY_STORAGE_KEY = 'dsh.selection-reader.settings.v1';
 		/** Same-origin Host routes; the Host half owns their paths. */
 		const ROUTES = {
-			limits: 'selection-reader/limits',
-			translate: 'selection-reader/translate',
-			aiTranslate: 'selection-reader/ai-translate',
-			aiTranslateStream: 'selection-reader/ai-translate/stream',
-			models: 'selection-reader/models',
+			limits: 'selection-tools/limits',
+			translate: 'selection-tools/translate',
+			aiTranslate: 'selection-tools/ai-translate',
+			aiTranslateStream: 'selection-tools/ai-translate/stream',
+			models: 'selection-tools/models',
 		};
 		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
 
@@ -27,7 +29,7 @@ window.__ModuleLoader__.load({
 			en: {
 				'translate.add': 'Translate',
 				'word.us': 'US', 'word.uk': 'UK', 'word.play': 'Pronounce', 'word.lemma': 'base form',
-				'card.title': 'Selection reader',
+				'card.title': 'Selection tools',
 				'card.close': 'Close',
 				'card.translation': 'Translation',
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
@@ -55,7 +57,7 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNoService': 'the llm service is not mounted, so no level could be queried',
 				'card.aiEffortFailed': 'thinking-level lookup failed',
 				'card.aiUsageTitle': 'Tokens billed for this AI translation; output includes reasoning tokens, cached input is counted separately',
-				'settings.title': 'Selection reader', 'settings.accent': 'Default accent',
+				'settings.title': 'Selection tools', 'settings.accent': 'Default accent',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
 				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
@@ -68,7 +70,7 @@ window.__ModuleLoader__.load({
 			zh: {
 				'translate.add': '翻译',
 				'word.us': '美', 'word.uk': '英', 'word.play': '朗读', 'word.lemma': '原形',
-				'card.title': '划词速查',
+				'card.title': '划词工具',
 				'card.close': '关闭',
 				'card.translation': '译文',
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
@@ -96,7 +98,7 @@ window.__ModuleLoader__.load({
 				'card.aiEffortNoService': 'llm 服务未挂载，无法查询思考档',
 				'card.aiEffortFailed': '思考档查询失败',
 				'card.aiUsageTitle': '本次 AI 翻译计费的 token；输出含其中推理，缓存命中的输入单独统计',
-				'settings.title': '划词速查', 'settings.accent': '默认口音',
+				'settings.title': '划词工具', 'settings.accent': '默认口音',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
 				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
@@ -181,6 +183,20 @@ window.__ModuleLoader__.load({
 .sr-picker-empty{padding:8px;color:var(--dsw-alias-label-secondary);font-size:12px}
 `;
 
+		/** One-time move of pre-rename settings to the current storage key. */
+		function migrateSettings() {
+			try {
+				if (localStorage.getItem(STORAGE_KEY) !== null) {
+					localStorage.removeItem(LEGACY_STORAGE_KEY);
+					return;
+				}
+				const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+				if (legacy === null) return;
+				localStorage.setItem(STORAGE_KEY, legacy);
+				localStorage.removeItem(LEGACY_STORAGE_KEY);
+			} catch { /* private mode: keep defaults */ }
+		}
+
 		function readSettings() {
 			try {
 				const raw = localStorage.getItem(STORAGE_KEY);
@@ -206,11 +222,11 @@ window.__ModuleLoader__.load({
 			try {
 				ctx.effect(() => {
 					const tag = document.createElement('style');
-					tag.dataset.selectionReader = '';
+					tag.dataset.selectionTools = '';
 					tag.textContent = CSS;
 					document.head.append(tag);
 					return () => { tag.remove() };
-				}, 'selection-reader: styles');
+				}, 'selection-tools: styles');
 			} catch {
 				// A blocked stylesheet leaves plain but usable controls.
 			}
@@ -224,7 +240,7 @@ window.__ModuleLoader__.load({
 		 */
 		function createI18n(ctx) {
 			try {
-				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-reader: dictionaries');
+				ctx.effect(() => ctx.locale.register(NS, DICTS), 'selection-tools: dictionaries');
 			} catch {
 				// An already-owned namespace keeps the previous dictionaries usable.
 			}
@@ -252,7 +268,9 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Stored preferences plus their subscribers. */
-		function createSettingsStore() {			const current = readSettings();
+		function createSettingsStore() {
+			migrateSettings();
+			const current = readSettings();
 			const listeners = new Set();
 			return {
 				get: () => ({ ...current }),
@@ -314,9 +332,9 @@ window.__ModuleLoader__.load({
 			return {
 				getLimits: async () => ({ maxTextChars: 4000, translatorAvailable: false }),
 				splitText: (text) => [text],
-				translateFragment: async () => { throw new Error('selection-reader: network helper unavailable'); },
-				aiTranslate: async () => { throw new Error('selection-reader: network helper unavailable'); },
-				aiTranslateStream: async () => { throw new Error('selection-reader: network helper unavailable'); },
+				translateFragment: async () => { throw new Error('selection-tools: network helper unavailable'); },
+				aiTranslate: async () => { throw new Error('selection-tools: network helper unavailable'); },
+				aiTranslateStream: async () => { throw new Error('selection-tools: network helper unavailable'); },
 				getModels: async () => [],
 				speak: async () => 'unavailable',
 			};
@@ -363,7 +381,7 @@ window.__ModuleLoader__.load({
 						if (typeof value !== 'string' || value.trim() === '') return;
 						request.open();
 					},
-				}), 'selection-reader: selection interaction');
+				}), 'selection-tools: selection interaction');
 
 				// The floating bar renders only the keyed occupant of the FIRST
 				// interaction that calls open(); the built-in quote plugin registers
@@ -383,11 +401,11 @@ window.__ModuleLoader__.load({
 				// the host dismisses that surface on every selectionchange, which
 				// would make card text unselectable and close it on any click.
 				ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-					name: 'shell.overlay', id: 'selection-reader.card', locale: NS,
+					name: 'shell.overlay', id: 'selection-tools.card', locale: NS,
 				}, ResultOverlay));
 
 				ctx.slots.inject('settings.section', () => ctx.slots.register({
-					name: 'settings.section', id: 'selection-reader', order: 100,
+					name: 'settings.section', id: 'selection-tools', order: 100,
 					label: () => i18n.t('settings.title'),
 				}, SettingsSection));
 			},

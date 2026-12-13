@@ -28,7 +28,7 @@ plugins/
   dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
   dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches
   dsh-model-favorites/  # OpenChamber-style model picker: row stars, favorites shortcut + provider groups, capability hover card
-  dsh-selection-reader/ # selection translate: word card with IPA/meanings, chunked sentences, optional AI
+  dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
 archive/

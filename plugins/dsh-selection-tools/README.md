@@ -1,17 +1,26 @@
-# dsh-selection-reader
+# dsh-selection-tools
 
-划词速查：在 DSH 对话正文里选中文字，浮条上多出一颗「翻译」按钮；点开后，
-单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译与切换目标语言。
-超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
+划词工具：在 DSH 对话正文里选中文字，浮条上多出「引用文本」与「翻译」两颗按钮。
+点开翻译后，单词给出英美音标、中文释义和发音，句子/段落给出中文译文、复制、重译
+与切换目标语言。超过服务单次上限的段落会分段翻译并显示进度，失败保留已完成部分。
 
 设置里打开 **AI 翻译** 后，**单词卡和翻译卡**底部都会多一颗「AI 翻译」按钮：只有你**再次点击**它，
 才会把选中的文字交给一个模型再翻一遍，用于对比机器翻译的措辞；用哪个模型由设置页决定——默认跟随当前对话正在使用的模型，也可以在那里固定一个。
 选中的是单个单词时，会把该词**所在的整段（截断到 2000 字符）一并作为上下文**发给模型，
 让它据此判断这个词在当前语境里的准确意思。默认关闭，不会自动产生模型调用。
 
-设置页新增 **Selection reader / 划词速查** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
+设置页新增 **Selection tools / 划词工具** 一节：默认口音（美/英）、引擎（自动→必应/必应/谷歌）、
 目标语言、离线词典开关、AI 翻译开关、AI 模型（跟随对话或固定某个模型）。设置通过 `localStorage` 保存，重启 DSH 后仍在；
 原文和译文不会写盘。
+
+## 命名与身份
+
+本插件原名 `dsh-selection-reader`，2026-12-13 改为 `dsh-selection-tools`：
+功能已超出「划词翻译」，同一颗划词气泡后续还会加入「引用并评论」。它与下列
+同名概念插件无关，仅是同一问题域里的不同实现：`dsh-selection-actions`
+（npm，ccclosed，划词→引用）、`dsh-selection-kit`（dsh.so 收录）、
+`dsh-plugin-quote-comment`（GitHub，hanfang5057-byte）。命名核查于
+2026-12-13 完成（npm registry 精确探测 + 公开检索），未发现与本名冲突。
 
 ## 安装
 
@@ -64,7 +73,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   视口翻转）与 Esc／点外部关闭，并设 `user-select: text`。卸载时两个槽位 effect 释放，
   内置引用按钮恢复。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
-  `POST selection-reader/translate` 与 `GET selection-reader/limits`。Handler 调用
+  `POST selection-tools/translate` 与 `GET selection-tools/limits`。Handler 调用
   `ctx.translator.resolve/translate`，**不传 sessionId**，因此不会向 Session 日志写原文或译文。
   `translator` 用 `ctx.get()` 取，缺位或报错时回落到 Bing 端点，再回落到 Google 端点；
   付费路线从不启用。响应带 `route` 字段，卡片在回落时明确标注「回落路线」，不静默冒充宿主服务。
@@ -73,9 +82,9 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   `ctx.llm.resolveModelInfo(provider, model)` 查该模型的推理档位，有可调档位时取最低档（`efforts[0]`，按文档从低到高排列）
   随调用下发，把预算留给可见译文；无推理元数据、档位为空或查询失败时按原样调用（这类模型的思考过程无法降低），
   该过程永不抛错。成功响应额外携带 `hadReasoning`（是否见过推理分片）与 `effort`（实际下发的最低档，无则为 `undefined`）。
-  传输默认走 `POST selection-reader/ai-translate/stream`（SSE：`connected` → 首个推理分片时 `reasoning` →
+  传输默认走 `POST selection-tools/ai-translate/stream`（SSE：`connected` → 首个推理分片时 `reasoning` →
   首个文本分片时 `text` → 终态 `done { text, model, usage, hadReasoning, effort }` / `error`），请求关闭即中止模型流；
-  旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-reader/ai-translate`。
+  旧 Host 尚无该路由（空 body，即 `ROUTE_UNAVAILABLE`）或浏览器不支持流时自动回落到 `POST selection-tools/ai-translate`。
   按钮运行期显示转圈 + 阶段文案：「正在连接…」（建连等待）、「正在思考…」（模型在推理）、「正在输出…」（译文在生成），
   `prefers-reduced-motion` 下不转。Host 半先看设置里是否固定了模型；没有固定时用 `ctx.agents.get(sessionId).model.current()` 读当前对话选中的模型，
   读不到再退回 `ctx.agentDefaultModel.currentSelection()`，然后
@@ -92,7 +101,7 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   追加 `缓存 N`，`reasoningTokens > 0` 时再追加 `其中推理 N`；提供方未细分推理数但确有思考分片时显示 `含思考`，
   不编造数字；悬停用量行可见「输出含其中推理」以及本次实际下发的最低思考档（模型无可调档位时说明原因）。
   复制按钮与用量分行，避免看起来像在复制用量。
-- **模型选择**：设置页的「AI 模型」是一个可搜索的紧凑选择器（按钮 + 弹出面板），由 Host 的 `GET selection-reader/models` 从 `ctx.llm.listProviders()` / `listModels()` 实时汇总，因此任何 profile 注册的提供方与模型都会自动出现，无需硬编码；首项「跟随当前对话的模型」保持原行为；「AI 翻译」开关关闭时该行整行禁用并置灰，避免配置一个未启用的功能。选定的路由只影响翻译，不影响对话；若该路由已不可用，设置页仍保留原值作为选项，不会静默改写。
+- **模型选择**：设置页的「AI 模型」是一个可搜索的紧凑选择器（按钮 + 弹出面板），由 Host 的 `GET selection-tools/models` 从 `ctx.llm.listProviders()` / `listModels()` 实时汇总，因此任何 profile 注册的提供方与模型都会自动出现，无需硬编码；首项「跟随当前对话的模型」保持原行为；「AI 翻译」开关关闭时该行整行禁用并置灰，避免配置一个未启用的功能。选定的路由只影响翻译，不影响对话；若该路由已不可用，设置页仍保留原值作为选项，不会静默改写。
 - **语境说明分级**：单词卡的提示词要求模型输出**带标签的两行**——`OUT:` 后跟该语境下的译文，
   `NOTE:` 后跟一句简短说明（标签固定英文，避免受目标语言影响）。卡片先按 `NOTE:` 切分并剥掉标签，
   找不到标签时才退回按行切分，因此模型把两句写在同一行也不会让说明混进译文。
@@ -115,8 +124,8 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 重新生成：
 
 ```sh
-node plugins/dsh-selection-reader/scripts/build-dict.mjs    # 写 data/*.json（需原始语料）
-node plugins/dsh-selection-reader/scripts/build-chunk.mjs   # 折叠成 client.dictionary.js
+node plugins/dsh-selection-tools/scripts/build-dict.mjs    # 写 data/*.json（需原始语料）
+node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.dictionary.js
 ```
 
 
