@@ -2,7 +2,6 @@
   "name": "dsh-collapse-long-user-messages",
   "description": "Collapses long user message bubbles to a configurable number of lines (default two), including steering messages such as /plan prompts, and adds a small Show more / Show less control underneath. Enabled and line count are configurable in General settings.",
   "version": "0.1.12",
-  "private": true,
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -21,13 +20,25 @@
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "locale/*.json",
-    "icon.svg"
+    "icon.svg",
+    "LICENSE"
   ],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "chat", "user-message", "collapse"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "chat",
+    "user-message",
+    "collapse"
+  ],
   "license": "MIT",
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.1" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.1"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -37,5 +48,10 @@
         "@deepseek-ai/dsh-client-ui-settings-general"
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",
+    "directory": "plugins/dsh-collapse-long-user-messages"
   }
 }
