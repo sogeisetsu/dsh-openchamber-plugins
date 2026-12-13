@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
 			aiTranslateStream: 'selection-tools/ai-translate/stream',
 			models: 'selection-tools/models',
 		};
-		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '' };
+		const DEFAULTS = { accent: 'us', engine: 'auto', targetLanguage: 'zh', offlineDict: true, aiTranslate: false, aiModel: '', quoteMode: 'comment', translate: true };
 
 		const DICTS = {
 			en: {
@@ -68,6 +68,13 @@ window.__ModuleLoader__.load({
 				'settings.aiModelNote': 'Which model translates the selection. Follow the conversation keeps the current behaviour; a pinned model is used for translation only, so pick one whose lowest thinking level is off when you want to avoid paying for reasoning.',
 				'settings.aiNote': 'Sends the selection to a model for translation; a selected word also carries its surrounding sentence as context. Pick the model in the row below — follow the conversation, or pin one there.',
 				'comment.add': 'Comment',
+				'quote.native': 'Quote text',
+				'settings.quoteMode': 'Quote action',
+				'settings.quoteModeComment': 'Comment (staged above the input)',
+				'settings.quoteModeNative': 'Native quote (into the input)',
+				'settings.quoteModeNote': 'Choose what the selection quote button does. "Comment" stages the quote with your comment above the input and folds it into the message on send. "Native quote" inserts the quote block into the input directly, matching DSH\'s own quote.',
+				'settings.translateEnabled': 'Translation',
+				'settings.translateNote': 'Turn off to remove the Translate button from the selection bar. The translation options below stay visible but dimmed.',
 				'comment.title': 'Quote & comment',
 				'comment.placeholder': 'Write a comment about the quoted text…',
 				'comment.submit': 'Add', 'comment.cancel': 'Cancel',
@@ -123,6 +130,13 @@ window.__ModuleLoader__.load({
 				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '把选中文字发给模型翻译；选中单词时还会附带它所在的句子作为语境。用哪个模型在下方选择：跟随当前对话，或固定一个。',
 				'comment.add': '评论',
+				'quote.native': '引用文本',
+				'settings.quoteMode': '引用方式',
+				'settings.quoteModeComment': '评论式（暂存到输入框上方）',
+				'settings.quoteModeNative': '原生引用（插入输入框）',
+				'settings.quoteModeNote': '选择划词后引用按钮的行为。「评论式」把引用和你的评论一起暂存到输入框上方，发送时拼进消息；「原生引用」把引用块直接插入输入框，行为与 DSH 自带引用一致。',
+				'settings.translateEnabled': '翻译',
+				'settings.translateNote': '关闭后划词浮条不再出现「翻译」按钮，下方翻译相关设置保留但变灰。',
 				'comment.title': '引用并评论',
 				'comment.placeholder': '写一句关于这段引用的评论…',
 				'comment.submit': '添加', 'comment.cancel': '取消',
@@ -268,6 +282,8 @@ window.__ModuleLoader__.load({
 					offlineDict: parsed.offlineDict !== false,
 					aiTranslate: parsed.aiTranslate === true,
 					aiModel: typeof parsed.aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(parsed.aiModel.trim()) ? parsed.aiModel.trim() : '',
+					quoteMode: parsed.quoteMode === 'native' ? 'native' : 'comment',
+					translate: parsed.translate !== false,
 				};
 			} catch {
 				return { ...DEFAULTS };

@@ -123,15 +123,32 @@ window.__ModuleLoader__.load({
 						});
 					dismiss();
 				};
+				// The quote button's behaviour follows the Quote-action setting:
+				// the comment flow stages above the input, the native mode matches
+				// DSH's own quote. Translation hides entirely when switched off.
+				const settings = api.settings();
+				const mode = settings.quoteMode === 'native' ? 'native' : 'comment';
+				const translateOn = settings.translate !== false;
+				const nativeQuote = () => {
+					const text = readText();
+					if (typeof text !== 'string' || text === '') { dismiss(); return; }
+					if (typeof inputActions?.insertQuote !== 'function') return;
+					if (!inputActions.insertQuote(text)) return;
+					clearSelection();
+					dismiss();
+				};
 				return h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
 					h('button', {
 						type: 'button', className: 'sr-btn sr-floating',
-						onPointerDown: event => event.preventDefault(), onClick: commentAction,
-					}, api.t('comment.add')),
-					h('button', {
+						onPointerDown: event => event.preventDefault(),
+						onClick: mode === 'native' ? nativeQuote : commentAction,
+					}, mode === 'native'
+						? (typeof t === 'function' ? t('quote.add') : api.t('quote.native'))
+						: api.t('comment.add')),
+					translateOn ? h('button', {
 						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: translate,
-					}, api.t('translate.add')));
+					}, api.t('translate.add')) : null);
 			}
 
 			function SettingsSection() {
@@ -389,32 +406,44 @@ window.__ModuleLoader__.load({
 									})))
 						: null);
 				}
+				const dimmed = settings.translate === false;
 				return h('div', { className: 'sr-settings', style: { ...card, height: 'auto', userSelect: 'auto' } },
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
-					h('div', { style: { ...muted, fontSize: 11, fontWeight: 600, marginBottom: 2 } }, api.t('settings.groupTranslate')),
-					rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
-						label(labelKey),
-						h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
-							options.map(([value, text]) => h('option', { key: value, value }, text))))),
-					toggle('settings.dict', 'offlineDict'),
-					h('div', { key: 'aiTranslate', style: rowStyle },
-						label('settings.ai'),
-						h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
-						h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
-					// Configuring a model for a feature that is switched off is a
-					// contradiction, so the whole row follows the switch.
-					h('div', {
-						key: 'aiModel',
-						style: { ...rowStyle, opacity: settings.aiTranslate ? 1 : 0.45 },
-					},
-						label('settings.aiModel'),
-						h(ModelPicker, {
-							value: settings.aiModel ?? '',
-							groups: modelGroups,
-							disabled: settings.aiTranslate !== true,
-							onChange: (value) => api.updateSettings({ aiModel: value }),
-						}),
-						h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' })));
+					h('div', { key: 'quoteMode', style: rowStyle },
+						label('settings.quoteMode'),
+						h('select', { className: 'sr-select', value: settings.quoteMode ?? 'comment', onChange: change('quoteMode') },
+							[['comment', api.t('settings.quoteModeComment')], ['native', api.t('settings.quoteModeNative')]]
+								.map(([value, text]) => h('option', { key: value, value }, text))),
+						h(Info, { note: 'settings.quoteModeNote', id: 'sr-quote-mode-tip' })),
+					h('div', { key: 'translateEnabled', style: rowStyle },
+						label('settings.translateEnabled'),
+						h('input', { type: 'checkbox', checked: settings.translate !== false, onChange: change('translate') }),
+						h(Info, { note: 'settings.translateNote', id: 'sr-translate-tip' })),
+					h('div', { style: { opacity: dimmed ? 0.45 : 1 } },
+						h('div', { style: { ...muted, fontSize: 11, fontWeight: 600, margin: '10px 0 2px' } }, api.t('settings.groupTranslate')),
+						rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
+							label(labelKey),
+							h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
+								options.map(([value, text]) => h('option', { key: value, value }, text))))),
+						toggle('settings.dict', 'offlineDict'),
+						h('div', { key: 'aiTranslate', style: rowStyle },
+							label('settings.ai'),
+							h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
+							h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
+						// Configuring a model for a feature that is switched off is a
+						// contradiction, so the whole row follows the switch.
+						h('div', {
+							key: 'aiModel',
+							style: { ...rowStyle, opacity: settings.aiTranslate ? 1 : 0.45 },
+						},
+							label('settings.aiModel'),
+							h(ModelPicker, {
+								value: settings.aiModel ?? '',
+								groups: modelGroups,
+								disabled: settings.aiTranslate !== true,
+								onChange: (value) => api.updateSettings({ aiModel: value }),
+							}),
+							h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' }))));
 			}
 
 			return { SelectionAction, SettingsSection };
