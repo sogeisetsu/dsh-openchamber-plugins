@@ -2,7 +2,7 @@
 title: 折叠超长的用户消息气泡
 status: done
 created: 2026-11-15
-last_reviewed: 2026-11-21
+last_reviewed: 2026-12-13
 owner: 我
 related:
   - plugins/dsh-collapse-long-user-messages/
@@ -143,3 +143,11 @@ related:
   - 版本升到 `0.1.2`；用 headless mock 实际加载 client.js，验证 steering 行在
     折叠态 `clientHeight=44`、显示 Show more，点击后 `data-expanded=true` 并恢复
     全文。README / ZH README / todo 索引同步。
+- 2026-12-13 —— 0.1.10：适配 DSH 0.3.0-rc.1 后折叠失效。用户文本改由
+  `conversation.user.text` factory 渲染，气泡内的直接子 `span` 变成该 factory
+  的槽位锚点，并带**内联** `style="display:contents"`；样式表里的
+  `display:-webkit-box` 输给内联样式，clamp 从未生效，于是没有溢出、也不出现
+  「展开」按钮。修法：clamp 与展开态复位都改用 `display: ... !important`；
+  文本查找增加 `[data-slot-factory="conversation.user.text"]` 回退（锚点未来
+  被多包一层时退化为「不折叠」而不是夹错元素）。engines 收紧到
+  `>=0.3.0-rc.1`，README 记录该内联样式陷阱。

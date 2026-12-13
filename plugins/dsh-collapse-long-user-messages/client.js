@@ -215,11 +215,19 @@ window.__ModuleLoader__.load({
 		 * renders one direct `span` with `display:contents`; clamping that span
 		 * (instead of the padded bubble) clips whole lines without leaving a
 		 * sliver of the next line inside the bubble's bottom padding.
+		 *
+		 * The factory anchor is addressed by (a) the direct-child `span` the
+		 * bubble has always carried and (b) its `data-slot-factory` attribute as
+		 * a fallback, so a future release that nests the anchor one level deeper
+		 * degrades to "no fold" instead of folding the wrong element.
 		 * @param bubble - the shipped user bubble, or null.
 		 * @returns the text span, or null for an attachment/extra-block-only message.
 		 */
 		function findText(bubble) {
-			return bubble ? bubble.querySelector(":scope > span") : null;
+			if (!bubble) return null;
+			const direct = bubble.querySelector(":scope > span");
+			if (direct) return direct;
+			return bubble.querySelector('[data-slot-factory="conversation.user.text"]');
 		}
 
 		/**
@@ -882,14 +890,20 @@ window.__ModuleLoader__.load({
 		function buildClampStyles(maxLines) {
 			return [
 				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) ${BUBBLE_SELECTOR} > span{`,
-				"display:-webkit-box;",
+				// DSH 0.3.0 renders the user text through the `conversation.user.text`
+				// factory, whose slot anchor sits inside the bubble with an INLINE
+				// `style="display:contents"`. A stylesheet declaration without
+				// `!important` loses to that inline style, so the clamp silently
+				// stopped applying. Keep the declaration marked, both here and in
+				// the expanded rule, so a future anchor style cannot win again.
+				"display:-webkit-box !important;",
 				"-webkit-box-orient:vertical;",
 				`-webkit-line-clamp:${maxLines};`,
 				`line-clamp:${maxLines};`,
 				"overflow:hidden;",
 				"}",
 				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
-				"display:contents;",
+				"display:contents !important;",
 				"-webkit-line-clamp:unset;",
 				"line-clamp:unset;",
 				"overflow:visible;",
@@ -901,14 +915,14 @@ window.__ModuleLoader__.load({
 				// Steering rows have no chain seat. Their marker is a direct child of
 				// the shipped user row; the same clamp and clock placement apply.
 				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) ${BUBBLE_SELECTOR} > span{`,
-				"display:-webkit-box;",
+				"display:-webkit-box !important;",
 				"-webkit-box-orient:vertical;",
 				`-webkit-line-clamp:${maxLines};`,
 				`line-clamp:${maxLines};`,
 				"overflow:hidden;",
 				"}",
 				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
-				"display:contents;",
+				"display:contents !important;",
 				"-webkit-line-clamp:unset;",
 				"line-clamp:unset;",
 				"overflow:visible;",
