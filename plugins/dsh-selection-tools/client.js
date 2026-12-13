@@ -121,7 +121,6 @@ window.__ModuleLoader__.load({
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
 				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
-				'settings.aiModelSearch': 'Search models', 'settings.aiModelEmpty': 'No models were discovered for this profile',
 				'settings.aiModelSearch': '搜索模型', 'settings.aiModelEmpty': '当前 profile 未发现可用模型',
 				'settings.aiModelNote': '翻译时使用哪个模型。选「跟随当前对话」保持现有行为；固定模型只影响翻译，不影响对话。想省推理费用就选最低思考档为 off 的模型。',
 				'settings.aiNote': '把选中文字发给模型翻译；选中单词时还会附带它所在的句子作为语境。用哪个模型在下方选择：跟随当前对话，或固定一个。',
