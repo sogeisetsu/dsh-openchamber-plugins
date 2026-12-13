@@ -2,7 +2,7 @@
 title: OpenChamber 风格模型选择器（dsh-model-favorites）
 status: done
 created: 2026-11-29
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-13
 owner: 我
 related:
   - plugins/dsh-model-favorites/
@@ -118,3 +118,17 @@ related:
 - 2026-12-12 —— 2.3.13：空态/加载/错误/不可用状态包进 `.mfp-body`，修复
   `.mfp-scroll-wrap` 在无 body 时把状态内容压到 footer 上；状态面板最小高度
   调整为 96px。重新打包安装，tag `dsh-model-favorites-v2.3.13`。
+- 2026-12-13 —— 2.4.0：适配 DSH 0.3.0-rc.1 的模型菜单细节面板。根因是遮蔽
+  `conversation.input.model` 席位时只声明了 `label` / `options` 两个子席位，
+  而 0.3.0 的官方选择器还声明了 keyed 的 `pane`；于是「智能体协作」（Agent
+  Teams）那一行拿到的是未定义的 `openPane`，点了没有反应。现在补上 `pane`
+  子席位、在 options 里传入 `openPane`，并在选择器内渲染钻取面板（带返回按钮，
+  Esc / Shift+Tab 退回模型行，Tab 离开菜单，退回后焦点回到该行）。第二个问题：
+  面板内容其实一直渲染，只是菜单高度被算成标题那一条——`fitMenu` 在固定高度下
+  量 flex 子项，量到的是被压缩后的高度，形成越量越小的死循环；改成测量时临时把
+  内联高度设为 `auto`，并让面板子项不参与收缩。2.4.2 最终改成结构化方案：面板不再
+  参与列表的固定高度模型——`fitMenu` 遇到面板直接返回“自适应”，滚动容器改为
+  `flex:0 0 auto`，面板 body 自带 `max-height` 并内部滚动。这样菜单按内容撑开，
+  长面板在自己的滚动区里滚，不再依赖任何测量时序。打包安装到 desktop profile，
+  运行态槽位检查确认 `pane` 子节点与 `agent-team` 面板占用者都在。tag
+  `dsh-model-favorites-v2.4.2`。

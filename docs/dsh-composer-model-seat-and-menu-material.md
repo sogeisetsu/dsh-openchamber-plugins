@@ -73,6 +73,34 @@ of row width).
   other place a user can read it. Use a glyph that cannot be confused with a
   settings gear — a database/model-catalog silhouette works.
 
+### Shadowing the seat means owning every child it declares
+
+`conversation.input.model` is a single seat, so a dynamic occupant shadows the
+shipped `ModelSelect` — but a seat registrant also **owns the child seats**: the
+children come from the winning registration's `children`, not from the shipped
+package. Declaring only the children the new occupant renders silently removes
+the others from the whole app, and the failure looks like a broken feature in
+some other plugin rather than a seat problem.
+
+DSH 0.3.0 shipped `conversation.input.model.pane` (keyed, session scope) next to
+`label` and `options`. An options row (`ModelMenuOptions`) receives
+`openPane({ key, title })` and expects the menu owner to render
+`renderSlot('conversation.input.model.pane', controls, { entryKey: key })` with
+`locked` / `dismiss` / `reportFailure`. A shadowing occupant that did not declare
+`pane` left the Agent Teams row dispatching `openPane` into `undefined`: the row
+rendered, the click did nothing, and no error surfaced. Verify the child set from
+the running version rather than from memory:
+
+```text
+cordis_inspect client Slots listSubTree root "conversation.input.model"
+```
+
+The `children` array in that answer is the authoritative list; the shipped
+source of truth is `dsh-client-ui-model-selection/src/client/index.ts`, whose
+`children` block must be mirrored exactly. Re-check it on every DSH upgrade —
+this is a surface that grows without an upgrade-guide item, because it is
+additive for everyone except the plugin that replaced the seat.
+
 ## The menu is a shared material, not an overlay tint
 
 `--dsw-alias-bg-overlay` is **not** the popover surface. In the light palette it
@@ -201,3 +229,7 @@ For progress that must follow a run:
   `option` in both palettes; the dark option popup is the first thing to check.
 - The host still offers no dismiss for its toasts: progress reporting that must
   clear early still belongs in `shell.overlay`, driven by run state.
+- The seat's child list still matches `dsh-client-ui-model-selection`: `label`
+  (single, inline), `options` (list) and `pane` (keyed). Inspect the live tree;
+  a new child that the occupant does not declare is invisible for every other
+  plugin.
