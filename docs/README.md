@@ -22,6 +22,7 @@ same commit.
 | [`dsh-conversation-header-dom.md`](dsh-conversation-header-dom.md) | Where the conversation header's session title lives, why `[data-phase]` rules never reach it, and why its CSS-module class names must be matched by local-name substring instead of the build hash | DSH 0.2.2-rc.5, installed sources |
 | [`dsh-desktop-window-chrome.md`](dsh-desktop-window-chrome.md) | The Windows title-bar overlay and the layout frame's content radius: where the rounded corner comes from, why `:root` overrides cannot reach it, and how a plugin sets it on the element that consumes it | DSH 0.2.2-rc.5, installed sources (macOS/Linux paths unverified) |
 | [`slot-anchor-inline-display.md`](slot-anchor-inline-display.md) | Why every Client slot outlet is an anchor with an **inline** `display:contents`, which `data-slot*` attributes identify them, why a stylesheet `display` declaration on one silently loses, and what a plugin must do to clamp or size a slot's content | DSH 0.3.0-rc.1, installed sources (clamp failure observed live) |
+| [`npm-publishing.md`](npm-publishing.md) | How the twelve bundles publish to npm on each GitHub Release: per-bundle names and versions, selective idempotent publishing, OIDC trusted publishing prerequisites, the one scoped rename (`@sogeisetsu/dsh-mermaid`), and what breaks when a trusted-publisher binding or a released version goes wrong | npm registry probes and pack dry-runs, 2026-12-14 (no automated publish exercised yet) |
 
 ## What does not belong here
 
