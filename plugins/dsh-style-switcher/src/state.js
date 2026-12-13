@@ -259,3 +259,29 @@
       return value;
     }
 
+    /** Panel-side listeners for host scheme flips; read-only, never writes. */
+    const schemeListeners = new Set();
+
+    /**
+     * The host's current scheme, re-rendering the panel when it flips. The style
+     * grid previews each look in the scheme that is actually on screen, so the
+     * gallery must follow a light/dark switch without reopening the panel.
+     */
+    function useScheme() {
+      const [scheme, setScheme] = React.useState(currentScheme());
+      React.useEffect(function () {
+        const listener = function () {
+          const next = currentScheme();
+          setScheme(function (previous) {
+            return previous === next ? previous : next;
+          });
+        };
+        schemeListeners.add(listener);
+        listener();
+        return function () {
+          schemeListeners.delete(listener);
+        };
+      }, []);
+      return scheme;
+    }
+

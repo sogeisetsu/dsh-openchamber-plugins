@@ -192,6 +192,23 @@
       return first === '' ? null : first;
     }
 
+    /**
+     * Generic CSS font keywords (`ui-sans-serif`, `ui-monospace`, `system-ui`)
+     * are not families: they mean "whatever the platform uses". Showing the raw
+     * keyword in a label reads like a font name, so name the role instead.
+     */
+    function genericFamilyLabel(family, t) {
+      const key = family.toLowerCase();
+      if (key === 'ui-monospace' || key === 'monospace' || key === 'ui-rounded') return t('panel.fontGenericMono');
+      if (
+        key === 'ui-sans-serif' || key === 'sans-serif' || key === 'system-ui'
+        || key === '-apple-system' || key === 'blinkmacsystemfont'
+      ) {
+        return t('panel.fontGenericSans');
+      }
+      return family;
+    }
+
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
@@ -203,7 +220,50 @@
     /** Label for a slot or picker that follows the look, naming the real family. */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
-      return family === null ? t('panel.fontSystemDefault') : family;
+      return family === null ? t('panel.fontSystemDefault') : genericFamilyLabel(family, t);
+    }
+
+    /**
+     * Measure whether a resolved stack really draws coding ligatures.
+     *
+     * A look may name a generic stack (`ui-monospace, …, Consolas`), so the
+     * family alone cannot answer this: on Windows that resolves to Consolas,
+     * which has no ligatures at all, and the checkbox used to stay tickable while
+     * nothing on screen changed. Two hidden spans with identical text, one with
+     * ligatures forced on and one forced off, are compared once per stack.
+     */
+    const LIGATURE_PROBE_TEXT = '=> !== -> <= >= === +++';
+    const ligatureProbe = new Map();
+    function probeLigatures(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      if (ligatureProbe.has(stack)) return ligatureProbe.get(stack);
+      let answer = null;
+      try {
+        if (typeof document === 'undefined' || document.body === null) return null;
+        const holder = document.createElement('span');
+        holder.setAttribute('aria-hidden', 'true');
+        holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:24px;font-family:'
+          + stack
+          + ';';
+        const paint = function (ligatures) {
+          const span = document.createElement('span');
+          span.style.cssText = ligatures
+            ? 'font-variant-ligatures:common-ligatures;font-feature-settings:"liga" 1,"calt" 1;'
+            : 'font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;';
+          span.textContent = LIGATURE_PROBE_TEXT;
+          holder.appendChild(span);
+          return span.getBoundingClientRect().width;
+        };
+        document.body.appendChild(holder);
+        const plain = paint(false);
+        const ligated = paint(true);
+        holder.remove();
+        if (plain > 0) answer = Math.abs(ligated - plain) > 0.5;
+      } catch (_error) {
+        answer = null;
+      }
+      ligatureProbe.set(stack, answer);
+      return answer;
     }
 
     /** True/false when the family's ligature support is known, null when it is not. */
@@ -213,12 +273,16 @@
       if (family === null) {
         family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
       }
-      if (family === null) return null;
+      const stack = fontStack('code', font.slots.code) || lookStack('code', look);
+      if (family === null) return stack === null ? null : probeLigatures(stack);
       const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
-      if (builtin === undefined) return null;
-      // `undefined` means "we do not know" (a system family we cannot probe),
-      // which must stay distinct from a known "no".
-      if (builtin.ligatures === undefined) return null;
+      if (builtin === undefined) {
+        // A system family or a generic keyword: measure what actually renders.
+        return stack === null ? null : probeLigatures(stack);
+      }
+      // `undefined` means "we do not know" from the table; the probe can still
+      // answer it by measuring the real stack.
+      if (builtin.ligatures === undefined) return stack === null ? null : probeLigatures(stack);
       return builtin.ligatures === true;
     }
 
@@ -248,6 +312,23 @@
       const slot = props.slot;
       const look = props.look;
       const pick = font.slots[slot];
+      // The ligature probe measures a real stack, so it has to run again once the
+      // bundled webfonts finish loading — before that, a stack that falls back to
+      // one of them can measure the fallback font and report "no ligatures".
+      const [, refreshProbe] = React.useState(0);
+      React.useEffect(function () {
+        let alive = true;
+        const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+        if (fonts === undefined || typeof fonts.ready?.then !== 'function') return undefined;
+        fonts.ready.then(function () {
+          if (!alive) return;
+          ligatureProbe.clear();
+          refreshProbe(function (tick) { return tick + 1; });
+        });
+        return function () {
+          alive = false;
+        };
+      }, []);
       const stack = fontStack(slot, pick) || lookStack(slot, look);
       const sampleStyle = { fontFamily: stack || undefined };
       if (slot === 'code') {
@@ -518,7 +599,10 @@
       const t = props.t;
       const closePanel = props.closePanel;
       const selection = useSelection();
-      const look = currentScheme() === 'dark'
+      // Follow the live scheme: every preview tile is painted in the scheme that
+      // is actually on screen, and the panel re-renders when the host flips.
+      const scheme = useScheme();
+      const look = scheme === 'dark'
         ? (selection.same ? findStyle(selection.light) : findStyle(selection.dark))
         : findStyle(selection.light);
       const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
@@ -526,6 +610,7 @@
         return h(StyleCard, {
           key: style.id,
           style: style,
+          scheme: scheme,
           active: selection.light === style.id,
           t: t,
           onPick: selectBoth,
@@ -554,8 +639,8 @@
         : h(
             'div',
             { className: 'dshss-split' },
-            h(SplitPicker, { t: t, title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
-            h(SplitPicker, { t: t, title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
+            h(SplitPicker, { t: t, scheme: 'light', title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
+            h(SplitPicker, { t: t, scheme: 'dark', title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
           );
       return h(
         'div',

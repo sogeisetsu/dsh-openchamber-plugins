@@ -1,6 +1,6 @@
 # dsh-style-switcher
 
-Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with twenty-one
+Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
 and a five-slot font override (interface chrome, conversation body, headings,
@@ -12,12 +12,9 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
 
 | ID | Name (`en` / `zh`) | Character |
 | --- | --- | --- |
-| `pixel` | Pixel / 像素风 | 8-bit arcade monospace, 0px radius, hard offset shadows, scanlines |
 | `minimal` | Minimal / 极简 | Near-plain paper surfaces, restrained shadows |
 | `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow |
-| `forest` | Forest / 森系 | Mossy green and warm sand |
-| `dusk` | Dusk / 暮霞 | Terracotta and dusk violet |
-| `pixel-core` | Pixel HD / 像素·硬核 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows, no scanlines |
+| `pixel-core` | Pixel / 像素 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows and primary colour blocks; no scanlines or artwork |
 | `github` | GitHub | GitHub light and dark palettes with Fira Code |
 | `vscode` | VS Code | Classic VS Code dark and light chrome with Cascadia Code |
 | `blue` | Blue | Calm monochrome blue palette |
@@ -171,7 +168,7 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | --- | --- | --- |
 | `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
 | `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
-| `src/looks-base.js`, `src/looks-added.js` | the twenty-one looks' role palettes | ~640 |
+| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~640 |
 | `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~260 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
 | `src/fonts.js` | font model: slots, stacks, options, ligature support | ~250 |

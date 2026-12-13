@@ -153,32 +153,6 @@ window.__ModuleLoader__.load({
 
     const BASE_STYLES = [
       {
-        id: 'pixel',
-        shadow: 'hard',
-        fontFamily: '"Courier New", "Lucida Console", ui-monospace, "SF Mono", Consolas, monospace',
-        codeFontFamily: '"Courier New", ui-monospace, "SF Mono", Consolas, monospace',
-        radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#1a211a', surface: '#262e23', ink: '#b6e88a', accent: '#7ad34a', accent2: '#d8b04a' },
-        light: {
-          dark: false,
-          bg: '#eef3e4', surface: '#f6f9ee', surface2: '#e3ead4', surface3: '#d7e0c6',
-          ink: '#20301a', ink2: '#3c5230', ink3: '#5b7248', caption: '#7d9169',
-          accent: '#3f7d20', accent2: '#8a6a1f',
-          success: '#238a63', warn: '#a9761c', error: '#b03a2e', idle: '#a9b89a',
-          primaryFill: '#2f6b17', onPrimary: '#f4ffdf',
-          codeBg: '#e6edd8', inlineCodeBg: '#dfe8cf', module: '#e9efdd',
-        },
-        dark: {
-          dark: true,
-          bg: '#1a211a', surface: '#20271e', surface2: '#262e23', surface3: '#2d3628',
-          ink: '#b6e88a', ink2: '#8fc46a', ink3: '#6d9e52', caption: '#567a42',
-          accent: '#7ad34a', accent2: '#d8b04a',
-          success: '#6ac46a', warn: '#d8a83c', error: '#e0604f', idle: '#46593d',
-          primaryFill: '#7ad34a', onPrimary: '#0a1408',
-          codeBg: '#151c15', inlineCodeBg: '#232c21', module: '#1e261c',
-        },
-      },
-      {
         id: 'minimal',
         shadow: 'soft',
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
@@ -224,54 +198,6 @@ window.__ModuleLoader__.load({
           success: '#3ce6a4', warn: '#ffc24a', error: '#ff5c8a', idle: '#4a4466',
           primaryFill: '#22e0ff', onPrimary: '#04101a',
           codeBg: '#141120', inlineCodeBg: '#221c33', module: '#1a1628',
-        },
-      },
-      {
-        id: 'forest',
-        shadow: 'soft',
-        radiusScale: { xs: 6, sm: 10, md: 14, lg: 18, xl: 22, panel: 28 },
-        preview: { bg: '#1b2018', surface: '#282f22', ink: '#e2e8d8', accent: '#9cc47a', accent2: '#d9a76a' },
-        light: {
-          dark: false,
-          bg: '#f4f1e6', surface: '#fbf9f1', surface2: '#e9e5d5', surface3: '#ded9c6',
-          ink: '#2a3223', ink2: '#4a5540', ink3: '#6a755d', caption: '#8d977f',
-          accent: '#4f7942', accent2: '#a46b30',
-          success: '#3f8a4f', warn: '#a97a26', error: '#b14b3a', idle: '#c3c6b5',
-          primaryFill: '#3f6136', onPrimary: '#f7f8ee',
-          codeBg: '#ece8da', inlineCodeBg: '#e4dfcf', module: '#eeeadd',
-        },
-        dark: {
-          dark: true,
-          bg: '#1b2018', surface: '#21271d', surface2: '#282f22', surface3: '#303827',
-          ink: '#e2e8d8', ink2: '#b4bda9', ink3: '#8a957f', caption: '#69735f',
-          accent: '#9cc47a', accent2: '#d9a76a',
-          success: '#74c58d', warn: '#e0bd72', error: '#e58a76', idle: '#4a5442',
-          primaryFill: '#9cc47a', onPrimary: '#101a0b',
-          codeBg: '#171c14', inlineCodeBg: '#252d20', module: '#1f261c',
-        },
-      },
-      {
-        id: 'dusk',
-        shadow: 'soft',
-        radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
-        preview: { bg: '#221a20', surface: '#31242f', ink: '#f2e2dc', accent: '#ff8f6b', accent2: '#c39bff' },
-        light: {
-          dark: false,
-          bg: '#fdf4ee', surface: '#fff9f4', surface2: '#f7e9de', surface3: '#eedccd',
-          ink: '#3a2620', ink2: '#5f443a', ink3: '#86685b', caption: '#a98f82',
-          accent: '#c2552f', accent2: '#7b4a8f',
-          success: '#4f8a5f', warn: '#b07a1c', error: '#bf4436', idle: '#d3c1b6',
-          primaryFill: '#a8441f', onPrimary: '#fff5ee',
-          codeBg: '#f7ece3', inlineCodeBg: '#f2e4d9', module: '#f9efe7',
-        },
-        dark: {
-          dark: true,
-          bg: '#221a20', surface: '#2a1f28', surface2: '#31242f', surface3: '#392b36',
-          ink: '#f2e2dc', ink2: '#cbafa7', ink3: '#a3877e', caption: '#7c655e',
-          accent: '#ff8f6b', accent2: '#c39bff',
-          success: '#7ec98f', warn: '#f0c070', error: '#ff7a6a', idle: '#54414c',
-          primaryFill: '#ff8f6b', onPrimary: '#26120a',
-          codeBg: '#1d151b', inlineCodeBg: '#33252f', module: '#281d26',
         },
       },
       {
@@ -1628,13 +1554,11 @@ window.__ModuleLoader__.load({
       // swapping its geometry is what broke the hero before. Each look only
       // tints them through the inherited colour, which keeps pixel / mario /
       // claude / opencode inside their palette while github-dark, vscode,
-      // minimal, blue, forest, dusk and eyecare keep the untouched ink colour.
+      // minimal, blue and eyecare keep the untouched ink colour.
       'html[data-dsh-style]{--dshss-brand-tint:currentColor}',
       'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
       'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
       'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
-      'html[data-dsh-style="pixel"]{--dshss-brand-tint:#101010}',
-      'html[data-dsh-style="pixel"] body[data-ds-dark-theme]{--dshss-brand-tint:#e8e8e8}',
       'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
       'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
       'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
@@ -1663,13 +1587,9 @@ window.__ModuleLoader__.load({
       // transparent so the card's own fill shows through.
       'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
       // A little more than a recolour where the look has a texture of its own.
-      'html[data-dsh-style="pixel"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="conversation.hero.brand.mark"] svg{image-rendering:pixelated}',
       'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      'html[data-dsh-style="pixel"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0 1px,rgba(0,0,0,0) 1px 3px),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,rgba(255,255,255,0) 1px 3px)}',
       'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
-      'html[data-dsh-style="forest"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(66rem 40rem at 50% -12%,rgba(96,140,72,.10),transparent 64%)}',
-      'html[data-dsh-style="dusk"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 40rem at 50% -10%,rgba(212,98,60,.13),transparent 62%),radial-gradient(48rem 30rem at 92% 4%,rgba(123,74,143,.10),transparent 60%)}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
@@ -1718,16 +1638,10 @@ window.__ModuleLoader__.load({
         'panel.reset': '恢复默认外观',
         'panel.note': '选择会保存在本机，下次打开仍然生效。',
         'panel.close': '返回对话',
-        'style.pixel.name': '像素风',
-        'style.pixel.desc': '8-bit 街机质感：等宽字体、硬边直角与扫描线。',
         'style.minimal.name': '极简',
         'style.minimal.desc': '近乎纯粹的纸白界面，收掉阴影，把注意力留给内容。',
         'style.neon.name': '霓虹',
         'style.neon.desc': '深空底色配青紫霓虹光晕，圆角与辉光。',
-        'style.forest.name': '森系',
-        'style.forest.desc': '苔绿与暖砂交织的自然配色，柔和不刺眼。',
-        'style.dusk.name': '暮霞',
-        'style.dusk.desc': '赤陶与暮紫的黄昏色调，温暖而安静。',
       },
       en: {
         'panel.label': 'Visual styles',
@@ -1737,16 +1651,10 @@ window.__ModuleLoader__.load({
         'panel.reset': 'Restore default look',
         'panel.note': 'Saved on this device and restored next time.',
         'panel.close': 'Back to conversation',
-        'style.pixel.name': 'Pixel',
-        'style.pixel.desc': '8-bit arcade flavor: monospace type, hard edges, and scanlines.',
         'style.minimal.name': 'Minimal',
         'style.minimal.desc': 'Near-plain paper surfaces with shadows dialed back so content leads.',
         'style.neon.name': 'Neon',
         'style.neon.desc': 'Deep-space backdrop with cyan and magenta glow.',
-        'style.forest.name': 'Forest',
-        'style.forest.desc': 'Mossy greens and warm sand, soft on the eyes.',
-        'style.dusk.name': 'Dusk',
-        'style.dusk.desc': 'Terracotta and dusk violet, a warm evening palette.',
       },
       ja: {
         'panel.label': 'ビジュアルスタイル',
@@ -1756,16 +1664,10 @@ window.__ModuleLoader__.load({
         'panel.reset': '既定の外観に戻す',
         'panel.note': 'この端末に保存され、次回も復元されます。',
         'panel.close': '会話に戻る',
-        'style.pixel.name': 'ピクセル',
-        'style.pixel.desc': '8 ビット風：等幅フォント、角ばった輪郭、走査線。',
         'style.minimal.name': 'ミニマル',
         'style.minimal.desc': 'ほぼ無装飾の紙のような画面。影を抑え、内容に集中。',
         'style.neon.name': 'ネオン',
         'style.neon.desc': '深宇宙の背景にシアンとマゼンタの輝き。',
-        'style.forest.name': 'フォレスト',
-        'style.forest.desc': '苔の緑と暖かな砂色の自然な配色。',
-        'style.dusk.name': 'トワイライト',
-        'style.dusk.desc': 'テラコッタと夕暮れの紫。暖かな夕方の色。',
       },
       es: {
         'panel.label': 'Estilo visual',
@@ -1775,16 +1677,10 @@ window.__ModuleLoader__.load({
         'panel.reset': 'Restaurar aspecto predeterminado',
         'panel.note': 'Se guarda en este dispositivo y se restaura la próxima vez.',
         'panel.close': 'Volver a la conversación',
-        'style.pixel.name': 'Píxel',
-        'style.pixel.desc': 'Estética de 8 bits: tipografía monoespaciada, bordes duros y líneas de barrido.',
         'style.minimal.name': 'Minimalista',
         'style.minimal.desc': 'Superficies casi lisas con sombras atenuadas para dar prioridad al contenido.',
         'style.neon.name': 'Neón',
         'style.neon.desc': 'Fondo de espacio profundo con brillo cian y magenta.',
-        'style.forest.name': 'Bosque',
-        'style.forest.desc': 'Verdes musgosos y arena cálida, suave a la vista.',
-        'style.dusk.name': 'Ocaso',
-        'style.dusk.desc': 'Terracota y violeta crepuscular: una paleta cálida de atardecer.',
       },
       fr: {
         'panel.label': 'Style visuel',
@@ -1794,16 +1690,10 @@ window.__ModuleLoader__.load({
         'panel.reset': "Rétablir l'apparence par défaut",
         'panel.note': 'Enregistré sur cet appareil et restauré la prochaine fois.',
         'panel.close': 'Retour à la conversation',
-        'style.pixel.name': 'Pixel',
-        'style.pixel.desc': 'Ambiance 8 bits : police à chasse fixe, angles nets et lignes de balayage.',
         'style.minimal.name': 'Minimal',
         'style.minimal.desc': 'Surfaces presque nues, ombres discrètes pour laisser la place au contenu.',
         'style.neon.name': 'Néon',
         'style.neon.desc': 'Fond spatial profond avec des lueurs cyan et magenta.',
-        'style.forest.name': 'Forêt',
-        'style.forest.desc': 'Verts moussus et sable chaud, doux pour les yeux.',
-        'style.dusk.name': 'Crépuscule',
-        'style.dusk.desc': 'Terre cuite et violet crépusculaire, une palette chaude de fin de journée.',
       },
       de: {
         'panel.label': 'Visueller Stil',
@@ -1813,16 +1703,10 @@ window.__ModuleLoader__.load({
         'panel.reset': 'Standardaussehen wiederherstellen',
         'panel.note': 'Wird auf diesem Gerät gespeichert und beim nächsten Mal wiederhergestellt.',
         'panel.close': 'Zurück zum Gespräch',
-        'style.pixel.name': 'Pixel',
-        'style.pixel.desc': '8-Bit-Look: Monospace-Schrift, harte Kanten und Scanlines.',
         'style.minimal.name': 'Minimal',
         'style.minimal.desc': 'Fast blanke Papierflächen, Schatten zurückgenommen, Inhalt im Vordergrund.',
         'style.neon.name': 'Neon',
         'style.neon.desc': 'Tiefraum-Hintergrund mit Cyan- und Magenta-Leuchten.',
-        'style.forest.name': 'Wald',
-        'style.forest.desc': 'Moosgrün und warmer Sand, angenehm für die Augen.',
-        'style.dusk.name': 'Dämmerung',
-        'style.dusk.desc': 'Terrakotta und Dämmerungsviolett, eine warme Abendpalette.',
       },
       ru: {
         'panel.label': 'Визуальный стиль',
@@ -1832,16 +1716,10 @@ window.__ModuleLoader__.load({
         'panel.reset': 'Вернуть оформление по умолчанию',
         'panel.note': 'Сохраняется на этом устройстве и восстанавливается при следующем открытии.',
         'panel.close': 'Вернуться к диалогу',
-        'style.pixel.name': 'Пиксель',
-        'style.pixel.desc': 'Эстетика 8 бит: моноширинный шрифт, жёсткие углы и строки развёртки.',
         'style.minimal.name': 'Минимализм',
         'style.minimal.desc': 'Почти чистые бумажные поверхности, тени приглушены, главное — контент.',
         'style.neon.name': 'Неон',
         'style.neon.desc': 'Глубокий космический фон с бирюзовым и пурпурным свечением.',
-        'style.forest.name': 'Лес',
-        'style.forest.desc': 'Мшистая зелень и тёплый песок, мягко для глаз.',
-        'style.dusk.name': 'Сумерки',
-        'style.dusk.desc': 'Терракота и сумеречный фиолетовый — тёплая вечерняя палитра.',
       },
       pt: {
         'panel.label': 'Estilo visual',
@@ -1851,16 +1729,10 @@ window.__ModuleLoader__.load({
         'panel.reset': 'Restaurar aparência predefinida',
         'panel.note': 'Guardado neste dispositivo e restaurado da próxima vez.',
         'panel.close': 'Voltar à conversa',
-        'style.pixel.name': 'Pixel',
-        'style.pixel.desc': 'Estética de 8 bits: tipo monoespaçado, cantos duros e linhas de varrimento.',
         'style.minimal.name': 'Minimal',
         'style.minimal.desc': 'Superfícies quase lisas com sombras atenuadas para dar destaque ao conteúdo.',
         'style.neon.name': 'Neon',
         'style.neon.desc': 'Fundo de espaço profundo com brilho ciano e magenta.',
-        'style.forest.name': 'Floresta',
-        'style.forest.desc': 'Verdes musgosos e areia quente, suaves para os olhos.',
-        'style.dusk.name': 'Crepúsculo',
-        'style.dusk.desc': 'Terracota e violeta crepuscular, uma paleta quente de fim de tarde.',
       },
     };
 
@@ -1875,8 +1747,8 @@ window.__ModuleLoader__.load({
         'panel.light': '浅色时',
         'panel.dark': '深色时',
         'panel.defaultOption': '默认',
-        'style.pixel-core.name': '像素·硬核',
-        'style.pixel-core.desc': '去掉扫描线的硬核像素：点阵字体、零圆角、硬阴影与主色块。',
+        'style.pixel-core.name': '像素',
+        'style.pixel-core.desc': '点阵字体、零圆角、硬阴影与主色块，没有扫描线与插画。',
         'style.github.name': 'GitHub',
         'style.github.desc': 'GitHub 的浅色与深色配色，克制清晰，配 Fira Code 代码字体。',
         'style.vscode.name': 'VS Code',
@@ -1890,8 +1762,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'In light mode',
         'panel.dark': 'In dark mode',
         'panel.defaultOption': 'Default',
-        'style.pixel-core.name': 'Pixel HD',
-        'style.pixel-core.desc': 'Hardcore pixel with the scanlines removed: bitmap type, zero radius and primary-color blocks.',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Bitmap font, zero radius, hard shadows and primary colour blocks; no scanlines or artwork.',
         'style.github.name': 'GitHub',
         'style.github.desc': "GitHub's light and dark palettes, restrained and crisp, with Fira Code for code.",
         'style.vscode.name': 'VS Code',
@@ -1905,8 +1777,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'ライト時',
         'panel.dark': 'ダーク時',
         'panel.defaultOption': '既定',
-        'style.pixel-core.name': 'ピクセル・ハード',
-        'style.pixel-core.desc': '走査線を外した硬派なピクセル：ドット調フォント、角丸なし、原色ブロック。',
+        'style.pixel-core.name': 'ピクセル',
+        'style.pixel-core.desc': 'ビットマップフォント、角丸なし、硬い影と主色のブロック。走査線もイラストもなし。',
         'style.github.name': 'GitHub',
         'style.github.desc': 'GitHub のライト／ダーク配色。抑制の効いた見やすさ、コードは Fira Code。',
         'style.vscode.name': 'VS Code',
@@ -1920,8 +1792,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'En modo claro',
         'panel.dark': 'En modo oscuro',
         'panel.defaultOption': 'Predeterminado',
-        'style.pixel-core.name': 'Píxel HD',
-        'style.pixel-core.desc': 'Píxel duro sin líneas de barrido: tipografía de puntos, sin redondeo y bloques de color.',
+        'style.pixel-core.name': 'Píxel',
+        'style.pixel-core.desc': 'Fuente de mapa de bits, sin redondeo, sombras duras y bloques de color primario; sin líneas de barrido ni ilustraciones.',
         'style.github.name': 'GitHub',
         'style.github.desc': 'Paletas clara y oscura de GitHub, sobrias y nítidas, con Fira Code para el código.',
         'style.vscode.name': 'VS Code',
@@ -1935,8 +1807,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'En mode clair',
         'panel.dark': 'En mode sombre',
         'panel.defaultOption': 'Par défaut',
-        'style.pixel-core.name': 'Pixel HD',
-        'style.pixel-core.desc': 'Pixel radical sans lignes de balayage : typo en points, angles vifs et blocs de couleur.',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Police bitmap, aucun arrondi, ombres dures et blocs de couleur primaire ; sans lignes de balayage ni illustrations.',
         'style.github.name': 'GitHub',
         'style.github.desc': 'Les palettes claire et sombre de GitHub, sobres et nettes, avec Fira Code pour le code.',
         'style.vscode.name': 'VS Code',
@@ -1950,8 +1822,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'Im hellen Modus',
         'panel.dark': 'Im dunklen Modus',
         'panel.defaultOption': 'Standard',
-        'style.pixel-core.name': 'Pixel HD',
-        'style.pixel-core.desc': 'Kompromissloser Pixel-Look ohne Scanlines: Punktschrift, harte Kanten und Farbblöcke.',
+        'style.pixel-core.name': 'Pixel',
+        'style.pixel-core.desc': 'Bitmap-Schrift, keine Rundungen, harte Schatten und Primärfarbflächen; ohne Scanlines oder Illustrationen.',
         'style.github.name': 'GitHub',
         'style.github.desc': 'GitHubs helle und dunkle Palette, zurückhaltend und klar, mit Fira Code für Code.',
         'style.vscode.name': 'VS Code',
@@ -1965,8 +1837,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'В светлой теме',
         'panel.dark': 'В тёмной теме',
         'panel.defaultOption': 'По умолчанию',
-        'style.pixel-core.name': 'Пиксель HD',
-        'style.pixel-core.desc': 'Жёсткий пиксель без строк развёртки: точечный шрифт, без скруглений и цветные блоки.',
+        'style.pixel-core.name': 'Пиксель',
+        'style.pixel-core.desc': 'Точечный шрифт, без скруглений, жёсткие тени и блоки основного цвета; без развёртки и иллюстраций.',
         'style.github.name': 'GitHub',
         'style.github.desc': 'Светлая и тёмная палитры GitHub, сдержанные и чёткие, с Fira Code для кода.',
         'style.vscode.name': 'VS Code',
@@ -1980,8 +1852,8 @@ window.__ModuleLoader__.load({
         'panel.light': 'No modo claro',
         'panel.dark': 'No modo escuro',
         'panel.defaultOption': 'Predefinido',
-        'style.pixel-core.name': 'Pixel HD',
-        'style.pixel-core.desc': 'Pixel duro sem linhas de varrimento: tipo pontilhado, sem cantos redondos e blocos de cor.',
+        'style.pixel-core.name': 'Píxel',
+        'style.pixel-core.desc': 'Fonte bitmap, sem cantos arredondados, sombras duras e blocos de cor primária; sem linhas de varredura nem ilustrações.',
         'style.github.name': 'GitHub',
         'style.github.desc': 'As paletas clara e escura do GitHub, sóbrias e nítidas, com Fira Code para código.',
         'style.vscode.name': 'VS Code',
@@ -2873,6 +2745,32 @@ window.__ModuleLoader__.load({
       return value;
     }
 
+    /** Panel-side listeners for host scheme flips; read-only, never writes. */
+    const schemeListeners = new Set();
+
+    /**
+     * The host's current scheme, re-rendering the panel when it flips. The style
+     * grid previews each look in the scheme that is actually on screen, so the
+     * gallery must follow a light/dark switch without reopening the panel.
+     */
+    function useScheme() {
+      const [scheme, setScheme] = React.useState(currentScheme());
+      React.useEffect(function () {
+        const listener = function () {
+          const next = currentScheme();
+          setScheme(function (previous) {
+            return previous === next ? previous : next;
+          });
+        };
+        schemeListeners.add(listener);
+        listener();
+        return function () {
+          schemeListeners.delete(listener);
+        };
+      }, []);
+      return scheme;
+    }
+
     /* ------------------------------------------------------------------ *
      * Components.                                                          *
      * ------------------------------------------------------------------ */
@@ -2905,11 +2803,23 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * The palette a preview paints with. Previews follow the scheme that is live
+     * (or an explicitly requested side in split mode), so the gallery reads as one
+     * coherent set instead of a mix of dark and light tiles.
+     */
+    function paletteOf(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const side = scheme === 'dark' ? style.dark : style.light;
+      if (side !== null && typeof side === 'object') return side;
+      return style.preview;
+    }
+
     function StyleCard(props) {
       const style = props.style;
       const active = props.active;
       const t = props.t;
-      const preview = style.preview;
+      const preview = paletteOf(style, props.scheme);
       return h(
         'button',
         {
@@ -2969,7 +2879,7 @@ window.__ModuleLoader__.load({
       const selected = props.selected;
       const t = props.t;
       const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      const dot = style === null ? 'var(--dsw-alias-label-caption)' : style.preview.accent;
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : paletteOf(style, props.scheme).accent;
       return h(
         'button',
         {
@@ -2990,10 +2900,11 @@ window.__ModuleLoader__.load({
 
     function ComboDots(props) {
       const style = props.style;
+      const palette = paletteOf(style, props.scheme);
       const colors =
-        style === null
+        palette === null
           ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
-          : [style.preview.bg, style.preview.surface, style.preview.accent];
+          : [palette.bg, palette.surface, palette.accent];
       return h(
         'span',
         { className: 'dshss-combo', 'aria-hidden': 'true' },
@@ -3011,6 +2922,7 @@ window.__ModuleLoader__.load({
         return h(StyleChip, {
           key: id,
           style: style,
+          scheme: props.scheme,
           selected: props.selectedId === id,
           t: t,
           onPick: function () {
@@ -3025,7 +2937,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'dshss-splitHead' },
           h('span', { className: 'dshss-splitTitle' }, props.title),
-          h(ComboDots, { style: findStyle(props.selectedId) })
+          h(ComboDots, { style: findStyle(props.selectedId), scheme: props.scheme })
         ),
         h('div', { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.title }, chips)
       );
@@ -3299,6 +3211,23 @@ window.__ModuleLoader__.load({
       return first === '' ? null : first;
     }
 
+    /**
+     * Generic CSS font keywords (`ui-sans-serif`, `ui-monospace`, `system-ui`)
+     * are not families: they mean "whatever the platform uses". Showing the raw
+     * keyword in a label reads like a font name, so name the role instead.
+     */
+    function genericFamilyLabel(family, t) {
+      const key = family.toLowerCase();
+      if (key === 'ui-monospace' || key === 'monospace' || key === 'ui-rounded') return t('panel.fontGenericMono');
+      if (
+        key === 'ui-sans-serif' || key === 'sans-serif' || key === 'system-ui'
+        || key === '-apple-system' || key === 'blinkmacsystemfont'
+      ) {
+        return t('panel.fontGenericSans');
+      }
+      return family;
+    }
+
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
@@ -3310,7 +3239,50 @@ window.__ModuleLoader__.load({
     /** Label for a slot or picker that follows the look, naming the real family. */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
-      return family === null ? t('panel.fontSystemDefault') : family;
+      return family === null ? t('panel.fontSystemDefault') : genericFamilyLabel(family, t);
+    }
+
+    /**
+     * Measure whether a resolved stack really draws coding ligatures.
+     *
+     * A look may name a generic stack (`ui-monospace, …, Consolas`), so the
+     * family alone cannot answer this: on Windows that resolves to Consolas,
+     * which has no ligatures at all, and the checkbox used to stay tickable while
+     * nothing on screen changed. Two hidden spans with identical text, one with
+     * ligatures forced on and one forced off, are compared once per stack.
+     */
+    const LIGATURE_PROBE_TEXT = '=> !== -> <= >= === +++';
+    const ligatureProbe = new Map();
+    function probeLigatures(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      if (ligatureProbe.has(stack)) return ligatureProbe.get(stack);
+      let answer = null;
+      try {
+        if (typeof document === 'undefined' || document.body === null) return null;
+        const holder = document.createElement('span');
+        holder.setAttribute('aria-hidden', 'true');
+        holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:24px;font-family:'
+          + stack
+          + ';';
+        const paint = function (ligatures) {
+          const span = document.createElement('span');
+          span.style.cssText = ligatures
+            ? 'font-variant-ligatures:common-ligatures;font-feature-settings:"liga" 1,"calt" 1;'
+            : 'font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;';
+          span.textContent = LIGATURE_PROBE_TEXT;
+          holder.appendChild(span);
+          return span.getBoundingClientRect().width;
+        };
+        document.body.appendChild(holder);
+        const plain = paint(false);
+        const ligated = paint(true);
+        holder.remove();
+        if (plain > 0) answer = Math.abs(ligated - plain) > 0.5;
+      } catch (_error) {
+        answer = null;
+      }
+      ligatureProbe.set(stack, answer);
+      return answer;
     }
 
     /** True/false when the family's ligature support is known, null when it is not. */
@@ -3320,12 +3292,16 @@ window.__ModuleLoader__.load({
       if (family === null) {
         family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
       }
-      if (family === null) return null;
+      const stack = fontStack('code', font.slots.code) || lookStack('code', look);
+      if (family === null) return stack === null ? null : probeLigatures(stack);
       const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
-      if (builtin === undefined) return null;
-      // `undefined` means "we do not know" (a system family we cannot probe),
-      // which must stay distinct from a known "no".
-      if (builtin.ligatures === undefined) return null;
+      if (builtin === undefined) {
+        // A system family or a generic keyword: measure what actually renders.
+        return stack === null ? null : probeLigatures(stack);
+      }
+      // `undefined` means "we do not know" from the table; the probe can still
+      // answer it by measuring the real stack.
+      if (builtin.ligatures === undefined) return stack === null ? null : probeLigatures(stack);
       return builtin.ligatures === true;
     }
 
@@ -3355,6 +3331,23 @@ window.__ModuleLoader__.load({
       const slot = props.slot;
       const look = props.look;
       const pick = font.slots[slot];
+      // The ligature probe measures a real stack, so it has to run again once the
+      // bundled webfonts finish loading — before that, a stack that falls back to
+      // one of them can measure the fallback font and report "no ligatures".
+      const [, refreshProbe] = React.useState(0);
+      React.useEffect(function () {
+        let alive = true;
+        const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+        if (fonts === undefined || typeof fonts.ready?.then !== 'function') return undefined;
+        fonts.ready.then(function () {
+          if (!alive) return;
+          ligatureProbe.clear();
+          refreshProbe(function (tick) { return tick + 1; });
+        });
+        return function () {
+          alive = false;
+        };
+      }, []);
       const stack = fontStack(slot, pick) || lookStack(slot, look);
       const sampleStyle = { fontFamily: stack || undefined };
       if (slot === 'code') {
@@ -3625,7 +3618,10 @@ window.__ModuleLoader__.load({
       const t = props.t;
       const closePanel = props.closePanel;
       const selection = useSelection();
-      const look = currentScheme() === 'dark'
+      // Follow the live scheme: every preview tile is painted in the scheme that
+      // is actually on screen, and the panel re-renders when the host flips.
+      const scheme = useScheme();
+      const look = scheme === 'dark'
         ? (selection.same ? findStyle(selection.light) : findStyle(selection.dark))
         : findStyle(selection.light);
       const isDefault = selection.light === 'default' && selection.dark === 'default' && fontIsDefault(selection.font);
@@ -3633,6 +3629,7 @@ window.__ModuleLoader__.load({
         return h(StyleCard, {
           key: style.id,
           style: style,
+          scheme: scheme,
           active: selection.light === style.id,
           t: t,
           onPick: selectBoth,
@@ -3661,8 +3658,8 @@ window.__ModuleLoader__.load({
         : h(
             'div',
             { className: 'dshss-split' },
-            h(SplitPicker, { t: t, title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
-            h(SplitPicker, { t: t, title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
+            h(SplitPicker, { t: t, scheme: 'light', title: t('panel.light'), selectedId: selection.light, onPick: selectLight }),
+            h(SplitPicker, { t: t, scheme: 'dark', title: t('panel.dark'), selectedId: selection.dark, onPick: selectDark })
           );
       return h(
         'div',
@@ -4222,8 +4219,21 @@ window.__ModuleLoader__.load({
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
         const off = ctx.on('theme/change', scheduleSync);
+        // The open panel mirrors a scheme flip too (the style grid previews each
+        // look in the live scheme). This listener only reads the attribute.
+        const offScheme = ctx.on('theme/change', function () {
+          if (schemeListeners.size === 0) return;
+          for (const listener of Array.from(schemeListeners)) {
+            try {
+              listener();
+            } catch (_error) {
+              // One broken panel listener must not stop the others.
+            }
+          }
+        });
         return function () {
           off();
+          offScheme();
           if (disposeLayer !== null) {
             try {
               disposeLayer();

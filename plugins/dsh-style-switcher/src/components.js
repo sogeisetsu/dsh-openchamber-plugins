@@ -30,11 +30,23 @@
       );
     }
 
+    /**
+     * The palette a preview paints with. Previews follow the scheme that is live
+     * (or an explicitly requested side in split mode), so the gallery reads as one
+     * coherent set instead of a mix of dark and light tiles.
+     */
+    function paletteOf(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const side = scheme === 'dark' ? style.dark : style.light;
+      if (side !== null && typeof side === 'object') return side;
+      return style.preview;
+    }
+
     function StyleCard(props) {
       const style = props.style;
       const active = props.active;
       const t = props.t;
-      const preview = style.preview;
+      const preview = paletteOf(style, props.scheme);
       return h(
         'button',
         {
@@ -94,7 +106,7 @@
       const selected = props.selected;
       const t = props.t;
       const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      const dot = style === null ? 'var(--dsw-alias-label-caption)' : style.preview.accent;
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : paletteOf(style, props.scheme).accent;
       return h(
         'button',
         {
@@ -115,10 +127,11 @@
 
     function ComboDots(props) {
       const style = props.style;
+      const palette = paletteOf(style, props.scheme);
       const colors =
-        style === null
+        palette === null
           ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
-          : [style.preview.bg, style.preview.surface, style.preview.accent];
+          : [palette.bg, palette.surface, palette.accent];
       return h(
         'span',
         { className: 'dshss-combo', 'aria-hidden': 'true' },
@@ -136,6 +149,7 @@
         return h(StyleChip, {
           key: id,
           style: style,
+          scheme: props.scheme,
           selected: props.selectedId === id,
           t: t,
           onPick: function () {
@@ -150,7 +164,7 @@
           'div',
           { className: 'dshss-splitHead' },
           h('span', { className: 'dshss-splitTitle' }, props.title),
-          h(ComboDots, { style: findStyle(props.selectedId) })
+          h(ComboDots, { style: findStyle(props.selectedId), scheme: props.scheme })
         ),
         h('div', { className: 'dshss-chips', role: 'radiogroup', 'aria-label': props.title }, chips)
       );

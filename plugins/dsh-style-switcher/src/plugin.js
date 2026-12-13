@@ -494,8 +494,21 @@
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
         const off = ctx.on('theme/change', scheduleSync);
+        // The open panel mirrors a scheme flip too (the style grid previews each
+        // look in the live scheme). This listener only reads the attribute.
+        const offScheme = ctx.on('theme/change', function () {
+          if (schemeListeners.size === 0) return;
+          for (const listener of Array.from(schemeListeners)) {
+            try {
+              listener();
+            } catch (_error) {
+              // One broken panel listener must not stop the others.
+            }
+          }
+        });
         return function () {
           off();
+          offScheme();
           if (disposeLayer !== null) {
             try {
               disposeLayer();

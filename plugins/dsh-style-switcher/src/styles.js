@@ -116,13 +116,11 @@
       // swapping its geometry is what broke the hero before. Each look only
       // tints them through the inherited colour, which keeps pixel / mario /
       // claude / opencode inside their palette while github-dark, vscode,
-      // minimal, blue, forest, dusk and eyecare keep the untouched ink colour.
+      // minimal, blue and eyecare keep the untouched ink colour.
       'html[data-dsh-style]{--dshss-brand-tint:currentColor}',
       'html[data-dsh-style] [data-slot="sidebar.brand.mark"],html[data-dsh-style] [data-slot="sidebar.brand.name"],html[data-dsh-style] [data-slot="conversation.hero.brand.mark"]{color:var(--dshss-brand-tint)}',
       'html[data-dsh-style="mario"]{--dshss-brand-tint:#b07a12}',
       'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
-      'html[data-dsh-style="pixel"]{--dshss-brand-tint:#101010}',
-      'html[data-dsh-style="pixel"] body[data-ds-dark-theme]{--dshss-brand-tint:#e8e8e8}',
       'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
       'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
       'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
@@ -151,13 +149,9 @@
       // transparent so the card's own fill shows through.
       'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
       // A little more than a recolour where the look has a texture of its own.
-      'html[data-dsh-style="pixel"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="pixel-core"] [data-slot="conversation.hero.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="mario"] [data-slot="conversation.hero.brand.mark"] svg{image-rendering:pixelated}',
       'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      'html[data-dsh-style="pixel"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0 1px,rgba(0,0,0,0) 1px 3px),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,rgba(255,255,255,0) 1px 3px)}',
       'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
-      'html[data-dsh-style="forest"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(66rem 40rem at 50% -12%,rgba(96,140,72,.10),transparent 64%)}',
-      'html[data-dsh-style="dusk"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 40rem at 50% -10%,rgba(212,98,60,.13),transparent 62%),radial-gradient(48rem 30rem at 92% 4%,rgba(123,74,143,.10),transparent 60%)}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
