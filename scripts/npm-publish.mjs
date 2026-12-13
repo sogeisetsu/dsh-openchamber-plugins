@@ -9,10 +9,12 @@
  * to publish fails the run (exit 1) after the rest were attempted, and a
  * re-run picks up exactly where it stopped.
  *
- * Authentication comes from the environment: OIDC trusted publishing in
- * GitHub Actions (see .github/workflows/publish-npm.yml), or a local
- * `npm login` session when run by hand. `--dry-run` prints the plan
- * (including the registry existence check) without publishing.
+ * Authentication comes from the environment: `NODE_AUTH_TOKEN` (the
+ * NPM_TOKEN repository secret in GitHub Actions, see
+ * .github/workflows/publish-npm.yml), or a local `npm login` session when
+ * run by hand. In Actions the publish also requests a provenance
+ * attestation. `--dry-run` prints the plan (including the registry
+ * existence check) without publishing.
  *
  * Zero dependencies, Node >= 22. Run from the repository root:
  *   node scripts/npm-publish.mjs [--dry-run]
@@ -56,7 +58,10 @@ for (const dir of pluginDirs) {
     results.push({ name, version, status: 'would publish' });
     continue;
   }
-  const published = spawnSync(npm, ['publish', '--access', 'public'], {
+  const publishArgs = ['publish', '--access', 'public'];
+  // Provenance attestations can only be minted from Actions (OIDC).
+  if (process.env.GITHUB_ACTIONS) publishArgs.push('--provenance');
+  const published = spawnSync(npm, publishArgs, {
     cwd: bundleDir,
     stdio: 'inherit',
   });
