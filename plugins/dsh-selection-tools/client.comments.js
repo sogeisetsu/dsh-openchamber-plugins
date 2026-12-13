@@ -547,22 +547,11 @@ window.__ModuleLoader__.load({
 				const flashDiag = (text) => {
 					setDiag(text);
 				};
-				// TEMPORARY self-identifying markers: the mount marker proves which
-				// build the page runs, the keydown marker prints the raw event, and
-				// the heartbeat proves the component is still alive after queueing.
-				const marker = 'selection-tools dock 已挂载 · build 0.5.19';
+				// TEMPORARY self-identifying marker: proves which build the page runs.
+				const marker = 'selection-tools dock 已挂载 · build 0.5.20';
 				React.useEffect(() => {
 					flashDiag(marker);
 				}, []);
-				React.useEffect(() => {
-					const beat = () => setDiag('alive · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + ' · build 0.5.19');
-					beat();
-					const id = setInterval(beat, 2000);
-					return () => {
-						clearInterval(id);
-						setDiag('cleanup：监听已移除');
-					};
-				}, [sessionId]);
 				const flash = (key) => {
 					setHint(api.t(key));
 					clearTimeout(hintTimer.current);
@@ -578,8 +567,6 @@ window.__ModuleLoader__.load({
 					 * itself (setDiag), so nothing can be missed — no console needed.
 					 * Removed once the gesture lands. */
 					const onKey = (event) => {
-						// TEMPORARY: first line of every keydown — the raw event itself.
-						flashDiag('keydown: key=' + String(event.key) + ' composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing) + ' shift=' + String(event.shiftKey));
 						if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
 						if (event.nativeEvent.isComposing === true || event.isComposing === true) return;
 						let reason = null;
