@@ -20,13 +20,28 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
+## v0.7.2 — 2026-12-14
+
+Two bundles join the set — the Markdown table copy button and the composer
+draft refine button. The collapse plugin gains question-reply folding and a
+steering toggle placement fix; `dsh-git-operations` and `dsh-mermaid` are
+manifest-only engine declarations. Thirteen assets: one tarball per bundle
+plus `dsh-skills-0.7.2.tar.gz`.
+
 | Bundle | Version | Change |
 | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — |
 | `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
+| `dsh-composer-draft-refine` | 0.1.1 | **added** |
+| `dsh-files-show-hidden` | 0.1.5 | — |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
+| `dsh-large-text-paste` | 0.4.8 | — |
+| `dsh-markdown-table-to-clipboard` | 0.1.1 | **added** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
-| `dsh-markdown-table-to-clipboard` | 0.1.1 | new |
-| `dsh-composer-draft-refine` | 0.1.1 | new |
+| `dsh-model-favorites` | 2.4.2 | — |
+| `dsh-selection-tools` | 0.5.25 | — |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | — |
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
   Question answer. That view has no `data-message-bubble` and lists each question

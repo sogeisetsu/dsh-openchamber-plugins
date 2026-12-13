@@ -17,13 +17,27 @@
 
 尚未进入任何 `v*` tag。
 
+## v0.7.2 — 2026-12-14
+
+新增两个 bundle——Markdown 表格复制按钮与输入框草稿优化按钮。折叠插件新增
+「问题回答」回显气泡折叠并修复 steering 行控件位置；`dsh-git-operations` 与
+`dsh-mermaid` 只是清单上的引擎声明。共 13 个附件：每个 bundle 一个 tarball，
+外加 `dsh-skills-0.7.2.tar.gz`。
+
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — |
 | `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
+| `dsh-composer-draft-refine` | 0.1.1 | **新增** |
+| `dsh-files-show-hidden` | 0.1.5 | — |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
+| `dsh-large-text-paste` | 0.4.8 | — |
+| `dsh-markdown-table-to-clipboard` | 0.1.1 | **新增** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
-| `dsh-markdown-table-to-clipboard` | 0.1.1 | 新增 |
-| `dsh-composer-draft-refine` | 0.1.1 | 新增 |
+| `dsh-model-favorites` | 2.4.2 | — |
+| `dsh-selection-tools` | 0.5.25 | — |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | — |
 
 - `dsh-collapse-long-user-messages` 0.1.11 折叠「问题回答」的回显气泡。那个视图没有
   `data-message-bubble`，正文是逐个「问题 + 回答」的 `<dl>`，所以原有两条路径都够不到它。
