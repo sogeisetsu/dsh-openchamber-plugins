@@ -572,7 +572,7 @@ window.__ModuleLoader__.load({
 						// keys no longer overwrite the strip.
 						if (event.key !== 'Enter') return;
 						const parts = [
-							'composing=' + String(event.nativeEvent?.isComposing ?? event.isComposing),
+							'composing=' + String(event.isComposing),
 							'shift=' + String(event.shiftKey),
 							'ctrl=' + String(event.ctrlKey),
 							'alt=' + String(event.altKey),
@@ -585,7 +585,7 @@ window.__ModuleLoader__.load({
 						try {
 							if (event.shiftKey === true) verdict = '被过滤：shift';
 							else if (event.ctrlKey === true || event.altKey === true || event.metaKey === true) verdict = '被过滤：修饰键';
-							else if (event.nativeEvent.isComposing === true || event.isComposing === true) verdict = '被过滤：composing';
+							else if (event.isComposing === true) verdict = '被过滤：composing';
 							else {
 								facade = inputFacade(sessions, sessionId);
 								if (facade === null) verdict = '无法访问输入框门面';
