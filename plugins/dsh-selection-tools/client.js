@@ -469,7 +469,7 @@ window.__ModuleLoader__.load({
 				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
 				const sessions = ctx.get('sessions');
 				const sessionsReady = sessions !== null && typeof sessions === 'object' && typeof sessions.scope === 'function' ? sessions : null;
-				const ops = commentsModule.createComments({ sessions: sessionsReady, clientCtx: ctx });
+				const ops = commentsModule.createComments({ sessions: sessionsReady });
 				const comments = commentsModule.createCommentsUi({ api, shared, sessions: sessionsReady, ops, commentStore });
 				const inputTriggers = ctx.get('inputTriggers');
 				if (inputTriggers !== null && typeof inputTriggers === 'object' && typeof inputTriggers.registerSource === 'function') {

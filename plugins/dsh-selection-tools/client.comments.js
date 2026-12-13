@@ -263,18 +263,16 @@ window.__ModuleLoader__.load({
 		 * op runs in the 'plain' phase only; anything else reports instead of
 		 * acting.
 		 */
-		function createComments({ sessions, clientCtx }) {
+		function createComments({ sessions }) {
 			/**
-			 * The queue-steering face. QueueDock resolves `conversation` from the
-			 * plugin-level client context, where `updateQueue` routes by global
-			 * item id; the session-scoped face is the fallback.
+			 * The queue-steering face. Only the session-scoped conversation service
+			 * works here: `conversation` is a scope-addressed service, so its
+			 * `updateQueue` throws on the root context ("requires a session
+			 * scope") — the root branch that earlier versions preferred was the
+			 * reason the gesture silently did nothing. This is the same face the
+			 * host's own QueueDock Steer button uses.
 			 */
 			function conversationOf(sessionId) {
-				try {
-					const root = clientCtx !== null && typeof clientCtx === 'object' && typeof clientCtx.get === 'function'
-						? clientCtx.get('conversation') : undefined;
-					if (root !== null && root !== undefined && typeof root === 'object' && typeof root.updateQueue === 'function') return root;
-				} catch { /* fall through to the session scope */ }
 				try {
 					const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined;
 					const conversation = scope && typeof scope.get === 'function' ? scope.get('conversation') : undefined;
@@ -543,7 +541,6 @@ window.__ModuleLoader__.load({
 				// The gates keep every other Enter untouched: focus outside the
 				// composer, a queue row's inline editor, an open trigger menu, typed
 				// text, staged comment chips, or a busy machine all fall through.
-				const queueRows = typeof props.useProjection === 'function' ? props.useProjection('inbox')?.['next-turn'] : null;
 				React.useEffect(() => {
 					/** TEMPORARY DIAGNOSTIC: every failed gate speaks, so a silent
 					 * interception is observable. Removed once the gesture lands. */
@@ -562,9 +559,11 @@ window.__ModuleLoader__.load({
 							if (typeof fresh.draft !== 'string') { diagnose(facade, 'draft is not a string'); return; }
 							if (fresh.draft.trim() !== '') { diagnose(facade, 'draft not empty (length ' + fresh.draft.length + ')'); return; }
 							if (Array.isArray(fresh.occurrences) && fresh.occurrences.length > 0) { diagnose(facade, 'staged comments present: ' + fresh.occurrences.length); return; }
-							const rows = Array.isArray(queueRows) ? queueRows : [];
+							// InputState.queue is the same inbox projection the host's
+							// queue dock renders, maintained by the facade itself.
+							const rows = Array.isArray(fresh.queue) ? fresh.queue : [];
 							if (rows.length === 0) {
-								diagnose(facade, 'queue projection ' + (Array.isArray(queueRows) ? 'is empty' : 'missing: ' + typeof queueRows));
+								diagnose(facade, 'queue projection ' + (Array.isArray(fresh.queue) ? 'is empty' : 'missing: ' + typeof fresh.queue));
 								return;
 							}
 							const conversation = ops.conversationOf(sessionId);
@@ -585,18 +584,32 @@ window.__ModuleLoader__.load({
 							event.preventDefault();
 							event.stopPropagation();
 							void (async () => {
+								// Hub semantics: the session face stays silent for
+								// converged errors (steer-unavailable, item not found)
+								// and throws for real failures — stop at the first one.
+								let failed = 0;
 								for (const row of rows) {
 									if (row === null || typeof row !== 'object' || row.id === undefined) continue;
 									try {
 										await conversation.updateQueue(row.id, { kind: 'steer' });
-									} catch { /* steer-unavailable / item-not-found converge silently, like the host's own flush */ }
+									} catch {
+										failed += 1;
+										break;
+									}
 								}
+								if (failed > 0) diagnose(facade, 'steer failed: ' + failed + ' of ' + rows.length + ' queued row(s)');
 							})();
-						} catch { /* leave Enter to the host */ }
+						} catch (error) {
+							// TEMPORARY DIAGNOSTIC: a thrown gate must not be silent either.
+							try {
+								const facade = inputFacade(sessions, sessionId);
+								if (facade !== null) diagnose(facade, 'exception: ' + String(error?.message ?? error).slice(0, 100));
+							} catch { /* nothing more can be surfaced */ }
+						}
 					};
 					document.addEventListener('keydown', onKey, true);
 					return () => document.removeEventListener('keydown', onKey, true);
-				}, [sessionId, queueRows]);
+				}, [sessionId]);
 
 				if (state === null) return null;
 				const rows = commentRows(state);
