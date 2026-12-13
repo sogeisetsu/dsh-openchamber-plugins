@@ -12,6 +12,9 @@
 中文文档：就是本文件。英文 `AGENTS.md` 的中文翻译 `ZH/AGENTS-zh.md` 只在本地维护，
 不提交到仓库。
 
+版本历史——每个整仓版本发布了哪些插件：
+[`CHANGELOG.md`](../CHANGELOG.md)。它只是索引，完整的双语说明在各次 GitHub Release 正文里。
+
 ## 插件
 
 | 插件 | 功能 | 状态 |

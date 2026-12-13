@@ -1,0 +1,136 @@
+# Changelog
+
+Repository-level release history: **which bundles each whole-repository version
+shipped.** It is an index, not the release notes.
+
+- The canonical notes for a release — bilingual, English first — live in that
+  tag's GitHub Release body. They are not copied here.
+- Per-bundle detail lives in the bundle's own `CHANGELOG.md` when it has one
+  (today: [`plugins/dsh-git-operations/CHANGELOG.md`](plugins/dsh-git-operations/CHANGELOG.md)).
+- Two tag shapes exist: `v<major>.<minor>.<patch>` snapshots the whole
+  repository, `dsh-<bundle>-v<version>` marks one bundle's version.
+- Dates are tag dates. Versions are read from each tag
+  (`git show v0.7.1:plugins/<bundle>/package.json`), never retyped from memory.
+- When cutting a release, add its entry in the same change and move anything
+  already on `main` out of **Unreleased**.
+
+## Unreleased
+
+Not in any `v*` tag yet.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
+| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
+
+Both changes are manifest-only: `dsh.engines.dsh` is now declared, so a Host
+below `0.3.0-rc.1` is named in the manifest. DSH 0.3.0-rc.1 does not enforce that
+floor at install time; see the bundle changelog.
+
+## v0.7.1 — 2026-12-13
+
+DSH 0.3.0 compatibility fixes. Two silently-broken surfaces were restored: the
+model picker's Agent Teams pane (the seat now declares every child it shadows)
+and the long-user-message folding (the clamp now wins over the slot anchor's
+inline `display:contents`). Eleven assets: one tarball per bundle plus
+`dsh-skills-0.7.1.tar.gz`.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — |
+| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** |
+| `dsh-files-show-hidden` | 0.1.5 | — |
+| `dsh-git-operations` | 1.4.1 | — |
+| `dsh-large-text-paste` | 0.4.8 | — |
+| `dsh-mermaid` | 1.0.0 | — |
+| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** |
+| `dsh-selection-tools` | 0.5.25 | — |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | — |
+
+## v0.7.0 — 2026-12-13
+
+The git bundle was renamed `dsh-git-tool` → `dsh-git-operations`, and three
+bundles joined the set: `dsh-git-operations`, `dsh-mermaid`, `dsh-selection-tools`.
+Five existing bundles advanced.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** |
+| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-git-operations` | 1.4.1 | **added** |
+| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** |
+| `dsh-mermaid` | 1.0.0 | **added** |
+| `dsh-model-favorites` | 2.3.18 | — |
+| `dsh-selection-tools` | 0.5.25 | **added** |
+| `dsh-style-switcher` | 1.9.7 | — |
+| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** |
+
+## v0.6.3 — 2026-12-13
+
+Adds `dsh-style-switcher`, and tags every bundle version retroactively so each
+bundle's own history is addressable.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.8 | — |
+| `dsh-files-show-hidden` | 0.1.4 | — |
+| `dsh-large-text-paste` | 0.4.7 | — |
+| `dsh-model-favorites` | 2.3.18 | — |
+| `dsh-style-switcher` | 1.9.7 | **added** |
+| `dsh-summary-command` | 2.1.3 | — |
+
+## v0.6.2 — 2026-12-13
+
+Shared `ⓘ` info control, a picker accent, a `/summary` reference guard, and two
+reviewed bundles. Four bundles advanced alongside `dsh-collapse-long-user-messages`.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** |
+| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** |
+| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** |
+| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** |
+| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** |
+
+## v0.6.1 — 2026-12-12
+
+Adds `dsh-collapse-long-user-messages`; nothing else moved.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — |
+| `dsh-collapse-long-user-messages` | 0.1.4 | **added** |
+| `dsh-files-show-hidden` | 0.1.2 | — |
+| `dsh-large-text-paste` | 0.4.3 | — |
+| `dsh-model-favorites` | 2.3.13 | — |
+| `dsh-summary-command` | 2.0.0 | — |
+
+## v0.6.0 — 2026-12-12
+
+The sidebar AI rename and the model picker carried this snapshot; the other three
+bundles were unchanged.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** |
+| `dsh-files-show-hidden` | 0.1.2 | — |
+| `dsh-large-text-paste` | 0.4.3 | — |
+| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** |
+| `dsh-summary-command` | 2.0.0 | — |
+
+## v0.5.0 — 2026-12-01
+
+The first whole-repository snapshot: five bundles, no repository release before
+it.
+
+| Bundle | Version | Change |
+| --- | --- | --- |
+| `dsh-ai-rename` | 0.2.2 | **added** |
+| `dsh-files-show-hidden` | 0.1.2 | **added** |
+| `dsh-large-text-paste` | 0.4.3 | **added** |
+| `dsh-model-favorites` | 2.1.2 | **added** |
+| `dsh-summary-command` | 2.0.0 | **added** |

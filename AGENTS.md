@@ -53,6 +53,7 @@ skills/
 ZH/                     # Chinese docs: README-zh.md and skills-README-zh.md are committed; AGENTS-zh.md is local-only (git-ignored)
 README.md
 AGENTS.md
+CHANGELOG.md
 ```
 
 Each plugin directory is a self-contained DSH bundle: `package.json` declaring
@@ -287,7 +288,12 @@ per bundle plus `dsh-skills-<version>.tar.gz` built from `skills/`. Every asset 
 installable as published — do not ship a bare source directory in its place. The
 release notes are bilingual, **English first and then Chinese**, and cover where
 the project stands, one line per bundle with its version, how to install, and
-what the skills are for. Notes live in the release body; no copy is committed.
+what the skills are for. The bilingual notes live in the release body and are not
+duplicated; [`CHANGELOG.md`](CHANGELOG.md) is the committed **index** — one entry
+per `v*` release with its date, a one-line theme, and the bundle versions that
+tag actually ships (read them from the tag, never retype them). Add the entry in
+the same change that cuts the release, and move anything already on `main` out of
+its `Unreleased` section.
 
 `git push origin main` does not carry tags, so push the tag explicitly
 (`git push origin v0.5.0`). Build the tarballs into `.tmp/` (git-ignored), never
