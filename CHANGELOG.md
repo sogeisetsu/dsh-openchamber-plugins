@@ -22,7 +22,7 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-collapse-long-user-messages` | 0.1.11 | 0.1.10 → **0.1.11** |
+| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 | `dsh-markdown-table-to-clipboard` | 0.1.1 | new |
@@ -33,7 +33,9 @@ Not in any `v*` tag yet.
   with its answer in a `<dl>`, so nothing in the existing paths matched it. The
   body is capped at the top of the first hidden line — measured from its
   text-node line boxes — and the plugin draws its own `…`, because the engine's
-  clamp left that body at its natural height on the shipped card.
+  clamp left that body at its natural height on the shipped card. 0.1.12 mounts
+  the steering rows' control directly under the bubble, so it sits above the
+  clock/copy row again instead of below it.
 - `dsh-git-operations` 1.4.3 and `dsh-mermaid` 1.0.1 are manifest-only:
   `dsh.engines.dsh` is now declared, so a Host below `0.3.0-rc.1` is named in the
   manifest. DSH 0.3.0-rc.1 does not enforce that floor at install time; see the

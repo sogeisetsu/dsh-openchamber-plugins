@@ -19,7 +19,7 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-collapse-long-user-messages` | 0.1.11 | 0.1.10 → **0.1.11** |
+| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
 | `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
 | `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
 | `dsh-markdown-table-to-clipboard` | 0.1.1 | 新增 |
@@ -28,7 +28,8 @@
 - `dsh-collapse-long-user-messages` 0.1.11 折叠「问题回答」的回显气泡。那个视图没有
   `data-message-bubble`，正文是逐个「问题 + 回答」的 `<dl>`，所以原有两条路径都够不到它。
   现在按正文的文本节点行盒测量，切在第一个被隐藏行的顶端，并由插件自己画 `…`——因为在实际
-  卡片上，引擎的行截断把正文留在了原始高度。
+  卡片上，引擎的行截断把正文留在了原始高度。0.1.12 把 steering 行的控件改挂到气泡正下方，
+  使其重新位于时间/复制行之上。
 - `dsh-git-operations` 1.4.3 与 `dsh-mermaid` 1.0.1 只是清单改动：现在声明了
   `dsh.engines.dsh`，低于 `0.3.0-rc.1` 的 Host 会在清单里被点名。DSH 0.3.0-rc.1
   在安装时不校验这个下限；详见对应 bundle 的变更日志。
