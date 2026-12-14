@@ -165,10 +165,11 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       than the word "system monospace"), else the host's own code setting — so a
       look with no fonts of its own (minimal, neon, blue) is judged on the font
       that will actually draw.
-    - With no stored preference the switch is shown ticked only when that family
-      really ligates; untick forces them off, tick forces them on, and the switch
-      is never disabled. That is what made a ligature-free sample sit under a
-      ticked box: "no preference" used to render as "on".
+    - The ligature switch is shown only for a family the table says draws
+      ligatures; a family known not to ligate gets a one-line note instead of a
+      control, and an unlisted family gets neither. There is no disabled switch
+      and no "depends on the font" sentence: a control that cannot keep its
+      promise is worse than no control.
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,

@@ -229,13 +229,12 @@
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
-      // A stack led by a role keyword ("ui-monospace, …, Consolas") names no
-      // face; walking on to the first installed family gives the reader a font
-      // name they can recognise instead of the word "system monospace".
-      const concrete = stack === null ? null : concreteFamilyInStack(stack);
-      if (concrete !== null) return concrete;
-      const family = firstFamily(stack);
-      if (family !== null) return family;
+      if (stack !== null) {
+        const concrete = concreteFamilyInStack(stack);
+        if (concrete !== null) return concrete;
+        const family = firstFamily(stack);
+        if (family !== null) return family;
+      }
       return firstFamily(nativeBaseline[role]);
     }
 
@@ -389,27 +388,29 @@
                 ? h(
                     'div',
                     { className: 'dshss-tweaks' },
-                    h(
-                      'label',
-                      { className: 'dshss-tweak' },
-                      h('input', {
-                        type: 'checkbox',
-                        className: 'dshss-check',
-                        // `null` means "no preference": tick the box only when the
-                        // resolved family really draws ligatures, so a Consolas
-                        // that renders none is not shown as already on.
-                        checked: font.ligatures === null ? ligatures === true : font.ligatures,
-                        onChange: function (event) {
-                          props.onLigatures(event.currentTarget.checked);
-                        },
-                      }),
-                      h('span', null, t('panel.fontLigatures'))
-                    ),
-                    ligatures === false
-                      ? h('span', { className: 'dshss-tweakNote' },
-                          t('panel.fontLigaturesUnsupported')
-                          + (codeFamily === null ? '' : '\uff08' + codeFamily + '\uff09'))
-                      : null,
+                    // The switch exists only where it can keep its promise: a
+                    // family known to draw ligatures. Offering it over a font that
+                    // cannot produced a ticked box with no effect; disabling it
+                    // over a font that did ligate blocked the reader instead.
+                    ligatures === true
+                      ? h(
+                          'label',
+                          { className: 'dshss-tweak' },
+                          h('input', {
+                            type: 'checkbox',
+                            className: 'dshss-check',
+                            checked: font.ligatures !== false,
+                            onChange: function (event) {
+                              props.onLigatures(event.currentTarget.checked);
+                            },
+                          }),
+                          h('span', null, t('panel.fontLigatures'))
+                        )
+                      : ligatures === false
+                        ? h('span', { className: 'dshss-tweakNote' },
+                            t('panel.fontLigaturesUnsupported')
+                            + (codeFamily === null ? '' : '\uff08' + codeFamily + '\uff09'))
+                        : null,
                     h(
                       'label',
                       { className: 'dshss-tweak' },
@@ -673,6 +674,26 @@
         setConfirming(false);
         resetFonts();
       };
+      // Spelled out with the families this action will actually write, because
+      // "body and code fall back to the look" is a sentence nobody can act on.
+      const resetParagraphs = (function () {
+        const restore = t('panel.fontResetRestoreBefore');
+        const nameOf = function (stack) {
+          const concrete = concreteFamilyInStack(stack);
+          return concrete === null ? restore : concrete;
+        };
+        const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
+          ? nameOf(look.fontFamily)
+          : restore;
+        const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
+          ? nameOf(look.codeFontFamily)
+          : restore;
+        const plan = t('panel.fontResetPlan')
+          .split('%BODY%').join(bodyPlan)
+          .split('%CODE%').join(codePlan)
+          .split('%TERM%').join(restore);
+        return [t('panel.fontResetInfo'), plan];
+      })();
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
@@ -757,7 +778,7 @@
               ),
               h(InfoTip, {
                 label: t('panel.fontResetMore'),
-                paragraphs: t('panel.fontResetInfo').split('\n\n'),
+                paragraphs: resetParagraphs,
               })
             )
           : null

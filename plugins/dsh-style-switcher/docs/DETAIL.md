@@ -41,9 +41,8 @@ and is saved on this device.
 - The CJK picker names the family the current look actually draws Chinese with —
   the first CJK family in the look's stack that is installed on this machine — so
   a row that follows the look never labels a font it cannot use.
-- Ligature support is stated only when the resolved code family is in the
-  plugin's verdict table; an unlisted family keeps the switch usable instead of
-  claiming a "no" the browser cannot actually measure. With no stored
-  preference the box is shown ticked only when that family really ligates.
+- The ligature switch appears only for a family known to draw ligatures; a
+  family known not to gets a note instead of a control, and an unlisted family
+  gets neither.
 - Everything is local: the panel reads installed font names through the plugin's
   own Host route and stores your choice in the page's storage.

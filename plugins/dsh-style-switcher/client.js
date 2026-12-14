@@ -1288,11 +1288,12 @@ window.__ModuleLoader__.load({
     /**
      * The first real, installed family a stack names.
      *
-     * A stack that starts with `ui-monospace` begins with a role, so the panel
-     * used to label the slot "系统等宽字体" — a category, not a font. Walking on
-     * to the first concrete family that this machine has installed names
-     * something the reader can actually recognise (and lets the ligature verdict
-     * be about a real face instead of a keyword).
+     * A stack that starts with `ui-monospace` begins with a role keyword, so the
+     * panel used to label the slot "系统等宽字体" — a category, not a font. This
+     * names the first concrete family from the same stack that the machine has
+     * installed. It is a reading of the stack, not a measurement of the browser:
+     * when the keyword resolves somewhere else, the label names a candidate the
+     * stack lists rather than claiming to have looked inside the renderer.
      */
     function concreteFamilyInStack(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
@@ -2356,7 +2357,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': '整体预览',
         'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
-        'panel.fontResetInfo': '点一下会清空五个区域的字体选择（主字体与中文补充）、连字开关与代码字重，并关闭「使用自定义字体」。\n\n「正文」与「代码」会写回当前风格自带的字体；只有终端、以及风格没有自带字体的区域，才回到插件接管前的值。\n\n清空之后没有撤销按钮：想回到刚才的字体，只能重新逐个选一遍。',
+        'panel.fontResetInfo': '点一下会清空：五个区域的字体选择（主字体与中文补充）、连字开关、代码字重，并关闭「使用自定义字体」。',
+        'panel.fontResetPlan': '「设置 → 通用」会变成：正文 → %BODY%，代码 → %CODE%，终端 → %TERM%。',
+        'panel.fontResetRestoreBefore': '你原来的字体',
         'panel.fontResetConfirm': '确认清除？',
         'panel.fontResetMore': '这个按钮会做什么',
         'panel.fontSystemRetry': '重试',
@@ -2401,7 +2404,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Full preview',
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
-        'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.\n\nBody and code are written back to the current look own fonts; only the terminal, and any slot the look does not style, return to the value from before this plugin took over.\n\nThere is no undo button: to get those fonts back you have to pick them again one by one.',
+        'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.',
+        'panel.fontResetPlan': 'Settings → General becomes: body → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetRestoreBefore': 'the font you had before',
         'panel.fontResetConfirm': 'Confirm clear',
         'panel.fontResetMore': 'What this button does',
         'panel.fontSystemRetry': 'Retry',
@@ -2446,7 +2451,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': '全体プレビュー',
         'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
-        'panel.fontResetInfo': '5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さを消し、「カスタムフォントを使う」をオフにします。\n\n本文とコードは現在のスタイル自身のフォントに戻り、ターミナルとスタイルが指定しない領域だけが導入前の値に戻ります。\n\n元に戻すボタンはありません。戻すには、もう一度ひとつずつ選び直してください。',
+        'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
+        'panel.fontResetPlan': '「設定 → 一般」はこうなります：本文 → %BODY%、コード → %CODE%、ターミナル → %TERM%。',
+        'panel.fontResetRestoreBefore': '元のフォント',
         'panel.fontResetConfirm': '消去を確認',
         'panel.fontResetMore': 'このボタンの動作',
         'panel.fontSystemRetry': '再試行',
@@ -2491,7 +2498,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Vista completa',
         'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
-        'panel.fontResetInfo': 'Borra la fuente elegida en los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».\n\nEl cuerpo y el código vuelven a las fuentes del estilo actual; solo la terminal y los apartados sin fuente propia recuperan el valor anterior al plugin.\n\nNo hay botón de deshacer: para recuperarlas hay que volver a elegirlas una por una.',
+        'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
+        'panel.fontResetPlan': 'Ajustes → General queda así: cuerpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetRestoreBefore': 'la fuente que tenías',
         'panel.fontResetConfirm': 'Confirmar borrado',
         'panel.fontResetMore': 'Qué hace este botón',
         'panel.fontSystemRetry': 'Reintentar',
@@ -2536,7 +2545,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Aperçu complet',
         'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
-        'panel.fontResetInfo': 'Efface le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».\n\nLe corps et le code reprennent les polices du style actuel ; seuls le terminal et les zones sans police propre retrouvent la valeur d’avant le greffon.\n\nIl n’y a pas de bouton d’annulation : pour les retrouver, il faut les choisir à nouveau une par une.',
+        'panel.fontResetInfo': 'Efface : le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
+        'panel.fontResetPlan': 'Paramètres → Général devient : corps → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetRestoreBefore': 'la police d’avant',
         'panel.fontResetConfirm': 'Confirmer l’effacement',
         'panel.fontResetMore': 'Ce que fait ce bouton',
         'panel.fontSystemRetry': 'Réessayer',
@@ -2581,7 +2592,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Gesamtvorschau',
         'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
-        'panel.fontResetInfo': 'Löscht die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht und schaltet „Eigene Schriften verwenden“ aus.\n\nText und Code nehmen wieder die Schriften des aktuellen Stils an; nur das Terminal und Bereiche ohne eigene Schrift kehren zum Wert vor dem Plugin zurück.\n\nEs gibt keine Rückgängig-Schaltfläche: Um sie zurückzuholen, müssen sie einzeln neu gewählt werden.',
+        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
+        'panel.fontResetPlan': 'Einstellungen → Allgemein wird: Text → %BODY%, Code → %CODE%, Terminal → %TERM%.',
+        'panel.fontResetRestoreBefore': 'die vorherige Schrift',
         'panel.fontResetConfirm': 'Löschen bestätigen',
         'panel.fontResetMore': 'Was dieser Knopf tut',
         'panel.fontSystemRetry': 'Erneut versuchen',
@@ -2626,7 +2639,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Общий предпросмотр',
         'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
-        'panel.fontResetInfo': 'Сбрасывает выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода и выключает «Свои шрифты».\n\nТекст и код возвращаются к шрифтам текущего стиля; только терминал и области без своих шрифтов получают значение до установки плагина.\n\nКнопки отмены нет: чтобы вернуть их, придётся выбрать каждую заново.',
+        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
+        'panel.fontResetPlan': 'Настройки → Общие станут: текст → %BODY%, код → %CODE%, терминал → %TERM%.',
+        'panel.fontResetRestoreBefore': 'прежний шрифт',
         'panel.fontResetConfirm': 'Подтвердить сброс',
         'panel.fontResetMore': 'Что делает эта кнопка',
         'panel.fontSystemRetry': 'Повторить',
@@ -2671,7 +2686,9 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Pré-visualização completa',
         'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
-        'panel.fontResetInfo': 'Limpa a fonte escolhida nas cinco áreas (principal e CJK), a opção de ligaduras e o peso do código, e desativa «Usar fontes personalizadas».\n\nO corpo e o código voltam às fontes do estilo atual; só o terminal e as áreas sem fonte própria retornam ao valor anterior ao plugin.\n\nNão há botão de desfazer: para recuperá-las é preciso escolhê-las de novo, uma a uma.',
+        'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas (principal e CJK), a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
+        'panel.fontResetPlan': 'Configurações → Geral fica: corpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetRestoreBefore': 'a fonte que você tinha',
         'panel.fontResetConfirm': 'Confirmar limpeza',
         'panel.fontResetMore': 'O que este botão faz',
         'panel.fontSystemRetry': 'Tentar de novo',
@@ -3487,13 +3504,12 @@ window.__ModuleLoader__.load({
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
-      // A stack led by a role keyword ("ui-monospace, …, Consolas") names no
-      // face; walking on to the first installed family gives the reader a font
-      // name they can recognise instead of the word "system monospace".
-      const concrete = stack === null ? null : concreteFamilyInStack(stack);
-      if (concrete !== null) return concrete;
-      const family = firstFamily(stack);
-      if (family !== null) return family;
+      if (stack !== null) {
+        const concrete = concreteFamilyInStack(stack);
+        if (concrete !== null) return concrete;
+        const family = firstFamily(stack);
+        if (family !== null) return family;
+      }
       return firstFamily(nativeBaseline[role]);
     }
 
@@ -3647,27 +3663,29 @@ window.__ModuleLoader__.load({
                 ? h(
                     'div',
                     { className: 'dshss-tweaks' },
-                    h(
-                      'label',
-                      { className: 'dshss-tweak' },
-                      h('input', {
-                        type: 'checkbox',
-                        className: 'dshss-check',
-                        // `null` means "no preference": tick the box only when the
-                        // resolved family really draws ligatures, so a Consolas
-                        // that renders none is not shown as already on.
-                        checked: font.ligatures === null ? ligatures === true : font.ligatures,
-                        onChange: function (event) {
-                          props.onLigatures(event.currentTarget.checked);
-                        },
-                      }),
-                      h('span', null, t('panel.fontLigatures'))
-                    ),
-                    ligatures === false
-                      ? h('span', { className: 'dshss-tweakNote' },
-                          t('panel.fontLigaturesUnsupported')
-                          + (codeFamily === null ? '' : '\uff08' + codeFamily + '\uff09'))
-                      : null,
+                    // The switch exists only where it can keep its promise: a
+                    // family known to draw ligatures. Offering it over a font that
+                    // cannot produced a ticked box with no effect; disabling it
+                    // over a font that did ligate blocked the reader instead.
+                    ligatures === true
+                      ? h(
+                          'label',
+                          { className: 'dshss-tweak' },
+                          h('input', {
+                            type: 'checkbox',
+                            className: 'dshss-check',
+                            checked: font.ligatures !== false,
+                            onChange: function (event) {
+                              props.onLigatures(event.currentTarget.checked);
+                            },
+                          }),
+                          h('span', null, t('panel.fontLigatures'))
+                        )
+                      : ligatures === false
+                        ? h('span', { className: 'dshss-tweakNote' },
+                            t('panel.fontLigaturesUnsupported')
+                            + (codeFamily === null ? '' : '\uff08' + codeFamily + '\uff09'))
+                        : null,
                     h(
                       'label',
                       { className: 'dshss-tweak' },
@@ -3931,6 +3949,26 @@ window.__ModuleLoader__.load({
         setConfirming(false);
         resetFonts();
       };
+      // Spelled out with the families this action will actually write, because
+      // "body and code fall back to the look" is a sentence nobody can act on.
+      const resetParagraphs = (function () {
+        const restore = t('panel.fontResetRestoreBefore');
+        const nameOf = function (stack) {
+          const concrete = concreteFamilyInStack(stack);
+          return concrete === null ? restore : concrete;
+        };
+        const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
+          ? nameOf(look.fontFamily)
+          : restore;
+        const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
+          ? nameOf(look.codeFontFamily)
+          : restore;
+        const plan = t('panel.fontResetPlan')
+          .split('%BODY%').join(bodyPlan)
+          .split('%CODE%').join(codePlan)
+          .split('%TERM%').join(restore);
+        return [t('panel.fontResetInfo'), plan];
+      })();
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
@@ -4015,7 +4053,7 @@ window.__ModuleLoader__.load({
               ),
               h(InfoTip, {
                 label: t('panel.fontResetMore'),
-                paragraphs: t('panel.fontResetInfo').split('\n\n'),
+                paragraphs: resetParagraphs,
               })
             )
           : null
