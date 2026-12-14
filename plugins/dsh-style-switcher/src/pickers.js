@@ -51,12 +51,28 @@
         if (needle === '') return true;
         return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
       };
+      // A CJK slot names the family the look already draws Chinese with, so
+      // "unset" describes the look instead of looking like an empty gap.
       const followText = props.cjk === true
-        ? t('panel.fontCjkNone')
+        ? (typeof props.followCjk === 'string' && props.followCjk !== ''
+            ? t('panel.fontCjkNone') + '\uff08' + props.followCjk + '\uff09'
+            : t('panel.fontCjkNone'))
         : t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
       const entries = [{ value: 'default', label: followText, family: null }]
         .concat(options.builtin.filter(matches))
         .concat(options.system.filter(matches));
+      // A family the Host could not list (installed after the list was cached, a
+      // private build, an alias) is still a legitimate pick: a typed name that
+      // matches nothing becomes a selectable entry of its own.
+      const typed = query.trim();
+      const known = typed === '' || entries.some(function (entry) {
+        return entry.family !== null && entry.family.toLowerCase() === typed.toLowerCase();
+      });
+      if (!known) entries.splice(1, 0, {
+        value: 'system:' + typed,
+        label: t('panel.fontPickerUse') + ' (' + typed + ')',
+        family: typed,
+      });
       const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
       const selectedLabel = selected === undefined
         ? (props.value.indexOf('system:') === 0 ? props.value.slice('system:'.length) : t('panel.fontFollowLook'))
@@ -378,6 +394,7 @@
                   label: t('panel.fontCjk'),
                   value: pick.cjk,
                   follow: null,
+                  followCjk: firstCjkFamily(lookStack('body', look)),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'cjk', value);
@@ -519,6 +536,135 @@
       );
     }
 
+    /** Match the host's own help marker: a text glyph in a 16px ring. */
+    const INFO_CLOSE_DELAY_MS = 160;
+
+    /**
+     * Info marker with a fixed-position disclosure bubble, copied from the
+     * shared pattern in `dsh-large-text-paste` (the repository's reference
+     * implementation) so every bundle's ⓘ looks and behaves the same.
+     */
+    function InfoTip(props) {
+      const [open, setOpen] = React.useState(false);
+      const [pinned, setPinned] = React.useState(false);
+      const [placement, setPlacement] = React.useState(null);
+      const buttonRef = React.useRef(null);
+      const tipRef = React.useRef(null);
+      const closeTimer = React.useRef(0);
+
+      const cancelClose = function () {
+        if (closeTimer.current === 0) return;
+        clearTimeout(closeTimer.current);
+        closeTimer.current = 0;
+      };
+      const measure = function () {
+        const button = buttonRef.current;
+        if (button === null || typeof window === 'undefined') return;
+        const box = button.getBoundingClientRect();
+        const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+        const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+        if (box.top > 200) setPlacement({ left: left, width: width, bottom: window.innerHeight - box.top + 8 });
+        else setPlacement({ left: left, width: width, top: box.bottom + 8 });
+      };
+      const showTip = function () {
+        cancelClose();
+        measure();
+        setOpen(true);
+      };
+      const scheduleClose = function () {
+        if (pinned) return;
+        cancelClose();
+        closeTimer.current = setTimeout(function () {
+          closeTimer.current = 0;
+          setOpen(false);
+        }, INFO_CLOSE_DELAY_MS);
+      };
+      const closeTip = function () {
+        setPinned(false);
+        setOpen(false);
+      };
+
+      React.useEffect(function () {
+        if (!open) return undefined;
+        const onKeyDown = function (event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          closeTip();
+        };
+        const onPointerDown = function (event) {
+          const target = event.target;
+          if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+          if (tipRef.current !== null && tipRef.current.contains(target)) return;
+          closeTip();
+        };
+        const onViewportChange = function () { closeTip(); };
+        document.addEventListener('keydown', onKeyDown, true);
+        document.addEventListener('pointerdown', onPointerDown, true);
+        window.addEventListener('scroll', onViewportChange, true);
+        window.addEventListener('resize', onViewportChange);
+        return function () {
+          document.removeEventListener('keydown', onKeyDown, true);
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          window.removeEventListener('scroll', onViewportChange, true);
+          window.removeEventListener('resize', onViewportChange);
+        };
+      }, [open]);
+
+      React.useEffect(function () {
+        return function () {
+          if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+        };
+      }, []);
+
+      return h(
+        React.Fragment,
+        null,
+        h(
+          'button',
+          {
+            ref: buttonRef,
+            type: 'button',
+            className: 'dshss-info',
+            'aria-label': props.label,
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-describedby': open ? 'dshss-info-tip' : undefined,
+            onPointerEnter: showTip,
+            onPointerLeave: scheduleClose,
+            onFocus: showTip,
+            onBlur: scheduleClose,
+            onClick: function (event) {
+              event.preventDefault();
+              if (open && pinned) { closeTip(); return; }
+              setPinned(true);
+              showTip();
+            },
+          },
+          'i'
+        ),
+        open && placement !== null
+          ? h(
+              'div',
+              {
+                ref: tipRef,
+                id: 'dshss-info-tip',
+                role: 'tooltip',
+                className: 'dshss-infoTip',
+                style: Object.assign(
+                  { left: placement.left + 'px', width: placement.width + 'px' },
+                  placement.top === undefined ? { bottom: placement.bottom + 'px' } : { top: placement.top + 'px' }
+                ),
+                onPointerEnter: showTip,
+                onPointerLeave: scheduleClose,
+              },
+              props.paragraphs.map(function (paragraph, index) {
+                return h('p', { key: index }, paragraph);
+              })
+            )
+          : null
+      );
+    }
+
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
@@ -527,6 +673,29 @@
       const [openSlot, setOpenSlot] = React.useState(null);
       // Saved picks survive the switch being off, so the section can say so.
       const custom = !fontIsDefault(font);
+      // Clearing is not reversible, so the button asks once: the first click
+      // arms it for five seconds, the second one clears.
+      const [confirming, setConfirming] = React.useState(false);
+      const confirmTimer = React.useRef(0);
+      React.useEffect(function () {
+        return function () {
+          if (confirmTimer.current !== 0) clearTimeout(confirmTimer.current);
+        };
+      }, []);
+      const onResetClick = function () {
+        if (!confirming) {
+          setConfirming(true);
+          confirmTimer.current = setTimeout(function () {
+            confirmTimer.current = 0;
+            setConfirming(false);
+          }, 5000);
+          return;
+        }
+        if (confirmTimer.current !== 0) clearTimeout(confirmTimer.current);
+        confirmTimer.current = 0;
+        setConfirming(false);
+        resetFonts();
+      };
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
@@ -581,16 +750,32 @@
                 {
                   type: 'button',
                   className: 'dshss-reset',
-                  onClick: function () {
-                    resetFonts();
-                  },
+                  'data-confirm': confirming ? 'true' : 'false',
+                  onClick: onResetClick,
                 },
-                t('panel.fontReset')
-              )
+                confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
+              ),
+              h(InfoTip, {
+                label: t('panel.fontResetMore'),
+                paragraphs: t('panel.fontResetInfo').split('\n\n'),
+              })
             )
           : null,
         system.status === 'error'
-          ? h('span', { className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
+          ? h(
+              'div',
+              { className: 'dshss-fontError', role: 'status' },
+              h(
+                'span',
+                { className: 'dshss-fontNote' },
+                t('panel.fontSystemFailed') + (system.code === null ? '' : ' (HTTP ' + system.code + ')')
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
+                t('panel.fontSystemRetry')
+              )
+            )
           : null
       );
     }

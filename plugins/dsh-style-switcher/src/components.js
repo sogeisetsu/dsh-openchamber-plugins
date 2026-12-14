@@ -199,39 +199,46 @@
      * simply have none (a fresh request, a platform the Host cannot enumerate),
      * which is not an error: only a failed request reports `error`, so the panel
      * never flashes a failure message while the list is still loading.
+     *
+     * `code` carries the HTTP status when there was one: "the server said 404"
+     * and "the network died" are different problems, and a message that hides
+     * the difference cannot be acted on. `retry` clears the cache and re-runs
+     * the request so a reader is never stuck on a stale failure.
      */
     function useSystemFonts(enabled) {
       const [state, setState] = React.useState(function () {
         return systemFontCache === null
-          ? { families: [], status: 'idle' }
-          : { families: systemFontCache, status: 'ready' };
+          ? { families: [], status: 'idle', code: null }
+          : { families: systemFontCache, status: 'ready', code: null };
       });
+      const [attempt, setAttempt] = React.useState(0);
       React.useEffect(function () {
         if (!enabled) return undefined;
         if (systemFontCache !== null) {
-          setState({ families: systemFontCache, status: 'ready' });
+          setState({ families: systemFontCache, status: 'ready', code: null });
           return undefined;
         }
         let alive = true;
         setState(function (previous) {
-          return { families: previous.families, status: 'loading' };
+          return { families: previous.families, status: 'loading', code: null };
         });
         if (systemFontRequest === null) {
-          systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
+          systemFontRequest = fetch('/style-switcher/system-fonts', { credentials: 'same-origin' })
             .then(function (response) {
-              if (!response.ok) throw new Error('HTTP ' + response.status);
+              if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { code: response.status });
               return response.json();
             })
             .then(function (data) {
               systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
                 ? data.families
                 : [];
-              return { families: systemFontCache, status: 'ready' };
+              return { families: systemFontCache, status: 'ready', code: null };
             })
-            .catch(function () {
+            .catch(function (error) {
               // Forgotten on purpose: the next time the panel opens it retries.
               systemFontRequest = null;
-              return { families: [], status: 'error' };
+              const code = error !== null && typeof error === 'object' && typeof error.code === 'number' ? error.code : null;
+              return { families: [], status: 'error', code: code };
             });
         }
         systemFontRequest.then(function (result) {
@@ -240,7 +247,17 @@
         return function () {
           alive = false;
         };
-      }, [enabled]);
-      return state;
+      }, [enabled, attempt]);
+      return {
+        families: state.families,
+        status: state.status,
+        code: state.code,
+        retry: function () {
+          systemFontCache = null;
+          systemFontRequest = null;
+          setState({ families: [], status: 'loading', code: null });
+          setAttempt(function (count) { return count + 1; });
+        },
+      };
     }
 
