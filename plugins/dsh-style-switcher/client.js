@@ -1288,12 +1288,8 @@ window.__ModuleLoader__.load({
     /**
      * The first real, installed family a stack names.
      *
-     * A stack that starts with `ui-monospace` begins with a role keyword, so the
-     * panel used to label the slot "系统等宽字体" — a category, not a font. This
-     * names the first concrete family from the same stack that the machine has
-     * installed. It is a reading of the stack, not a measurement of the browser:
-     * when the keyword resolves somewhere else, the label names a candidate the
-     * stack lists rather than claiming to have looked inside the renderer.
+     * Only meaningful behind a concrete head: with a role keyword in front,
+     * nothing later in the stack can apply, and `familyOnDuty` reports null.
      */
     function concreteFamilyInStack(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
@@ -1303,6 +1299,26 @@ window.__ModuleLoader__.load({
         if (familyAvailable(family)) return family;
       }
       return null;
+    }
+
+    /**
+     * The family that will actually win in a stack, or null when it cannot be
+     * named.
+     *
+     * A stack is a fallback chain: a family the machine does not have is skipped,
+     * so the first *installed* concrete family is a fact and may be named. A role
+     * keyword (`ui-monospace`, `system-ui`) is different — it always resolves, so
+     * the families after it never apply, and the browser exposes no way to ask
+     * which face it chose. Naming a candidate there would present a guess as a
+     * fact, so this returns null and the panel says "system default" instead.
+     */
+    function familyOnDuty(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      const head = stack.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      if (head === '') return null;
+      if (isGenericFamily(head)) return null;
+      if (familyAvailable(head)) return head;
+      return concreteFamilyInStack(stack);
     }
 
     const FONT_FALLBACKS = {
@@ -2359,6 +2375,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
         'panel.fontResetInfo': '点一下会清空：五个区域的字体选择（主字体与中文补充）、连字开关、代码字重，并关闭「使用自定义字体」。',
         'panel.fontResetPlan': '「设置 → 通用」会写成当前风格自带的字体：正文 → %BODY%，代码 → %CODE%，终端 → %TERM%。',
+        'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
         'panel.fontResetRestoreBefore': '原来的值',
         'panel.fontResetConfirm': '确认清除？',
@@ -2407,6 +2424,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
         'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.',
         'panel.fontResetPlan': 'Settings → General is written to the current look own fonts: body → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
         'panel.fontResetRestoreBefore': 'the previous value',
         'panel.fontResetConfirm': 'Confirm clear',
@@ -2455,6 +2473,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
         'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
         'panel.fontResetPlan': '「設定 → 一般」は現在のスタイル自身のフォントになります：本文 → %BODY%、コード → %CODE%、ターミナル → %TERM%。',
+        'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
         'panel.fontResetRestoreBefore': '元の値',
         'panel.fontResetConfirm': '消去を確認',
@@ -2503,6 +2522,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
         'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
         'panel.fontResetPlan': 'Ajustes → General pasa a las fuentes del estilo actual: cuerpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
         'panel.fontResetRestoreBefore': 'el valor anterior',
         'panel.fontResetConfirm': 'Confirmar borrado',
@@ -2551,6 +2571,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
         'panel.fontResetInfo': 'Efface : le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
         'panel.fontResetPlan': 'Paramètres → Général reprend les polices du style actuel : corps → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
         'panel.fontResetRestoreBefore': 'la valeur précédente',
         'panel.fontResetConfirm': 'Confirmer l’effacement',
@@ -2599,6 +2620,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
         'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
         'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt die Schriften des aktuellen Stils: Text → %BODY%, Code → %CODE%, Terminal → %TERM%.',
+        'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
         'panel.fontResetRestoreBefore': 'der vorherige Wert',
         'panel.fontResetConfirm': 'Löschen bestätigen',
@@ -2647,6 +2669,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
         'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
         'panel.fontResetPlan': 'Настройки → Общие получат шрифты текущего стиля: текст → %BODY%, код → %CODE%, терминал → %TERM%.',
+        'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
         'panel.fontResetRestoreBefore': 'прежнее значение',
         'panel.fontResetConfirm': 'Подтвердить сброс',
@@ -2695,6 +2718,7 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
         'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas (principal e CJK), a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
         'panel.fontResetPlan': 'Configurações → Geral passa a usar as fontes do estilo atual: corpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
         'panel.fontResetRestoreBefore': 'o valor anterior',
         'panel.fontResetConfirm': 'Confirmar limpeza',
@@ -3513,18 +3537,30 @@ window.__ModuleLoader__.load({
       const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
       if (stack !== null) {
-        const concrete = concreteFamilyInStack(stack);
-        if (concrete !== null) return concrete;
-        const family = firstFamily(stack);
-        if (family !== null) return family;
+        // A role keyword at the head cannot be named; followLabel renders it as
+        // a system default instead.
+        return familyOnDuty(stack) || firstFamily(stack) || firstFamily(nativeBaseline[role]);
       }
       return firstFamily(nativeBaseline[role]);
     }
 
-    /** Label for a slot or picker that follows the look, naming the real family. */
+    /**
+     * Label for a slot that follows the look.
+     *
+     * Both "the look names a role keyword" and "the look names no font at all"
+     * mean the same thing: the system decides. Reporting them as different
+     * phrases ("system UI font" vs "system default") made two looks that both
+     * leave fonts alone read as if they behaved differently, so the label is now
+     * chosen by slot kind only: plain default for text, default monospace for
+     * code and terminal.
+     */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
-      return family === null ? t('panel.fontSystemDefault') : genericFamilyLabel(family, t);
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      if (family === null || isGenericFamily(family)) {
+        return kind === 'text' ? t('panel.fontSystemDefault') : t('panel.fontGenericMono');
+      }
+      return family;
     }
 
     /**
@@ -3536,12 +3572,13 @@ window.__ModuleLoader__.load({
       if (picked !== null) return picked;
       const stack = lookStack('code', look);
       if (stack !== null) {
-        const concrete = concreteFamilyInStack(stack);
-        if (concrete !== null) return concrete;
+        // Null when a role keyword leads the stack: the face is the platform's
+        // choice, so no name and no ligature claim is made about it.
+        return familyOnDuty(stack);
       }
       // A look that carries no code font (minimal, neon, blue) leaves the host's
-      // own setting in charge, so that value is the face to judge.
-      return firstFamily(nativeBaseline.code);
+      // own setting in charge, under the same rule.
+      return familyOnDuty(nativeBaseline.code);
     }
 
     /**
@@ -3972,8 +4009,9 @@ window.__ModuleLoader__.load({
       const resetParagraphs = (function () {
         const restore = t('panel.fontResetRestoreBefore');
         const nameOf = function (stack) {
-          const concrete = concreteFamilyInStack(stack);
-          return concrete === null ? restore : concrete;
+          // Same rule as the labels: a concrete head can be named, a role
+          // keyword head is "whatever the system picks".
+          return familyOnDuty(stack) || t('panel.fontSystemDefault');
         };
         const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
           ? nameOf(look.fontFamily)
@@ -3981,12 +4019,11 @@ window.__ModuleLoader__.load({
         const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
           ? nameOf(look.codeFontFamily)
           : restore;
-        // The terminal has no look font, so the reset restores whatever the host
-        // held before this plugin wrote anything: name that value instead of
-        // saying "your old font".
-        const terminalPlan = typeof nativeBaseline.terminal === 'string' && nativeBaseline.terminal !== ''
-          ? (firstFamily(nativeBaseline.terminal) || restore)
-          : restore;
+        // No look declares a terminal font, so clearing does not hand the
+        // terminal any font — it only restores what was in Settings before the
+        // plugin wrote there, which may be empty. Naming a family here would be
+        // invention, so the plan says what actually happens instead.
+        const terminalPlan = t('panel.fontResetTerminal');
         const plan = t('panel.fontResetPlan')
           .split('%BODY%').join(bodyPlan)
           .split('%CODE%').join(codePlan)
