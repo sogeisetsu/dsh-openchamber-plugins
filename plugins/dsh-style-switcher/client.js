@@ -893,15 +893,6 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-state-error-secondary', mix(error, ink, 0.28));
       put('--dsw-alias-state-idle-primary', mix(ink, bg, 0.6));
 
-      // The host ships two gradient tokens hardcoded to its own neutral (#fff /
-      // #f5f6f7 light, #151517 / #232325 dark) and the generated snapshot copies
-      // them verbatim, so every look used to paint the thinking block's fold with
-      // the host's black. Derive them from the look's own page colour instead:
-      // the block then blends into the canvas (and into a decorative wash) rather
-      // than sitting on it as a dark slab.
-      put('--dsw-linear-gradient-think', 'linear-gradient(180deg, ' + bg + ' 20.19%, transparent 100%)');
-      put('--dsw-linear-think-select', 'linear-gradient(180deg, ' + surface2 + ' 20.19%, transparent 100%)');
-
       // Code and diffs.
       put('--dsw-alias-markdown-code-block', codeBg);
       put('--dsw-alias-markdown-code-block-banner', mix(codeBg, ink, 0.05));
@@ -1976,6 +1967,12 @@ window.__ModuleLoader__.load({
       // (`*_markdown`), while the shared renderer also carries a plain
       // `.markdown` class.
       'html[data-dsh-style="neon"] [data-phase] [class*="_markdown"] :not(pre) > code,html[data-dsh-style="neon"] [data-phase] .markdown :not(pre) > code{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
+      // The thinking block's title row (DSH's `VJlF5q` disclosure header) is
+      // sticky while expanded and paints itself with the opaque `bg-base`, which
+      // cuts the drifting wash out behind it: on the neon canvas the row reads as
+      // a black band over a lit pane. Letting it be transparent shows the wash
+      // the row is sitting on. Specificity (0,5,1) beats the host's (0,4,0).
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{background:transparent}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',

@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.13.0 | 1.12.1 → **1.13.0** |
+| `dsh-style-switcher` | 1.13.1 | 1.13.0 → **1.13.1** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
@@ -62,9 +62,9 @@
   修掉两处宿主中性色泄漏：装饰规则此前只排除 `[data-phase="plain"]`，但 DSH 的
   输入框也带 `data-phase`，且发送期间会离开 `plain`，于是点击发送那一下整条装饰
   水洗会被画到输入框上——现在所有装饰规则都同时排除 `[contenteditable]`（自定义
-  字体作用域也一并排除）。思考区块的折叠背景此前一直用宿主写死的黑色渐变，因为
-  插件从未派生 `--dsw-linear-gradient-think` / `--dsw-linear-think-select`；
-  现在它们取自外观自己的 `bg` / `surface2`。
+  字体作用域也一并排除）。思考标题行后面那条黑带来自宿主的 sticky
+  `[data-disclosure-header]`，它用不透明的 `var(--dsw-alias-bg-base)` 盖在提亮过的
+  画布上；霓虹下已把它设为透明，让光晕透出来。
 - 每个 bundle 都带上 2026-12-14 审计的修复：与实际行为对不上的文档全部纠正
   （重试条件、子席位数、路由与设置清单、验证记录），缺失的安装章节补齐，有测试或
   守卫兜底的死代码与重复小幅清理，其余 `engines.dsh` 下限统一到 `>=0.3.0-rc.1`。

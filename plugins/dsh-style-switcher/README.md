@@ -111,11 +111,13 @@ into **Settings → General**.
     that moment and paint it, then vanish when the phase returned to `plain`.
     That was the flash seen on send. The same exclusion is applied to the custom
     font scope in `src/plugin.js`.
-  - Derives `--dsw-linear-gradient-think` and `--dsw-linear-think-select` from
-    the look's own `bg` / `surface2`. DSH hardcodes those two gradients to its own
-    neutral (`#fff` / `#f5f6f7` light, `#151517` / `#232325` dark) and the
-    snapshot copied them verbatim, so the thinking block's fold painted the host's
-    black on every look — most visibly under neon.
+  - The thinking block's title row (`[data-disclosure-header]` in DSH's `VJlF5q`
+    module) is sticky while expanded and paints itself with the opaque
+    `var(--dsw-alias-bg-base)`; under neon that strip cut a black band out of the
+    drifting wash. The `neon` look makes that header transparent, at specificity
+    (0,5,1) to beat the host's (0,4,0). The host's
+    `--dsw-linear-gradient-think` / `--dsw-linear-think-select` tokens turned out
+    to have no consumer in the current DSH build, so they are left alone.
   - **Neon drifts, everything else stays still.** The neon wash is two glow
     layers sized at 170% and swept through positions that never leave 0%–100%,
     which is what makes a moving gradient safe: a layer only wraps or exposes a

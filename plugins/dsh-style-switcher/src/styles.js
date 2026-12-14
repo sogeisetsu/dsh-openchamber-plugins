@@ -236,6 +236,12 @@
       // (`*_markdown`), while the shared renderer also carries a plain
       // `.markdown` class.
       'html[data-dsh-style="neon"] [data-phase] [class*="_markdown"] :not(pre) > code,html[data-dsh-style="neon"] [data-phase] .markdown :not(pre) > code{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
+      // The thinking block's title row (DSH's `VJlF5q` disclosure header) is
+      // sticky while expanded and paints itself with the opaque `bg-base`, which
+      // cuts the drifting wash out behind it: on the neon canvas the row reads as
+      // a black band over a lit pane. Letting it be transparent shows the wash
+      // the row is sitting on. Specificity (0,5,1) beats the host's (0,4,0).
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{background:transparent}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
