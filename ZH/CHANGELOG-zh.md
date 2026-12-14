@@ -27,11 +27,14 @@
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
-| `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
+| `dsh-model-favorites` | 2.4.4 | 2.4.3 → **2.4.4** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
 | `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-model-favorites` 2.4.4 让思考档位 chip 出现在鼠标真正悬停的那一行，
+  不再只出现在第一行：显示改由该行的 `:hover`、键盘高亮与选中态在 CSS 中决定。
+  已保存的按模型档位本来就以 provider/model 为键，无需迁移。
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
 - `dsh-style-switcher` 1.10.2 把「终端」外观换成「IBM」——IBM 的 Carbon

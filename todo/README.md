@@ -80,7 +80,7 @@ front matter 和表格中使用以下状态：
 | [`ai-estimates-skill.md`](ai-estimates-skill.md) | 归档 OMO Slim 的 ai-estimates：按「人 + AI 协作」估算工期。 | `done` | 否 | 已交付（[`skills/ai-estimates/`](../skills/ai-estimates)） |
 | [`deanchor-skill.md`](deanchor-skill.md) | 归档 OMO Slim 的 deanchor：把示例当意图证据，产出同层级原创结果。 | `done` | 否 | 已交付（[`skills/deanchor/`](../skills/deanchor)） |
 | [`sidebar-search.md`](sidebar-search.md) | 侧栏搜索插件 `dsh-sidebar-search`：按消息内容/标题/项目搜索并提供快捷操作；已暂停，源码归档，待按补丁解耦方案重启。 | `blocked` | 否 | 否 |
-| [`model-favorites-picker.md`](model-favorites-picker.md) | OpenChamber 风格模型选择器插件 `dsh-model-favorites`：接管 composer 模型席位，行级星标 + 收藏快捷区（保留原提供商分组）+ 最近使用 + 行内上下文 + 模糊搜索 + 收藏/提供商拖拽排序 + 思考记忆（可开关）+ 能力悬停卡，保留倍率与团队开关。 | `done` | 否 | 已交付（2.3.13 tarball 打包安装） |
+| [`model-favorites-picker.md`](model-favorites-picker.md) | OpenChamber 风格模型选择器插件 `dsh-model-favorites`：接管 composer 模型席位，行级星标 + 收藏快捷区（保留原提供商分组）+ 最近使用 + 行内上下文 + 模糊搜索 + 收藏/提供商拖拽排序 + 思考记忆（可开关）+ 能力悬停卡，保留倍率与团队开关。 | `done` | 否 | 已交付（2.4.4 tarball 打包安装） |
 | [`selection-quote-comments.md`](selection-quote-comments.md) | 划词引用评论：划词 → 写评论 → 评论+引用以行暂存在输入框上方，发送时拼成原生引用块；并入划词插件（已重命名为 `dsh-selection-tools`，另含 Markdown 预览评论与队列整队插话）。 | `done` | 否 | 已交付（0.5.24 tarball 打包安装，分支 `feature/selection-tools`） |
 
 新增想法时：

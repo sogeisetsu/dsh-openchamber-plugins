@@ -30,11 +30,16 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
-| `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
+| `dsh-model-favorites` | 2.4.4 | 2.4.3 → **2.4.4** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
 | `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-model-favorites` 2.4.4 shows the thinking chip on the row the pointer
+  actually hovers, not only on the first row: visibility now comes from the
+  row's `:hover`, keyboard-highlight and selected state in CSS. The stored
+  per-model level was already keyed by provider/model, so no migration is
+  needed.
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working

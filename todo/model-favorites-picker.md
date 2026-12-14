@@ -132,3 +132,10 @@ related:
   长面板在自己的滚动区里滚，不再依赖任何测量时序。打包安装到 desktop profile，
   运行态槽位检查确认 `pane` 子节点与 `agent-team` 面板占用者都在。tag
   `dsh-model-favorites-v2.4.2`。
+- 2026-12-14 —— 2.4.4：修复思考档位 chip 只在首行出现的问题。记忆本身按
+  provider/model 存取、没有位置分支，但 chip 的渲染条件绑在键盘高亮下标
+  `index === highlight` 上：`highlight` 每次打开都为 0，而指针悬停不再写
+  `highlight`，于是只有首行（以及当前选中行）显示思考档位，其它行既看不到
+  记住的档位，鼠标用户也无法直接点开它们的档位菜单。改为始终渲染 chip，
+  由 CSS 按 `:hover`、`[data-hl="1"]`、`[aria-selected="true"]` 显示；
+  任意行悬停即可看到并修改该模型记住的档位，选中模型时按原逻辑恢复记忆。

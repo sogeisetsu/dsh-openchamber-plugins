@@ -1045,10 +1045,19 @@ window.__ModuleLoader__.load({
 .mfp-row-drop{box-shadow:inset 0 -2px 0 var(--dsw-alias-brand-primary)}
 .mfp-row-context{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;
   font-variant-numeric:tabular-nums;white-space:nowrap}
-.mfp-row-thinking{flex:0 0 auto;min-width:3.5em;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+.mfp-row-thinking{display:none;flex:0 0 auto;min-width:3.5em;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   padding:1px 6px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:999px;
   background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;
   line-height:16px;text-align:center;cursor:pointer}
+/* The chip is an affordance of the active row. Visibility is derived from row
+   state in CSS (:hover, keyboard [data-hl="1"], selected aria-selected), not
+   from the keyboard highlight index. That index starts at 0 and pointer hover
+   deliberately never writes it, so gating the chip on index === highlight left
+   only the first row showing its thinking level and hid every other row's
+   remembered level until it was selected. */
+.mfp-row:hover .mfp-row-thinking,
+.mfp-row[data-hl="1"] .mfp-row-thinking,
+.mfp-row[aria-selected="true"] .mfp-row-thinking{display:inline-flex;align-items:center;justify-content:center}
 .mfp-row-thinking:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
   color:var(--dsw-alias-label-primary)}
 .mfp-section:hover .mfp-section-chevron,.mfp-section-button:focus-visible .mfp-section-chevron,
@@ -2101,7 +2110,6 @@ window.__ModuleLoader__.load({
         const contextLabel = info?.contextWindow === undefined ? '' : formatContextWindow(info.contextWindow);
         const reasoning = entry.model.reasoning;
         const hasThinking = Array.isArray(reasoning?.efforts) && reasoning.efforts.length > 0;
-        const showThinking = hasThinking && (selected || index === highlight);
         const remembered = rememberedEffortFor(entry);
         const thinkingLabel = selected
           ? (effortLabel ?? translate('effortDefault'))
@@ -2244,7 +2252,7 @@ window.__ModuleLoader__.load({
           contextLabel === ''
             ? null
             : h('span', { className: 'mfp-row-context' }, contextLabel),
-          showThinking
+          hasThinking
             ? h('button', {
               type: 'button',
               className: 'mfp-row-thinking',
