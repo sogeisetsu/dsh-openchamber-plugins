@@ -1967,15 +1967,15 @@ window.__ModuleLoader__.load({
       // (`*_markdown`), while the shared renderer also carries a plain
       // `.markdown` class.
       'html[data-dsh-style="neon"] [data-phase] [class*="_markdown"] :not(pre) > code,html[data-dsh-style="neon"] [data-phase] .markdown :not(pre) > code{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
-      // The thinking block's title row (DSH's `VJlF5q` disclosure header) is
-      // sticky while expanded and paints itself with the opaque `bg-base`, which
-      // cuts the drifting wash out behind it: on the neon canvas the row reads as
-      // a black band over a lit pane. Making it transparent alone was worse — a
-      // sticky transparent row lets the scrolled thought text show through it.
-      // So under neon it also stops being sticky: it scrolls with its block, the
-      // wash shows through, and there is no scrolling content for it to mask.
-      // Specificity (0,5,1) beats the host's (0,4,0).
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{position:static;background:transparent}',
+      // The thinking block's title row (DSH's `VJlF5q` disclosure header) stays
+      // sticky while expanded, as the host intends, and paints itself with the
+      // opaque `bg-base`, which cuts the drifting wash out behind it: on the neon
+      // canvas the row reads as a black band over a lit pane. Under neon it
+      // becomes a glass strip instead: a thin tint of the row's own base colour
+      // with a backdrop blur, so the wash shows through and thought text that
+      // scrolls behind it is blurred rather than legible. Specificity (0,5,1)
+      // beats the host's (0,4,0).
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{background:color-mix(in srgb,var(--dsw-alias-bg-base) 58%,transparent);backdrop-filter:blur(14px) saturate(1.2)}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',

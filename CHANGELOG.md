@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.13.2 | 1.13.1 → **1.13.2** |
+| `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -81,9 +81,9 @@ Not in any `v*` tag yet.
   `[contenteditable]` (and so does the custom font scope). The black band behind
   the thinking title was the host's sticky `[data-disclosure-header]`, painted
   opaque `var(--dsw-alias-bg-base)` over the lit canvas; making it transparent
-  alone let the scrolled thought text show through it, so under neon it now also
-  stops sticking (`position: static` + transparent) — nothing passes behind it
-  and the wash shows through.
+  alone let the scrolled thought text show through it; it now becomes a glass
+  strip instead — a 58% tint of bg-base plus a 14px backdrop blur, sticky as the
+  host makes it, so the wash shows through and the text behind it is blurred.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install
