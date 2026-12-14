@@ -2,18 +2,18 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
-and a five-slot font override (interface chrome, conversation body, headings,
-code and tools, sidebar terminal) that takes a primary family plus an optional
-CJK fallback per slot and mirrors the three slots the host itself owns into
-**Settings → General**.
+and dark picks, fourteen bundled SIL OFL 1.1 webfont files across eleven
+families, and a five-slot font override (interface chrome, conversation body,
+headings, code and tools, sidebar terminal) that takes a primary family plus an
+optional CJK fallback per slot and mirrors the three slots the host itself owns
+into **Settings → General**.
 
 ## Looks
 
 | ID | Name (`en` / `zh`) | Character |
 | --- | --- | --- |
 | `minimal` | Minimal / 极简 | Near-plain paper surfaces, restrained shadows |
-| `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow |
+| `neon` | Neon / 霓虹 | Deep-space background whose cyan/magenta glows drift out of the top corners into the middle band and settle there, leaving the lower half still; light mode takes the same pair one octave down (violet/fuchsia) because cyan only reads on a dark canvas |
 | `pixel-core` | Pixel / 像素 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows and primary colour blocks; no scanlines or artwork |
 | `github` | GitHub | GitHub light and dark palettes with Fira Code |
 | `vscode` | VS Code | Classic VS Code dark and light chrome with Cascadia Code |
@@ -28,7 +28,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
 | `opencode` | Open Code | The official `oc-2` desktop palette: dark `#161616` canvas, `#1c1c1c` surface, `#ededed`/`#a0a0a0` text ladder and peach `#fab283`; light `#ffffff` canvas with cobalt `#3b5cf6` |
 | `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
-| `terminal` | Terminal / 终端 | CRT phosphor green (`#33ff66`), zero radius, scanlines |
+| `ibm` | IBM | Carbon Design System: IBM Plex type, one interactive blue `#0f62fe` on the ten-step grey ladder, square corners, no decorative wash |
 | `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii |
 
 ## How it works
@@ -97,13 +97,74 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
   - Shiki colours are separated, not just themed: every token is pushed at least
     ΔE 10 from the other core tokens (14 for keywords), so a code block reads as
     highlighted instead of one flat hue. GitHub, VS Code, Claude, Open Code and
-    Terminal pin their real syntax palettes; the rest derive from the look.
+    IBM pin their real syntax palettes; the rest derive from the look.
   - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.
   - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
-    decorative background rules, so the input box is never tinted or covered by
-    artwork.
+    decorative background rules, and also excludes `[contenteditable]` from every
+    one of them. The composer's editable div carries `data-phase` too, driven by
+    DSH's submit state machine: it is `plain` while typing and becomes
+    `claimed` / `submitting` / `sending` for the length of a send. Before the
+    `contenteditable` exclusion, clicking Send made the whole decorative wash —
+    the neon glow, the sakura tiles, the newsprint dots — match the input box for
+    that moment and paint it, then vanish when the phase returned to `plain`.
+    That was the flash seen on send. The same exclusion is applied to the custom
+    font scope in `src/plugin.js`.
+  - The thinking block's title row (`[data-disclosure-header]` in DSH's `VJlF5q`
+    module) is sticky while expanded and paints itself with the opaque
+    `var(--dsw-alias-bg-base)`; under neon that strip cut a black band out of the
+    drifting wash. Under neon it turns into a glass strip instead: a 58% tint
+    of its own `bg-base` plus `backdrop-filter: blur(14px) saturate(1.2)`, at
+    specificity (0,5,1) to beat the host's (0,4,0). The row stays sticky, the
+    wash shows through the tint, and thought text scrolling behind it is blurred
+    instead of legible. The host's
+    `--dsw-linear-gradient-think` / `--dsw-linear-think-select` tokens turned out
+    to have no consumer in the current DSH build, so they are left alone.
+  - **Neon drifts, everything else stays still.** The neon wash is two glow
+    layers sized at 170% and swept through positions that never leave 0%–100%,
+    which is what makes a moving gradient safe: a layer only wraps or exposes a
+    hard edge once its position passes those bounds, so the wash cannot show a
+    seam at any point of the cycle.
+  - The two glows leave the **top corners** and converge on the band just above
+    the middle of the pane, then settle. The lower half of the screen never
+    moves: the lowest a glow centre reaches is 50% of the pane height. A 36 s
+    cycle splits into a 12.6 s inbound leg at roughly 33 px/s (on a 1200×800
+    pane), a hold from 35% to 60% that still drifts about 4 px/s, and a slower
+    return so the light appears to linger.
+  - **The path is randomised per page load.** `src/neon-path.js` generates a
+    fresh `@keyframes dshss-neon-drift` with a seeded PRNG, samples a smooth
+    Hermite curve through random waypoints (28 stops), and injects it after the
+    stylesheet so it wins the name; the fixed keyframes in `src/styles.js` are
+    the fallback when the generator cannot run. Waypoints are chosen in pane
+    percentages and clamped to a centre band no lower than 50%, so no random
+    roll can put a glow in the lower half, and every emitted position stays in
+    0–100 so no layer can expose an edge.
+  - The hold is a settle, **not a stop**. Freezing a gradient dead reads as a
+    stalled animation, and each ellipse is 48rem tall with a long falloff, so the
+    light is still fading into the transcript well below where the movement
+    ended — that soft tail is the afterglow, with no edge for it to stop against.
+  - Both centres sit at `at 50% 50%`, **not** at corner anchors. A
+    `background-position` percentage moves an oversized layer by `(size − 100)%`
+    of the box and only in the negative direction, so a glow anchored near an
+    edge can only slide further out of the pane. The first cut anchored them at
+    `at 10% -8%` / `at 90% -2%`, moved at 0.3 px a second, and was reported twice:
+    "nothing is moving", then "it changes, but only along the two top edges".
+  - The drift is **not** gated on `prefers-reduced-motion`. That gate is the
+    right default for interface motion, but a machine whose Windows animation
+    setting is off reports `reduce`, and the wash then looked exactly like a
+    broken build. The movement is low-alpha, text-free and does not reflow
+    anything, so it runs unconditionally: deleting the one `animation`
+    declaration in `src/styles.js` removes the effect entirely.
+  - Light mode is deliberately violet/fuchsia rather than cyan: `#22e0ff`
+    measures 1.44:1 on the look's own light canvas, so the cyan is reserved for
+    the dark scheme, where it is the point.
+  - **Inline code reads as its own chip under neon.** Its fill is a tint of the
+    accent instead of a near-page neutral: `#cfbcff` on light (1.55:1 against the
+    page, 10.2:1 text contrast), `#1f4a61` on dark (1.91:1, 8.0:1 text
+    contrast), and the host's 6% hairline border is raised to the accent at 55%.
+    The border rule matches both the hashed `_markdown` module class and the
+    shared renderer's plain `.markdown`.
   - **Fonts (`v1.4`, extended through `v1.7`)**:
     - Five independent slots — interface chrome, conversation body, headings
       (H1–H4), code & tools, sidebar terminal. Each takes **one** family and
@@ -114,6 +175,9 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       list Chinese families. A `cjk` value stored by an older version still
       applies; there is just no control for it. Code and terminal still filter to
       families built for that slot.
+    - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
+      it and the host draws headings at 600, so a 400-only family would have been
+      synthesised into a fake bold on every heading in that look.
     - Interface chrome, code and terminal are pushed through
       `ctx.theme.setFontFamily(role, value)`, which is the host's own font
       setting: **Settings → General** then shows the same family and the choice
@@ -204,6 +268,35 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     not expose that method, so the handler returned 404 on every request and the
     client could never list local fonts.
 
+## Panel design (Fluent, driven entirely by host tokens)
+
+The settings panel reads as a **Fluent Design** surface — layered cards, a
+shared menu material, depth on hover — while every value it paints still comes
+from the host: the panel is recoloured by whichever look is active and by the
+light/dark scheme, exactly like the rest of the interface.
+
+| Fluent fundamental | How the panel expresses it | Where the value comes from |
+| --- | --- | --- |
+| Material (Acrylic) | The font picker's own popup uses the host's semi-transparent menu surface, `backdrop-filter: blur(18px) saturate(1.25)`, and a 1 px lit top edge | `--dsw-menu-surface-fill`, `--dsw-shadow-lv2` |
+| Depth | A card rests as a hairline and no shadow; hover lifts it 1 px, brightens the border and hands it the **look's own** elevation | `--dsw-shadow-lv1-blur`, `--dsw-alias-border-l4` |
+| Light | Hover, selected and active states are tint washes rather than new colours | `--dsw-alias-interactive-bg-hover`, `--dsw-alias-interactive-bg-hover-accent` |
+| Motion | One 150 ms ease for hover, border, shadow and the slot chevron, disabled wholesale under `prefers-reduced-motion: reduce` | stylesheet only |
+| Scale | A single spacing rhythm (32 px page inset, 20 px between groups) | stylesheet only |
+
+**Geometry is not fixed.** Every radius in the panel is a
+`var(--dsw-radius-*)` reference, so the cards and controls follow the active
+look's own radius scale: a default look renders them rounded, the `pixel-core`,
+`ibm` and other square looks render them with square corners. That is a
+deliberate trade-off — a hardcoded Fluent 4/8 px radius would have flattened the
+geometry of every look into one shape and contradicted the point of the panel.
+The Fluent character therefore lives in the material, depth, motion and spacing,
+none of which fight the look.
+
+Two things are intentionally left alone: the shared ⓘ control keeps the
+repository-wide geometry (16 px ring, fixed-position bubble, 160 ms close), and
+native `<select>` / checkbox controls keep their host styling with an explicit
+`background` and `color` so they stay readable in dark mode.
+
 ## Source layout and the generated bundle
 
 The Host serves `client.js` as one script and the Module Loader cannot resolve
@@ -218,6 +311,7 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~240 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
 | `src/fonts.js` | font model: slots, stacks, options, ligature support | ~240 |
+| `src/neon-path.js` | per-load randomised drift path for the neon glow | ~150 |
 | `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
 | `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~870 |
 | `src/state.js` | persisted selection, store, apply hooks | ~260 |

@@ -409,9 +409,10 @@
                 { className: 'dshss-slotHint' },
                 t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
               ),
-              // The two pickers are just the first two entries of one font chain,
-              // so the chain is printed instead of explaining the concept: that
-              // is also how the reader can see which Chinese family will draw.
+              // One picker per slot, because a slot stores one family: the rest of
+              // the chain is the bundled fallbacks. The chain is printed instead
+              // of explained, which is also how the reader can see which Chinese
+              // family will draw.
               (function () {
                 // The same stack the sample is painted with, so the chain line
                 // and the preview never disagree. When nothing supplies a stack

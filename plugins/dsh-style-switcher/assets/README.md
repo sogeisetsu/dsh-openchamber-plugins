@@ -13,6 +13,8 @@ served (to the page only) by the Host half at `/style-switcher/assets/<name>`.
 | `noto-serif-sc-400.woff2` | Noto Serif SC 400 | `@fontsource/noto-serif-sc@5.2.5` | 1,506,904 |
 | `inter-400.woff2` | Inter 400 | `@fontsource/inter@5.2.5` | 23,692 |
 | `ibm-plex-sans-400.woff2` | IBM Plex Sans 400 | `@fontsource/ibm-plex-sans@5.2.5` | 22,588 |
+| `ibm-plex-sans-500.woff2` | IBM Plex Sans 500 | `@fontsource/ibm-plex-sans@5.2.5` | 24,184 |
+| `ibm-plex-sans-600.woff2` | IBM Plex Sans 600 | `@fontsource/ibm-plex-sans@5.2.5` | 24,252 |
 | `lexend-400.woff2` | Lexend 400 | `@fontsource/lexend@5.2.5` | 14,476 |
 | `atkinson-hyperlegible-400.woff2` | Atkinson Hyperlegible 400 | `@fontsource/atkinson-hyperlegible@5.2.5` | 17,184 |
 | `jetbrains-mono-400.woff2` | JetBrains Mono 400 | `@fontsource/jetbrains-mono@5.2.5` | 21,168 |
@@ -23,6 +25,10 @@ served (to the page only) by the Host half at `/style-switcher/assets/<name>`.
 The licence texts are in `licenses/<package>-OFL.txt`. `Cascadia Code` and
 `Consolas` are offered by the picker through the system font family name; they
 are not bundled.
+
+IBM Plex Sans ships three weights (400/500/600) because the `ibm` look is built
+on it and the host draws headings at 600: a 400-only family would have been
+synthesised into a fake bold on every heading in that look.
 
 The Chinese faces are the `chinese-simplified` subsets published by Fontsource
 (roughly GB2312 coverage); rare characters fall through to the next family in

@@ -32,13 +32,58 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.9.8 | 1.9.7 → **1.9.8** |
+| `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
+- `dsh-style-switcher` 1.10.2 replaces the Terminal look with an IBM one —
+  IBM's Carbon Design System palette (`#0f62fe` interactive blue on the
+  ten-step grey ladder, square corners) drawn with the IBM Plex families this
+  bundle already ships, now carrying the real 500 and 600 weights so headings
+  are not synthesised. A stored `terminal` selection falls back to the default
+  look. The settings panel is redesigned in a Fluent idiom (layer depth on
+  hover, an acrylic menu material, one 150 ms motion that respects
+  `prefers-reduced-motion`), with every radius still taken from the active
+  look's own scale. The font section no longer advertises a per-slot CJK
+  companion picker that was removed in 1.4: the hint, the picker label and the
+  clear-fonts explanation now describe the five slots as they are, and the
+  three dead dictionary keys behind the old control are gone from all eight
+  locales. The look's light-mode status colours use Carbon's text-safe steps
+  (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
+  which are built as backgrounds behind dark text and only reached 1.7:1 and
+  3.4:1 as foregrounds on the page. The neon look's glow now drifts: two glow
+  layers sized at 170% leave the top corners, converge just above the middle of
+  the pane and settle there, so the lower half of the screen never moves (the
+  lowest glow centre reaches 50% of the pane height). One 36 s cycle: a 12.6 s
+  inbound leg at roughly 33 px/s, a settle from 35% to 60% that keeps drifting
+  about 4 px/s — a hold rather than a freeze, because dead-frozen gradients read
+  as a stalled animation and each 48rem ellipse keeps fading well below where
+  the movement ended — then a slower return. The path is freshly randomised on
+  every page load by `src/neon-path.js` (seeded PRNG, smooth Hermite sampling
+  through random waypoints clamped above the middle); the stylesheet's fixed
+  keyframes are the fallback. Every position stays inside the range that cannot
+  expose a seam. Earlier cuts were reported and fixed: the first moved at 0.3 px
+  a second (a static image) and was gated on `prefers-reduced-motion`, which a
+  machine with Windows animations off reports as `reduce`; the second moved but
+  only along the two top edges, because a `background-position` percentage can
+  only push an oversized layer further out, so corner-anchored glows could never
+  reach the middle. Neon's light mode moves off cyan (`#22e0ff` measured 1.44:1
+  on its own pale canvas) to violet `#6c2bff` and fuchsia `#a21caf`; the dark
+  scheme keeps its cyan/magenta alphas untouched. Inline code under neon is now
+  a tinted chip with an accent border (`#cfbcff` light, `#1f4a61` dark).
+  Two host-neutral leaks are fixed: the decorative rules excluded only
+  `[data-phase="plain"]`, but DSH's composer carries `data-phase` too and leaves
+  `plain` for the length of a send, so the Send click briefly painted the whole
+  wash onto the input box — every decorative rule now also excludes
+  `[contenteditable]` (and so does the custom font scope). The black band behind
+  the thinking title was the host's sticky `[data-disclosure-header]`, painted
+  opaque `var(--dsw-alias-bg-base)` over the lit canvas; making it transparent
+  alone let the scrolled thought text show through it; it now becomes a glass
+  strip instead — a 58% tint of bg-base plus a 14px backdrop blur, sticky as the
+  host makes it, so the wash shows through and the text behind it is blurred.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

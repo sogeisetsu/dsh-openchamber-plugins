@@ -34,6 +34,14 @@
         };
       }, 'style-switcher: stylesheet');
 
+      // One randomised drift path per page load, injected after the stylesheet
+      // so its @keyframes of the same name replaces the fixed fallback. A load
+      // with no usable randomness keeps the fallback rather than losing the
+      // animation.
+      ctx.effect(function () {
+        return applyNeonPath() || undefined;
+      }, 'style-switcher: neon drift path');
+
       store = createStore(readStoredSelection());
       let disposeLayer = null;
       let fontStyleElement = null;
@@ -324,7 +332,7 @@
         activeLook = look;
         if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
         else document.documentElement.removeAttribute(FONTS_ATTR);
-        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"])';
+        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"]):not([contenteditable])';
         const rules = [];
         if (font.on) {
           const bodyStack = fontStack('body', font.slots.body);
@@ -588,4 +596,3 @@
         );
       });
     }
-

@@ -32,6 +32,7 @@ export const PARTS = [
   'tokens.js',
   'host-tokens.js',
   'fonts.js',
+  'neon-path.js',
   'styles.js',
   'copy-base.js',
   'copy-v11.js',

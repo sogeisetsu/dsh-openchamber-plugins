@@ -185,10 +185,15 @@ window.__ModuleLoader__.load({
           dark: false,
           bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
           ink: '#1b1240', ink2: '#3b2f6e', ink3: '#5c4f93', caption: '#7f74ab',
-          accent: '#6c2bff', accent2: '#0093b0',
+          // The neon identity is a cyan/magenta pair, but cyan only reads on a
+          // dark canvas: #22e0ff measures 1.44:1 on this look's light page and
+          // looks like a dirty wash rather than a glow. Light mode therefore
+          // keeps the same pair one octave down — violet #6c2bff and fuchsia
+          // #a21caf, both above 4.5:1 — while dark mode keeps the cyan.
+          accent: '#6c2bff', accent2: '#a21caf',
           success: '#1fae83', warn: '#c07a00', error: '#d63c76', idle: '#c3bce0',
           primaryFill: '#6c2bff', onPrimary: '#ffffff',
-          codeBg: '#f0edff', inlineCodeBg: '#e7e2ff', module: '#efeaff',
+          codeBg: '#f0edff', inlineCodeBg: '#cfbcff', module: '#efeaff',
         },
         dark: {
           dark: true,
@@ -197,7 +202,7 @@ window.__ModuleLoader__.load({
           accent: '#22e0ff', accent2: '#ff4fd8',
           success: '#3ce6a4', warn: '#ffc24a', error: '#ff5c8a', idle: '#4a4466',
           primaryFill: '#22e0ff', onPrimary: '#04101a',
-          codeBg: '#141120', inlineCodeBg: '#221c33', module: '#1a1628',
+          codeBg: '#141120', inlineCodeBg: '#1f4a61', module: '#1a1628',
         },
       },
       {
@@ -320,10 +325,10 @@ window.__ModuleLoader__.load({
         },
       },
     ];
-
     /* ------------------------------------------------------------------ *
-     * The twelve added looks: one comfort palette, five playful ones, two  *
-     * brand homages, two cities and a phosphor terminal.                   *
+     * The twelve added looks: one comfort palette, four playful ones, two  *
+     * brand homages, two cities, a newsprint paper and two workspace       *
+     * palettes (IBM's Carbon, and Z.ai's ZCode).                           *
      * ------------------------------------------------------------------ */
 
     const ADDED_STYLES = [
@@ -623,39 +628,47 @@ window.__ModuleLoader__.load({
           sidebarFill: '#110f16',
         },
       },
+      // IBM's own Carbon Design System: one interactive blue (#0f62fe) on the
+      // ten-step grey ladder, square corners and no decorative wash. The type is
+      // IBM Plex, which this bundle ships, so the look is complete on a machine
+      // that has never installed an IBM font.
       {
-        id: 'terminal',
-        shadow: 'none',
-        fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
-        codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+        id: 'ibm',
+        shadow: 'soft',
+        fontFamily: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace',
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#66d9ff' },
+        preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
           dark: false,
-          bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
-          ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
-          accent: '#1f7a3a', accent2: '#2f6f8f',
-          success: '#4a9d6a', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
-          primaryFill: '#12301c', onPrimary: '#f2f8ee',
-          codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
-          sidebarFill: '#e7ede0',
+          bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
+          ink: '#161616', ink2: '#393939', ink3: '#525252', caption: '#6f6f6f',
+          accent: '#0f62fe', accent2: '#8a3ffc', link: '#0043ce',
+          // Status colours are foregrounds here (dots and labels), so they take
+          // Carbon's text-safe steps rather than the lighter support colours,
+          // which are meant as backgrounds behind dark text: yellow-50 and
+          // green-60 both clear 4.5:1 on the page, yellow-20 and green-50 do not.
+          success: '#198038', warn: '#8e6a00', error: '#da1e28', idle: '#c6c6c6',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#e0e0e0', inlineCodeBg: '#e0e0e0', module: '#ffffff',
+          sidebarFill: '#ffffff',
           syntax: {
-            keyword: '#1f7a3a', constant: '#b8862b', string: '#4a9d6a', function: '#2f6f8f',
-            parameter: '#a03a2e', comment: '#516b58', punctuation: '#2f4d38',
+            keyword: '#8a3ffc', constant: '#0043ce', string: '#24a148', function: '#ee5396',
+            parameter: '#007d79', comment: '#6f6f6f', punctuation: '#393939',
           },
         },
         dark: {
           dark: true,
-          bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
-          ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
-          accent: '#33ff66', accent2: '#66d9ff',
-          success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
-          primaryFill: '#33ff66', onPrimary: '#021004',
-          codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
-          sidebarFill: '#020402',
+          bg: '#161616', surface: '#262626', surface2: '#393939', surface3: '#525252',
+          ink: '#f4f4f4', ink2: '#c6c6c6', ink3: '#a8a8a8', caption: '#8d8d8d',
+          accent: '#78a9ff', accent2: '#be95ff', link: '#78a9ff',
+          success: '#42be65', warn: '#f1c21b', error: '#ff8389', idle: '#525252',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#262626', inlineCodeBg: '#393939',
+          sidebarFill: '#131313',
           syntax: {
-            keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
-            parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+            keyword: '#be95ff', constant: '#33b1ff', string: '#42be65', function: '#ff7eb6',
+            parameter: '#08bdba', comment: '#8d8d8d', punctuation: '#c6c6c6',
           },
         },
       },
@@ -703,7 +716,6 @@ window.__ModuleLoader__.load({
       if (id === 'default') return null;
       return STYLES.find((style) => style.id === id) || null;
     }
-
     /* ------------------------------------------------------------------ *
      * Alias-token expansion. Only values are computed; token names are the *
      * host's own --dsw-alias-* / radius / font / shadow variables.         *
@@ -959,7 +971,6 @@ window.__ModuleLoader__.load({
 
       return out;
     }
-
     /* ------------------------------------------------------------------ *
      * Host default alias values: the untouched skin layer of the installed
      * @deepseek-ai/dsh-client-ui-theme. A split light/dark choice needs it for
@@ -1196,7 +1207,7 @@ window.__ModuleLoader__.load({
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.4.5';
+    const FONT_FACE_VERSION = '1.5.0';
     const ASSET_VERSION = '1.4.5';
 
     const FONT_FACES = [
@@ -1206,6 +1217,11 @@ window.__ModuleLoader__.load({
       { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
       { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
+      // The headings role draws at weight 600, and a 400-only family would be
+      // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
+      // named after, so it carries the real SemiBold steps instead.
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
       { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
       { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
       { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
@@ -1556,27 +1572,191 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
+     * Neon drift path.                                                     *
+     *                                                                      *
+     * The stylesheet carries one fixed fallback path. On every load this    *
+     * file replaces it with a freshly generated one: the two glows leave    *
+     * the top corners, wander through random waypoints in the upper half of *
+     * the pane, meet just above the middle, linger there, and drift back.   *
+     *                                                                      *
+     * The geometry is fixed by the stylesheet: each glow is an oversized    *
+     * layer (170%) whose centre sits at 50% / 50%, so a background-position *
+     * of p% puts its centre at 85 - 0.7·p percent of the pane. Working in   *
+     * pane percentages lets the generator clamp every control point to the  *
+     * region we want the light to live in: no centre is ever placed below   *
+     * 50% of the height, and every emitted position stays inside 0-100 so   *
+     * no layer can expose an edge.                                          *
+     * ------------------------------------------------------------------ */
+
+    /** Small seeded PRNG (mulberry32): one path per page load, never a re-roll. */
+    function neonRandom(seed) {
+      let state = seed >>> 0;
+      return function () {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    /** Centre (pane %) -> background-position (%) for a 170% layer at 50%/50%. */
+    function neonPositionFor(centre) {
+      const p = (85 - centre) / 0.7;
+      return Math.max(0, Math.min(100, p));
+    }
+
+    /**
+     * Cubic Hermite through control points with uneven times. Tangents come from
+     * the neighbouring secants (Catmull-Rom), which keeps the path smooth across
+     * every waypoint — the reason the movement reads as a continuous drift rather
+     * than as a list of stops.
+     */
+    function neonSamplePath(points, at) {
+      const n = points.length;
+      if (n === 0) return 50;
+      if (at <= points[0][0]) return points[0][1];
+      if (at >= points[n - 1][0]) return points[n - 1][1];
+      let i = 0;
+      while (i < n - 2 && at > points[i + 1][0]) i++;
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const m = function (index) {
+        if (index === 0) return (points[1][1] - points[0][1]) / Math.max(1e-6, points[1][0] - points[0][0]);
+        if (index === n - 1) return (points[n - 1][1] - points[n - 2][1]) / Math.max(1e-6, points[n - 1][0] - points[n - 2][0]);
+        return (points[index + 1][1] - points[index - 1][1]) / Math.max(1e-6, points[index + 1][0] - points[index - 1][0]);
+      };
+      const h = p1[0] - p0[0];
+      const u = (at - p0[0]) / h;
+      const u2 = u * u;
+      const u3 = u2 * u;
+      return (
+        (2 * u3 - 3 * u2 + 1) * p0[1]
+        + (u3 - 2 * u2 + u) * h * m(i)
+        + (-2 * u3 + 3 * u2) * p1[1]
+        + (u3 - u2) * h * m(i + 1)
+      );
+    }
+
+    /**
+     * One glow's control points, in pane-percent centres. `side` is -1 for the
+     * left glow and +1 for the right one; `turn` jitters how far out the midpoint
+     * waypoints sit. Times encode the rhythm: a quick departure, a meeting just
+     * above the middle, a long linger (two close points with almost no movement)
+     * and a slower way home.
+     */
+    function neonControlPoints(rand, side) {
+      const jitter = function (amount) {
+        return (rand() - 0.5) * 2 * amount;
+      };
+      const cornerX = 50 + side * (30 + jitter(4));
+      const cornerY = 15 + jitter(3);
+      const meetX = 50 + jitter(7);
+      const meetY = 41 + jitter(5);
+      const lingerX = meetX + jitter(6);
+      const lingerY = Math.min(49, meetY + jitter(3));
+      const home = rand() < 0.5 ? 0.74 + rand() * 0.1 : 0.78 + rand() * 0.08;
+      return [
+        [0, cornerX, cornerY],
+        [0.10 + rand() * 0.08, 50 + side * (24 + jitter(12)), 18 + jitter(8)],
+        [0.26 + rand() * 0.08, 50 + side * (12 + jitter(9)), 30 + jitter(9)],
+        [0.42 + rand() * 0.05, meetX, meetY],
+        [0.60 + rand() * 0.06, lingerX, lingerY],
+        [home, 50 + side * (18 + jitter(10)), 26 + jitter(9)],
+        [0.90 + rand() * 0.03, 50 + side * (27 + jitter(8)), 18 + jitter(6)],
+        [1, cornerX, cornerY],
+      ];
+    }
+
+    /**
+     * Build the replacement `@keyframes dshss-neon-drift` for one page load.
+     * Returns null when there is no document to rand in; the stylesheet's fixed
+     * keyframes are a complete fallback in that case.
+     */
+    function neonDriftKeyframes() {
+      const rand = neonRandom((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+      const left = neonControlPoints(rand, -1);
+      const right = neonControlPoints(rand, 1);
+      const tracks = [left, right].map(function (points) {
+        return points.map(function (p, i) {
+          if (i === 0 || i === points.length - 1) return p;
+          // Clamp after the jitter so no waypoint can cross the middle line or
+          // leave the pane in a way that would push a layer past 0/100%.
+          return [p[0], Math.max(16, Math.min(50, p[1])), Math.max(15, Math.min(50, p[2]))];
+        });
+      });
+      const trackTimes = tracks.map(function (points) {
+        return points.map(function (point) { return point[0]; });
+      });
+      const trackAxis = function (track, axis) {
+        return tracks[track].map(function (point, index) {
+          return [trackTimes[track][index], point[axis]];
+        });
+      };
+      const leftX = trackAxis(0, 1);
+      const leftY = trackAxis(0, 2);
+      const rightX = trackAxis(1, 1);
+      const rightY = trackAxis(1, 2);
+      const stops = [];
+      const samples = 28;
+      for (let step = 0; step <= samples; step += 1) {
+        const at = step / samples;
+        const percent = Math.round(at * 1000) / 10;
+        const xa = neonSamplePath(leftX, at);
+        const ya = neonSamplePath(leftY, at);
+        const xb = neonSamplePath(rightX, at);
+        const yb = neonSamplePath(rightY, at);
+        const pa = neonPositionFor(xa).toFixed(2) + '% ' + neonPositionFor(ya).toFixed(2) + '%';
+        const pb = neonPositionFor(xb).toFixed(2) + '% ' + neonPositionFor(yb).toFixed(2) + '%';
+        stops.push(percent + '%{background-position:0 0,' + pa + ',' + pb + '}');
+      }
+      return '@keyframes dshss-neon-drift{' + stops.join('') + '}';
+    }
+
+    /** Inject the generated path after the main stylesheet so it wins the name. */
+    function applyNeonPath() {
+      try {
+        if (typeof document === 'undefined' || document.head === null) return null;
+        const element = document.createElement('style');
+        element.dataset.plugin = SOURCE;
+        element.dataset.pluginCss = SOURCE + '/style-switcher-neon-path.css';
+        element.textContent = neonDriftKeyframes() || '';
+        document.head.appendChild(element);
+        return function () {
+          element.remove();
+        };
+      } catch (_error) {
+        return null;
+      }
+    }
+    /* ------------------------------------------------------------------ *
      * Stylesheet: the panel's own chrome (host tokens only) plus the few    *
      * decorative overlays that give a look its texture.                    *
      * ------------------------------------------------------------------ */
 
     const STYLESHEET_RAW = [
-      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:30px 44px 56px}',
+      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:32px 44px 56px}',
       '.dshss-inner{max-width:960px;margin:0 auto}',
       '.dshss-headerRow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
       '.dshss-title{margin:0;font-size:20px;line-height:28px;font-weight:600}',
       '.dshss-subtitle{margin:6px 0 0;max-width:62ch;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color 150ms ease,color 150ms ease}',
       '.dshss-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.dshss-close:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer}',
+      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer;transition:border-color 150ms ease}',
+      '.dshss-sameRow:hover{border-color:var(--dsw-alias-border-l3)}',
       '.dshss-check{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
       '.dshss-checkText{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dshss-checkTitle{font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-checkHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:16px}',
-      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}',
-      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4)}',
+      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:20px}',
+      // Rest state is a hairline and no shadow; hover lifts the card by 1px and
+      // hands it the look's own elevation signature (soft, hard offset, glow).
+      // Depth comes from the look rather than a fixed Fluent shadow, so a pixel
+      // look lifts with an offset block and a soft look with a blur.
+      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color 150ms ease,box-shadow 150ms ease,transform 150ms ease}',
+      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4);box-shadow:var(--dsw-shadow-lv1-blur);transform:translateY(-1px)}',
+      '.dshss-card:active{transform:translateY(0)}',
       '.dshss-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
       '.dshss-card[data-active="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary)}',
       '.dshss-preview{display:flex;height:86px;width:100%;overflow:hidden}',
@@ -1593,41 +1773,48 @@ window.__ModuleLoader__.load({
       '.dshss-reset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
       '.dshss-reset:disabled{opacity:.45;cursor:default}',
       '.dshss-note{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
-      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:20px}',
       '.dshss-splitRow{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);padding:12px 14px 14px}',
       '.dshss-splitHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}',
       '.dshss-splitTitle{font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-combo{display:inline-flex;gap:4px}',
       '.dshss-comboDot{display:block;width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}',
       '.dshss-chips{display:flex;flex-wrap:wrap;gap:8px}',
-      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:border-color 150ms ease,background-color 150ms ease,color 150ms ease}',
       '.dshss-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}',
       '.dshss-chip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover-accent)}',
       '.dshss-chipDot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}',
       '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
-      '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-fontSection{margin-top:24px;padding-top:20px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
       '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
       '.dshss-fontActions{display:flex;align-items:center;gap:8px;margin-top:12px}',
-      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden;transition:border-color 150ms ease}',
       '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
-      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color 150ms ease}',
       '.dshss-slotHead:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.dshss-slotHead:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}',
       '.dshss-slotName{flex:none;font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-slotValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-align:right}',
-      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}',
+      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform 150ms ease}',
       '.dshss-slotBody{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}',
       '.dshss-slotSample{display:block;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:15px;line-height:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
       '.dshss-pickerRow{display:flex;flex-wrap:wrap;gap:10px}',
       '.dshss-picker{display:flex;flex:1 1 220px;flex-direction:column;gap:5px;min-width:0}',
       '.dshss-pickerLabel{font-size:11px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
-      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;transition:border-color 150ms ease}',
+      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l4)}',
       '.dshss-pickerTrigger:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
       '.dshss-pickerValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2);overflow:hidden}',
+      // Fluent acrylic: a translucent menu material with a 1px lit top edge over
+      // the look's own panel shadow. The fill is the host's own menu surface (a
+      // semi-transparent surface2), so the material still belongs to the theme
+      // instead of being a plugin-scoped tint. The inset highlight is a material
+      // cue like the existing rgba(0,0,0,.1) hairline on the preview swatches,
+      // not a text colour. `backdrop-filter` degrades to the opaque-ish fill in
+      // engines that do not support it, so the list never becomes unreadable.
+      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-menu-surface-fill);backdrop-filter:blur(18px) saturate(1.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),var(--dsw-shadow-lv2);overflow:hidden}',
       '.dshss-pickerSearch{display:block;width:100%;box-sizing:border-box;padding:7px 10px;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;outline:none}',
       '.dshss-pickerList{display:flex;flex-direction:column;max-height:220px;overflow:auto;overscroll-behavior:contain}',
       '.dshss-pickerOption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}',
@@ -1640,7 +1827,7 @@ window.__ModuleLoader__.load({
       '.dshss-tweakNote{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-slotHint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
-      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:20px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
       '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
       '.dshss-specimenRow{display:flex;gap:12px;align-items:baseline;min-width:0}',
       '.dshss-specimenLabel{flex:none;width:96px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
@@ -1653,7 +1840,7 @@ window.__ModuleLoader__.load({
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
       '.dshss-fontError{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}',
       '.dshss-fontSource{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}',
-      '.dshss-inlineAction{flex:none;font:inherit;font-size:12px;line-height:18px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-inlineAction{flex:none;font:inherit;font-size:12px;line-height:18px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color 150ms ease,color 150ms ease}',
       '.dshss-inlineAction:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.dshss-inlineAction:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
       '.dshss-reset[data-confirm="true"]{background:var(--dsw-alias-interactive-bg-hover-danger);border-color:var(--dsw-alias-label-tertiary)}',
@@ -1663,6 +1850,10 @@ window.__ModuleLoader__.load({
       '.dshss-infoTip{position:fixed;z-index:9500;box-sizing:border-box;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:default}',
       '.dshss-infoTip p{margin:0}',
       '.dshss-infoTip p + p{margin-top:8px}',
+      // Fluent's motion fundamental is a 150 ms ease; honour the reader who asked
+      // the system for less. One block, every panel transition and the hover
+      // lift, so a reduced-motion preference never leaves a half-animated panel.
+      '@media (prefers-reduced-motion: reduce){.dshss-page .dshss-card,.dshss-page .dshss-chip,.dshss-page .dshss-slot,.dshss-page .dshss-slotHead,.dshss-page .dshss-sameRow,.dshss-page .dshss-close,.dshss-page .dshss-inlineAction,.dshss-page .dshss-pickerTrigger,.dshss-page .dshss-chevron{transition:none}.dshss-page .dshss-card:hover,.dshss-page .dshss-card:active{transform:none}}',
       // Decorative layers paint on the conversation root's own background, i.e.
       // behind every message: sidebars, the caption row and the style panel stay
       // clean and the art never tints text.
@@ -1673,7 +1864,7 @@ window.__ModuleLoader__.load({
       // through it; the veil keeps the art (and the pattern repeats) away from
       // the input area entirely and leaves the last lines of the transcript easy
       // to read. Art anchored to the bottom is offset above the veil instead.
-      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]){--dshss-veil:none}',
+      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
       // The host styles code blocks with the `font:` shorthand fed by
       // --dsw-font-markdown-code-block. If that variable does not resolve on the
@@ -1700,8 +1891,8 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
       'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
       'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
-      'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
-      'html[data-dsh-style="terminal"] body[data-ds-dark-theme]{--dshss-brand-tint:#33ff66}',
+      'html[data-dsh-style="ibm"]{--dshss-brand-tint:#0f62fe}',
+      'html[data-dsh-style="ibm"] body[data-ds-dark-theme]{--dshss-brand-tint:#78a9ff}',
       'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
       'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
@@ -1716,7 +1907,11 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="paris"] body[data-ds-dark-theme]{--dshss-brand-tint:#e3a3a3}',
       'html[data-dsh-style="newsprint"]{--dshss-brand-tint:#1e1c18}',
       'html[data-dsh-style="newsprint"] body[data-ds-dark-theme]{--dshss-brand-tint:#ece7db}',
-      'html[data-dsh-style="neon"]{--dshss-brand-tint:#22e0ff}',
+      // Light mode takes the look one octave down: the cyan mark measured
+      // 1.44:1 on the pale lavender canvas and read as a smudge, so the mark is
+      // violet there and keeps its cyan in the dark, where the glow is the point.
+      'html[data-dsh-style="neon"]{--dshss-brand-tint:#6c2bff}',
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme]{--dshss-brand-tint:#22e0ff}',
       'html[data-dsh-style="gta"]{--dshss-brand-tint:#c2410c}',
       'html[data-dsh-style="gta"] body[data-ds-dark-theme]{--dshss-brand-tint:#ff8b3d}',
       // The composer card is glass in the host and paints
@@ -1726,34 +1921,88 @@ window.__ModuleLoader__.load({
       // transparent so the card's own fill shows through.
       'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
       // A little more than a recolour where the look has a texture of its own.
-      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
+      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(108,43,255,.45))}',
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
-      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
+      // Neon's wash is two oversized glow layers that the drift below carries
+      // across the whole pane. Two numbers make that work.
+      //
+      // Both centres sit at `at 50% 50%` rather than at the old
+      // corner anchors (10% -8%, 90% -2%). A background-position percentage
+      // shifts an oversized layer by (size − 100)% of the box, and only in the
+      // negative direction, so a glow anchored near an edge could only slide
+      // further out of the pane: the first version moved visibly, but only along
+      // the top corners, which is exactly how it read.
+      //
+      // 170% sizing gives the pair a travel window of 70% of the pane in each
+      // axis, and every position stays inside 0%–100%, the only range in which an
+      // oversized layer cannot wrap or expose a hard edge — so no seam can appear
+      // at any point of the cycle. The ellipse radii are absolute, so oversizing
+      // moves each glow's centre without changing how softly it falls off.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 50%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,92% 92%,8% 92%}',
+      // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped.
+      // The gradient *geometry* is shared with the rule above, so the centres must
+      // be restated here too: the sizes and the drift keyframes are written for
+      // `at 50% ...`, and leaving the old corner anchors would have the dark glows
+      // start outside the pane now that the layers are oversized to 170%.
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 50%,rgba(34,224,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(255,79,216,.12),transparent 64%)}',
+      // FALLBACK path only: on every page load src/neon-path.js injects a
+      // freshly randomised @keyframes of this same name after this stylesheet,
+      // which wins. This fixed one keeps the look alive when that generator
+      // cannot run. It leaves the top corners, meets just above the middle and
+      // settles there, so the lower half of the screen never moves.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,92% 92%,8% 92%}35%{background-position:0 0,52% 52%,52% 52%}60%{background-position:0 0,55% 50%,49% 55%}100%{background-position:0 0,92% 92%,8% 92%}}',
+      // Not gated on prefers-reduced-motion. That gate is the right default for
+      // UI motion, but a machine whose Windows animation setting is off reports
+      // `reduce`, and this wash then looked completely static — indistinguishable
+      // from a bug. The drift is deliberately below the threshold of discomfort
+      // (low alpha, long period, no text or layout movement), so it runs
+      // unconditionally; the whole effect is one declaration to remove.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){animation:dshss-neon-drift 36s ease-in-out infinite}',
+      // Inline code needs to read as its own object on the neon canvas. The
+      // look's inline-code fill is a tint of the accent (violet in light, cyan
+      // in dark) instead of the near-page neutral it had; the border is raised
+      // from the host's 6% hairline to the accent so the chip has an edge.
+      // Both markdown roots are covered: DSH hashes its module class
+      // (`*_markdown`), while the shared renderer also carries a plain
+      // `.markdown` class.
+      'html[data-dsh-style="neon"] [data-phase] [class*="_markdown"] :not(pre) > code,html[data-dsh-style="neon"] [data-phase] .markdown :not(pre) > code{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
+      // The thinking block's title row (DSH's `VJlF5q` disclosure header) stays
+      // sticky while expanded, as the host intends, and paints itself with the
+      // opaque `bg-base`, which cuts the drifting wash out behind it: on the neon
+      // canvas the row reads as a black band over a lit pane. Under neon it
+      // becomes a glass strip instead: a thin tint of the row's own base colour
+      // with a backdrop blur, so the wash shows through and thought text that
+      // scrolls behind it is blurred rather than legible. Specificity (0,5,1)
+      // beats the host's (0,4,0).
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{background:color-mix(in srgb,var(--dsw-alias-bg-base) 58%,transparent);backdrop-filter:blur(14px) saturate(1.2)}',
+      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
-      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
-      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
-      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
-      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
-      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
-      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
-      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
-      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
-      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
-      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
+      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
+      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
+      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
+      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
       // No decorative wash for this look: Claude's own canvas is a flat warm
       // neutral, and a clay-tinted glow read as a dirty band behind the text.
-      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
-      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
-      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
-      'html[data-dsh-style="terminal"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(18,48,28,.03) 0 1px,transparent 1px 3px),radial-gradient(70rem 36rem at 50% -10%,rgba(31,122,58,.07),transparent 60%)}',
-      'html[data-dsh-style="terminal"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px),radial-gradient(80rem 40rem at 50% -6%,rgba(51,255,102,.10),transparent 60%)}'
+      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
+      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      // IBM's Carbon is a flat grey canvas with a single interactive blue; like
+      // Claude it ships no decorative wash, so there is no background-image rule
+      // for `ibm` at all. Adding a tint here would misrepresent Carbon, whose
+      // whole point is that the greys carry the page.
     ].join('\n');
 
     // Bump ASSET_VERSION whenever an art file changes: the Host serves assets
@@ -1762,7 +2011,6 @@ window.__ModuleLoader__.load({
       /style-switcher\/assets\/([a-z0-9.-]+)\.svg/g,
       'style-switcher/assets/$1.svg?v=' + ASSET_VERSION
     );
-
     /* ------------------------------------------------------------------ *
      * Copy. All eight built-in locales are registered so the panel follows  *
      * the interface language.                                               *
@@ -2017,7 +2265,6 @@ window.__ModuleLoader__.load({
     const EXTRA_COPY_V12 = {
       zh: {
         'panel.fonts': '使用自定义字体',
-        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可用插件自带或本机已安装的字体覆盖界面、代码与终端。',
         'panel.fontRoleText': '界面与对话',
         'panel.fontRoleCode': '代码',
         'panel.fontRoleTerminal': '终端',
@@ -2047,14 +2294,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': '泉城青碧：泉城广场泉标、趵突泉三股水与千佛山。',
         'style.paris.name': '巴黎',
         'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
-        'style.terminal.name': '终端',
-        'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex 字体与 Carbon 灰阶：克制的交互蓝、纯灰画布与利落直角。',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Z.ai 的 ZCode 工作台配色：中性灰画布、纯黑白品牌色、克制的蓝色强调，紧凑且不用装饰渐变。',
       },
       en: {
         'panel.fonts': 'Use custom fonts',
-        'panel.fontsHint': "Keeps the selected look's own fonts by default; when checked, bundled or installed fonts override the interface, code and terminal.",
         'panel.fontRoleText': 'Interface & conversation',
         'panel.fontRoleCode': 'Code',
         'panel.fontRoleTerminal': 'Terminal',
@@ -2084,14 +2330,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Spring-city teal: the Quancheng Square spring mark, the Baotu springs and the Qianfo ridge.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': "IBM Plex type on Carbon's grey ladder: one restrained interactive blue, flat greys and crisp square corners.",
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': "Z.ai's ZCode workspace palette: neutral grey canvas, a monochrome black/white brand, restrained blue accents, tight and gradient-free.",
       },
       ja: {
         'panel.fonts': 'カスタムフォントを使う',
-        'panel.fontsHint': '既定では選択したスタイルのフォントを使います。チェックすると、同梱またはインストール済みのフォントで UI・コード・ターミナルを上書きします。',
         'panel.fontRoleText': 'インターフェースと会話',
         'panel.fontRoleCode': 'コード',
         'panel.fontRoleTerminal': 'ターミナル',
@@ -2121,14 +2366,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': '泉城の青緑：千佛山の稜線と趵突泉の湧き水。',
         'style.paris.name': 'パリ',
         'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
-        'style.terminal.name': 'ターミナル',
-        'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex の書体と Carbon のグレー階調：抑制された単一のインタラクティブブルー、フラットなグレー、角の立った直角。',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Z.ai の ZCode ワークスペース配色：ニュートラルグレーのキャンバス、モノクロのブランド色、控えめなブルーのアクセント、装飾的なグラデーションなし。',
       },
       es: {
         'panel.fonts': 'Usar fuentes personalizadas',
-        'panel.fontsHint': 'Mantiene las fuentes del estilo por defecto; al marcarlo, las fuentes incluidas o instaladas sustituyen la interfaz, el código y la terminal.',
         'panel.fontRoleText': 'Interfaz y conversación',
         'panel.fontRoleCode': 'Código',
         'panel.fontRoleTerminal': 'Terminal',
@@ -2158,14 +2402,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Verde de la ciudad de las fuentes: la cresta de Qianfo y los manantiales de Baotu.',
         'style.paris.name': 'París',
         'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Tipografía IBM Plex sobre la escala de grises de Carbon: un azul interactivo contenido, grises planos y esquinas rectas.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Paleta del espacio de trabajo ZCode de Z.ai: lienzo gris neutro, marca monocroma en blanco y negro, acentos azules contenidos, sin degradados decorativos.',
       },
       fr: {
         'panel.fonts': 'Utiliser des polices personnalisées',
-        'panel.fontsHint': "Conserve les polices du style par défaut ; une fois coché, les polices fournies ou installées remplacent l'interface, le code et le terminal.",
         'panel.fontRoleText': 'Interface et conversation',
         'panel.fontRoleCode': 'Code',
         'panel.fontRoleTerminal': 'Terminal',
@@ -2195,14 +2438,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Vert de la ville des sources : la crête de Qianfo et les sources de Baotu.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': "La typographie IBM Plex sur l'échelle de gris de Carbon : un seul bleu interactif discret, des gris plats et des angles nets.",
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': "Palette de l'espace de travail ZCode de Z.ai : canevas gris neutre, marque monochrome noir et blanc, accents bleus discrets, sans dégradés décoratifs.",
       },
       de: {
         'panel.fonts': 'Eigene Schriften verwenden',
-        'panel.fontsHint': 'Behält standardmäßig die Schriften des Stils; aktiviert überschreiben mitgelieferte oder installierte Schriften Oberfläche, Code und Terminal.',
         'panel.fontRoleText': 'Oberfläche und Gespräch',
         'panel.fontRoleCode': 'Code',
         'panel.fontRoleTerminal': 'Terminal',
@@ -2232,14 +2474,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Quellstadt-Grün: Qianfo-Grat und Baotu-Quellen.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex auf der Graustufenleiter von Carbon: ein zurückhaltendes Interaktionsblau, flache Grautöne und kantige Ecken.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Arbeitsbereich-Palette von Z.ai ZCode: neutraler grauer Canvas, monochrome Schwarz-Weiß-Marke, zurückhaltende blaue Akzente, ohne dekorative Verläufe.',
       },
       ru: {
         'panel.fonts': 'Свои шрифты',
-        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля; с галочкой встроенные или установленные шрифты заменяют интерфейс, код и терминал.',
         'panel.fontRoleText': 'Интерфейс и диалог',
         'panel.fontRoleCode': 'Код',
         'panel.fontRoleTerminal': 'Терминал',
@@ -2269,14 +2510,13 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Зелень города источников: хребет Цяньфо и ключи Баоту.',
         'style.paris.name': 'Париж',
         'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
-        'style.terminal.name': 'Терминал',
-        'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Гарнитура IBM Plex на серой шкале Carbon: один сдержанный интерактивный синий, плоские серые тона и строгие прямые углы.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Палитра рабочего пространства ZCode от Z.ai: нейтральный серый холст, монохромный бренд, сдержанные синие акценты, без декоративных градиентов.',
       },
       pt: {
         'panel.fonts': 'Usar fontes personalizadas',
-        'panel.fontsHint': 'Mantém as fontes do estilo por padrão; ao marcar, fontes incluídas ou instaladas substituem a interface, o código e o terminal.',
         'panel.fontRoleText': 'Interface e conversa',
         'panel.fontRoleCode': 'Código',
         'panel.fontRoleTerminal': 'Terminal',
@@ -2306,8 +2546,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Verde da cidade das fontes: a crista de Qianfo e as fontes de Baotu.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Tipografia IBM Plex sobre a escala de cinzas do Carbon: um azul interativo contido, cinzas planos e cantos retos.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Paleta do workspace ZCode da Z.ai: tela cinza neutra, marca monocromática em preto e branco, acentos azuis discretos, sem gradientes decorativos.',
       },
@@ -2326,7 +2566,7 @@ window.__ModuleLoader__.load({
        never falls back to another language mid-sentence. */
     const EXTRA_COPY_V14 = {
       zh: {
-        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体，每个区域可选一个主字体和一个可选的中文补充字体。',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体。每个区域只选一款，中文沿字体链回退到下一款能画它的字体。',
         'panel.fontSlotUi': '界面骨架',
         'panel.fontSlotBody': '对话正文',
         'panel.fontSlotHeading': '标题 H1–H4',
@@ -2340,8 +2580,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '跟随当前风格',
         'panel.fontFollow': '跟随',
-        'panel.fontCjkNone': '跟随当前风格',
-        'panel.fontCjkNoneHint': '中文先用主字体自带的字形；主字体没有中文字形时，就用字体栈里下一个装了的中文字体。',
         'panel.fontSystemDefault': '系统默认',
         'panel.fontGenericSans': '系统界面字体',
         'panel.fontGenericMono': '系统等宽字体',
@@ -2351,8 +2589,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': '只作用于本插件，不写入设置',
         'panel.fontLigaturesUnsupported': '当前代码字体不支持连字',
         'panel.fontLigaturesUnknown': '是否支持连字取决于该字体',
-        'panel.fontLatin': '主字体',
-        'panel.fontCjk': '中文补充',
+        'panel.fontLatin': '字体',
         'panel.fontSearch': '搜索字体',
         'panel.fontNoMatch': '没有匹配的字体',
         'panel.fontLigatures': '代码连字（=> !== 等）',
@@ -2361,7 +2598,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': '整体预览',
         'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
-        'panel.fontResetInfo': '点一下会清空：五个区域的字体选择（主字体与中文补充）、连字开关、代码字重，并关闭「使用自定义字体」。',
+        'panel.fontResetInfo': '点一下会清空：五个区域的字体选择、连字开关、代码字重，并关闭「使用自定义字体」。',
         'panel.fontResetPlan': '「设置 → 通用」会变回当前风格的默认设置。',
         'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
@@ -2376,7 +2613,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': '清除自定义字体',
       },
       en: {
-        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, each with a primary family and an optional CJK fallback.',
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to give the interface chrome, conversation body, headings, code and terminal a family each. One family per area; Chinese text falls through the chain to the next family that can draw it.',
         'panel.fontSlotUi': 'Interface chrome',
         'panel.fontSlotBody': 'Conversation body',
         'panel.fontSlotHeading': 'Headings H1–H4',
@@ -2390,8 +2627,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Follow the current look',
         'panel.fontFollow': 'Follow',
-        'panel.fontCjkNone': 'Follow the current look',
-        'panel.fontCjkNoneHint': 'Chinese uses the primary font own glyphs first; when it has none, the next installed Chinese family in the stack draws them.',
         'panel.fontSystemDefault': 'System default',
         'panel.fontGenericSans': 'System UI font',
         'panel.fontGenericMono': 'System monospace',
@@ -2401,8 +2636,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Only affects this plugin; not written to Settings',
         'panel.fontLigaturesUnsupported': 'This code font has no ligatures',
         'panel.fontLigaturesUnknown': 'Ligature support depends on the font',
-        'panel.fontLatin': 'Primary',
-        'panel.fontCjk': 'CJK fallback',
+        'panel.fontLatin': 'Font',
         'panel.fontSearch': 'Search fonts',
         'panel.fontNoMatch': 'No matching font',
         'panel.fontLigatures': 'Code ligatures (=> !== …)',
@@ -2411,7 +2645,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Full preview',
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
-        'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.',
+        'panel.fontResetInfo': 'Clears the font choice in all five slots, the ligature switch and the code weight, then turns "Use custom fonts" off.',
         'panel.fontResetPlan': 'Settings → General goes back to the current look defaults.',
         'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
@@ -2426,7 +2660,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Clear custom fonts',
       },
       ja: {
-        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域を個別に設定でき、各領域にメインフォントと任意の中国語補助フォントを選べます。',
+        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域にそれぞれフォントを指定できます。1領域につき1つ選び、中国語はフォントチェーンをたどって描ける次のフォントに切り替わります。',
         'panel.fontSlotUi': 'インターフェース',
         'panel.fontSlotBody': '会話本文',
         'panel.fontSlotHeading': '見出し H1–H4',
@@ -2440,8 +2674,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': '現在のスタイルに従う',
         'panel.fontFollow': '従う',
-        'panel.fontCjkNone': '現在のスタイルに従う',
-        'panel.fontCjkNoneHint': '中国語はまずメインフォント自身の字形を使い、無ければフォントスタック内で次に利用できる中国語フォントが描きます。',
         'panel.fontSystemDefault': 'システム既定',
         'panel.fontGenericSans': 'システム UI フォント',
         'panel.fontGenericMono': 'システム等幅フォント',
@@ -2451,8 +2683,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': '本プラグインのみに適用され、設定には書き込みません',
         'panel.fontLigaturesUnsupported': 'このコードフォントは合字に対応していません',
         'panel.fontLigaturesUnknown': '合字の対応はフォント次第です',
-        'panel.fontLatin': 'メイン',
-        'panel.fontCjk': '中国語補助',
+        'panel.fontLatin': 'フォント',
         'panel.fontSearch': 'フォントを検索',
         'panel.fontNoMatch': '一致するフォントがありません',
         'panel.fontLigatures': 'コード合字（=> !== など）',
@@ -2461,7 +2692,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': '全体プレビュー',
         'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
-        'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
+        'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
         'panel.fontResetPlan': '「設定 → 一般」は現在のスタイルの既定に戻ります。',
         'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
@@ -2476,7 +2707,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'カスタムフォントを消去',
       },
       es: {
-        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para configurar por separado la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal, con una fuente principal y un respaldo CJK opcional en cada uno.',
+        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para dar su propia fuente a la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal. Una sola fuente por área; el chino baja por la cadena hasta la siguiente que pueda dibujarlo.',
         'panel.fontSlotUi': 'Interfaz',
         'panel.fontSlotBody': 'Cuerpo de la conversación',
         'panel.fontSlotHeading': 'Títulos H1–H4',
@@ -2490,8 +2721,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Seguir el estilo actual',
         'panel.fontFollow': 'Seguir',
-        'panel.fontCjkNone': 'Seguir el estilo actual',
-        'panel.fontCjkNoneHint': 'El chino usa primero los glifos de la fuente principal; si no tiene, lo dibuja la siguiente fuente china instalada de la lista.',
         'panel.fontSystemDefault': 'Predeterminada del sistema',
         'panel.fontGenericSans': 'Fuente del sistema',
         'panel.fontGenericMono': 'Monoespaciada del sistema',
@@ -2501,8 +2730,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Solo afecta a este plugin; no se escribe en Ajustes',
         'panel.fontLigaturesUnsupported': 'Esta fuente de código no tiene ligaduras',
         'panel.fontLigaturesUnknown': 'Las ligaduras dependen de la fuente',
-        'panel.fontLatin': 'Principal',
-        'panel.fontCjk': 'Respaldo CJK',
+        'panel.fontLatin': 'Fuente',
         'panel.fontSearch': 'Buscar fuentes',
         'panel.fontNoMatch': 'Ninguna fuente coincide',
         'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
@@ -2511,7 +2739,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Vista completa',
         'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
-        'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
+        'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados, el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
         'panel.fontResetPlan': 'Ajustes → General vuelve a los valores del estilo actual.',
         'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
@@ -2526,7 +2754,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Borrar fuentes personalizadas',
       },
       fr: {
-        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour régler séparément l'interface, le corps de la conversation, les titres, le code et le terminal, avec une police principale et un repli CJK facultatif.",
+        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour donner sa police à l'interface, au corps de la conversation, aux titres, au code et au terminal. Une seule police par zone ; le chinois descend la chaîne jusqu'à la suivante capable de le dessiner.",
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corps de la conversation',
         'panel.fontSlotHeading': 'Titres H1–H4',
@@ -2540,8 +2768,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Suivre le style actuel',
         'panel.fontFollow': 'Suivre',
-        'panel.fontCjkNone': 'Suivre le style actuel',
-        'panel.fontCjkNoneHint': 'Le chinois utilise d’abord les glyphes de la police principale ; sinon, la famille chinoise suivante installée dans la liste le dessine.',
         'panel.fontSystemDefault': 'Police système par défaut',
         'panel.fontGenericSans': "Police système de l'interface",
         'panel.fontGenericMono': 'Police à chasse fixe système',
@@ -2551,8 +2777,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Ne concerne que ce plugin ; non écrit dans les paramètres',
         'panel.fontLigaturesUnsupported': "Cette police de code n'a pas de ligatures",
         'panel.fontLigaturesUnknown': 'Les ligatures dépendent de la police',
-        'panel.fontLatin': 'Principale',
-        'panel.fontCjk': 'Repli CJK',
+        'panel.fontLatin': 'Police',
         'panel.fontSearch': 'Rechercher des polices',
         'panel.fontNoMatch': 'Aucune police correspondante',
         'panel.fontLigatures': 'Ligatures de code (=> !== …)',
@@ -2561,7 +2786,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Aperçu complet',
         'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
-        'panel.fontResetInfo': 'Efface : le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
+        'panel.fontResetInfo': 'Efface : le choix de police des cinq zones, l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
         'panel.fontResetPlan': 'Paramètres → Général revient aux réglages du style actuel.',
         'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
@@ -2576,7 +2801,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Effacer les polices personnalisées',
       },
       de: {
-        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert lassen sich Oberfläche, Gesprächstext, Überschriften, Code und Terminal getrennt einstellen – je mit Hauptschrift und optionaler CJK-Ersatzschrift.',
+        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert bekommen Oberfläche, Gesprächstext, Überschriften, Code und Terminal jeweils eine eigene Schrift. Eine Schrift pro Bereich; chinesischer Text fällt die Kette hinab zur nächsten, die ihn darstellen kann.',
         'panel.fontSlotUi': 'Oberfläche',
         'panel.fontSlotBody': 'Gesprächstext',
         'panel.fontSlotHeading': 'Überschriften H1–H4',
@@ -2590,8 +2815,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Aktuellem Stil folgen',
         'panel.fontFollow': 'Folgen',
-        'panel.fontCjkNone': 'Aktuellem Stil folgen',
-        'panel.fontCjkNoneHint': 'Chinesisch nutzt zuerst die Glyphen der Hauptschrift; fehlen sie, zeichnet die nächste installierte chinesische Schrift der Liste.',
         'panel.fontSystemDefault': 'Systemstandard',
         'panel.fontGenericSans': 'System-Oberflächenschrift',
         'panel.fontGenericMono': 'System-Monospace',
@@ -2601,8 +2824,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Gilt nur für dieses Plugin, nicht für die Einstellungen',
         'panel.fontLigaturesUnsupported': 'Diese Codeschrift hat keine Ligaturen',
         'panel.fontLigaturesUnknown': 'Ligaturen hängen von der Schrift ab',
-        'panel.fontLatin': 'Hauptschrift',
-        'panel.fontCjk': 'CJK-Ersatz',
+        'panel.fontLatin': 'Schrift',
         'panel.fontSearch': 'Schriften suchen',
         'panel.fontNoMatch': 'Keine passende Schrift',
         'panel.fontLigatures': 'Code-Ligaturen (=> !== …)',
@@ -2611,7 +2833,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Gesamtvorschau',
         'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
-        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
+        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen, den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
         'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt wieder die Vorgaben des aktuellen Stils.',
         'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
@@ -2626,7 +2848,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Eigene Schriften löschen',
       },
       ru: {
-        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать отдельно интерфейс, текст беседы, заголовки, код и терминал — с основным шрифтом и необязательным запасным шрифтом CJK.',
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать собственную гарнитуру интерфейсу, тексту беседы, заголовкам, коду и терминалу. По одной гарнитуре на область; китайский текст спускается по цепочке к следующей, которая его нарисует.',
         'panel.fontSlotUi': 'Интерфейс',
         'panel.fontSlotBody': 'Текст беседы',
         'panel.fontSlotHeading': 'Заголовки H1–H4',
@@ -2640,8 +2862,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Следовать текущему стилю',
         'panel.fontFollow': 'Следовать',
-        'panel.fontCjkNone': 'Как в текущем стиле',
-        'panel.fontCjkNoneHint': 'Китайский сначала берёт глифы основной гарнитуры, а если их нет — следующую установленную китайскую гарнитуру из стека.',
         'panel.fontSystemDefault': 'Системный по умолчанию',
         'panel.fontGenericSans': 'Системный шрифт интерфейса',
         'panel.fontGenericMono': 'Системный моноширинный',
@@ -2651,8 +2871,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Действует только в этом плагине и не пишется в настройки',
         'panel.fontLigaturesUnsupported': 'У этого шрифта кода нет лигатур',
         'panel.fontLigaturesUnknown': 'Поддержка лигатур зависит от шрифта',
-        'panel.fontLatin': 'Основной',
-        'panel.fontCjk': 'Доп. CJK',
+        'panel.fontLatin': 'Гарнитура',
         'panel.fontSearch': 'Поиск шрифтов',
         'panel.fontNoMatch': 'Подходящих шрифтов нет',
         'panel.fontLigatures': 'Лигатуры кода (=> !== …)',
@@ -2661,7 +2880,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Общий предпросмотр',
         'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
-        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
+        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях, переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
         'panel.fontResetPlan': 'Настройки → Общие вернутся к значениям текущего стиля.',
         'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
@@ -2676,7 +2895,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Очистить свои шрифты',
       },
       pt: {
-        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para definir separadamente a interface, o corpo da conversa, os títulos, o código e o terminal, com uma fonte principal e um substituto CJK opcional.',
+        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para dar uma fonte própria à interface, ao corpo da conversa, aos títulos, ao código e ao terminal. Uma fonte por área; o chinês percorre a cadeia até a próxima capaz de desenhá-lo.',
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corpo da conversa',
         'panel.fontSlotHeading': 'Títulos H1–H4',
@@ -2690,8 +2909,6 @@ window.__ModuleLoader__.load({
         'panel.fontSample.terminal': 'PS> npm run build',
         'panel.fontFollowLook': 'Seguir o estilo atual',
         'panel.fontFollow': 'Seguir',
-        'panel.fontCjkNone': 'Seguir o estilo atual',
-        'panel.fontCjkNoneHint': 'O chinês usa primeiro os glifos da fonte principal; se ela não tiver, a próxima fonte chinesa instalada da lista desenha.',
         'panel.fontSystemDefault': 'Padrão do sistema',
         'panel.fontGenericSans': 'Fonte do sistema',
         'panel.fontGenericMono': 'Monoespaçada do sistema',
@@ -2701,8 +2918,7 @@ window.__ModuleLoader__.load({
         'panel.fontSyncLocal': 'Afeta apenas este plugin; não é gravado nas configurações',
         'panel.fontLigaturesUnsupported': 'Esta fonte de código não tem ligaduras',
         'panel.fontLigaturesUnknown': 'As ligaduras dependem da fonte',
-        'panel.fontLatin': 'Principal',
-        'panel.fontCjk': 'Substituto CJK',
+        'panel.fontLatin': 'Fonte',
         'panel.fontSearch': 'Pesquisar fontes',
         'panel.fontNoMatch': 'Nenhuma fonte encontrada',
         'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
@@ -2711,7 +2927,7 @@ window.__ModuleLoader__.load({
         'panel.specimenTitle': 'Pré-visualização completa',
         'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
-        'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas (principal e CJK), a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
+        'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas, a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
         'panel.fontResetPlan': 'Configurações → Geral volta aos padrões do estilo atual.',
         'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
@@ -2734,7 +2950,6 @@ window.__ModuleLoader__.load({
       }
       return merged;
     })();
-
     /* ------------------------------------------------------------------ *
      * Selection state. Persisted per browser, applied through the theme    *
      * service's override layer so it composes with the host palette.      *
@@ -3712,9 +3927,10 @@ window.__ModuleLoader__.load({
                 { className: 'dshss-slotHint' },
                 t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
               ),
-              // The two pickers are just the first two entries of one font chain,
-              // so the chain is printed instead of explaining the concept: that
-              // is also how the reader can see which Chinese family will draw.
+              // One picker per slot, because a slot stores one family: the rest of
+              // the chain is the bundled fallbacks. The chain is printed instead
+              // of explained, which is also how the reader can see which Chinese
+              // family will draw.
               (function () {
                 // The same stack the sample is painted with, so the chain line
                 // and the preview never disagree. When nothing supplies a stack
@@ -4263,6 +4479,14 @@ window.__ModuleLoader__.load({
         };
       }, 'style-switcher: stylesheet');
 
+      // One randomised drift path per page load, injected after the stylesheet
+      // so its @keyframes of the same name replaces the fixed fallback. A load
+      // with no usable randomness keeps the fallback rather than losing the
+      // animation.
+      ctx.effect(function () {
+        return applyNeonPath() || undefined;
+      }, 'style-switcher: neon drift path');
+
       store = createStore(readStoredSelection());
       let disposeLayer = null;
       let fontStyleElement = null;
@@ -4553,7 +4777,7 @@ window.__ModuleLoader__.load({
         activeLook = look;
         if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
         else document.documentElement.removeAttribute(FONTS_ATTR);
-        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"])';
+        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"]):not([contenteditable])';
         const rules = [];
         if (font.on) {
           const bodyStack = fontStack('body', font.slots.body);
@@ -4817,7 +5041,6 @@ window.__ModuleLoader__.load({
         );
       });
     }
-
     return {
       inject: inject,
       apply: apply,
