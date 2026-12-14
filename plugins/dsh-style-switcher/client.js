@@ -1464,6 +1464,13 @@ window.__ModuleLoader__.load({
 
     function familyAvailable(family) {
       if (typeof family !== 'string' || family === '') return false;
+      // A family this bundle ships is declared by the stylesheet, so it is
+      // available by definition. The width probe cannot see it before the webfont
+      // has been used once, and reporting it missing made a pixel-font look claim
+      // it was drawing with the system Chinese face.
+      for (const bundled of BUILTIN_FONTS) {
+        if (bundled.family === family) return true;
+      }
       if (familyProbe.has(family)) return familyProbe.get(family);
       let answer = true;
       try {
@@ -1485,29 +1492,10 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The CJK family a look's stack actually resolves to: the first CJK-looking
-     * family in the stack that this machine has installed.
-     *
-     * Naming the first CJK *name* was wrong. A stack may lead with a macOS-only
-     * face ("PingFang SC") that Windows silently skips, so the panel labelled a
-     * font that never drew a glyph while the reader believed it was in effect.
-     */
-    function installedCjkFamily(stack) {
-      if (typeof stack !== 'string' || stack === '') return null;
-      for (const part of stack.split(',')) {
-        const family = part.trim().replace(/^["']|["']$/g, '');
-        if (family === '' || !looksLikeCjk(family)) continue;
-        if (familyAvailable(family)) return family;
-      }
-      return null;
-    }
-
-    /**
-     * Families offered for one picker. Both pickers list the same faces: the
-     * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
-     * legitimate primary (it covers Latin as well) and a Latin face is a
-     * legitimate fallback. Only the order prefers one side; the slot kind still
-     * keeps the code and terminal pickers on families built for them.
+     * Families offered for one picker. The slot kind keeps the code and terminal
+     * pickers on families built for them, while a Chinese face stays a legitimate
+     * primary for a text slot (it covers Latin as well). Latin families are
+     * listed first because that is what most drafts use.
      */
     function fontOptions(slot, cjkOnly, systemFonts) {
       const kind = FONT_SLOT_KINDS[slot] || 'text';
@@ -3352,19 +3340,13 @@ window.__ModuleLoader__.load({
       const rootRef = React.useRef(null);
       const searchRef = React.useRef(null);
 
-      const options = fontOptions(props.slot, props.cjk === true, props.systemFonts);
+      const options = fontOptions(props.slot, false, props.systemFonts);
       const needle = query.trim().toLowerCase();
       const matches = function (option) {
         if (needle === '') return true;
         return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
       };
-      // A CJK slot names the family the look already draws Chinese with, so
-      // "unset" describes the look instead of looking like an empty gap.
-      const followText = props.cjk === true
-        ? (typeof props.followCjk === 'string' && props.followCjk !== ''
-            ? t('panel.fontCjkNone') + '\uff08' + props.followCjk + '\uff09'
-            : t('panel.fontCjkNone'))
-        : t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
+      const followText = t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
       const entries = [{ value: 'default', label: followText, family: null }]
         .concat(options.builtin.filter(matches))
         .concat(options.system.filter(matches));
@@ -3603,17 +3585,22 @@ window.__ModuleLoader__.load({
       return typeof stack === 'string' && stack !== '' ? stack : null;
     }
 
-    /** One-line summary of a slot's picks for the collapsed row. */
+    /**
+     * One-line summary of a slot's pick for the collapsed row.
+     *
+     * The separate CJK picker is gone; a slot now stores one family. A `cjk`
+     * value written by an older version is still honoured (and shown here) so
+     * an existing setup does not change under the reader.
+     */
     function fontSlotSummary(font, slot, t, look) {
       const pick = font.slots[slot];
-      const latin = familyOfValue(pick.latin);
-      const cjk = familyOfValue(pick.cjk);
-      if (latin === null && cjk === null) {
+      const families = [familyOfValue(pick.latin), familyOfValue(pick.cjk)].filter(function (name) {
+        return name !== null;
+      });
+      if (families.length === 0) {
         return t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09';
       }
-      const latinText = latin === null ? t('panel.fontFollow') : latin;
-      const cjkText = cjk === null ? t('panel.fontFollow') : cjk;
-      return t('panel.fontLatin') + ' ' + latinText + ' \u00b7 ' + t('panel.fontCjk') + ' ' + cjkText;
+      return families.join(' \u00b7 ');
     }
 
     function FontSlotRow(props) {
@@ -3672,26 +3659,12 @@ window.__ModuleLoader__.load({
                 { className: 'dshss-pickerRow' },
                 h(FontPicker, {
                   slot: slot,
-                  cjk: false,
                   label: t('panel.fontLatin'),
                   value: pick.latin,
                   follow: followLabel(slot, look, t),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'latin', value);
-                  },
-                  t: t,
-                }),
-                h(FontPicker, {
-                  slot: slot,
-                  cjk: true,
-                  label: t('panel.fontCjk'),
-                  value: pick.cjk,
-                  follow: null,
-                  followCjk: installedCjkFamily(lookStack(slot, look)),
-                  systemFonts: props.systemFonts,
-                  onPick: function (value) {
-                    props.onPick(slot, 'cjk', value);
                   },
                   t: t,
                 })

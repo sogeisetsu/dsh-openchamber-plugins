@@ -275,6 +275,13 @@
 
     function familyAvailable(family) {
       if (typeof family !== 'string' || family === '') return false;
+      // A family this bundle ships is declared by the stylesheet, so it is
+      // available by definition. The width probe cannot see it before the webfont
+      // has been used once, and reporting it missing made a pixel-font look claim
+      // it was drawing with the system Chinese face.
+      for (const bundled of BUILTIN_FONTS) {
+        if (bundled.family === family) return true;
+      }
       if (familyProbe.has(family)) return familyProbe.get(family);
       let answer = true;
       try {
@@ -296,29 +303,10 @@
     }
 
     /**
-     * The CJK family a look's stack actually resolves to: the first CJK-looking
-     * family in the stack that this machine has installed.
-     *
-     * Naming the first CJK *name* was wrong. A stack may lead with a macOS-only
-     * face ("PingFang SC") that Windows silently skips, so the panel labelled a
-     * font that never drew a glyph while the reader believed it was in effect.
-     */
-    function installedCjkFamily(stack) {
-      if (typeof stack !== 'string' || stack === '') return null;
-      for (const part of stack.split(',')) {
-        const family = part.trim().replace(/^["']|["']$/g, '');
-        if (family === '' || !looksLikeCjk(family)) continue;
-        if (familyAvailable(family)) return family;
-      }
-      return null;
-    }
-
-    /**
-     * Families offered for one picker. Both pickers list the same faces: the
-     * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
-     * legitimate primary (it covers Latin as well) and a Latin face is a
-     * legitimate fallback. Only the order prefers one side; the slot kind still
-     * keeps the code and terminal pickers on families built for them.
+     * Families offered for one picker. The slot kind keeps the code and terminal
+     * pickers on families built for them, while a Chinese face stays a legitimate
+     * primary for a text slot (it covers Latin as well). Latin families are
+     * listed first because that is what most drafts use.
      */
     function fontOptions(slot, cjkOnly, systemFonts) {
       const kind = FONT_SLOT_KINDS[slot] || 'text';
