@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.12.0 | 1.11.1 → **1.12.0** |
+| `dsh-style-switcher` | 1.12.1 | 1.12.0 → **1.12.1** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -55,21 +55,22 @@ Not in any `v*` tag yet.
   (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
   which are built as backgrounds behind dark text and only reached 1.7:1 and
   3.4:1 as foregrounds on the page. The neon look's glow now drifts: two glow
-  layers sized at 170% walk opposite diagonals across the whole pane — the
-  violet one lower-left to upper-right, the fuchsia one the reverse — crossing
-  near the middle twice a lap, always inside the position range that cannot
-  expose a seam. Two earlier cuts were reported and fixed: the first moved at
-  0.3 px a second (a static image) and was gated on `prefers-reduced-motion`,
-  which a machine with Windows animations off reports as `reduce`, so the look
-  appeared broken; the second actually moved but only along the two top edges,
-  because a `background-position` percentage can only push an oversized layer
-  further out, so corner-anchored glows could never reach the middle. The
-  centres are now at `at 50% 45%` / `at 50% 50%`. Neon's light mode moves off
-  cyan (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet `#6c2bff`
-  and fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas
-  untouched. The session header and tab strip drop to a 38% tint over the wash
-  with a backdrop blur — they cannot be glass over scrolling text, because DSH
-  lays the header out above the scroller rather than over it.
+  layers sized at 170% leave the top corners, converge just above the middle of
+  the pane and settle there, so the lower half of the screen never moves (the
+  lowest glow centre reaches 51% of the pane height). One 36 s cycle: a 12.6 s
+  inbound leg at roughly 33 px/s, a settle from 35% to 60% that keeps drifting
+  about 4 px/s — a hold rather than a freeze, because dead-frozen gradients read
+  as a stalled animation and each 48rem ellipse keeps fading well below where
+  the movement ended — then a slower return. Every position stays inside the
+  range that cannot expose a seam. Earlier cuts were reported and fixed: the
+  first moved at 0.3 px a second (a static image) and was gated on
+  `prefers-reduced-motion`, which a machine with Windows animations off reports
+  as `reduce`; the second moved but only along the two top edges, because a
+  `background-position` percentage can only push an oversized layer further out,
+  so corner-anchored glows could never reach the middle. Neon's light mode moves
+  off cyan (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet
+  `#6c2bff` and fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas
+  untouched.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

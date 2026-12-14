@@ -208,37 +208,33 @@
       // oversized layer cannot wrap or expose a hard edge — so no seam can appear
       // at any point of the cycle. The ellipse radii are absolute, so oversizing
       // moves each glow's centre without changing how softly it falls off.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,100% 0%,0% 100%}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,92% 92%,8% 92%}',
       // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped.
       // The gradient *geometry* is shared with the rule above, so the centres must
       // be restated here too: the sizes and the drift keyframes are written for
       // `at 50% ...`, and leaving the old corner anchors would have the dark glows
       // start outside the pane now that the layers are oversized to 170%.
       'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(34,224,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(255,79,216,.12),transparent 64%)}',
-      // The two glows walk opposite diagonals: the violet one starts lower-left
-      // and ends upper-right, the fuchsia one does the reverse, so they meet near
-      // the middle of the pane twice a lap and the colour is richest where they
-      // overlap. It is a there-and-back cycle rather than a loop, because the
-      // layers swap ends and a plain loop would snap them back; ease-in-out makes
-      // the two turnarounds read as a slow breath instead of a bounce. Every
-      // position stays inside 0%–100%.
-      '@keyframes dshss-neon-drift{0%{background-position:0 0,100% 0%,0% 100%}50%{background-position:0 0,0% 100%,100% 0%}100%{background-position:0 0,100% 0%,0% 100%}}',
+      // The glows leave the two top corners, meet in the band just above the
+      // middle of the pane, and settle there — the lower half of the screen never
+      // moves. "Settle" rather than "stop": 35%–60% of the cycle is a hold that
+      // still drifts by a couple of percent, because freezing a gradient dead
+      // reads as a stalled animation, and because each ellipse is 48rem tall with
+      // a long falloff, so the light is still fading into the transcript well
+      // below where the movement ended. That soft tail is the afterglow; there is
+      // no edge for it to stop against.
+      //
+      // The return leg is the longest part of the cycle so the light appears to
+      // linger. Every position stays inside 0%–100%, so no layer can expose an
+      // edge at any point of the cycle.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,92% 92%,8% 92%}35%{background-position:0 0,52% 48%,52% 48%}60%{background-position:0 0,55% 45%,49% 51%}100%{background-position:0 0,92% 92%,8% 92%}}',
       // Not gated on prefers-reduced-motion. That gate is the right default for
       // UI motion, but a machine whose Windows animation setting is off reports
       // `reduce`, and this wash then looked completely static — indistinguishable
       // from a bug. The drift is deliberately below the threshold of discomfort
       // (low alpha, long period, no text or layout movement), so it runs
       // unconditionally; the whole effect is one declaration to remove.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 26s ease-in-out infinite}',
-      // The conversation header is a flex row *above* the scroller, not an
-      // overlay: nothing in the transcript ever passes behind it, so it cannot be
-      // turned into glass over scrolling text. What it can do is stop being a flat
-      // band and become a pane over the wash — its own fill drops to a thin tint,
-      // the drifting glow shows through it, and the blur diffuses that glow so the
-      // strip reads as frosted rather than painted. Title row and tab strip are
-      // matched by their CSS-module local names because DSH hashes every class
-      // per build (see docs/dsh-conversation-header-dom.md).
-      'html[data-dsh-style="neon"] [data-phase] [class*="_titleRow"],html[data-dsh-style="neon"] [data-phase] [class*="_tabs"]{background:color-mix(in srgb,var(--dsw-alias-bg-base) 38%,transparent);backdrop-filter:blur(20px) saturate(1.2)}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 36s ease-in-out infinite}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
