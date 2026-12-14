@@ -160,9 +160,15 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       actually ligates. `node scripts/check-ligatures.mjs` fails when a
       code-capable bundled family has no verdict.
     - The family the verdict is about is the one the slot really resolves to:
-      the slot's own pick, else the look's code stack, else the host's own code
-      setting — so a look with no fonts of its own (minimal, neon, blue) is
-      judged on the font that will actually draw.
+      the slot's own pick, else the first **installed concrete** family in the
+      look's code stack (so a stack led by `ui-monospace` names Consolas rather
+      than the word "system monospace"), else the host's own code setting — so a
+      look with no fonts of its own (minimal, neon, blue) is judged on the font
+      that will actually draw.
+    - With no stored preference the switch is shown ticked only when that family
+      really ligates; untick forces them off, tick forces them on, and the switch
+      is never disabled. That is what made a ligature-free sample sit under a
+      ticked box: "no preference" used to render as "on".
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,

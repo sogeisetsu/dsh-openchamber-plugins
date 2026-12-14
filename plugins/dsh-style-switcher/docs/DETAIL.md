@@ -43,6 +43,7 @@ and is saved on this device.
   a row that follows the look never labels a font it cannot use.
 - Ligature support is stated only when the resolved code family is in the
   plugin's verdict table; an unlisted family keeps the switch usable instead of
-  claiming a "no" the browser cannot actually measure.
+  claiming a "no" the browser cannot actually measure. With no stored
+  preference the box is shown ticked only when that family really ligates.
 - Everything is local: the panel reads installed font names through the plugin's
   own Host route and stores your choice in the page's storage.
