@@ -381,9 +381,19 @@
                 { className: 'dshss-slotHint' },
                 t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
               ),
-              pick.cjk === 'default'
-                ? h('span', { className: 'dshss-slotHint' }, t('panel.fontCjkNoneHint'))
-                : null,
+              // The two pickers are just the first two entries of one font chain,
+              // so the chain is printed instead of explaining the concept: that
+              // is also how the reader can see which Chinese family will draw.
+              (function () {
+                const stack = fontStack(slot, pick) || lookStack(slot, look);
+                if (stack === null) return null;
+                const names = stack.split(',').map(function (part) {
+                  return part.trim().replace(/^["']|["']$/g, '');
+                }).filter(function (name) { return name !== ''; });
+                if (names.length === 0) return null;
+                const shown = names.slice(0, 5).join(' \u2192 ') + (names.length > 5 ? ' \u2192 \u2026' : '');
+                return h('span', { className: 'dshss-slotHint' }, t('panel.fontChain') + shown);
+              })(),
               slot === 'code'
                 ? h(
                     'div',
@@ -688,10 +698,16 @@
         const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
           ? nameOf(look.codeFontFamily)
           : restore;
+        // The terminal has no look font, so the reset restores whatever the host
+        // held before this plugin wrote anything: name that value instead of
+        // saying "your old font".
+        const terminalPlan = typeof nativeBaseline.terminal === 'string' && nativeBaseline.terminal !== ''
+          ? (firstFamily(nativeBaseline.terminal) || restore)
+          : restore;
         const plan = t('panel.fontResetPlan')
           .split('%BODY%').join(bodyPlan)
           .split('%CODE%').join(codePlan)
-          .split('%TERM%').join(restore);
+          .split('%TERM%').join(terminalPlan);
         return [t('panel.fontResetInfo'), plan];
       })();
       const rows = font.on

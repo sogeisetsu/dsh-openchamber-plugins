@@ -2359,7 +2359,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
         'panel.fontResetInfo': '点一下会清空：五个区域的字体选择（主字体与中文补充）、连字开关、代码字重，并关闭「使用自定义字体」。',
         'panel.fontResetPlan': '「设置 → 通用」会写成当前风格自带的字体：正文 → %BODY%，代码 → %CODE%，终端 → %TERM%。',
-        'panel.fontResetRestoreBefore': '你原来的字体',
+        'panel.fontChain': '当前字体链：',
+        'panel.fontResetRestoreBefore': '原来的值',
         'panel.fontResetConfirm': '确认清除？',
         'panel.fontResetMore': '这个按钮会做什么',
         'panel.fontSystemRetry': '重试',
@@ -2406,7 +2407,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
         'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.',
         'panel.fontResetPlan': 'Settings → General is written to the current look own fonts: body → %BODY%, code → %CODE%, terminal → %TERM%.',
-        'panel.fontResetRestoreBefore': 'the font you had before',
+        'panel.fontChain': 'Font chain: ',
+        'panel.fontResetRestoreBefore': 'the previous value',
         'panel.fontResetConfirm': 'Confirm clear',
         'panel.fontResetMore': 'What this button does',
         'panel.fontSystemRetry': 'Retry',
@@ -2453,7 +2455,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
         'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
         'panel.fontResetPlan': '「設定 → 一般」は現在のスタイル自身のフォントになります：本文 → %BODY%、コード → %CODE%、ターミナル → %TERM%。',
-        'panel.fontResetRestoreBefore': '元のフォント',
+        'panel.fontChain': 'フォントの連鎖：',
+        'panel.fontResetRestoreBefore': '元の値',
         'panel.fontResetConfirm': '消去を確認',
         'panel.fontResetMore': 'このボタンの動作',
         'panel.fontSystemRetry': '再試行',
@@ -2500,7 +2503,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
         'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
         'panel.fontResetPlan': 'Ajustes → General pasa a las fuentes del estilo actual: cuerpo → %BODY%, código → %CODE%, terminal → %TERM%.',
-        'panel.fontResetRestoreBefore': 'la fuente que tenías',
+        'panel.fontChain': 'Cadena de fuentes: ',
+        'panel.fontResetRestoreBefore': 'el valor anterior',
         'panel.fontResetConfirm': 'Confirmar borrado',
         'panel.fontResetMore': 'Qué hace este botón',
         'panel.fontSystemRetry': 'Reintentar',
@@ -2547,7 +2551,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
         'panel.fontResetInfo': 'Efface : le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
         'panel.fontResetPlan': 'Paramètres → Général reprend les polices du style actuel : corps → %BODY%, code → %CODE%, terminal → %TERM%.',
-        'panel.fontResetRestoreBefore': 'la police d’avant',
+        'panel.fontChain': 'Chaîne de polices : ',
+        'panel.fontResetRestoreBefore': 'la valeur précédente',
         'panel.fontResetConfirm': 'Confirmer l’effacement',
         'panel.fontResetMore': 'Ce que fait ce bouton',
         'panel.fontSystemRetry': 'Réessayer',
@@ -2594,7 +2599,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
         'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
         'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt die Schriften des aktuellen Stils: Text → %BODY%, Code → %CODE%, Terminal → %TERM%.',
-        'panel.fontResetRestoreBefore': 'die vorherige Schrift',
+        'panel.fontChain': 'Schriftkette: ',
+        'panel.fontResetRestoreBefore': 'der vorherige Wert',
         'panel.fontResetConfirm': 'Löschen bestätigen',
         'panel.fontResetMore': 'Was dieser Knopf tut',
         'panel.fontSystemRetry': 'Erneut versuchen',
@@ -2641,7 +2647,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
         'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
         'panel.fontResetPlan': 'Настройки → Общие получат шрифты текущего стиля: текст → %BODY%, код → %CODE%, терминал → %TERM%.',
-        'panel.fontResetRestoreBefore': 'прежний шрифт',
+        'panel.fontChain': 'Цепочка шрифтов: ',
+        'panel.fontResetRestoreBefore': 'прежнее значение',
         'panel.fontResetConfirm': 'Подтвердить сброс',
         'panel.fontResetMore': 'Что делает эта кнопка',
         'panel.fontSystemRetry': 'Повторить',
@@ -2688,7 +2695,8 @@ window.__ModuleLoader__.load({
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
         'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas (principal e CJK), a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
         'panel.fontResetPlan': 'Configurações → Geral passa a usar as fontes do estilo atual: corpo → %BODY%, código → %CODE%, terminal → %TERM%.',
-        'panel.fontResetRestoreBefore': 'a fonte que você tinha',
+        'panel.fontChain': 'Cadeia de fontes: ',
+        'panel.fontResetRestoreBefore': 'o valor anterior',
         'panel.fontResetConfirm': 'Confirmar limpeza',
         'panel.fontResetMore': 'O que este botão faz',
         'panel.fontSystemRetry': 'Tentar de novo',
@@ -3656,9 +3664,19 @@ window.__ModuleLoader__.load({
                 { className: 'dshss-slotHint' },
                 t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
               ),
-              pick.cjk === 'default'
-                ? h('span', { className: 'dshss-slotHint' }, t('panel.fontCjkNoneHint'))
-                : null,
+              // The two pickers are just the first two entries of one font chain,
+              // so the chain is printed instead of explaining the concept: that
+              // is also how the reader can see which Chinese family will draw.
+              (function () {
+                const stack = fontStack(slot, pick) || lookStack(slot, look);
+                if (stack === null) return null;
+                const names = stack.split(',').map(function (part) {
+                  return part.trim().replace(/^["']|["']$/g, '');
+                }).filter(function (name) { return name !== ''; });
+                if (names.length === 0) return null;
+                const shown = names.slice(0, 5).join(' \u2192 ') + (names.length > 5 ? ' \u2192 \u2026' : '');
+                return h('span', { className: 'dshss-slotHint' }, t('panel.fontChain') + shown);
+              })(),
               slot === 'code'
                 ? h(
                     'div',
@@ -3963,10 +3981,16 @@ window.__ModuleLoader__.load({
         const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
           ? nameOf(look.codeFontFamily)
           : restore;
+        // The terminal has no look font, so the reset restores whatever the host
+        // held before this plugin wrote anything: name that value instead of
+        // saying "your old font".
+        const terminalPlan = typeof nativeBaseline.terminal === 'string' && nativeBaseline.terminal !== ''
+          ? (firstFamily(nativeBaseline.terminal) || restore)
+          : restore;
         const plan = t('panel.fontResetPlan')
           .split('%BODY%').join(bodyPlan)
           .split('%CODE%').join(codePlan)
-          .split('%TERM%').join(restore);
+          .split('%TERM%').join(terminalPlan);
         return [t('panel.fontResetInfo'), plan];
       })();
       const rows = font.on
