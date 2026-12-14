@@ -228,7 +228,13 @@
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
       const role = FONT_NATIVE_ROLES[slot] || 'text';
-      const family = firstFamily(lookStack(slot, look));
+      const stack = lookStack(slot, look);
+      // A stack led by a role keyword ("ui-monospace, …, Consolas") names no
+      // face; walking on to the first installed family gives the reader a font
+      // name they can recognise instead of the word "system monospace".
+      const concrete = stack === null ? null : concreteFamilyInStack(stack);
+      if (concrete !== null) return concrete;
+      const family = firstFamily(stack);
       if (family !== null) return family;
       return firstFamily(nativeBaseline[role]);
     }
@@ -246,8 +252,11 @@
     function resolvedCodeFamily(font, look) {
       const picked = familyOfValue(font.slots.code.latin);
       if (picked !== null) return picked;
-      const lookFamily = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
-      if (lookFamily !== null) return lookFamily;
+      const stack = lookStack('code', look);
+      if (stack !== null) {
+        const concrete = concreteFamilyInStack(stack);
+        if (concrete !== null) return concrete;
+      }
       // A look that carries no code font (minimal, neon, blue) leaves the host's
       // own setting in charge, so that value is the face to judge.
       return firstFamily(nativeBaseline.code);
@@ -318,6 +327,7 @@
         else if (font.ligatures === false) sampleStyle.fontVariantLigatures = 'none';
       }
       const ligatures = slot === 'code' ? ligatureSupport(font, look) : null;
+      const codeFamily = slot === 'code' ? resolvedCodeFamily(font, look) : null;
       return h(
         'div',
         { className: 'dshss-slot', 'data-open': props.open ? 'true' : 'false' },
@@ -385,8 +395,10 @@
                       h('input', {
                         type: 'checkbox',
                         className: 'dshss-check',
-                        checked: ligatures === false ? false : font.ligatures !== false,
-                        disabled: ligatures === false,
+                        // `null` means "no preference": tick the box only when the
+                        // resolved family really draws ligatures, so a Consolas
+                        // that renders none is not shown as already on.
+                        checked: font.ligatures === null ? ligatures === true : font.ligatures,
                         onChange: function (event) {
                           props.onLigatures(event.currentTarget.checked);
                         },
@@ -394,10 +406,10 @@
                       h('span', null, t('panel.fontLigatures'))
                     ),
                     ligatures === false
-                      ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnsupported'))
-                      : ligatures === null
-                        ? h('span', { className: 'dshss-tweakNote' }, t('panel.fontLigaturesUnknown'))
-                        : null,
+                      ? h('span', { className: 'dshss-tweakNote' },
+                          t('panel.fontLigaturesUnsupported')
+                          + (codeFamily === null ? '' : '\uff08' + codeFamily + '\uff09'))
+                      : null,
                     h(
                       'label',
                       { className: 'dshss-tweak' },
@@ -702,55 +714,51 @@
           )
         ),
         !font.on && custom ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsSaved')) : null,
-        font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
-        font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
-        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
-        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
-        font.on || custom
+        // One line that says where the installed list stands and offers the
+        // action next to it: a bare button with no feedback looked dead, and a
+        // failure note parked at the bottom of the section pointed at nothing.
+        font.on
           ? h(
               'div',
-              { className: 'dshss-fontActions' },
-              // The list is cached for ten minutes; a family installed while the
-              // interface was open needs this to show up without a page reload.
-              font.on
-                ? h(
-                    'button',
-                    { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
-                    t('panel.fontRefresh')
-                  )
-                : null,
-              custom
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dshss-reset',
-                      'data-confirm': confirming ? 'true' : 'false',
-                      onClick: onResetClick,
-                    },
-                    confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
-                  )
-                : null,
-              custom ? h(InfoTip, {
-                label: t('panel.fontResetMore'),
-                paragraphs: t('panel.fontResetInfo').split('\n\n'),
-              }) : null
-            )
-          : null,
-        system.status === 'error'
-          ? h(
-              'div',
-              { className: 'dshss-fontError', role: 'status' },
+              { className: 'dshss-fontSource', role: 'status' },
               h(
                 'span',
                 { className: 'dshss-fontNote' },
-                t('panel.fontSystemFailed') + (system.code === null ? '' : ' (HTTP ' + system.code + ')')
+                system.status === 'error'
+                  ? t('panel.fontSystemFailed') + (system.code === null ? '' : ' (HTTP ' + system.code + ')')
+                  : system.status === 'loading' || system.status === 'idle'
+                    ? t('panel.fontSourceLoading')
+                    : t('panel.fontSystemGroup') + ' ' + system.families.length
               ),
               h(
                 'button',
                 { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
-                t('panel.fontSystemRetry')
+                system.status === 'error' ? t('panel.fontSystemRetry') : t('panel.fontRefresh')
               )
+            )
+          : null,
+        font.on ? h('div', { className: 'dshss-slotList' }, rows) : null,
+        font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
+        font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
+        custom
+          ? h(
+              'div',
+              { className: 'dshss-fontActions' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dshss-reset',
+                  'data-confirm': confirming ? 'true' : 'false',
+                  onClick: onResetClick,
+                },
+                confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
+              ),
+              h(InfoTip, {
+                label: t('panel.fontResetMore'),
+                paragraphs: t('panel.fontResetInfo').split('\n\n'),
+              })
             )
           : null
       );

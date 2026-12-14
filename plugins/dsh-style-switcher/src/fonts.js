@@ -85,6 +85,36 @@
       return known === undefined ? null : known;
     }
 
+    /** CSS keywords that name a role rather than a face. */
+    const GENERIC_FAMILIES = [
+      'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
+      'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji',
+      '-apple-system', 'blinkmacsystemfont',
+    ];
+
+    function isGenericFamily(family) {
+      return GENERIC_FAMILIES.indexOf(String(family).toLowerCase()) !== -1;
+    }
+
+    /**
+     * The first real, installed family a stack names.
+     *
+     * A stack that starts with `ui-monospace` begins with a role, so the panel
+     * used to label the slot "系统等宽字体" — a category, not a font. Walking on
+     * to the first concrete family that this machine has installed names
+     * something the reader can actually recognise (and lets the ligature verdict
+     * be about a real face instead of a keyword).
+     */
+    function concreteFamilyInStack(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      for (const part of stack.split(',')) {
+        const family = part.trim().replace(/^["']|["']$/g, '');
+        if (family === '' || isGenericFamily(family)) continue;
+        if (familyAvailable(family)) return family;
+      }
+      return null;
+    }
+
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
       code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
