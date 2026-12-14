@@ -3078,7 +3078,9 @@ window.__ModuleLoader__.load({
           return { families: previous.families, status: 'loading', code: null };
         });
         if (systemFontRequest === null) {
-          systemFontRequest = fetch('/style-switcher/system-fonts', { credentials: 'same-origin' })
+          // Relative on purpose: the bundled font-face URLs resolve the same
+          // way, so a Harness mounted under a sub-path keeps both working.
+          systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
             .then(function (response) {
               if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { code: response.status });
               return response.json();
