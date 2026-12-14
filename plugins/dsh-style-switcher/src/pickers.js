@@ -283,6 +283,26 @@
       return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
+    /**
+     * The stack a slot's sample must be painted with.
+     *
+     * Falling back to `undefined` makes the sample inherit the panel's own font,
+     * which is the look's interface face — that is why the terminal sample came
+     * out in a pixel font while the slot read "system monospace": no look sets a
+     * terminal font, so the chain has to continue into the host's own value and
+     * then the plugin's fallbacks instead of stopping at nothing.
+     */
+    function effectiveStack(slot, pick, look) {
+      const own = fontStack(slot, pick);
+      if (own !== null) return own;
+      const fromLook = lookStack(slot, look);
+      if (typeof fromLook === 'string' && fromLook !== '') return fromLook;
+      const role = FONT_NATIVE_ROLES[slot];
+      const baseline = role === undefined ? '' : nativeBaseline[role];
+      if (typeof baseline === 'string' && baseline !== '') return baseline;
+      return FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+    }
+
     /** The CSS stack a slot falls back to when it follows the current look. */
     function lookStack(slot, look) {
       if (look === null || look === undefined) return null;
@@ -330,8 +350,7 @@
           alive = false;
         };
       }, []);
-      const stack = fontStack(slot, pick) || lookStack(slot, look);
-      const sampleStyle = { fontFamily: stack || undefined };
+      const sampleStyle = { fontFamily: effectiveStack(slot, pick, look) };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -383,7 +402,10 @@
               // so the chain is printed instead of explaining the concept: that
               // is also how the reader can see which Chinese family will draw.
               (function () {
-                const stack = fontStack(slot, pick) || lookStack(slot, look);
+                // The same stack the sample is painted with, so the chain line
+                // and the preview never disagree (the terminal used to show no
+                // chain at all because no look sets one).
+                const stack = effectiveStack(slot, pick, look);
                 if (stack === null) return null;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
@@ -457,11 +479,10 @@
       const font = props.font;
       const look = props.look;
       // A slot left on "follow the look" has no stack of its own; previewing it
-      // with `undefined` used to fall back to the interface font, so the specimen
-      // showed the chrome face (which has no code ligatures) no matter what the
-      // code row was set to.
+      // with `undefined` fell back to the interface font, so the specimen showed
+      // the chrome face no matter what the row said.
       const sampleStack = function (slot) {
-        return fontStack(slot, font.slots[slot]) || lookStack(slot, look);
+        return effectiveStack(slot, font.slots[slot], look);
       };
       const row = function (slot, text, extra) {
         return h(
@@ -514,7 +535,7 @@
             'span',
             {
               className: 'dshss-specimenText dshss-specimenTerminal',
-              style: { fontFamily: fontStack('terminal', font.slots.terminal) || undefined },
+              style: { fontFamily: effectiveStack('terminal', font.slots.terminal, look) },
             },
             t('panel.fontSample.terminal')
           )
@@ -682,32 +703,10 @@
         setConfirming(false);
         resetFonts();
       };
-      // Spelled out with the families this action will actually write, because
-      // "body and code fall back to the look" is a sentence nobody can act on.
-      const resetParagraphs = (function () {
-        const restore = t('panel.fontResetRestoreBefore');
-        const nameOf = function (stack) {
-          // Same rule as the labels: a concrete head can be named, a role
-          // keyword head is "whatever the system picks".
-          return familyOnDuty(stack) || t('panel.fontSystemDefault');
-        };
-        const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
-          ? nameOf(look.fontFamily)
-          : restore;
-        const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
-          ? nameOf(look.codeFontFamily)
-          : restore;
-        // No look declares a terminal font, so clearing does not hand the
-        // terminal any font — it only restores what was in Settings before the
-        // plugin wrote there, which may be empty. Naming a family here would be
-        // invention, so the plan says what actually happens instead.
-        const terminalPlan = t('panel.fontResetTerminal');
-        const plan = t('panel.fontResetPlan')
-          .split('%BODY%').join(bodyPlan)
-          .split('%CODE%').join(codePlan)
-          .split('%TERM%').join(terminalPlan);
-        return [t('panel.fontResetInfo'), plan];
-      })();
+      // Two plain sentences: what gets cleared, and that the host's own settings
+      // follow the current look. Naming individual families here read as a
+      // promise about fonts the plugin does not own.
+      const resetParagraphs = [t('panel.fontResetInfo'), t('panel.fontResetPlan')];
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {

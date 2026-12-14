@@ -2362,7 +2362,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
         'panel.fontResetInfo': '点一下会清空：五个区域的字体选择（主字体与中文补充）、连字开关、代码字重，并关闭「使用自定义字体」。',
-        'panel.fontResetPlan': '「设置 → 通用」会写成当前风格自带的字体：正文 → %BODY%，代码 → %CODE%，终端 → %TERM%。',
+        'panel.fontResetPlan': '「设置 → 通用」会变回当前风格的默认设置。',
         'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
         'panel.fontResetRestoreBefore': '原来的值',
@@ -2411,7 +2411,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
         'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.',
-        'panel.fontResetPlan': 'Settings → General is written to the current look own fonts: body → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetPlan': 'Settings → General goes back to the current look defaults.',
         'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
         'panel.fontResetRestoreBefore': 'the previous value',
@@ -2460,7 +2460,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
         'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
-        'panel.fontResetPlan': '「設定 → 一般」は現在のスタイル自身のフォントになります：本文 → %BODY%、コード → %CODE%、ターミナル → %TERM%。',
+        'panel.fontResetPlan': '「設定 → 一般」は現在のスタイルの既定に戻ります。',
         'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
         'panel.fontResetRestoreBefore': '元の値',
@@ -2509,7 +2509,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
         'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
-        'panel.fontResetPlan': 'Ajustes → General pasa a las fuentes del estilo actual: cuerpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetPlan': 'Ajustes → General vuelve a los valores del estilo actual.',
         'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
         'panel.fontResetRestoreBefore': 'el valor anterior',
@@ -2558,7 +2558,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
         'panel.fontResetInfo': 'Efface : le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
-        'panel.fontResetPlan': 'Paramètres → Général reprend les polices du style actuel : corps → %BODY%, code → %CODE%, terminal → %TERM%.',
+        'panel.fontResetPlan': 'Paramètres → Général revient aux réglages du style actuel.',
         'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
         'panel.fontResetRestoreBefore': 'la valeur précédente',
@@ -2607,7 +2607,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
         'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
-        'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt die Schriften des aktuellen Stils: Text → %BODY%, Code → %CODE%, Terminal → %TERM%.',
+        'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt wieder die Vorgaben des aktuellen Stils.',
         'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
         'panel.fontResetRestoreBefore': 'der vorherige Wert',
@@ -2656,7 +2656,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
         'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
-        'panel.fontResetPlan': 'Настройки → Общие получат шрифты текущего стиля: текст → %BODY%, код → %CODE%, терминал → %TERM%.',
+        'panel.fontResetPlan': 'Настройки → Общие вернутся к значениям текущего стиля.',
         'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
         'panel.fontResetRestoreBefore': 'прежнее значение',
@@ -2705,7 +2705,7 @@ window.__ModuleLoader__.load({
         'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
         'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas (principal e CJK), a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
-        'panel.fontResetPlan': 'Configurações → Geral passa a usar as fontes do estilo atual: corpo → %BODY%, código → %CODE%, terminal → %TERM%.',
+        'panel.fontResetPlan': 'Configurações → Geral volta aos padrões do estilo atual.',
         'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
         'panel.fontResetRestoreBefore': 'o valor anterior',
@@ -3578,6 +3578,26 @@ window.__ModuleLoader__.load({
       return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
+    /**
+     * The stack a slot's sample must be painted with.
+     *
+     * Falling back to `undefined` makes the sample inherit the panel's own font,
+     * which is the look's interface face — that is why the terminal sample came
+     * out in a pixel font while the slot read "system monospace": no look sets a
+     * terminal font, so the chain has to continue into the host's own value and
+     * then the plugin's fallbacks instead of stopping at nothing.
+     */
+    function effectiveStack(slot, pick, look) {
+      const own = fontStack(slot, pick);
+      if (own !== null) return own;
+      const fromLook = lookStack(slot, look);
+      if (typeof fromLook === 'string' && fromLook !== '') return fromLook;
+      const role = FONT_NATIVE_ROLES[slot];
+      const baseline = role === undefined ? '' : nativeBaseline[role];
+      if (typeof baseline === 'string' && baseline !== '') return baseline;
+      return FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+    }
+
     /** The CSS stack a slot falls back to when it follows the current look. */
     function lookStack(slot, look) {
       if (look === null || look === undefined) return null;
@@ -3625,8 +3645,7 @@ window.__ModuleLoader__.load({
           alive = false;
         };
       }, []);
-      const stack = fontStack(slot, pick) || lookStack(slot, look);
-      const sampleStyle = { fontFamily: stack || undefined };
+      const sampleStyle = { fontFamily: effectiveStack(slot, pick, look) };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -3678,7 +3697,10 @@ window.__ModuleLoader__.load({
               // so the chain is printed instead of explaining the concept: that
               // is also how the reader can see which Chinese family will draw.
               (function () {
-                const stack = fontStack(slot, pick) || lookStack(slot, look);
+                // The same stack the sample is painted with, so the chain line
+                // and the preview never disagree (the terminal used to show no
+                // chain at all because no look sets one).
+                const stack = effectiveStack(slot, pick, look);
                 if (stack === null) return null;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
@@ -3752,11 +3774,10 @@ window.__ModuleLoader__.load({
       const font = props.font;
       const look = props.look;
       // A slot left on "follow the look" has no stack of its own; previewing it
-      // with `undefined` used to fall back to the interface font, so the specimen
-      // showed the chrome face (which has no code ligatures) no matter what the
-      // code row was set to.
+      // with `undefined` fell back to the interface font, so the specimen showed
+      // the chrome face no matter what the row said.
       const sampleStack = function (slot) {
-        return fontStack(slot, font.slots[slot]) || lookStack(slot, look);
+        return effectiveStack(slot, font.slots[slot], look);
       };
       const row = function (slot, text, extra) {
         return h(
@@ -3809,7 +3830,7 @@ window.__ModuleLoader__.load({
             'span',
             {
               className: 'dshss-specimenText dshss-specimenTerminal',
-              style: { fontFamily: fontStack('terminal', font.slots.terminal) || undefined },
+              style: { fontFamily: effectiveStack('terminal', font.slots.terminal, look) },
             },
             t('panel.fontSample.terminal')
           )
@@ -3977,32 +3998,10 @@ window.__ModuleLoader__.load({
         setConfirming(false);
         resetFonts();
       };
-      // Spelled out with the families this action will actually write, because
-      // "body and code fall back to the look" is a sentence nobody can act on.
-      const resetParagraphs = (function () {
-        const restore = t('panel.fontResetRestoreBefore');
-        const nameOf = function (stack) {
-          // Same rule as the labels: a concrete head can be named, a role
-          // keyword head is "whatever the system picks".
-          return familyOnDuty(stack) || t('panel.fontSystemDefault');
-        };
-        const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
-          ? nameOf(look.fontFamily)
-          : restore;
-        const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
-          ? nameOf(look.codeFontFamily)
-          : restore;
-        // No look declares a terminal font, so clearing does not hand the
-        // terminal any font — it only restores what was in Settings before the
-        // plugin wrote there, which may be empty. Naming a family here would be
-        // invention, so the plan says what actually happens instead.
-        const terminalPlan = t('panel.fontResetTerminal');
-        const plan = t('panel.fontResetPlan')
-          .split('%BODY%').join(bodyPlan)
-          .split('%CODE%').join(codePlan)
-          .split('%TERM%').join(terminalPlan);
-        return [t('panel.fontResetInfo'), plan];
-      })();
+      // Two plain sentences: what gets cleared, and that the host's own settings
+      // follow the current look. Naming individual families here read as a
+      // promise about fonts the plugin does not own.
+      const resetParagraphs = [t('panel.fontResetInfo'), t('panel.fontResetPlan')];
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
