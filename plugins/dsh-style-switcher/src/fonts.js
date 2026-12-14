@@ -99,11 +99,12 @@
     /**
      * The first real, installed family a stack names.
      *
-     * A stack that starts with `ui-monospace` begins with a role, so the panel
-     * used to label the slot "系统等宽字体" — a category, not a font. Walking on
-     * to the first concrete family that this machine has installed names
-     * something the reader can actually recognise (and lets the ligature verdict
-     * be about a real face instead of a keyword).
+     * A stack that starts with `ui-monospace` begins with a role keyword, so the
+     * panel used to label the slot "系统等宽字体" — a category, not a font. This
+     * names the first concrete family from the same stack that the machine has
+     * installed. It is a reading of the stack, not a measurement of the browser:
+     * when the keyword resolves somewhere else, the label names a candidate the
+     * stack lists rather than claiming to have looked inside the renderer.
      */
     function concreteFamilyInStack(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
