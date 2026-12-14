@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.13.1 | 1.13.0 → **1.13.1** |
+| `dsh-style-switcher` | 1.13.2 | 1.13.1 → **1.13.2** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -80,8 +80,10 @@ Not in any `v*` tag yet.
   wash onto the input box — every decorative rule now also excludes
   `[contenteditable]` (and so does the custom font scope). The black band behind
   the thinking title was the host's sticky `[data-disclosure-header]`, painted
-  opaque `var(--dsw-alias-bg-base)` over the lit canvas; under neon it is now
-  transparent so the wash shows through.
+  opaque `var(--dsw-alias-bg-base)` over the lit canvas; making it transparent
+  alone let the scrolled thought text show through it, so under neon it now also
+  stops sticking (`position: static` + transparent) — nothing passes behind it
+  and the wash shows through.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

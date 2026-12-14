@@ -1970,9 +1970,12 @@ window.__ModuleLoader__.load({
       // The thinking block's title row (DSH's `VJlF5q` disclosure header) is
       // sticky while expanded and paints itself with the opaque `bg-base`, which
       // cuts the drifting wash out behind it: on the neon canvas the row reads as
-      // a black band over a lit pane. Letting it be transparent shows the wash
-      // the row is sitting on. Specificity (0,5,1) beats the host's (0,4,0).
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{background:transparent}',
+      // a black band over a lit pane. Making it transparent alone was worse — a
+      // sticky transparent row lets the scrolled thought text show through it.
+      // So under neon it also stops being sticky: it scrolls with its block, the
+      // wash shows through, and there is no scrolling content for it to mask.
+      // Specificity (0,5,1) beats the host's (0,4,0).
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]) [data-disclosure-header]{position:static;background:transparent}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',

@@ -114,8 +114,11 @@ into **Settings → General**.
   - The thinking block's title row (`[data-disclosure-header]` in DSH's `VJlF5q`
     module) is sticky while expanded and paints itself with the opaque
     `var(--dsw-alias-bg-base)`; under neon that strip cut a black band out of the
-    drifting wash. The `neon` look makes that header transparent, at specificity
-    (0,5,1) to beat the host's (0,4,0). The host's
+    drifting wash. Making it transparent alone was worse: a sticky transparent
+    row lets the scrolled thought text show through it. Under neon it therefore
+    also stops sticking — `position: static` plus a transparent background, at
+    specificity (0,5,1) to beat the host's (0,4,0): it scrolls with its block,
+    nothing passes behind it, and the wash shows through. The host's
     `--dsw-linear-gradient-think` / `--dsw-linear-think-select` tokens turned out
     to have no consumer in the current DSH build, so they are left alone.
   - **Neon drifts, everything else stays still.** The neon wash is two glow
