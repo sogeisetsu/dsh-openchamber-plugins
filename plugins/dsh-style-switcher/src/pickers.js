@@ -230,18 +230,30 @@
       const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
       if (stack !== null) {
-        const concrete = concreteFamilyInStack(stack);
-        if (concrete !== null) return concrete;
-        const family = firstFamily(stack);
-        if (family !== null) return family;
+        // A role keyword at the head cannot be named; followLabel renders it as
+        // a system default instead.
+        return familyOnDuty(stack) || firstFamily(stack) || firstFamily(nativeBaseline[role]);
       }
       return firstFamily(nativeBaseline[role]);
     }
 
-    /** Label for a slot or picker that follows the look, naming the real family. */
+    /**
+     * Label for a slot that follows the look.
+     *
+     * Both "the look names a role keyword" and "the look names no font at all"
+     * mean the same thing: the system decides. Reporting them as different
+     * phrases ("system UI font" vs "system default") made two looks that both
+     * leave fonts alone read as if they behaved differently, so the label is now
+     * chosen by slot kind only: plain default for text, default monospace for
+     * code and terminal.
+     */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
-      return family === null ? t('panel.fontSystemDefault') : genericFamilyLabel(family, t);
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      if (family === null || isGenericFamily(family)) {
+        return kind === 'text' ? t('panel.fontSystemDefault') : t('panel.fontGenericMono');
+      }
+      return family;
     }
 
     /**
@@ -253,12 +265,13 @@
       if (picked !== null) return picked;
       const stack = lookStack('code', look);
       if (stack !== null) {
-        const concrete = concreteFamilyInStack(stack);
-        if (concrete !== null) return concrete;
+        // Null when a role keyword leads the stack: the face is the platform's
+        // choice, so no name and no ligature claim is made about it.
+        return familyOnDuty(stack);
       }
       // A look that carries no code font (minimal, neon, blue) leaves the host's
-      // own setting in charge, so that value is the face to judge.
-      return firstFamily(nativeBaseline.code);
+      // own setting in charge, under the same rule.
+      return familyOnDuty(nativeBaseline.code);
     }
 
     /**
@@ -689,8 +702,9 @@
       const resetParagraphs = (function () {
         const restore = t('panel.fontResetRestoreBefore');
         const nameOf = function (stack) {
-          const concrete = concreteFamilyInStack(stack);
-          return concrete === null ? restore : concrete;
+          // Same rule as the labels: a concrete head can be named, a role
+          // keyword head is "whatever the system picks".
+          return familyOnDuty(stack) || t('panel.fontSystemDefault');
         };
         const bodyPlan = look !== null && look !== undefined && typeof look.fontFamily === 'string'
           ? nameOf(look.fontFamily)
@@ -698,12 +712,11 @@
         const codePlan = look !== null && look !== undefined && typeof look.codeFontFamily === 'string'
           ? nameOf(look.codeFontFamily)
           : restore;
-        // The terminal has no look font, so the reset restores whatever the host
-        // held before this plugin wrote anything: name that value instead of
-        // saying "your old font".
-        const terminalPlan = typeof nativeBaseline.terminal === 'string' && nativeBaseline.terminal !== ''
-          ? (firstFamily(nativeBaseline.terminal) || restore)
-          : restore;
+        // No look declares a terminal font, so clearing does not hand the
+        // terminal any font — it only restores what was in Settings before the
+        // plugin wrote there, which may be empty. Naming a family here would be
+        // invention, so the plan says what actually happens instead.
+        const terminalPlan = t('panel.fontResetTerminal');
         const plan = t('panel.fontResetPlan')
           .split('%BODY%').join(bodyPlan)
           .split('%CODE%').join(codePlan)

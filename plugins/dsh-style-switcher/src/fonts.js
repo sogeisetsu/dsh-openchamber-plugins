@@ -99,12 +99,8 @@
     /**
      * The first real, installed family a stack names.
      *
-     * A stack that starts with `ui-monospace` begins with a role keyword, so the
-     * panel used to label the slot "系统等宽字体" — a category, not a font. This
-     * names the first concrete family from the same stack that the machine has
-     * installed. It is a reading of the stack, not a measurement of the browser:
-     * when the keyword resolves somewhere else, the label names a candidate the
-     * stack lists rather than claiming to have looked inside the renderer.
+     * Only meaningful behind a concrete head: with a role keyword in front,
+     * nothing later in the stack can apply, and `familyOnDuty` reports null.
      */
     function concreteFamilyInStack(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
@@ -114,6 +110,26 @@
         if (familyAvailable(family)) return family;
       }
       return null;
+    }
+
+    /**
+     * The family that will actually win in a stack, or null when it cannot be
+     * named.
+     *
+     * A stack is a fallback chain: a family the machine does not have is skipped,
+     * so the first *installed* concrete family is a fact and may be named. A role
+     * keyword (`ui-monospace`, `system-ui`) is different — it always resolves, so
+     * the families after it never apply, and the browser exposes no way to ask
+     * which face it chose. Naming a candidate there would present a guess as a
+     * fact, so this returns null and the panel says "system default" instead.
+     */
+    function familyOnDuty(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      const head = stack.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      if (head === '') return null;
+      if (isGenericFamily(head)) return null;
+      if (familyAvailable(head)) return head;
+      return concreteFamilyInStack(stack);
     }
 
     const FONT_FALLBACKS = {
