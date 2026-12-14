@@ -106,13 +106,14 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     artwork.
   - **Fonts (`v1.4`, extended through `v1.7`)**:
     - Five independent slots — interface chrome, conversation body, headings
-      (H1–H4), code & tools, sidebar terminal. Each takes a primary family plus
-      an optional CJK fallback and composes `"Primary", "CJK fallback",
-      fallbacks`, so the primary family serves every glyph it has and Chinese text
-      falls through to the fallback. Both pickers list the same faces — the two
-      roles are not scripts, so a Chinese face is a legitimate primary — and only
-      the ordering prefers one side; code and terminal still filter to families
-      built for that slot.
+      (H1–H4), code & tools, sidebar terminal. Each takes **one** family and
+      composes `"Family", fallbacks`, so the chosen family serves every glyph it
+      has and Chinese text falls through the chain. The separate CJK picker was
+      removed: it was the second entry of the same chain but read as a second,
+      independent setting, and it is redundant because the text pickers already
+      list Chinese families. A `cjk` value stored by an older version still
+      applies; there is just no control for it. Code and terminal still filter to
+      families built for that slot.
     - Interface chrome, code and terminal are pushed through
       `ctx.theme.setFontFamily(role, value)`, which is the host's own font
       setting: **Settings → General** then shows the same family and the choice
@@ -137,15 +138,14 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       the shared ⓘ control beside it states what is cleared and that body and
       code fall back to the current look's fonts rather than to the fonts you had
       before installing the plugin.
-    - The CJK picker names the family the current look actually draws Chinese
-      with: it walks the look's own stack and returns the first CJK-looking family
-      this machine really has installed. Naming the first CJK *name* was wrong —
-      a stack can lead with a macOS-only face ("PingFang SC") that Windows skips
-      silently, so the panel labelled a font that never drew a glyph. Availability
-      is measured (canvas advance width against `monospace`), because
-      `document.fonts.check()` reports success for families that do not exist.
-      A typed family the Host could not enumerate becomes a selectable entry of
-      its own.
+    - A slot that follows the look prints the chain it will use, so the reader
+      can see which family draws and where Chinese sits. Availability is measured
+      with a canvas advance-width check for installed families (the
+      `document.fonts.check()` call reports success for families that do not
+      exist), while a family this bundle ships counts as available without a
+      probe: a webfont that has not been used yet would otherwise be reported
+      missing. A typed family the Host could not enumerate becomes a selectable
+      entry of its own.
     - The installed list ages out after ten minutes and a **Reload installed
       fonts** action refetches it, so a family installed while the interface is
       open shows up without a page reload.
