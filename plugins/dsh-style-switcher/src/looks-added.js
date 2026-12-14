@@ -317,7 +317,11 @@
           bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
           ink: '#161616', ink2: '#393939', ink3: '#525252', caption: '#6f6f6f',
           accent: '#0f62fe', accent2: '#8a3ffc', link: '#0043ce',
-          success: '#24a148', warn: '#f1c21b', error: '#da1e28', idle: '#c6c6c6',
+          // Status colours are foregrounds here (dots and labels), so they take
+          // Carbon's text-safe steps rather than the lighter support colours,
+          // which are meant as backgrounds behind dark text: yellow-50 and
+          // green-60 both clear 4.5:1 on the page, yellow-20 and green-50 do not.
+          success: '#198038', warn: '#8e6a00', error: '#da1e28', idle: '#c6c6c6',
           primaryFill: '#0f62fe', onPrimary: '#ffffff',
           codeBg: '#e0e0e0', inlineCodeBg: '#e0e0e0', module: '#ffffff',
           sidebarFill: '#ffffff',

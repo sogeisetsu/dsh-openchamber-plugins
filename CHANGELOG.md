@@ -32,14 +32,14 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.10.1 | 1.9.22 → **1.10.1** |
+| `dsh-style-switcher` | 1.10.2 | 1.9.22 → **1.10.2** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
-- `dsh-style-switcher` 1.10.1 replaces the Terminal look with an IBM one —
+- `dsh-style-switcher` 1.10.2 replaces the Terminal look with an IBM one —
   IBM's Carbon Design System palette (`#0f62fe` interactive blue on the
   ten-step grey ladder, square corners) drawn with the IBM Plex families this
   bundle already ships, now carrying the real 500 and 600 weights so headings
@@ -51,7 +51,10 @@ Not in any `v*` tag yet.
   companion picker that was removed in 1.4: the hint, the picker label and the
   clear-fonts explanation now describe the five slots as they are, and the
   three dead dictionary keys behind the old control are gone from all eight
-  locales.
+  locales. The look's light-mode status colours use Carbon's text-safe steps
+  (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
+  which are built as backgrounds behind dark text and only reached 1.7:1 and
+  3.4:1 as foregrounds on the page.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install
