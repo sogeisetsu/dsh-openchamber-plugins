@@ -38,7 +38,11 @@ and is saved on this device.
   for a second click and explains itself through the shared ⓘ control, because
   body and code fall back to the look's own fonts rather than to whatever was set
   before the plugin was installed.
-- The CJK picker names the family the current look already draws Chinese with, so
-  a row that follows the look never reads as "unset".
+- The CJK picker names the family the current look actually draws Chinese with —
+  the first CJK family in the look's stack that is installed on this machine — so
+  a row that follows the look never labels a font it cannot use.
+- Ligature support is stated only when the resolved code family is in the
+  plugin's verdict table; an unlisted family keeps the switch usable instead of
+  claiming a "no" the browser cannot actually measure.
 - Everything is local: the panel reads installed font names through the plugin's
   own Host route and stores your choice in the page's storage.

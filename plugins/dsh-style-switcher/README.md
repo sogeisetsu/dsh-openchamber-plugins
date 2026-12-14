@@ -137,10 +137,32 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       the shared ⓘ control beside it states what is cleared and that body and
       code fall back to the current look's fonts rather than to the fonts you had
       before installing the plugin.
-    - The CJK picker names the family the current look already draws Chinese
-      with (taken from the look's own stack) instead of claiming "unset", so the
-      row never reads as a gap. A typed family the Host could not enumerate
-      becomes a selectable entry of its own.
+    - The CJK picker names the family the current look actually draws Chinese
+      with: it walks the look's own stack and returns the first CJK-looking family
+      this machine really has installed. Naming the first CJK *name* was wrong —
+      a stack can lead with a macOS-only face ("PingFang SC") that Windows skips
+      silently, so the panel labelled a font that never drew a glyph. Availability
+      is measured (canvas advance width against `monospace`), because
+      `document.fonts.check()` reports success for families that do not exist.
+      A typed family the Host could not enumerate becomes a selectable entry of
+      its own.
+    - The installed list ages out after ten minutes and a **Reload installed
+      fonts** action refetches it, so a family installed while the interface is
+      open shows up without a page reload.
+    - Ligature support is answered only from `LIGATURE_KNOWN` (a family → verdict
+      table in `src/fonts.js`); everything else is "unknown" and keeps the switch
+      usable. Two other approaches were tried and dropped because they lie:
+      measuring the rendered width misses every monospace ligature (the glyph
+      occupies exactly the cells it replaces), which is how Cascadia Code got a
+      disabled checkbox over visibly ligated code; and reading the font file's
+      `calt`/`liga` features cannot separate Consolas or Courier New — both
+      declare those features for ordinary f‑i ligatures — from a code face that
+      actually ligates. `node scripts/check-ligatures.mjs` fails when a
+      code-capable bundled family has no verdict.
+    - The family the verdict is about is the one the slot really resolves to:
+      the slot's own pick, else the look's code stack, else the host's own code
+      setting — so a look with no fonts of its own (minimal, neon, blue) is
+      judged on the font that will actually draw.
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
@@ -203,6 +225,7 @@ Rebuild after any edit under `src/`:
 node scripts/build-client.mjs           # write client.js
 node scripts/build-client.mjs --check   # 1 when client.js is stale or src/ and PARTS disagree
 node scripts/check-copy.mjs             # 1 on a missing, unpaired or used-but-undefined key
+node scripts/check-ligatures.mjs        # 1 when a code-capable family has no verdict
 ```
 
 `client.js` is committed because the Host serves it directly; never edit it by

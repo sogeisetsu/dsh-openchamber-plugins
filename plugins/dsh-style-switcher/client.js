@@ -1227,14 +1227,52 @@ window.__ModuleLoader__.load({
       { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
-      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true, ligatures: false },
-      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'], ligatures: true },
-      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
-      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
-      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'] },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'] },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'] },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
-      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
     ];
+
+    /**
+     * Families whose ligature support is known, keyed by lower-case family name.
+     *
+     * This table is the only source of a yes/no answer; everything else is
+     * "unknown". That is deliberate, because the browser cannot measure it. A
+     * width probe sees nothing when a ligature occupies exactly the cells of the
+     * characters it replaces — which is how programming ligatures are designed —
+     * so it reported "no ligatures" for Cascadia Code while the code on screen
+     * was visibly ligated. Font-file inspection is no better: Consolas and
+     * Courier New both declare `calt`/`liga` for ordinary f‑i ligatures, so a
+     * feature tag cannot separate them from a ligature-rich code face.
+     *
+     * Every bundled family whose kinds include `code` must appear here;
+     * `scripts/check-ligatures.mjs` fails otherwise.
+     */
+    const LIGATURE_KNOWN = {
+      'fira code': true,
+      'jetbrains mono': true,
+      'cascadia code': true,
+      'ibm plex mono': false,
+      'source code pro': false,
+      'consolas': false,
+      'cascadia mono': false,
+      'courier new': false,
+      'menlo': false,
+      'monaco': false,
+      'sf mono': false,
+      'noto sans mono': false,
+      'fusion pixel 12px mono zh-hans': false,
+    };
+
+    /** True/false when the family's ligature support is known, null when it is not. */
+    function ligatureVerdict(family) {
+      if (typeof family !== 'string' || family === '') return null;
+      const known = LIGATURE_KNOWN[family.toLowerCase()];
+      return known === undefined ? null : known;
+    }
 
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
@@ -1365,16 +1403,54 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The first CJK family a CSS stack names, or null. Looks carry their CJK
-     * fallback inside the stack (`"Inter", ..., "Microsoft YaHei", sans-serif`)
-     * instead of a separate field, so this is how the panel can name the family
-     * that actually draws Chinese for the current look.
+     * True when this machine can really draw with `family`.
+     *
+     * `document.fonts.check()` cannot answer this for installed faces: an unknown
+     * family there is not an error, it merely falls through, so the call reports
+     * success for families that do not exist. Width measurement can tell — text
+     * set in a missing family renders with the next fallback, so its advance width
+     * equals the generic font's. The answer is cached per family, and anything the
+     * probe cannot decide counts as available so a failed probe never hides a
+     * working font.
      */
-    function firstCjkFamily(stack) {
+    const familyProbe = new Map();
+
+    function familyAvailable(family) {
+      if (typeof family !== 'string' || family === '') return false;
+      if (familyProbe.has(family)) return familyProbe.get(family);
+      let answer = true;
+      try {
+        if (typeof document === 'undefined' || document.body === null) return answer;
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (context === null) return answer;
+        const sample = 'mmmwwwiiiWWWMMM 中文测试 0123';
+        context.font = '40px monospace';
+        const base = context.measureText(sample).width;
+        context.font = '40px "' + family.replace(/"/g, '') + '", monospace';
+        const measured = context.measureText(sample).width;
+        answer = Math.abs(measured - base) > 0.5;
+      } catch (_error) {
+        answer = true;
+      }
+      familyProbe.set(family, answer);
+      return answer;
+    }
+
+    /**
+     * The CJK family a look's stack actually resolves to: the first CJK-looking
+     * family in the stack that this machine has installed.
+     *
+     * Naming the first CJK *name* was wrong. A stack may lead with a macOS-only
+     * face ("PingFang SC") that Windows silently skips, so the panel labelled a
+     * font that never drew a glyph while the reader believed it was in effect.
+     */
+    function installedCjkFamily(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
       for (const part of stack.split(',')) {
         const family = part.trim().replace(/^["']|["']$/g, '');
-        if (family !== '' && looksLikeCjk(family)) return family;
+        if (family === '' || !looksLikeCjk(family)) continue;
+        if (familyAvailable(family)) return family;
       }
       return null;
     }
@@ -2253,6 +2329,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': '确认清除？',
         'panel.fontResetMore': '这个按钮会做什么',
         'panel.fontSystemRetry': '重试',
+        'panel.fontRefresh': '重新读取本机字体',
         'panel.fontPickerUse': '使用该字体名',
         'panel.fontReset': '清除自定义字体',
       },
@@ -2296,6 +2373,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Confirm clear',
         'panel.fontResetMore': 'What this button does',
         'panel.fontSystemRetry': 'Retry',
+        'panel.fontRefresh': 'Reload installed fonts',
         'panel.fontPickerUse': 'Use this family',
         'panel.fontReset': 'Clear custom fonts',
       },
@@ -2339,6 +2417,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': '消去を確認',
         'panel.fontResetMore': 'このボタンの動作',
         'panel.fontSystemRetry': '再試行',
+        'panel.fontRefresh': '端末のフォントを再読み込み',
         'panel.fontPickerUse': 'このフォント名を使う',
         'panel.fontReset': 'カスタムフォントを消去',
       },
@@ -2382,6 +2461,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Confirmar borrado',
         'panel.fontResetMore': 'Qué hace este botón',
         'panel.fontSystemRetry': 'Reintentar',
+        'panel.fontRefresh': 'Recargar fuentes del sistema',
         'panel.fontPickerUse': 'Usar esta familia',
         'panel.fontReset': 'Borrar fuentes personalizadas',
       },
@@ -2425,6 +2505,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Confirmer l’effacement',
         'panel.fontResetMore': 'Ce que fait ce bouton',
         'panel.fontSystemRetry': 'Réessayer',
+        'panel.fontRefresh': 'Recharger les polices installées',
         'panel.fontPickerUse': 'Utiliser cette famille',
         'panel.fontReset': 'Effacer les polices personnalisées',
       },
@@ -2468,6 +2549,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Löschen bestätigen',
         'panel.fontResetMore': 'Was dieser Knopf tut',
         'panel.fontSystemRetry': 'Erneut versuchen',
+        'panel.fontRefresh': 'Installierte Schriften neu laden',
         'panel.fontPickerUse': 'Diese Familie verwenden',
         'panel.fontReset': 'Eigene Schriften löschen',
       },
@@ -2511,6 +2593,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Подтвердить сброс',
         'panel.fontResetMore': 'Что делает эта кнопка',
         'panel.fontSystemRetry': 'Повторить',
+        'panel.fontRefresh': 'Обновить системные шрифты',
         'panel.fontPickerUse': 'Использовать это семейство',
         'panel.fontReset': 'Очистить свои шрифты',
       },
@@ -2554,6 +2637,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetConfirm': 'Confirmar limpeza',
         'panel.fontResetMore': 'O que este botão faz',
         'panel.fontSystemRetry': 'Tentar de novo',
+        'panel.fontRefresh': 'Recarregar fontes do sistema',
         'panel.fontPickerUse': 'Usar esta família',
         'panel.fontReset': 'Limpar fontes personalizadas',
       },
@@ -3040,6 +3124,19 @@ window.__ModuleLoader__.load({
 
     let systemFontCache = null;
     let systemFontRequest = null;
+    let systemFontCacheAt = 0;
+
+    /**
+     * The installed-family list ages out like the Host's own cache (ten
+     * minutes) instead of living for the whole session: a family installed
+     * after the panel first opened would otherwise stay invisible until the
+     * page was reloaded.
+     */
+    const SYSTEM_FONT_TTL_MS = 10 * 60 * 1000;
+
+    function systemFontsFresh() {
+      return systemFontCache !== null && Date.now() - systemFontCacheAt < SYSTEM_FONT_TTL_MS;
+    }
 
     function fontLabel(font) {
       const lang = typeof document !== 'undefined' && document.documentElement !== null
@@ -3062,14 +3159,14 @@ window.__ModuleLoader__.load({
      */
     function useSystemFonts(enabled) {
       const [state, setState] = React.useState(function () {
-        return systemFontCache === null
-          ? { families: [], status: 'idle', code: null }
-          : { families: systemFontCache, status: 'ready', code: null };
+        return systemFontsFresh()
+          ? { families: systemFontCache, status: 'ready', code: null }
+          : { families: [], status: 'idle', code: null };
       });
       const [attempt, setAttempt] = React.useState(0);
       React.useEffect(function () {
         if (!enabled) return undefined;
-        if (systemFontCache !== null) {
+        if (systemFontsFresh()) {
           setState({ families: systemFontCache, status: 'ready', code: null });
           return undefined;
         }
@@ -3089,6 +3186,7 @@ window.__ModuleLoader__.load({
               systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
                 ? data.families
                 : [];
+              systemFontCacheAt = Date.now();
               return { families: systemFontCache, status: 'ready', code: null };
             })
             .catch(function (error) {
@@ -3111,6 +3209,7 @@ window.__ModuleLoader__.load({
         code: state.code,
         retry: function () {
           systemFontCache = null;
+          systemFontCacheAt = 0;
           systemFontRequest = null;
           setState({ families: [], status: 'loading', code: null });
           setAttempt(function (count) { return count + 1; });
@@ -3360,66 +3459,32 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Measure whether a resolved stack really draws coding ligatures.
-     *
-     * A look may name a generic stack (`ui-monospace, …, Consolas`), so the
-     * family alone cannot answer this: on Windows that resolves to Consolas,
-     * which has no ligatures at all, and the checkbox used to stay tickable while
-     * nothing on screen changed. Two hidden spans with identical text, one with
-     * ligatures forced on and one forced off, are compared once per stack.
+     * The family the code slot really resolves to, or null when only generic
+     * keywords are left (`ui-monospace` and friends name a role, not a face).
      */
-    const LIGATURE_PROBE_TEXT = '=> !== -> <= >= === +++';
-    const ligatureProbe = new Map();
-    function probeLigatures(stack) {
-      if (typeof stack !== 'string' || stack === '') return null;
-      if (ligatureProbe.has(stack)) return ligatureProbe.get(stack);
-      let answer = null;
-      try {
-        if (typeof document === 'undefined' || document.body === null) return null;
-        const holder = document.createElement('span');
-        holder.setAttribute('aria-hidden', 'true');
-        holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:24px;font-family:'
-          + stack
-          + ';';
-        const paint = function (ligatures) {
-          const span = document.createElement('span');
-          span.style.cssText = ligatures
-            ? 'font-variant-ligatures:common-ligatures;font-feature-settings:"liga" 1,"calt" 1;'
-            : 'font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;';
-          span.textContent = LIGATURE_PROBE_TEXT;
-          holder.appendChild(span);
-          return span.getBoundingClientRect().width;
-        };
-        document.body.appendChild(holder);
-        const plain = paint(false);
-        const ligated = paint(true);
-        holder.remove();
-        if (plain > 0) answer = Math.abs(ligated - plain) > 0.5;
-      } catch (_error) {
-        answer = null;
-      }
-      ligatureProbe.set(stack, answer);
-      return answer;
+    function resolvedCodeFamily(font, look) {
+      const picked = familyOfValue(font.slots.code.latin);
+      if (picked !== null) return picked;
+      const lookFamily = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
+      if (lookFamily !== null) return lookFamily;
+      // A look that carries no code font (minimal, neon, blue) leaves the host's
+      // own setting in charge, so that value is the face to judge.
+      return firstFamily(nativeBaseline.code);
     }
 
-    /** True/false when the family's ligature support is known, null when it is not. */
+    /**
+     * True/false when the resolved code family's ligature support is known, null
+     * when it is not.
+     *
+     * Nothing here measures the rendered result any more, and nothing guesses
+     * from font files: see `LIGATURE_KNOWN`. A measured answer was wrong for the
+     * fonts that matter most — a monospace ligature keeps the advance width of
+     * the characters it replaces, so the probe reported "unsupported" for
+     * Cascadia Code while the code was visibly ligated, and the checkbox blocked
+     * the reader from turning them off.
+     */
     function ligatureSupport(font, look) {
-      const picked = familyOfValue(font.slots.code.latin);
-      let family = picked;
-      if (family === null) {
-        family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
-      }
-      const stack = fontStack('code', font.slots.code) || lookStack('code', look);
-      if (family === null) return stack === null ? null : probeLigatures(stack);
-      const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
-      if (builtin === undefined) {
-        // A system family or a generic keyword: measure what actually renders.
-        return stack === null ? null : probeLigatures(stack);
-      }
-      // `undefined` means "we do not know" from the table; the probe can still
-      // answer it by measuring the real stack.
-      if (builtin.ligatures === undefined) return stack === null ? null : probeLigatures(stack);
-      return builtin.ligatures === true;
+      return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
     /** The CSS stack a slot falls back to when it follows the current look. */
@@ -3448,9 +3513,8 @@ window.__ModuleLoader__.load({
       const slot = props.slot;
       const look = props.look;
       const pick = font.slots[slot];
-      // The ligature probe measures a real stack, so it has to run again once the
-      // bundled webfonts finish loading — before that, a stack that falls back to
-      // one of them can measure the fallback font and report "no ligatures".
+      // Installed-family probes run before the bundled webfonts finish loading,
+      // which makes a shipped family look missing; remeasure once they are in.
       const [, refreshProbe] = React.useState(0);
       React.useEffect(function () {
         let alive = true;
@@ -3458,7 +3522,7 @@ window.__ModuleLoader__.load({
         if (fonts === undefined || typeof fonts.ready?.then !== 'function') return undefined;
         fonts.ready.then(function () {
           if (!alive) return;
-          ligatureProbe.clear();
+          familyProbe.clear();
           refreshProbe(function (tick) { return tick + 1; });
         });
         return function () {
@@ -3514,7 +3578,7 @@ window.__ModuleLoader__.load({
                   label: t('panel.fontCjk'),
                   value: pick.cjk,
                   follow: null,
-                  followCjk: firstCjkFamily(lookStack('body', look)),
+                  followCjk: installedCjkFamily(lookStack(slot, look)),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'cjk', value);
@@ -3861,24 +3925,35 @@ window.__ModuleLoader__.load({
         font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
-        custom
+        font.on || custom
           ? h(
               'div',
               { className: 'dshss-fontActions' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dshss-reset',
-                  'data-confirm': confirming ? 'true' : 'false',
-                  onClick: onResetClick,
-                },
-                confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
-              ),
-              h(InfoTip, {
+              // The list is cached for ten minutes; a family installed while the
+              // interface was open needs this to show up without a page reload.
+              font.on
+                ? h(
+                    'button',
+                    { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
+                    t('panel.fontRefresh')
+                  )
+                : null,
+              custom
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dshss-reset',
+                      'data-confirm': confirming ? 'true' : 'false',
+                      onClick: onResetClick,
+                    },
+                    confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
+                  )
+                : null,
+              custom ? h(InfoTip, {
                 label: t('panel.fontResetMore'),
                 paragraphs: t('panel.fontResetInfo').split('\n\n'),
-              })
+              }) : null
             )
           : null,
         system.status === 'error'

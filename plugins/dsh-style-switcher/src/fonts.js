@@ -38,14 +38,52 @@
       { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
-      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true, ligatures: false },
-      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'], ligatures: true },
-      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'], ligatures: true },
-      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'], ligatures: false },
-      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
+      { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'] },
+      { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'] },
+      { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'] },
+      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
-      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'], ligatures: false },
+      { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
     ];
+
+    /**
+     * Families whose ligature support is known, keyed by lower-case family name.
+     *
+     * This table is the only source of a yes/no answer; everything else is
+     * "unknown". That is deliberate, because the browser cannot measure it. A
+     * width probe sees nothing when a ligature occupies exactly the cells of the
+     * characters it replaces — which is how programming ligatures are designed —
+     * so it reported "no ligatures" for Cascadia Code while the code on screen
+     * was visibly ligated. Font-file inspection is no better: Consolas and
+     * Courier New both declare `calt`/`liga` for ordinary f‑i ligatures, so a
+     * feature tag cannot separate them from a ligature-rich code face.
+     *
+     * Every bundled family whose kinds include `code` must appear here;
+     * `scripts/check-ligatures.mjs` fails otherwise.
+     */
+    const LIGATURE_KNOWN = {
+      'fira code': true,
+      'jetbrains mono': true,
+      'cascadia code': true,
+      'ibm plex mono': false,
+      'source code pro': false,
+      'consolas': false,
+      'cascadia mono': false,
+      'courier new': false,
+      'menlo': false,
+      'monaco': false,
+      'sf mono': false,
+      'noto sans mono': false,
+      'fusion pixel 12px mono zh-hans': false,
+    };
+
+    /** True/false when the family's ligature support is known, null when it is not. */
+    function ligatureVerdict(family) {
+      if (typeof family !== 'string' || family === '') return null;
+      const known = LIGATURE_KNOWN[family.toLowerCase()];
+      return known === undefined ? null : known;
+    }
 
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
@@ -176,16 +214,54 @@
     }
 
     /**
-     * The first CJK family a CSS stack names, or null. Looks carry their CJK
-     * fallback inside the stack (`"Inter", ..., "Microsoft YaHei", sans-serif`)
-     * instead of a separate field, so this is how the panel can name the family
-     * that actually draws Chinese for the current look.
+     * True when this machine can really draw with `family`.
+     *
+     * `document.fonts.check()` cannot answer this for installed faces: an unknown
+     * family there is not an error, it merely falls through, so the call reports
+     * success for families that do not exist. Width measurement can tell — text
+     * set in a missing family renders with the next fallback, so its advance width
+     * equals the generic font's. The answer is cached per family, and anything the
+     * probe cannot decide counts as available so a failed probe never hides a
+     * working font.
      */
-    function firstCjkFamily(stack) {
+    const familyProbe = new Map();
+
+    function familyAvailable(family) {
+      if (typeof family !== 'string' || family === '') return false;
+      if (familyProbe.has(family)) return familyProbe.get(family);
+      let answer = true;
+      try {
+        if (typeof document === 'undefined' || document.body === null) return answer;
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (context === null) return answer;
+        const sample = 'mmmwwwiiiWWWMMM 中文测试 0123';
+        context.font = '40px monospace';
+        const base = context.measureText(sample).width;
+        context.font = '40px "' + family.replace(/"/g, '') + '", monospace';
+        const measured = context.measureText(sample).width;
+        answer = Math.abs(measured - base) > 0.5;
+      } catch (_error) {
+        answer = true;
+      }
+      familyProbe.set(family, answer);
+      return answer;
+    }
+
+    /**
+     * The CJK family a look's stack actually resolves to: the first CJK-looking
+     * family in the stack that this machine has installed.
+     *
+     * Naming the first CJK *name* was wrong. A stack may lead with a macOS-only
+     * face ("PingFang SC") that Windows silently skips, so the panel labelled a
+     * font that never drew a glyph while the reader believed it was in effect.
+     */
+    function installedCjkFamily(stack) {
       if (typeof stack !== 'string' || stack === '') return null;
       for (const part of stack.split(',')) {
         const family = part.trim().replace(/^["']|["']$/g, '');
-        if (family !== '' && looksLikeCjk(family)) return family;
+        if (family === '' || !looksLikeCjk(family)) continue;
+        if (familyAvailable(family)) return family;
       }
       return null;
     }
