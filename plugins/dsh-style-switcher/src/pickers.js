@@ -414,9 +414,14 @@
               // is also how the reader can see which Chinese family will draw.
               (function () {
                 // The same stack the sample is painted with, so the chain line
-                // and the preview never disagree — and it says when that stack is
-                // the plugin's own fallback rather than a live value.
+                // and the preview never disagree. When nothing supplies a stack
+                // (the terminal: no look sets one, the host holds no value) the
+                // line says where the value comes from instead of listing a
+                // candidate chain the plugin never applies.
                 const info = effectiveStackInfo(slot, pick, look);
+                if (info.source === 'fallback') {
+                  return h('span', { className: 'dshss-slotHint' }, t('panel.fontChainHostUnset'));
+                }
                 const stack = info.stack;
                 if (stack === null) return null;
                 const names = stack.split(',').map(function (part) {
@@ -424,8 +429,7 @@
                 }).filter(function (name) { return name !== ''; });
                 if (names.length === 0) return null;
                 const shown = names.slice(0, 5).join(' \u2192 ') + (names.length > 5 ? ' \u2192 \u2026' : '');
-                const label = info.source === 'fallback' ? t('panel.fontChainFallback') : t('panel.fontChain');
-                return h('span', { className: 'dshss-slotHint' }, label + shown);
+                return h('span', { className: 'dshss-slotHint' }, t('panel.fontChain') + shown);
               })(),
               slot === 'code'
                 ? h(
