@@ -284,6 +284,24 @@
     }
 
     /**
+     * Where a slot's stack came from, and what it is.
+     *
+     * `fallback` means nothing else supplied a stack — neither the slot, nor the
+     * look, nor the host — so this is the plugin's own constant. The chain line
+     * says so instead of presenting the plugin's fallback as the live value.
+     */
+    function effectiveStackInfo(slot, pick, look) {
+      const own = fontStack(slot, pick);
+      if (own !== null) return { stack: own, source: 'slot' };
+      const fromLook = lookStack(slot, look);
+      if (typeof fromLook === 'string' && fromLook !== '') return { stack: fromLook, source: 'look' };
+      const role = FONT_NATIVE_ROLES[slot];
+      const baseline = role === undefined ? '' : nativeBaseline[role];
+      if (typeof baseline === 'string' && baseline !== '') return { stack: baseline, source: 'host' };
+      return { stack: FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'], source: 'fallback' };
+    }
+
+    /**
      * The stack a slot's sample must be painted with.
      *
      * Falling back to `undefined` makes the sample inherit the panel's own font,
@@ -293,14 +311,7 @@
      * then the plugin's fallbacks instead of stopping at nothing.
      */
     function effectiveStack(slot, pick, look) {
-      const own = fontStack(slot, pick);
-      if (own !== null) return own;
-      const fromLook = lookStack(slot, look);
-      if (typeof fromLook === 'string' && fromLook !== '') return fromLook;
-      const role = FONT_NATIVE_ROLES[slot];
-      const baseline = role === undefined ? '' : nativeBaseline[role];
-      if (typeof baseline === 'string' && baseline !== '') return baseline;
-      return FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+      return effectiveStackInfo(slot, pick, look).stack;
     }
 
     /** The CSS stack a slot falls back to when it follows the current look. */
@@ -403,16 +414,18 @@
               // is also how the reader can see which Chinese family will draw.
               (function () {
                 // The same stack the sample is painted with, so the chain line
-                // and the preview never disagree (the terminal used to show no
-                // chain at all because no look sets one).
-                const stack = effectiveStack(slot, pick, look);
+                // and the preview never disagree — and it says when that stack is
+                // the plugin's own fallback rather than a live value.
+                const info = effectiveStackInfo(slot, pick, look);
+                const stack = info.stack;
                 if (stack === null) return null;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
                 }).filter(function (name) { return name !== ''; });
                 if (names.length === 0) return null;
                 const shown = names.slice(0, 5).join(' \u2192 ') + (names.length > 5 ? ' \u2192 \u2026' : '');
-                return h('span', { className: 'dshss-slotHint' }, t('panel.fontChain') + shown);
+                const label = info.source === 'fallback' ? t('panel.fontChainFallback') : t('panel.fontChain');
+                return h('span', { className: 'dshss-slotHint' }, label + shown);
               })(),
               slot === 'code'
                 ? h(
