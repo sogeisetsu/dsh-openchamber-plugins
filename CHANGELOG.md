@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.10.2 | 1.9.22 → **1.10.2** |
+| `dsh-style-switcher` | 1.11.0 | 1.10.2 → **1.11.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -54,7 +54,12 @@ Not in any `v*` tag yet.
   locales. The look's light-mode status colours use Carbon's text-safe steps
   (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
   which are built as backgrounds behind dark text and only reached 1.7:1 and
-  3.4:1 as foregrounds on the page.
+  3.4:1 as foregrounds on the page. The neon look's glow now drifts: two
+  oversized layers slide about 0.3 px a second across a four-minute loop, kept
+  inside the position range that cannot expose a seam, and disabled entirely
+  under `prefers-reduced-motion: reduce`. Neon's light mode moves off cyan
+  (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet `#6c2bff` and
+  fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas untouched.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

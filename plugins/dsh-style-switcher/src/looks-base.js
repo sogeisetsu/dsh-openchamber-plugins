@@ -38,7 +38,12 @@
           dark: false,
           bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
           ink: '#1b1240', ink2: '#3b2f6e', ink3: '#5c4f93', caption: '#7f74ab',
-          accent: '#6c2bff', accent2: '#0093b0',
+          // The neon identity is a cyan/magenta pair, but cyan only reads on a
+          // dark canvas: #22e0ff measures 1.44:1 on this look's light page and
+          // looks like a dirty wash rather than a glow. Light mode therefore
+          // keeps the same pair one octave down — violet #6c2bff and fuchsia
+          // #a21caf, both above 4.5:1 — while dark mode keeps the cyan.
+          accent: '#6c2bff', accent2: '#a21caf',
           success: '#1fae83', warn: '#c07a00', error: '#d63c76', idle: '#c3bce0',
           primaryFill: '#6c2bff', onPrimary: '#ffffff',
           codeBg: '#f0edff', inlineCodeBg: '#e7e2ff', module: '#efeaff',
@@ -173,4 +178,3 @@
         },
       },
     ];
-

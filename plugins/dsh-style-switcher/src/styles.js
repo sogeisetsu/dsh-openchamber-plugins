@@ -176,7 +176,11 @@
       'html[data-dsh-style="paris"] body[data-ds-dark-theme]{--dshss-brand-tint:#e3a3a3}',
       'html[data-dsh-style="newsprint"]{--dshss-brand-tint:#1e1c18}',
       'html[data-dsh-style="newsprint"] body[data-ds-dark-theme]{--dshss-brand-tint:#ece7db}',
-      'html[data-dsh-style="neon"]{--dshss-brand-tint:#22e0ff}',
+      // Light mode takes the look one octave down: the cyan mark measured
+      // 1.44:1 on the pale lavender canvas and read as a smudge, so the mark is
+      // violet there and keeps its cyan in the dark, where the glow is the point.
+      'html[data-dsh-style="neon"]{--dshss-brand-tint:#6c2bff}',
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme]{--dshss-brand-tint:#22e0ff}',
       'html[data-dsh-style="gta"]{--dshss-brand-tint:#c2410c}',
       'html[data-dsh-style="gta"] body[data-ds-dark-theme]{--dshss-brand-tint:#ff8b3d}',
       // The composer card is glass in the host and paints
@@ -186,9 +190,28 @@
       // transparent so the card's own fill shows through.
       'html[data-dsh-style] [data-composer-card] textarea,html[data-dsh-style] [data-composer-card] [contenteditable="true"]{background-color:transparent}',
       // A little more than a recolour where the look has a texture of its own.
-      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
+      'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(108,43,255,.45))}',
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
+      // Neon's wash is two oversized glow layers that the drift below slides by a
+      // few percent. 118% sizing is what makes the slide safe: a gradient layer
+      // only wraps or reveals a hard edge once its position leaves 0%–100%, and
+      // these never do, so no seam can appear at any point of the cycle. The
+      // ellipse sizes stay absolute, so oversizing only nudges each glow's centre
+      // by about 20px — the soft falloff is unchanged.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(108,43,255,.10),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(162,28,175,.08),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,118% 118%,118% 118%;background-position:0 0,35% 30%,65% 60%}',
+      // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped;
+      // only the geometry properties are inherited from the rule above.
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
+      // Four minutes per lap, linear, and a displacement of about 0.3px a second:
+      // the glow is never seen to move, but it is never twice in the same place
+      // either — which is what "light behind frosted glass" looks like when the
+      // light itself is alive. The cycle's own loop point is invisible because
+      // the last keyframe repeats the first.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,35% 30%,65% 60%}25%{background-position:0 0,50% 42%,50% 45%}50%{background-position:0 0,62% 55%,38% 72%}75%{background-position:0 0,45% 65%,52% 40%}100%{background-position:0 0,35% 30%,65% 60%}}',
+      // Opt-in only: a reader who asked the system for less motion keeps the
+      // static wash rather than a background that never stops repainting.
+      '@media (prefers-reduced-motion: no-preference){html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 240s linear infinite}}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
