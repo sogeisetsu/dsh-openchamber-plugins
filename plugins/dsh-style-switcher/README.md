@@ -102,8 +102,20 @@ into **Settings → General**.
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.
   - Keeps `[data-phase="plain"]` (the composer's editable surface) out of
-    decorative background rules, so the input box is never tinted or covered by
-    artwork.
+    decorative background rules, and also excludes `[contenteditable]` from every
+    one of them. The composer's editable div carries `data-phase` too, driven by
+    DSH's submit state machine: it is `plain` while typing and becomes
+    `claimed` / `submitting` / `sending` for the length of a send. Before the
+    `contenteditable` exclusion, clicking Send made the whole decorative wash —
+    the neon glow, the sakura tiles, the newsprint dots — match the input box for
+    that moment and paint it, then vanish when the phase returned to `plain`.
+    That was the flash seen on send. The same exclusion is applied to the custom
+    font scope in `src/plugin.js`.
+  - Derives `--dsw-linear-gradient-think` and `--dsw-linear-think-select` from
+    the look's own `bg` / `surface2`. DSH hardcodes those two gradients to its own
+    neutral (`#fff` / `#f5f6f7` light, `#151517` / `#232325` dark) and the
+    snapshot copied them verbatim, so the thinking block's fold painted the host's
+    black on every look — most visibly under neon.
   - **Neon drifts, everything else stays still.** The neon wash is two glow
     layers sized at 170% and swept through positions that never leave 0%–100%,
     which is what makes a moving gradient safe: a layer only wraps or exposes a
@@ -111,15 +123,23 @@ into **Settings → General**.
     seam at any point of the cycle.
   - The two glows leave the **top corners** and converge on the band just above
     the middle of the pane, then settle. The lower half of the screen never
-    moves: the lowest a glow centre reaches is 51% of the pane height. A 36 s
+    moves: the lowest a glow centre reaches is 50% of the pane height. A 36 s
     cycle splits into a 12.6 s inbound leg at roughly 33 px/s (on a 1200×800
     pane), a hold from 35% to 60% that still drifts about 4 px/s, and a slower
     return so the light appears to linger.
+  - **The path is randomised per page load.** `src/neon-path.js` generates a
+    fresh `@keyframes dshss-neon-drift` with a seeded PRNG, samples a smooth
+    Hermite curve through random waypoints (28 stops), and injects it after the
+    stylesheet so it wins the name; the fixed keyframes in `src/styles.js` are
+    the fallback when the generator cannot run. Waypoints are chosen in pane
+    percentages and clamped to a centre band no lower than 50%, so no random
+    roll can put a glow in the lower half, and every emitted position stays in
+    0–100 so no layer can expose an edge.
   - The hold is a settle, **not a stop**. Freezing a gradient dead reads as a
     stalled animation, and each ellipse is 48rem tall with a long falloff, so the
     light is still fading into the transcript well below where the movement
     ended — that soft tail is the afterglow, with no edge for it to stop against.
-  - The centres sit at `at 50% 45%` / `at 50% 50%`, **not** at corner anchors. A
+  - Both centres sit at `at 50% 50%`, **not** at corner anchors. A
     `background-position` percentage moves an oversized layer by `(size − 100)%`
     of the box and only in the negative direction, so a glow anchored near an
     edge can only slide further out of the pane. The first cut anchored them at
@@ -134,6 +154,12 @@ into **Settings → General**.
   - Light mode is deliberately violet/fuchsia rather than cyan: `#22e0ff`
     measures 1.44:1 on the look's own light canvas, so the cyan is reserved for
     the dark scheme, where it is the point.
+  - **Inline code reads as its own chip under neon.** Its fill is a tint of the
+    accent instead of a near-page neutral: `#cfbcff` on light (1.55:1 against the
+    page, 10.2:1 text contrast), `#1f4a61` on dark (1.91:1, 8.0:1 text
+    contrast), and the host's 6% hairline border is raised to the accent at 55%.
+    The border rule matches both the hashed `_markdown` module class and the
+    shared renderer's plain `.markdown`.
   - **Fonts (`v1.4`, extended through `v1.7`)**:
     - Five independent slots — interface chrome, conversation body, headings
       (H1–H4), code & tools, sidebar terminal. Each takes **one** family and
@@ -280,6 +306,7 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~240 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
 | `src/fonts.js` | font model: slots, stacks, options, ligature support | ~240 |
+| `src/neon-path.js` | per-load randomised drift path for the neon glow | ~150 |
 | `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
 | `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~870 |
 | `src/state.js` | persisted selection, store, apply hooks | ~260 |

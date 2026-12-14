@@ -175,6 +175,15 @@
       put('--dsw-alias-state-error-secondary', mix(error, ink, 0.28));
       put('--dsw-alias-state-idle-primary', mix(ink, bg, 0.6));
 
+      // The host ships two gradient tokens hardcoded to its own neutral (#fff /
+      // #f5f6f7 light, #151517 / #232325 dark) and the generated snapshot copies
+      // them verbatim, so every look used to paint the thinking block's fold with
+      // the host's black. Derive them from the look's own page colour instead:
+      // the block then blends into the canvas (and into a decorative wash) rather
+      // than sitting on it as a dark slab.
+      put('--dsw-linear-gradient-think', 'linear-gradient(180deg, ' + bg + ' 20.19%, transparent 100%)');
+      put('--dsw-linear-think-select', 'linear-gradient(180deg, ' + surface2 + ' 20.19%, transparent 100%)');
+
       // Code and diffs.
       put('--dsw-alias-markdown-code-block', codeBg);
       put('--dsw-alias-markdown-code-block-banner', mix(codeBg, ink, 0.05));
@@ -253,4 +262,3 @@
 
       return out;
     }
-

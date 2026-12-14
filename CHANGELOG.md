@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.12.1 | 1.12.0 → **1.12.1** |
+| `dsh-style-switcher` | 1.13.0 | 1.12.1 → **1.13.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -57,20 +57,31 @@ Not in any `v*` tag yet.
   3.4:1 as foregrounds on the page. The neon look's glow now drifts: two glow
   layers sized at 170% leave the top corners, converge just above the middle of
   the pane and settle there, so the lower half of the screen never moves (the
-  lowest glow centre reaches 51% of the pane height). One 36 s cycle: a 12.6 s
+  lowest glow centre reaches 50% of the pane height). One 36 s cycle: a 12.6 s
   inbound leg at roughly 33 px/s, a settle from 35% to 60% that keeps drifting
   about 4 px/s — a hold rather than a freeze, because dead-frozen gradients read
   as a stalled animation and each 48rem ellipse keeps fading well below where
-  the movement ended — then a slower return. Every position stays inside the
-  range that cannot expose a seam. Earlier cuts were reported and fixed: the
-  first moved at 0.3 px a second (a static image) and was gated on
-  `prefers-reduced-motion`, which a machine with Windows animations off reports
-  as `reduce`; the second moved but only along the two top edges, because a
-  `background-position` percentage can only push an oversized layer further out,
-  so corner-anchored glows could never reach the middle. Neon's light mode moves
-  off cyan (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet
-  `#6c2bff` and fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas
-  untouched.
+  the movement ended — then a slower return. The path is freshly randomised on
+  every page load by `src/neon-path.js` (seeded PRNG, smooth Hermite sampling
+  through random waypoints clamped above the middle); the stylesheet's fixed
+  keyframes are the fallback. Every position stays inside the range that cannot
+  expose a seam. Earlier cuts were reported and fixed: the first moved at 0.3 px
+  a second (a static image) and was gated on `prefers-reduced-motion`, which a
+  machine with Windows animations off reports as `reduce`; the second moved but
+  only along the two top edges, because a `background-position` percentage can
+  only push an oversized layer further out, so corner-anchored glows could never
+  reach the middle. Neon's light mode moves off cyan (`#22e0ff` measured 1.44:1
+  on its own pale canvas) to violet `#6c2bff` and fuchsia `#a21caf`; the dark
+  scheme keeps its cyan/magenta alphas untouched. Inline code under neon is now
+  a tinted chip with an accent border (`#cfbcff` light, `#1f4a61` dark).
+  Two host-neutral leaks are fixed: the decorative rules excluded only
+  `[data-phase="plain"]`, but DSH's composer carries `data-phase` too and leaves
+  `plain` for the length of a send, so the Send click briefly painted the whole
+  wash onto the input box — every decorative rule now also excludes
+  `[contenteditable]` (and so does the custom font scope). The thinking block's
+  fold used the host's hardcoded black gradients because the plugin never
+  derived `--dsw-linear-gradient-think` / `--dsw-linear-think-select`; they now
+  come from the look's own `bg` / `surface2`.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

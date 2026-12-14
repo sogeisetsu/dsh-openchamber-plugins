@@ -46,7 +46,7 @@
           accent: '#6c2bff', accent2: '#a21caf',
           success: '#1fae83', warn: '#c07a00', error: '#d63c76', idle: '#c3bce0',
           primaryFill: '#6c2bff', onPrimary: '#ffffff',
-          codeBg: '#f0edff', inlineCodeBg: '#e7e2ff', module: '#efeaff',
+          codeBg: '#f0edff', inlineCodeBg: '#cfbcff', module: '#efeaff',
         },
         dark: {
           dark: true,
@@ -55,7 +55,7 @@
           accent: '#22e0ff', accent2: '#ff4fd8',
           success: '#3ce6a4', warn: '#ffc24a', error: '#ff5c8a', idle: '#4a4466',
           primaryFill: '#22e0ff', onPrimary: '#04101a',
-          codeBg: '#141120', inlineCodeBg: '#221c33', module: '#1a1628',
+          codeBg: '#141120', inlineCodeBg: '#1f4a61', module: '#1a1628',
         },
       },
       {

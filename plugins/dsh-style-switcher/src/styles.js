@@ -133,7 +133,7 @@
       // through it; the veil keeps the art (and the pattern repeats) away from
       // the input area entirely and leaves the last lines of the transcript easy
       // to read. Art anchored to the bottom is offset above the veil instead.
-      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]){--dshss-veil:none}',
+      'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
       // The host styles code blocks with the `font:` shorthand fed by
       // --dsw-font-markdown-code-block. If that variable does not resolve on the
@@ -196,7 +196,7 @@
       // Neon's wash is two oversized glow layers that the drift below carries
       // across the whole pane. Two numbers make that work.
       //
-      // The centres sit at `at 50% 45%` / `at 50% 50%` rather than at the old
+      // Both centres sit at `at 50% 50%` rather than at the old
       // corner anchors (10% -8%, 90% -2%). A background-position percentage
       // shifts an oversized layer by (size − 100)% of the box, and only in the
       // negative direction, so a glow anchored near an edge could only slide
@@ -208,56 +208,57 @@
       // oversized layer cannot wrap or expose a hard edge — so no seam can appear
       // at any point of the cycle. The ellipse radii are absolute, so oversizing
       // moves each glow's centre without changing how softly it falls off.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,92% 92%,8% 92%}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 50%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,92% 92%,8% 92%}',
       // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped.
       // The gradient *geometry* is shared with the rule above, so the centres must
       // be restated here too: the sizes and the drift keyframes are written for
       // `at 50% ...`, and leaving the old corner anchors would have the dark glows
       // start outside the pane now that the layers are oversized to 170%.
-      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(34,224,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(255,79,216,.12),transparent 64%)}',
-      // The glows leave the two top corners, meet in the band just above the
-      // middle of the pane, and settle there — the lower half of the screen never
-      // moves. "Settle" rather than "stop": 35%–60% of the cycle is a hold that
-      // still drifts by a couple of percent, because freezing a gradient dead
-      // reads as a stalled animation, and because each ellipse is 48rem tall with
-      // a long falloff, so the light is still fading into the transcript well
-      // below where the movement ended. That soft tail is the afterglow; there is
-      // no edge for it to stop against.
-      //
-      // The return leg is the longest part of the cycle so the light appears to
-      // linger. Every position stays inside 0%–100%, so no layer can expose an
-      // edge at any point of the cycle.
-      '@keyframes dshss-neon-drift{0%{background-position:0 0,92% 92%,8% 92%}35%{background-position:0 0,52% 48%,52% 48%}60%{background-position:0 0,55% 45%,49% 51%}100%{background-position:0 0,92% 92%,8% 92%}}',
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 50%,rgba(34,224,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(255,79,216,.12),transparent 64%)}',
+      // FALLBACK path only: on every page load src/neon-path.js injects a
+      // freshly randomised @keyframes of this same name after this stylesheet,
+      // which wins. This fixed one keeps the look alive when that generator
+      // cannot run. It leaves the top corners, meets just above the middle and
+      // settles there, so the lower half of the screen never moves.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,92% 92%,8% 92%}35%{background-position:0 0,52% 52%,52% 52%}60%{background-position:0 0,55% 50%,49% 55%}100%{background-position:0 0,92% 92%,8% 92%}}',
       // Not gated on prefers-reduced-motion. That gate is the right default for
       // UI motion, but a machine whose Windows animation setting is off reports
       // `reduce`, and this wash then looked completely static — indistinguishable
       // from a bug. The drift is deliberately below the threshold of discomfort
       // (low alpha, long period, no text or layout movement), so it runs
       // unconditionally; the whole effect is one declaration to remove.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 36s ease-in-out infinite}',
-      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){animation:dshss-neon-drift 36s ease-in-out infinite}',
+      // Inline code needs to read as its own object on the neon canvas. The
+      // look's inline-code fill is a tint of the accent (violet in light, cyan
+      // in dark) instead of the near-page neutral it had; the border is raised
+      // from the host's 6% hairline to the accent so the chip has an edge.
+      // Both markdown roots are covered: DSH hashes its module class
+      // (`*_markdown`), while the shared renderer also carries a plain
+      // `.markdown` class.
+      'html[data-dsh-style="neon"] [data-phase] [class*="_markdown"] :not(pre) > code,html[data-dsh-style="neon"] [data-phase] .markdown :not(pre) > code{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
+      'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
-      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
-      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
-      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
-      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
-      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
-      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
-      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
-      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
-      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
-      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
+      'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
+      'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
+      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
+      'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
+      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
+      'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
       // No decorative wash for this look: Claude's own canvas is a flat warm
       // neutral, and a clay-tinted glow read as a dirty band behind the text.
-      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
-      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
-      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
+      'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
+      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
       // IBM's Carbon is a flat grey canvas with a single interactive blue; like
       // Claude it ships no decorative wash, so there is no background-image rule
       // for `ibm` at all. Adding a tint here would misrepresent Carbon, whose
