@@ -29,11 +29,17 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.9.8 | 1.9.7 → **1.9.8** |
+| `dsh-style-switcher` | 1.10.0 | 1.9.22 → **1.10.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
+- `dsh-style-switcher` 1.10.0 把「终端」外观换成「IBM」——IBM 的 Carbon
+  设计系统配色（十级灰阶上的 `#0f62fe` 交互蓝、直角），字体用本 bundle 已自带的
+  IBM Plex，并补上真正的 500 / 600 字重，标题不再是合成假粗体。存量选择
+  `terminal` 的用户会回落到默认外观。设置面板按 Fluent 语汇重做（悬停层次、
+  亚克力菜单材质、统一 150ms 动效并尊重 `prefers-reduced-motion`），圆角仍全部
+  取自当前外观自己的尺度。
 - 每个 bundle 都带上 2026-12-14 审计的修复：与实际行为对不上的文档全部纠正
   （重试条件、子席位数、路由与设置清单、验证记录），缺失的安装章节补齐，有测试或
   守卫兜底的死代码与重复小幅清理，其余 `engines.dsh` 下限统一到 `>=0.3.0-rc.1`。

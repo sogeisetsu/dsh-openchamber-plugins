@@ -32,13 +32,22 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.9.8 | 1.9.7 → **1.9.8** |
+| `dsh-style-switcher` | 1.10.0 | 1.9.22 → **1.10.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
+- `dsh-style-switcher` 1.10.0 replaces the Terminal look with an IBM one —
+  IBM's Carbon Design System palette (`#0f62fe` interactive blue on the
+  ten-step grey ladder, square corners) drawn with the IBM Plex families this
+  bundle already ships, now carrying the real 500 and 600 weights so headings
+  are not synthesised. A stored `terminal` selection falls back to the default
+  look. The settings panel is redesigned in a Fluent idiom (layer depth on
+  hover, an acrylic menu material, one 150 ms motion that respects
+  `prefers-reduced-motion`), with every radius still taken from the active
+  look's own scale.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install
