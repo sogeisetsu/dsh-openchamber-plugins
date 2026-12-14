@@ -185,6 +185,19 @@
 
     let systemFontCache = null;
     let systemFontRequest = null;
+    let systemFontCacheAt = 0;
+
+    /**
+     * The installed-family list ages out like the Host's own cache (ten
+     * minutes) instead of living for the whole session: a family installed
+     * after the panel first opened would otherwise stay invisible until the
+     * page was reloaded.
+     */
+    const SYSTEM_FONT_TTL_MS = 10 * 60 * 1000;
+
+    function systemFontsFresh() {
+      return systemFontCache !== null && Date.now() - systemFontCacheAt < SYSTEM_FONT_TTL_MS;
+    }
 
     function fontLabel(font) {
       const lang = typeof document !== 'undefined' && document.documentElement !== null
@@ -207,14 +220,14 @@
      */
     function useSystemFonts(enabled) {
       const [state, setState] = React.useState(function () {
-        return systemFontCache === null
-          ? { families: [], status: 'idle', code: null }
-          : { families: systemFontCache, status: 'ready', code: null };
+        return systemFontsFresh()
+          ? { families: systemFontCache, status: 'ready', code: null }
+          : { families: [], status: 'idle', code: null };
       });
       const [attempt, setAttempt] = React.useState(0);
       React.useEffect(function () {
         if (!enabled) return undefined;
-        if (systemFontCache !== null) {
+        if (systemFontsFresh()) {
           setState({ families: systemFontCache, status: 'ready', code: null });
           return undefined;
         }
@@ -234,6 +247,7 @@
               systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
                 ? data.families
                 : [];
+              systemFontCacheAt = Date.now();
               return { families: systemFontCache, status: 'ready', code: null };
             })
             .catch(function (error) {
@@ -256,6 +270,7 @@
         code: state.code,
         retry: function () {
           systemFontCache = null;
+          systemFontCacheAt = 0;
           systemFontRequest = null;
           setState({ families: [], status: 'loading', code: null });
           setAttempt(function (count) { return count + 1; });

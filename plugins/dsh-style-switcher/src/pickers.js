@@ -240,66 +240,32 @@
     }
 
     /**
-     * Measure whether a resolved stack really draws coding ligatures.
-     *
-     * A look may name a generic stack (`ui-monospace, …, Consolas`), so the
-     * family alone cannot answer this: on Windows that resolves to Consolas,
-     * which has no ligatures at all, and the checkbox used to stay tickable while
-     * nothing on screen changed. Two hidden spans with identical text, one with
-     * ligatures forced on and one forced off, are compared once per stack.
+     * The family the code slot really resolves to, or null when only generic
+     * keywords are left (`ui-monospace` and friends name a role, not a face).
      */
-    const LIGATURE_PROBE_TEXT = '=> !== -> <= >= === +++';
-    const ligatureProbe = new Map();
-    function probeLigatures(stack) {
-      if (typeof stack !== 'string' || stack === '') return null;
-      if (ligatureProbe.has(stack)) return ligatureProbe.get(stack);
-      let answer = null;
-      try {
-        if (typeof document === 'undefined' || document.body === null) return null;
-        const holder = document.createElement('span');
-        holder.setAttribute('aria-hidden', 'true');
-        holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:24px;font-family:'
-          + stack
-          + ';';
-        const paint = function (ligatures) {
-          const span = document.createElement('span');
-          span.style.cssText = ligatures
-            ? 'font-variant-ligatures:common-ligatures;font-feature-settings:"liga" 1,"calt" 1;'
-            : 'font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;';
-          span.textContent = LIGATURE_PROBE_TEXT;
-          holder.appendChild(span);
-          return span.getBoundingClientRect().width;
-        };
-        document.body.appendChild(holder);
-        const plain = paint(false);
-        const ligated = paint(true);
-        holder.remove();
-        if (plain > 0) answer = Math.abs(ligated - plain) > 0.5;
-      } catch (_error) {
-        answer = null;
-      }
-      ligatureProbe.set(stack, answer);
-      return answer;
+    function resolvedCodeFamily(font, look) {
+      const picked = familyOfValue(font.slots.code.latin);
+      if (picked !== null) return picked;
+      const lookFamily = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
+      if (lookFamily !== null) return lookFamily;
+      // A look that carries no code font (minimal, neon, blue) leaves the host's
+      // own setting in charge, so that value is the face to judge.
+      return firstFamily(nativeBaseline.code);
     }
 
-    /** True/false when the family's ligature support is known, null when it is not. */
+    /**
+     * True/false when the resolved code family's ligature support is known, null
+     * when it is not.
+     *
+     * Nothing here measures the rendered result any more, and nothing guesses
+     * from font files: see `LIGATURE_KNOWN`. A measured answer was wrong for the
+     * fonts that matter most — a monospace ligature keeps the advance width of
+     * the characters it replaces, so the probe reported "unsupported" for
+     * Cascadia Code while the code was visibly ligated, and the checkbox blocked
+     * the reader from turning them off.
+     */
     function ligatureSupport(font, look) {
-      const picked = familyOfValue(font.slots.code.latin);
-      let family = picked;
-      if (family === null) {
-        family = look !== null && look !== undefined ? firstFamily(look.codeFontFamily) : null;
-      }
-      const stack = fontStack('code', font.slots.code) || lookStack('code', look);
-      if (family === null) return stack === null ? null : probeLigatures(stack);
-      const builtin = BUILTIN_FONTS.filter(function (item) { return item.family === family; })[0];
-      if (builtin === undefined) {
-        // A system family or a generic keyword: measure what actually renders.
-        return stack === null ? null : probeLigatures(stack);
-      }
-      // `undefined` means "we do not know" from the table; the probe can still
-      // answer it by measuring the real stack.
-      if (builtin.ligatures === undefined) return stack === null ? null : probeLigatures(stack);
-      return builtin.ligatures === true;
+      return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
     /** The CSS stack a slot falls back to when it follows the current look. */
@@ -328,9 +294,8 @@
       const slot = props.slot;
       const look = props.look;
       const pick = font.slots[slot];
-      // The ligature probe measures a real stack, so it has to run again once the
-      // bundled webfonts finish loading — before that, a stack that falls back to
-      // one of them can measure the fallback font and report "no ligatures".
+      // Installed-family probes run before the bundled webfonts finish loading,
+      // which makes a shipped family look missing; remeasure once they are in.
       const [, refreshProbe] = React.useState(0);
       React.useEffect(function () {
         let alive = true;
@@ -338,7 +303,7 @@
         if (fonts === undefined || typeof fonts.ready?.then !== 'function') return undefined;
         fonts.ready.then(function () {
           if (!alive) return;
-          ligatureProbe.clear();
+          familyProbe.clear();
           refreshProbe(function (tick) { return tick + 1; });
         });
         return function () {
@@ -394,7 +359,7 @@
                   label: t('panel.fontCjk'),
                   value: pick.cjk,
                   follow: null,
-                  followCjk: firstCjkFamily(lookStack('body', look)),
+                  followCjk: installedCjkFamily(lookStack(slot, look)),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'cjk', value);
@@ -741,24 +706,35 @@
         font.on ? h(FontSpecimen, { t: t, font: font, look: look }) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNativeNote')) : null,
         font.on ? h('span', { className: 'dshss-fontNote' }, t('panel.fontsNote')) : null,
-        custom
+        font.on || custom
           ? h(
               'div',
               { className: 'dshss-fontActions' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dshss-reset',
-                  'data-confirm': confirming ? 'true' : 'false',
-                  onClick: onResetClick,
-                },
-                confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
-              ),
-              h(InfoTip, {
+              // The list is cached for ten minutes; a family installed while the
+              // interface was open needs this to show up without a page reload.
+              font.on
+                ? h(
+                    'button',
+                    { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
+                    t('panel.fontRefresh')
+                  )
+                : null,
+              custom
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dshss-reset',
+                      'data-confirm': confirming ? 'true' : 'false',
+                      onClick: onResetClick,
+                    },
+                    confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
+                  )
+                : null,
+              custom ? h(InfoTip, {
                 label: t('panel.fontResetMore'),
                 paragraphs: t('panel.fontResetInfo').split('\n\n'),
-              })
+              }) : null
             )
           : null,
         system.status === 'error'
