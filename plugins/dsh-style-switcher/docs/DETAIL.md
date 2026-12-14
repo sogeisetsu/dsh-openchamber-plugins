@@ -34,6 +34,11 @@ and is saved on this device.
   already use; GitHub ships a code family but no text family. Every other look
   carries both.
 - Switching custom fonts off stops applying them but keeps your picks; a scoped
-  **Restore default fonts** action clears them without changing the look.
+  **Clear custom fonts** action clears them without changing the look. It asks
+  for a second click and explains itself through the shared ⓘ control, because
+  body and code fall back to the look's own fonts rather than to whatever was set
+  before the plugin was installed.
+- The CJK picker names the family the current look already draws Chinese with, so
+  a row that follows the look never reads as "unset".
 - Everything is local: the panel reads installed font names through the plugin's
   own Host route and stores your choice in the page's storage.

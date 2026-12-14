@@ -1365,6 +1365,21 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The first CJK family a CSS stack names, or null. Looks carry their CJK
+     * fallback inside the stack (`"Inter", ..., "Microsoft YaHei", sans-serif`)
+     * instead of a separate field, so this is how the panel can name the family
+     * that actually draws Chinese for the current look.
+     */
+    function firstCjkFamily(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      for (const part of stack.split(',')) {
+        const family = part.trim().replace(/^["']|["']$/g, '');
+        if (family !== '' && looksLikeCjk(family)) return family;
+      }
+      return null;
+    }
+
+    /**
      * Families offered for one picker. Both pickers list the same faces: the
      * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
      * legitimate primary (it covers Latin as well) and a Latin face is a
@@ -1483,7 +1498,7 @@ window.__ModuleLoader__.load({
       '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
       '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
-      '.dshss-fontActions{display:flex;margin-top:12px}',
+      '.dshss-fontActions{display:flex;align-items:center;gap:8px;margin-top:12px}',
       '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
       '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
       '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
@@ -1525,6 +1540,17 @@ window.__ModuleLoader__.load({
       '.dshss-specimenCode{font-size:13px;line-height:20px}',
       '.dshss-specimenTerminal{font-size:13px;line-height:20px}',
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
+      '.dshss-fontError{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}',
+      '.dshss-inlineAction{flex:none;font:inherit;font-size:12px;line-height:18px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-inlineAction:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dshss-inlineAction:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
+      '.dshss-reset[data-confirm="true"]{background:var(--dsw-alias-interactive-bg-hover-danger);border-color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-info{box-sizing:border-box;flex:none;width:16px;height:16px;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:15px;text-align:center;cursor:help}',
+      '.dshss-info:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-info:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-tertiary)}',
+      '.dshss-infoTip{position:fixed;z-index:9500;box-sizing:border-box;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:default}',
+      '.dshss-infoTip p{margin:0}',
+      '.dshss-infoTip p + p{margin-top:8px}',
       // Decorative layers paint on the conversation root's own background, i.e.
       // behind every message: sidebars, the caption row and the style panel stay
       // clean and the art never tints text.
@@ -2222,8 +2248,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': '自动',
         'panel.specimenTitle': '整体预览',
         'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
-        'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「恢复默认字体」。',
-        'panel.fontReset': '恢复默认字体',
+        'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
+        'panel.fontResetInfo': '点一下会清空五个区域的字体选择（主字体与中文补充）、连字开关与代码字重，并关闭「使用自定义字体」。\n\n「正文」与「代码」会写回当前风格自带的字体；只有终端、以及风格没有自带字体的区域才回到插件接管前的值。所以它不是「恢复你原来的设置」。\n\n该操作没有撤销。',
+        'panel.fontResetConfirm': '确认清除？',
+        'panel.fontResetMore': '这个按钮会做什么',
+        'panel.fontSystemRetry': '重试',
+        'panel.fontPickerUse': '使用该字体名',
+        'panel.fontReset': '清除自定义字体',
       },
       en: {
         'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set the interface chrome, conversation body, headings, code and terminal separately, each with a primary family and an optional CJK fallback.',
@@ -2260,8 +2291,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Auto',
         'panel.specimenTitle': 'Full preview',
         'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
-        'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Restore default fonts below.',
-        'panel.fontReset': 'Restore default fonts',
+        'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
+        'panel.fontResetInfo': 'Clears the font choice in all five slots (primary and CJK), the ligature switch and the code weight, then turns "Use custom fonts" off.\n\nBody and code are written back to the current look own fonts; only the terminal, and any slot the look does not style, return to the value from before this plugin took over. So it is not "restore my earlier settings".\n\nThere is no undo.',
+        'panel.fontResetConfirm': 'Confirm clear',
+        'panel.fontResetMore': 'What this button does',
+        'panel.fontSystemRetry': 'Retry',
+        'panel.fontPickerUse': 'Use this family',
+        'panel.fontReset': 'Clear custom fonts',
       },
       ja: {
         'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域を個別に設定でき、各領域にメインフォントと任意の中国語補助フォントを選べます。',
@@ -2298,8 +2334,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': '自動',
         'panel.specimenTitle': '全体プレビュー',
         'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
-        'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「既定のフォントに戻す」を押してください。',
-        'panel.fontReset': '既定のフォントに戻す',
+        'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
+        'panel.fontResetInfo': '5 つの領域のフォント選択（メイン／中国語補助）、リガチャの切り替え、コードの太さを消し、「カスタムフォントを使う」をオフにします。\n\n本文とコードは現在のスタイル自身のフォントに戻り、ターミナルとスタイルが指定しない領域だけが導入前の値に戻ります。つまり「元の設定に戻す」ではありません。\n\n取り消しはできません。',
+        'panel.fontResetConfirm': '消去を確認',
+        'panel.fontResetMore': 'このボタンの動作',
+        'panel.fontSystemRetry': '再試行',
+        'panel.fontPickerUse': 'このフォント名を使う',
+        'panel.fontReset': 'カスタムフォントを消去',
       },
       es: {
         'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para configurar por separado la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal, con una fuente principal y un respaldo CJK opcional en cada uno.',
@@ -2336,8 +2377,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Vista completa',
         'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
-        'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa Restaurar fuentes predeterminadas abajo.',
-        'panel.fontReset': 'Restaurar fuentes predeterminadas',
+        'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
+        'panel.fontResetInfo': 'Borra la fuente elegida en los cinco apartados (principal y CJK), el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».\n\nEl cuerpo y el código vuelven a las fuentes del estilo actual; solo la terminal y los apartados sin fuente propia recuperan el valor anterior al plugin. No es «restaurar mi configuración anterior».\n\nNo se puede deshacer.',
+        'panel.fontResetConfirm': 'Confirmar borrado',
+        'panel.fontResetMore': 'Qué hace este botón',
+        'panel.fontSystemRetry': 'Reintentar',
+        'panel.fontPickerUse': 'Usar esta familia',
+        'panel.fontReset': 'Borrar fuentes personalizadas',
       },
       fr: {
         'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour régler séparément l'interface, le corps de la conversation, les titres, le code et le terminal, avec une police principale et un repli CJK facultatif.",
@@ -2374,8 +2420,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Automatique',
         'panel.specimenTitle': 'Aperçu complet',
         'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
-        'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez Restaurer les polices par défaut ci-dessous.',
-        'panel.fontReset': 'Restaurer les polices par défaut',
+        'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
+        'panel.fontResetInfo': 'Efface le choix de police des cinq zones (principale et CJK), l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».\n\nLe corps et le code reprennent les polices du style actuel ; seuls le terminal et les zones sans police propre retrouvent la valeur d’avant le greffon. Ce n’est donc pas « restaurer mes réglages précédents ».\n\nAucune annulation possible.',
+        'panel.fontResetConfirm': 'Confirmer l’effacement',
+        'panel.fontResetMore': 'Ce que fait ce bouton',
+        'panel.fontSystemRetry': 'Réessayer',
+        'panel.fontPickerUse': 'Utiliser cette famille',
+        'panel.fontReset': 'Effacer les polices personnalisées',
       },
       de: {
         'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert lassen sich Oberfläche, Gesprächstext, Überschriften, Code und Terminal getrennt einstellen – je mit Hauptschrift und optionaler CJK-Ersatzschrift.',
@@ -2412,8 +2463,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Automatisch',
         'panel.specimenTitle': 'Gesamtvorschau',
         'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
-        'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Standardschriften wiederherstellen“ verwenden.',
-        'panel.fontReset': 'Standardschriften wiederherstellen',
+        'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
+        'panel.fontResetInfo': 'Löscht die Schriftwahl in allen fünf Bereichen (Haupt- und CJK-Schrift), den Ligatur-Schalter und das Code-Gewicht und schaltet „Eigene Schriften verwenden“ aus.\n\nText und Code nehmen wieder die Schriften des aktuellen Stils an; nur das Terminal und Bereiche ohne eigene Schrift kehren zum Wert vor dem Plugin zurück. Es ist also kein „eigene Einstellungen wiederherstellen“.\n\nKein Rückgängig.',
+        'panel.fontResetConfirm': 'Löschen bestätigen',
+        'panel.fontResetMore': 'Was dieser Knopf tut',
+        'panel.fontSystemRetry': 'Erneut versuchen',
+        'panel.fontPickerUse': 'Diese Familie verwenden',
+        'panel.fontReset': 'Eigene Schriften löschen',
       },
       ru: {
         'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать отдельно интерфейс, текст беседы, заголовки, код и терминал — с основным шрифтом и необязательным запасным шрифтом CJK.',
@@ -2450,8 +2506,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Авто',
         'panel.specimenTitle': 'Общий предпросмотр',
         'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
-        'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Сбросить шрифты» ниже.',
-        'panel.fontReset': 'Сбросить шрифты',
+        'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
+        'panel.fontResetInfo': 'Сбрасывает выбор шрифтов во всех пяти областях (основной и CJK), переключатель лигатур и насыщенность кода и выключает «Свои шрифты».\n\nТекст и код возвращаются к шрифтам текущего стиля; только терминал и области без своих шрифтов получают значение до установки плагина. Это не «вернуть мои прежние настройки».\n\nОтменить нельзя.',
+        'panel.fontResetConfirm': 'Подтвердить сброс',
+        'panel.fontResetMore': 'Что делает эта кнопка',
+        'panel.fontSystemRetry': 'Повторить',
+        'panel.fontPickerUse': 'Использовать это семейство',
+        'panel.fontReset': 'Очистить свои шрифты',
       },
       pt: {
         'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para definir separadamente a interface, o corpo da conversa, os títulos, o código e o terminal, com uma fonte principal e um substituto CJK opcional.',
@@ -2488,8 +2549,13 @@ window.__ModuleLoader__.load({
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Pré-visualização completa',
         'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
-        'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use Restaurar fontes padrão abaixo.',
-        'panel.fontReset': 'Restaurar fontes padrão',
+        'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
+        'panel.fontResetInfo': 'Limpa a fonte escolhida nas cinco áreas (principal e CJK), a opção de ligaduras e o peso do código, e desativa «Usar fontes personalizadas».\n\nO corpo e o código voltam às fontes do estilo atual; só o terminal e as áreas sem fonte própria retornam ao valor anterior ao plugin. Não é «restaurar minhas configurações anteriores».\n\nNão há como desfazer.',
+        'panel.fontResetConfirm': 'Confirmar limpeza',
+        'panel.fontResetMore': 'O que este botão faz',
+        'panel.fontSystemRetry': 'Tentar de novo',
+        'panel.fontPickerUse': 'Usar esta família',
+        'panel.fontReset': 'Limpar fontes personalizadas',
       },
     };
 
@@ -2988,39 +3054,46 @@ window.__ModuleLoader__.load({
      * simply have none (a fresh request, a platform the Host cannot enumerate),
      * which is not an error: only a failed request reports `error`, so the panel
      * never flashes a failure message while the list is still loading.
+     *
+     * `code` carries the HTTP status when there was one: "the server said 404"
+     * and "the network died" are different problems, and a message that hides
+     * the difference cannot be acted on. `retry` clears the cache and re-runs
+     * the request so a reader is never stuck on a stale failure.
      */
     function useSystemFonts(enabled) {
       const [state, setState] = React.useState(function () {
         return systemFontCache === null
-          ? { families: [], status: 'idle' }
-          : { families: systemFontCache, status: 'ready' };
+          ? { families: [], status: 'idle', code: null }
+          : { families: systemFontCache, status: 'ready', code: null };
       });
+      const [attempt, setAttempt] = React.useState(0);
       React.useEffect(function () {
         if (!enabled) return undefined;
         if (systemFontCache !== null) {
-          setState({ families: systemFontCache, status: 'ready' });
+          setState({ families: systemFontCache, status: 'ready', code: null });
           return undefined;
         }
         let alive = true;
         setState(function (previous) {
-          return { families: previous.families, status: 'loading' };
+          return { families: previous.families, status: 'loading', code: null };
         });
         if (systemFontRequest === null) {
-          systemFontRequest = fetch('style-switcher/system-fonts', { credentials: 'same-origin' })
+          systemFontRequest = fetch('/style-switcher/system-fonts', { credentials: 'same-origin' })
             .then(function (response) {
-              if (!response.ok) throw new Error('HTTP ' + response.status);
+              if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { code: response.status });
               return response.json();
             })
             .then(function (data) {
               systemFontCache = data !== null && typeof data === 'object' && Array.isArray(data.families)
                 ? data.families
                 : [];
-              return { families: systemFontCache, status: 'ready' };
+              return { families: systemFontCache, status: 'ready', code: null };
             })
-            .catch(function () {
+            .catch(function (error) {
               // Forgotten on purpose: the next time the panel opens it retries.
               systemFontRequest = null;
-              return { families: [], status: 'error' };
+              const code = error !== null && typeof error === 'object' && typeof error.code === 'number' ? error.code : null;
+              return { families: [], status: 'error', code: code };
             });
         }
         systemFontRequest.then(function (result) {
@@ -3029,8 +3102,18 @@ window.__ModuleLoader__.load({
         return function () {
           alive = false;
         };
-      }, [enabled]);
-      return state;
+      }, [enabled, attempt]);
+      return {
+        families: state.families,
+        status: state.status,
+        code: state.code,
+        retry: function () {
+          systemFontCache = null;
+          systemFontRequest = null;
+          setState({ families: [], status: 'loading', code: null });
+          setAttempt(function (count) { return count + 1; });
+        },
+      };
     }
 
     /* ------------------------------------------------------------------ *
@@ -3086,12 +3169,28 @@ window.__ModuleLoader__.load({
         if (needle === '') return true;
         return option.label.toLowerCase().indexOf(needle) !== -1 || option.family.toLowerCase().indexOf(needle) !== -1;
       };
+      // A CJK slot names the family the look already draws Chinese with, so
+      // "unset" describes the look instead of looking like an empty gap.
       const followText = props.cjk === true
-        ? t('panel.fontCjkNone')
+        ? (typeof props.followCjk === 'string' && props.followCjk !== ''
+            ? t('panel.fontCjkNone') + '\uff08' + props.followCjk + '\uff09'
+            : t('panel.fontCjkNone'))
         : t('panel.fontFollowLook') + '\uff08' + (props.follow || t('panel.fontSystemDefault')) + '\uff09';
       const entries = [{ value: 'default', label: followText, family: null }]
         .concat(options.builtin.filter(matches))
         .concat(options.system.filter(matches));
+      // A family the Host could not list (installed after the list was cached, a
+      // private build, an alias) is still a legitimate pick: a typed name that
+      // matches nothing becomes a selectable entry of its own.
+      const typed = query.trim();
+      const known = typed === '' || entries.some(function (entry) {
+        return entry.family !== null && entry.family.toLowerCase() === typed.toLowerCase();
+      });
+      if (!known) entries.splice(1, 0, {
+        value: 'system:' + typed,
+        label: t('panel.fontPickerUse') + ' (' + typed + ')',
+        family: typed,
+      });
       const selected = entries.filter(function (entry) { return entry.value === props.value; })[0];
       const selectedLabel = selected === undefined
         ? (props.value.indexOf('system:') === 0 ? props.value.slice('system:'.length) : t('panel.fontFollowLook'))
@@ -3413,6 +3512,7 @@ window.__ModuleLoader__.load({
                   label: t('panel.fontCjk'),
                   value: pick.cjk,
                   follow: null,
+                  followCjk: firstCjkFamily(lookStack('body', look)),
                   systemFonts: props.systemFonts,
                   onPick: function (value) {
                     props.onPick(slot, 'cjk', value);
@@ -3554,6 +3654,135 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** Match the host's own help marker: a text glyph in a 16px ring. */
+    const INFO_CLOSE_DELAY_MS = 160;
+
+    /**
+     * Info marker with a fixed-position disclosure bubble, copied from the
+     * shared pattern in `dsh-large-text-paste` (the repository's reference
+     * implementation) so every bundle's ⓘ looks and behaves the same.
+     */
+    function InfoTip(props) {
+      const [open, setOpen] = React.useState(false);
+      const [pinned, setPinned] = React.useState(false);
+      const [placement, setPlacement] = React.useState(null);
+      const buttonRef = React.useRef(null);
+      const tipRef = React.useRef(null);
+      const closeTimer = React.useRef(0);
+
+      const cancelClose = function () {
+        if (closeTimer.current === 0) return;
+        clearTimeout(closeTimer.current);
+        closeTimer.current = 0;
+      };
+      const measure = function () {
+        const button = buttonRef.current;
+        if (button === null || typeof window === 'undefined') return;
+        const box = button.getBoundingClientRect();
+        const width = Math.min(320, Math.max(200, window.innerWidth - 16));
+        const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
+        if (box.top > 200) setPlacement({ left: left, width: width, bottom: window.innerHeight - box.top + 8 });
+        else setPlacement({ left: left, width: width, top: box.bottom + 8 });
+      };
+      const showTip = function () {
+        cancelClose();
+        measure();
+        setOpen(true);
+      };
+      const scheduleClose = function () {
+        if (pinned) return;
+        cancelClose();
+        closeTimer.current = setTimeout(function () {
+          closeTimer.current = 0;
+          setOpen(false);
+        }, INFO_CLOSE_DELAY_MS);
+      };
+      const closeTip = function () {
+        setPinned(false);
+        setOpen(false);
+      };
+
+      React.useEffect(function () {
+        if (!open) return undefined;
+        const onKeyDown = function (event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          closeTip();
+        };
+        const onPointerDown = function (event) {
+          const target = event.target;
+          if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+          if (tipRef.current !== null && tipRef.current.contains(target)) return;
+          closeTip();
+        };
+        const onViewportChange = function () { closeTip(); };
+        document.addEventListener('keydown', onKeyDown, true);
+        document.addEventListener('pointerdown', onPointerDown, true);
+        window.addEventListener('scroll', onViewportChange, true);
+        window.addEventListener('resize', onViewportChange);
+        return function () {
+          document.removeEventListener('keydown', onKeyDown, true);
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          window.removeEventListener('scroll', onViewportChange, true);
+          window.removeEventListener('resize', onViewportChange);
+        };
+      }, [open]);
+
+      React.useEffect(function () {
+        return function () {
+          if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
+        };
+      }, []);
+
+      return h(
+        React.Fragment,
+        null,
+        h(
+          'button',
+          {
+            ref: buttonRef,
+            type: 'button',
+            className: 'dshss-info',
+            'aria-label': props.label,
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-describedby': open ? 'dshss-info-tip' : undefined,
+            onPointerEnter: showTip,
+            onPointerLeave: scheduleClose,
+            onFocus: showTip,
+            onBlur: scheduleClose,
+            onClick: function (event) {
+              event.preventDefault();
+              if (open && pinned) { closeTip(); return; }
+              setPinned(true);
+              showTip();
+            },
+          },
+          'i'
+        ),
+        open && placement !== null
+          ? h(
+              'div',
+              {
+                ref: tipRef,
+                id: 'dshss-info-tip',
+                role: 'tooltip',
+                className: 'dshss-infoTip',
+                style: Object.assign(
+                  { left: placement.left + 'px', width: placement.width + 'px' },
+                  placement.top === undefined ? { bottom: placement.bottom + 'px' } : { top: placement.top + 'px' }
+                ),
+                onPointerEnter: showTip,
+                onPointerLeave: scheduleClose,
+              },
+              props.paragraphs.map(function (paragraph, index) {
+                return h('p', { key: index }, paragraph);
+              })
+            )
+          : null
+      );
+    }
+
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
@@ -3562,6 +3791,29 @@ window.__ModuleLoader__.load({
       const [openSlot, setOpenSlot] = React.useState(null);
       // Saved picks survive the switch being off, so the section can say so.
       const custom = !fontIsDefault(font);
+      // Clearing is not reversible, so the button asks once: the first click
+      // arms it for five seconds, the second one clears.
+      const [confirming, setConfirming] = React.useState(false);
+      const confirmTimer = React.useRef(0);
+      React.useEffect(function () {
+        return function () {
+          if (confirmTimer.current !== 0) clearTimeout(confirmTimer.current);
+        };
+      }, []);
+      const onResetClick = function () {
+        if (!confirming) {
+          setConfirming(true);
+          confirmTimer.current = setTimeout(function () {
+            confirmTimer.current = 0;
+            setConfirming(false);
+          }, 5000);
+          return;
+        }
+        if (confirmTimer.current !== 0) clearTimeout(confirmTimer.current);
+        confirmTimer.current = 0;
+        setConfirming(false);
+        resetFonts();
+      };
       const rows = font.on
         ? FONT_SLOTS.map(function (slot) {
             return h(FontSlotRow, {
@@ -3616,16 +3868,32 @@ window.__ModuleLoader__.load({
                 {
                   type: 'button',
                   className: 'dshss-reset',
-                  onClick: function () {
-                    resetFonts();
-                  },
+                  'data-confirm': confirming ? 'true' : 'false',
+                  onClick: onResetClick,
                 },
-                t('panel.fontReset')
-              )
+                confirming ? t('panel.fontResetConfirm') : t('panel.fontReset')
+              ),
+              h(InfoTip, {
+                label: t('panel.fontResetMore'),
+                paragraphs: t('panel.fontResetInfo').split('\n\n'),
+              })
             )
           : null,
         system.status === 'error'
-          ? h('span', { className: 'dshss-fontNote' }, t('panel.fontSystemFailed'))
+          ? h(
+              'div',
+              { className: 'dshss-fontError', role: 'status' },
+              h(
+                'span',
+                { className: 'dshss-fontNote' },
+                t('panel.fontSystemFailed') + (system.code === null ? '' : ' (HTTP ' + system.code + ')')
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'dshss-inlineAction', onClick: system.retry },
+                t('panel.fontSystemRetry')
+              )
+            )
           : null
       );
     }

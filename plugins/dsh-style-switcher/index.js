@@ -233,13 +233,12 @@ export function apply(ctx) {
         res.end()
         return
       }
-      const connection = ctx.get('connection')
-      if (connection === undefined || typeof connection.authorizeIndex !== 'function') {
-        res.writeHead(404)
-        res.end()
-        return
-      }
-      if (!connection.authorizeIndex(req, res)) return
+      // Authentication is the web server's job: `register` ships the route
+      // behind the host's own connection check, so an unauthenticated request
+      // is already refused before this handler runs. The guard that used to sit
+      // here called `connection.authorizeIndex`, which the `connection` service
+      // does not expose (it carries `authentication`, `fetchRoutes`, peers), so
+      // every request got a 404 and the client could never list local fonts.
       const families = await installedFamilies()
       sendJson(res, 200, { families })
     },

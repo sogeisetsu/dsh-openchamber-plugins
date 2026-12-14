@@ -131,8 +131,16 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     - Code gets optional ligatures (`=>`, `!==`) and a weight override.
     - The switch keeps what you configured: turning custom fonts off only stops
       applying them, and the section says the picks are still saved. A scoped
-      **Restore default fonts** action clears the font block without touching the
-      selected look (the footer's restore resets both).
+      **Clear custom fonts** action clears the font block without touching the
+      selected look (the footer's restore resets both). Because clearing is not
+      reversible, it asks once — the first click arms it for five seconds — and
+      the shared ⓘ control beside it states what is cleared and that body and
+      code fall back to the current look's fonts rather than to the fonts you had
+      before installing the plugin.
+    - The CJK picker names the family the current look already draws Chinese
+      with (taken from the look's own stack) instead of claiming "unset", so the
+      row never reads as a gap. A typed family the Host could not enumerate
+      becomes a selectable entry of its own.
     - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
@@ -155,10 +163,17 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `src/fonts.js` whenever an
     asset changes, then rebuild the bundle).
   - Enumerates installed system font families behind
-    `GET /style-switcher/system-fonts` and `connection.authorizeIndex(req, res)`:
-    the Windows font registry, `system_profiler` (with a stock-directory scan as
-    fallback) on macOS, and `fc-list : family` on Linux. A platform that yields
-    nothing is not an error — only a failed request reports one.
+    `GET /style-switcher/system-fonts`: the Windows font registry, `system_profiler`
+    (with a stock-directory scan as fallback) on macOS, and `fc-list : family` on
+    Linux. A platform that yields nothing is not an error — only a failed request
+    reports one, and the failure carries its HTTP status plus a retry action.
+  - **Authentication is the web server's job.** The route is registered without
+    its own gate: `webServer.register` already refuses unauthenticated callers
+    (verified: an unauthenticated request to the plugin's asset route is answered
+    with 401 before any handler runs). An earlier version called
+    `connection.authorizeIndex(req, res)` here, but the `connection` service does
+    not expose that method, so the handler returned 404 on every request and the
+    client could never list local fonts.
 
 ## Source layout and the generated bundle
 

@@ -176,6 +176,21 @@
     }
 
     /**
+     * The first CJK family a CSS stack names, or null. Looks carry their CJK
+     * fallback inside the stack (`"Inter", ..., "Microsoft YaHei", sans-serif`)
+     * instead of a separate field, so this is how the panel can name the family
+     * that actually draws Chinese for the current look.
+     */
+    function firstCjkFamily(stack) {
+      if (typeof stack !== 'string' || stack === '') return null;
+      for (const part of stack.split(',')) {
+        const family = part.trim().replace(/^["']|["']$/g, '');
+        if (family !== '' && looksLikeCjk(family)) return family;
+      }
+      return null;
+    }
+
+    /**
      * Families offered for one picker. Both pickers list the same faces: the
      * primary and the CJK fallback are roles, not scripts, so a Chinese face is a
      * legitimate primary (it covers Latin as well) and a Latin face is a
