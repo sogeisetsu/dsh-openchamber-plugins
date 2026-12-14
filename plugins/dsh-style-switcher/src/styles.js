@@ -193,25 +193,28 @@
       'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(108,43,255,.45))}',
       'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      // Neon's wash is two oversized glow layers that the drift below slides by a
-      // few percent. 118% sizing is what makes the slide safe: a gradient layer
-      // only wraps or reveals a hard edge once its position leaves 0%–100%, and
-      // these never do, so no seam can appear at any point of the cycle. The
-      // ellipse sizes stay absolute, so oversizing only nudges each glow's centre
-      // by about 20px — the soft falloff is unchanged.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(108,43,255,.10),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(162,28,175,.08),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,118% 118%,118% 118%;background-position:0 0,35% 30%,65% 60%}',
+      // Neon's wash is two oversized glow layers that the drift below sweeps
+      // across the pane. 150% sizing is what makes a large sweep safe: a gradient
+      // layer only wraps or reveals a hard edge once its position leaves 0%–100%,
+      // and these never do, so no seam can appear at any point of the cycle. The
+      // ellipse radii are absolute, so oversizing moves each glow's centre without
+      // changing how softly it falls off.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(108,43,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(162,28,175,.11),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,150% 150%,150% 150%;background-position:0 0,12% 8%,78% 18%}',
       // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped;
       // only the geometry properties are inherited from the rule above.
       'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
-      // Four minutes per lap, linear, and a displacement of about 0.3px a second:
-      // the glow is never seen to move, but it is never twice in the same place
-      // either — which is what "light behind frosted glass" looks like when the
-      // light itself is alive. The cycle's own loop point is invisible because
-      // the last keyframe repeats the first.
-      '@keyframes dshss-neon-drift{0%{background-position:0 0,35% 30%,65% 60%}25%{background-position:0 0,50% 42%,50% 45%}50%{background-position:0 0,62% 55%,38% 72%}75%{background-position:0 0,45% 65%,52% 40%}100%{background-position:0 0,35% 30%,65% 60%}}',
-      // Opt-in only: a reader who asked the system for less motion keeps the
-      // static wash rather than a background that never stops repainting.
-      '@media (prefers-reduced-motion: no-preference){html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 240s linear infinite}}',
+      // Two laps a minute, and the layers travel in opposite directions, so they
+      // cross instead of sliding together — that crossing is what reads as a
+      // shimmer rather than a pan. Both stay inside 0%–100%, the only range where
+      // an oversized layer cannot expose an edge, so the wash never shows a seam.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,12% 8%,78% 18%}25%{background-position:0 0,42% 30%,52% 46%}50%{background-position:0 0,72% 62%,26% 74%}75%{background-position:0 0,40% 76%,48% 40%}100%{background-position:0 0,12% 8%,78% 18%}}',
+      // Not gated on prefers-reduced-motion. That gate is the right default for
+      // UI motion, but a machine whose Windows animation setting is off reports
+      // `reduce`, and this wash then looked completely static — indistinguishable
+      // from a bug. The drift is deliberately below the threshold of discomfort
+      // (low alpha, long period, no text or layout movement), so it runs
+      // unconditionally; the whole effect is one declaration to remove.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 22s linear infinite}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',

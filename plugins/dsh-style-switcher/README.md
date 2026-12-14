@@ -13,7 +13,7 @@ into **Settings → General**.
 | ID | Name (`en` / `zh`) | Character |
 | --- | --- | --- |
 | `minimal` | Minimal / 极简 | Near-plain paper surfaces, restrained shadows |
-| `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow that drifts over four minutes; light mode takes the same pair one octave down (violet/fuchsia) because cyan only reads on a dark canvas |
+| `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow drifting across the pane in opposite directions, two laps a minute; light mode takes the same pair one octave down (violet/fuchsia) because cyan only reads on a dark canvas |
 | `pixel-core` | Pixel / 像素 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows and primary colour blocks; no scanlines or artwork |
 | `github` | GitHub | GitHub light and dark palettes with Fira Code |
 | `vscode` | VS Code | Classic VS Code dark and light chrome with Cascadia Code |
@@ -105,14 +105,22 @@ into **Settings → General**.
     decorative background rules, so the input box is never tinted or covered by
     artwork.
   - **Neon drifts, everything else stays still.** The neon wash is two glow
-    layers sized at 118% and slid through positions that never leave 0%–100%,
+    layers sized at 150% and swept through positions that never leave 0%–100%,
     which is what makes a moving gradient safe: a layer only wraps or exposes a
     hard edge once its position passes those bounds, so the wash cannot show a
-    seam at any point of the cycle. It covers roughly 0.3 px a second over four
-    minutes and loops on a keyframe that repeats its start, and the whole
-    animation sits inside `prefers-reduced-motion: no-preference` — a reader who
-    asked for less motion gets the static wash and no continuous repaint. Its
-    light mode is deliberately violet/fuchsia rather than cyan: `#22e0ff`
+    seam at any point of the cycle. The two layers travel in **opposite**
+    directions — that crossing is what reads as a shimmer instead of a pan — at
+    roughly 20–33 px a second, two laps a minute, on a keyframe that repeats its
+    start so the loop point is invisible. The first version ran at 0.3 px a
+    second, which was indistinguishable from a static image and was reported as
+    "nothing is moving".
+  - The drift is **not** gated on `prefers-reduced-motion`. That gate is the
+    right default for interface motion, but a machine whose Windows animation
+    setting is off reports `reduce`, and the wash then looked exactly like a
+    broken build. The movement is low-alpha, text-free and does not reflow
+    anything, so it runs unconditionally: deleting the one `animation`
+    declaration in `src/styles.js` removes the effect entirely.
+  - Light mode is deliberately violet/fuchsia rather than cyan: `#22e0ff`
     measures 1.44:1 on the look's own light canvas, so the cyan is reserved for
     the dark scheme, where it is the point.
   - **Fonts (`v1.4`, extended through `v1.7`)**:

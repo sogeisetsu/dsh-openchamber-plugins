@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.11.0 | 1.10.2 → **1.11.0** |
+| `dsh-style-switcher` | 1.11.1 | 1.11.0 → **1.11.1** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -54,12 +54,15 @@ Not in any `v*` tag yet.
   locales. The look's light-mode status colours use Carbon's text-safe steps
   (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
   which are built as backgrounds behind dark text and only reached 1.7:1 and
-  3.4:1 as foregrounds on the page. The neon look's glow now drifts: two
-  oversized layers slide about 0.3 px a second across a four-minute loop, kept
-  inside the position range that cannot expose a seam, and disabled entirely
-  under `prefers-reduced-motion: reduce`. Neon's light mode moves off cyan
-  (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet `#6c2bff` and
-  fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas untouched.
+  3.4:1 as foregrounds on the page. The neon look's glow now drifts: two glow
+  layers sized at 150% sweep in opposite directions at roughly 20–33 px a
+  second, two laps a minute, always inside the position range that cannot expose
+  a seam. The first cut moved at 0.3 px a second, which read as a static image,
+  and it was also gated on `prefers-reduced-motion` — the wrong gate here,
+  because a machine with Windows animations off reports `reduce` and the look
+  then appeared broken. Neon's light mode moves off cyan (`#22e0ff` measured
+  1.44:1 on its own pale canvas) to violet `#6c2bff` and fuchsia `#a21caf`; the
+  dark scheme keeps its cyan/magenta alphas untouched.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install
