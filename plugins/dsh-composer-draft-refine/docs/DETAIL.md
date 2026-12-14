@@ -17,8 +17,11 @@ place and the button becomes Undo.
 - Attachments are untouched: only the draft text is replaced.
 - Drafts over 12,000 characters are refused rather than risk a truncated
   rewrite replacing them.
-- Undo is offered only while the draft still equals the rewritten text
-  exactly; editing after a refinement, or switching sessions mid-request,
-  discards the pending result instead of overwriting newer input.
+- Undo is there only while the box still holds the rewrite exactly as it
+  came back. Type one character and the button turns back into the
+  sparkle: that rewrite can no longer be undone.
+- If the rewrite has not come back yet and you keep editing, send, or
+  switch sessions, it is dropped and never replaces what you wrote
+  afterwards.
 
 Requirements: DSH `>= 0.3.0-rc.1` with an `llm` route available.
