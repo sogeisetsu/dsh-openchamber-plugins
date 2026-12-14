@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.3 | 2.4.2 → **2.4.3** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.11.1 | 1.11.0 → **1.11.1** |
+| `dsh-style-switcher` | 1.12.0 | 1.11.1 → **1.12.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
@@ -55,14 +55,21 @@ Not in any `v*` tag yet.
   (`#8e6a00` warning, `#198038` success) instead of the lighter support colours,
   which are built as backgrounds behind dark text and only reached 1.7:1 and
   3.4:1 as foregrounds on the page. The neon look's glow now drifts: two glow
-  layers sized at 150% sweep in opposite directions at roughly 20–33 px a
-  second, two laps a minute, always inside the position range that cannot expose
-  a seam. The first cut moved at 0.3 px a second, which read as a static image,
-  and it was also gated on `prefers-reduced-motion` — the wrong gate here,
-  because a machine with Windows animations off reports `reduce` and the look
-  then appeared broken. Neon's light mode moves off cyan (`#22e0ff` measured
-  1.44:1 on its own pale canvas) to violet `#6c2bff` and fuchsia `#a21caf`; the
-  dark scheme keeps its cyan/magenta alphas untouched.
+  layers sized at 170% walk opposite diagonals across the whole pane — the
+  violet one lower-left to upper-right, the fuchsia one the reverse — crossing
+  near the middle twice a lap, always inside the position range that cannot
+  expose a seam. Two earlier cuts were reported and fixed: the first moved at
+  0.3 px a second (a static image) and was gated on `prefers-reduced-motion`,
+  which a machine with Windows animations off reports as `reduce`, so the look
+  appeared broken; the second actually moved but only along the two top edges,
+  because a `background-position` percentage can only push an oversized layer
+  further out, so corner-anchored glows could never reach the middle. The
+  centres are now at `at 50% 45%` / `at 50% 50%`. Neon's light mode moves off
+  cyan (`#22e0ff` measured 1.44:1 on its own pale canvas) to violet `#6c2bff`
+  and fuchsia `#a21caf`; the dark scheme keeps its cyan/magenta alphas
+  untouched. The session header and tab strip drop to a 38% tint over the wash
+  with a backdrop blur — they cannot be glass over scrolling text, because DSH
+  lays the header out above the scroller rather than over it.
 - Every bundle also takes the 2026-12-14 audit fixes: documentation that had
   drifted from the shipped behaviour is corrected (retry conditions, seat
   counts, route and setting lists, verification records), missing install

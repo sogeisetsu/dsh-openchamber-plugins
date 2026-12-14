@@ -193,28 +193,52 @@
       'html[data-dsh-style="neon"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(108,43,255,.45))}',
       'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-slot="conversation.hero.brand.mark"] svg{filter:drop-shadow(0 0 6px rgba(34,224,255,.55))}',
       'html[data-dsh-style="newsprint"] [data-slot="sidebar.brand.mark"] svg,html[data-dsh-style="newsprint"] [data-slot="conversation.hero.brand.mark"] svg{filter:sepia(.45) contrast(1.05)}',
-      // Neon's wash is two oversized glow layers that the drift below sweeps
-      // across the pane. 150% sizing is what makes a large sweep safe: a gradient
-      // layer only wraps or reveals a hard edge once its position leaves 0%–100%,
-      // and these never do, so no seam can appear at any point of the cycle. The
-      // ellipse radii are absolute, so oversizing moves each glow's centre without
-      // changing how softly it falls off.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(108,43,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(162,28,175,.11),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,150% 150%,150% 150%;background-position:0 0,12% 8%,78% 18%}',
-      // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped;
-      // only the geometry properties are inherited from the rule above.
-      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(60rem 36rem at 10% -8%,rgba(34,224,255,.13),transparent 62%),radial-gradient(52rem 34rem at 90% -2%,rgba(255,79,216,.12),transparent 60%)}',
-      // Two laps a minute, and the layers travel in opposite directions, so they
-      // cross instead of sliding together — that crossing is what reads as a
-      // shimmer rather than a pan. Both stay inside 0%–100%, the only range where
-      // an oversized layer cannot expose an edge, so the wash never shows a seam.
-      '@keyframes dshss-neon-drift{0%{background-position:0 0,12% 8%,78% 18%}25%{background-position:0 0,42% 30%,52% 46%}50%{background-position:0 0,72% 62%,26% 74%}75%{background-position:0 0,40% 76%,48% 40%}100%{background-position:0 0,12% 8%,78% 18%}}',
+      // Neon's wash is two oversized glow layers that the drift below carries
+      // across the whole pane. Two numbers make that work.
+      //
+      // The centres sit at `at 50% 45%` / `at 50% 50%` rather than at the old
+      // corner anchors (10% -8%, 90% -2%). A background-position percentage
+      // shifts an oversized layer by (size − 100)% of the box, and only in the
+      // negative direction, so a glow anchored near an edge could only slide
+      // further out of the pane: the first version moved visibly, but only along
+      // the top corners, which is exactly how it read.
+      //
+      // 170% sizing gives the pair a travel window of 70% of the pane in each
+      // axis, and every position stays inside 0%–100%, the only range in which an
+      // oversized layer cannot wrap or expose a hard edge — so no seam can appear
+      // at any point of the cycle. The ellipse radii are absolute, so oversizing
+      // moves each glow's centre without changing how softly it falls off.
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(108,43,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(162,28,175,.11),transparent 64%);background-repeat:no-repeat,no-repeat,no-repeat;background-size:100% 100%,170% 170%,170% 170%;background-position:0 0,100% 0%,0% 100%}',
+      // Dark keeps the cyan/magenta pair and its alphas exactly as they shipped.
+      // The gradient *geometry* is shared with the rule above, so the centres must
+      // be restated here too: the sizes and the drift keyframes are written for
+      // `at 50% ...`, and leaving the old corner anchors would have the dark glows
+      // start outside the pane now that the layers are oversized to 170%.
+      'html[data-dsh-style="neon"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),radial-gradient(70rem 48rem at 50% 45%,rgba(34,224,255,.13),transparent 64%),radial-gradient(64rem 44rem at 50% 50%,rgba(255,79,216,.12),transparent 64%)}',
+      // The two glows walk opposite diagonals: the violet one starts lower-left
+      // and ends upper-right, the fuchsia one does the reverse, so they meet near
+      // the middle of the pane twice a lap and the colour is richest where they
+      // overlap. It is a there-and-back cycle rather than a loop, because the
+      // layers swap ends and a plain loop would snap them back; ease-in-out makes
+      // the two turnarounds read as a slow breath instead of a bounce. Every
+      // position stays inside 0%–100%.
+      '@keyframes dshss-neon-drift{0%{background-position:0 0,100% 0%,0% 100%}50%{background-position:0 0,0% 100%,100% 0%}100%{background-position:0 0,100% 0%,0% 100%}}',
       // Not gated on prefers-reduced-motion. That gate is the right default for
       // UI motion, but a machine whose Windows animation setting is off reports
       // `reduce`, and this wash then looked completely static — indistinguishable
       // from a bug. The drift is deliberately below the threshold of discomfort
       // (low alpha, long period, no text or layout movement), so it runs
       // unconditionally; the whole effect is one declaration to remove.
-      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 22s linear infinite}',
+      'html[data-dsh-style="neon"] [data-phase]:not([data-phase="plain"]){animation:dshss-neon-drift 26s ease-in-out infinite}',
+      // The conversation header is a flex row *above* the scroller, not an
+      // overlay: nothing in the transcript ever passes behind it, so it cannot be
+      // turned into glass over scrolling text. What it can do is stop being a flat
+      // band and become a pane over the wash — its own fill drops to a thin tint,
+      // the drifting glow shows through it, and the blur diffuses that glow so the
+      // strip reads as frosted rather than painted. Title row and tab strip are
+      // matched by their CSS-module local names because DSH hashes every class
+      // per build (see docs/dsh-conversation-header-dom.md).
+      'html[data-dsh-style="neon"] [data-phase] [class*="_titleRow"],html[data-dsh-style="neon"] [data-phase] [class*="_tabs"]{background:color-mix(in srgb,var(--dsw-alias-bg-base) 38%,transparent);backdrop-filter:blur(20px) saturate(1.2)}',
       'html[data-dsh-style="pixel-core"] [data-phase]:not([data-phase="plain"]){background-image:none}',
       'html[data-dsh-style="pixel-core"] img,html[data-dsh-style="pixel-core"] video{image-rendering:pixelated}',
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',

@@ -13,7 +13,7 @@ into **Settings → General**.
 | ID | Name (`en` / `zh`) | Character |
 | --- | --- | --- |
 | `minimal` | Minimal / 极简 | Near-plain paper surfaces, restrained shadows |
-| `neon` | Neon / 霓虹 | Deep-space background with cyan/magenta glow drifting across the pane in opposite directions, two laps a minute; light mode takes the same pair one octave down (violet/fuchsia) because cyan only reads on a dark canvas |
+| `neon` | Neon / 霓虹 | Deep-space background whose cyan/magenta glows walk opposite diagonals across the whole pane, and a frosted title/tab strip that follows them; light mode takes the same pair one octave down (violet/fuchsia) because cyan only reads on a dark canvas |
 | `pixel-core` | Pixel / 像素 | Fusion Pixel 12px bitmap font, 0px radius, hard shadows and primary colour blocks; no scanlines or artwork |
 | `github` | GitHub | GitHub light and dark palettes with Fira Code |
 | `vscode` | VS Code | Classic VS Code dark and light chrome with Cascadia Code |
@@ -105,15 +105,30 @@ into **Settings → General**.
     decorative background rules, so the input box is never tinted or covered by
     artwork.
   - **Neon drifts, everything else stays still.** The neon wash is two glow
-    layers sized at 150% and swept through positions that never leave 0%–100%,
+    layers sized at 170% and swept through positions that never leave 0%–100%,
     which is what makes a moving gradient safe: a layer only wraps or exposes a
     hard edge once its position passes those bounds, so the wash cannot show a
-    seam at any point of the cycle. The two layers travel in **opposite**
-    directions — that crossing is what reads as a shimmer instead of a pan — at
-    roughly 20–33 px a second, two laps a minute, on a keyframe that repeats its
-    start so the loop point is invisible. The first version ran at 0.3 px a
-    second, which was indistinguishable from a static image and was reported as
-    "nothing is moving".
+    seam at any point of the cycle.
+  - The two glows walk **opposite diagonals** — the violet one starts at the
+    lower left and ends at the upper right, the fuchsia one the reverse — so they
+    cross near the middle of the pane and the colour is richest where they
+    overlap. Roughly 840 px of horizontal and 560 px of vertical travel per half
+    lap on a 1200×800 pane, 26 s per lap, `ease-in-out` so the two turnarounds
+    read as a slow breath instead of a bounce, and a there-and-back cycle rather
+    than a loop because the layers swap ends.
+  - The centres sit at `at 50% 45%` / `at 50% 50%`, **not** at corner anchors. A
+    `background-position` percentage moves an oversized layer by `(size − 100)%`
+    of the box and only in the negative direction, so a glow anchored near an
+    edge can only slide further out of the pane. The first cut anchored them at
+    `at 10% -8%` / `at 90% -2%`, moved at 0.3 px a second, and was reported twice:
+    "nothing is moving", then "it changes, but only along the two top edges".
+  - **The conversation header is not glass over the transcript.** DSH lays the
+    session header out as a `flex:none` row *above* the scroller, so no message
+    ever passes behind it and a translucent header cannot show blurred text —
+    there is nothing behind it but the wash. What the neon look does instead is
+    drop the title row and tab strip to a 38% tint over the wash and blur it, so
+    the strip reads as a frosted pane whose colour slowly follows the drift
+    rather than as a flat band.
   - The drift is **not** gated on `prefers-reduced-motion`. That gate is the
     right default for interface motion, but a machine whose Windows animation
     setting is off reports `reduce`, and the wash then looked exactly like a
