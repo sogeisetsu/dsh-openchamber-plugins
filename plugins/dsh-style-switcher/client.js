@@ -2365,6 +2365,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': '「设置 → 通用」会变回当前风格的默认设置。',
         'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
+        'panel.fontChainFallback': '当前字体链（插件兜底）：',
         'panel.fontResetRestoreBefore': '原来的值',
         'panel.fontResetConfirm': '确认清除？',
         'panel.fontResetMore': '这个按钮会做什么',
@@ -2414,6 +2415,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Settings → General goes back to the current look defaults.',
         'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
+        'panel.fontChainFallback': 'Font chain (plugin fallback): ',
         'panel.fontResetRestoreBefore': 'the previous value',
         'panel.fontResetConfirm': 'Confirm clear',
         'panel.fontResetMore': 'What this button does',
@@ -2463,6 +2465,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': '「設定 → 一般」は現在のスタイルの既定に戻ります。',
         'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
+        'panel.fontChainFallback': 'フォントの連鎖（プラグインの代替）：',
         'panel.fontResetRestoreBefore': '元の値',
         'panel.fontResetConfirm': '消去を確認',
         'panel.fontResetMore': 'このボタンの動作',
@@ -2512,6 +2515,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Ajustes → General vuelve a los valores del estilo actual.',
         'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
+        'panel.fontChainFallback': 'Cadena de fuentes (respaldo del plugin): ',
         'panel.fontResetRestoreBefore': 'el valor anterior',
         'panel.fontResetConfirm': 'Confirmar borrado',
         'panel.fontResetMore': 'Qué hace este botón',
@@ -2561,6 +2565,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Paramètres → Général revient aux réglages du style actuel.',
         'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
+        'panel.fontChainFallback': 'Chaîne de polices (repli du greffon) : ',
         'panel.fontResetRestoreBefore': 'la valeur précédente',
         'panel.fontResetConfirm': 'Confirmer l’effacement',
         'panel.fontResetMore': 'Ce que fait ce bouton',
@@ -2610,6 +2615,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt wieder die Vorgaben des aktuellen Stils.',
         'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
+        'panel.fontChainFallback': 'Schriftkette (Plugin-Ersatz): ',
         'panel.fontResetRestoreBefore': 'der vorherige Wert',
         'panel.fontResetConfirm': 'Löschen bestätigen',
         'panel.fontResetMore': 'Was dieser Knopf tut',
@@ -2659,6 +2665,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Настройки → Общие вернутся к значениям текущего стиля.',
         'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
+        'panel.fontChainFallback': 'Цепочка шрифтов (резерв плагина): ',
         'panel.fontResetRestoreBefore': 'прежнее значение',
         'panel.fontResetConfirm': 'Подтвердить сброс',
         'panel.fontResetMore': 'Что делает эта кнопка',
@@ -2708,6 +2715,7 @@ window.__ModuleLoader__.load({
         'panel.fontResetPlan': 'Configurações → Geral volta aos padrões do estilo atual.',
         'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
+        'panel.fontChainFallback': 'Cadeia de fontes (reserva do plugin): ',
         'panel.fontResetRestoreBefore': 'o valor anterior',
         'panel.fontResetConfirm': 'Confirmar limpeza',
         'panel.fontResetMore': 'O que este botão faz',
@@ -3579,6 +3587,24 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Where a slot's stack came from, and what it is.
+     *
+     * `fallback` means nothing else supplied a stack — neither the slot, nor the
+     * look, nor the host — so this is the plugin's own constant. The chain line
+     * says so instead of presenting the plugin's fallback as the live value.
+     */
+    function effectiveStackInfo(slot, pick, look) {
+      const own = fontStack(slot, pick);
+      if (own !== null) return { stack: own, source: 'slot' };
+      const fromLook = lookStack(slot, look);
+      if (typeof fromLook === 'string' && fromLook !== '') return { stack: fromLook, source: 'look' };
+      const role = FONT_NATIVE_ROLES[slot];
+      const baseline = role === undefined ? '' : nativeBaseline[role];
+      if (typeof baseline === 'string' && baseline !== '') return { stack: baseline, source: 'host' };
+      return { stack: FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'], source: 'fallback' };
+    }
+
+    /**
      * The stack a slot's sample must be painted with.
      *
      * Falling back to `undefined` makes the sample inherit the panel's own font,
@@ -3588,14 +3614,7 @@ window.__ModuleLoader__.load({
      * then the plugin's fallbacks instead of stopping at nothing.
      */
     function effectiveStack(slot, pick, look) {
-      const own = fontStack(slot, pick);
-      if (own !== null) return own;
-      const fromLook = lookStack(slot, look);
-      if (typeof fromLook === 'string' && fromLook !== '') return fromLook;
-      const role = FONT_NATIVE_ROLES[slot];
-      const baseline = role === undefined ? '' : nativeBaseline[role];
-      if (typeof baseline === 'string' && baseline !== '') return baseline;
-      return FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
+      return effectiveStackInfo(slot, pick, look).stack;
     }
 
     /** The CSS stack a slot falls back to when it follows the current look. */
@@ -3698,16 +3717,18 @@ window.__ModuleLoader__.load({
               // is also how the reader can see which Chinese family will draw.
               (function () {
                 // The same stack the sample is painted with, so the chain line
-                // and the preview never disagree (the terminal used to show no
-                // chain at all because no look sets one).
-                const stack = effectiveStack(slot, pick, look);
+                // and the preview never disagree — and it says when that stack is
+                // the plugin's own fallback rather than a live value.
+                const info = effectiveStackInfo(slot, pick, look);
+                const stack = info.stack;
                 if (stack === null) return null;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
                 }).filter(function (name) { return name !== ''; });
                 if (names.length === 0) return null;
                 const shown = names.slice(0, 5).join(' \u2192 ') + (names.length > 5 ? ' \u2192 \u2026' : '');
-                return h('span', { className: 'dshss-slotHint' }, t('panel.fontChain') + shown);
+                const label = info.source === 'fallback' ? t('panel.fontChainFallback') : t('panel.fontChain');
+                return h('span', { className: 'dshss-slotHint' }, label + shown);
               })(),
               slot === 'code'
                 ? h(
