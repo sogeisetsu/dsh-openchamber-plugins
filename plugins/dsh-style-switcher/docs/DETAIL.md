@@ -14,15 +14,15 @@ and is saved on this device.
 ## What you get
 
 - **Eighteen looks** — from a plain paper surface to Claude, Open Code, GitHub,
-  VS Code, ZCode, pixel, terminal, city and illustrated themes.
+  VS Code, IBM, ZCode, pixel, city and illustrated themes.
 - **Independent light and dark picks**: one look for both, or a different one per
   side.
 - **Fonts, five slots** — interface chrome, conversation body, headings, code and
   tools, sidebar terminal. Each slot takes one family; Chinese text falls through
   the chain, with a specimen that renders all five at once.
-- **Twelve bundled OFL font files across eleven families** (Noto Sans/Serif SC,
-  Fusion Pixel, JetBrains Mono, Fira Code, Inter and others) plus everything
-  installed on this machine.
+- **Fourteen bundled OFL font files across eleven families** (Noto Sans/Serif SC,
+  Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code, Inter and others)
+  plus everything installed on this machine.
 - **Settings stay in sync**: interface chrome, code and terminal fonts are
   written into **Settings → General**, so both pages show the same family.
 - **Code ligatures and weight** are optional; the toggle is disabled when the

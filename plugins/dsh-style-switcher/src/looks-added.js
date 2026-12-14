@@ -1,6 +1,7 @@
     /* ------------------------------------------------------------------ *
-     * The twelve added looks: one comfort palette, five playful ones, two  *
-     * brand homages, two cities and a phosphor terminal.                   *
+     * The twelve added looks: one comfort palette, four playful ones, two  *
+     * brand homages, two cities, a newsprint paper and two workspace       *
+     * palettes (IBM's Carbon, and Z.ai's ZCode).                           *
      * ------------------------------------------------------------------ */
 
     const ADDED_STYLES = [
@@ -300,39 +301,43 @@
           sidebarFill: '#110f16',
         },
       },
+      // IBM's own Carbon Design System: one interactive blue (#0f62fe) on the
+      // ten-step grey ladder, square corners and no decorative wash. The type is
+      // IBM Plex, which this bundle ships, so the look is complete on a machine
+      // that has never installed an IBM font.
       {
-        id: 'terminal',
-        shadow: 'none',
-        fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
-        codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+        id: 'ibm',
+        shadow: 'soft',
+        fontFamily: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace',
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#66d9ff' },
+        preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
           dark: false,
-          bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
-          ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
-          accent: '#1f7a3a', accent2: '#2f6f8f',
-          success: '#4a9d6a', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
-          primaryFill: '#12301c', onPrimary: '#f2f8ee',
-          codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
-          sidebarFill: '#e7ede0',
+          bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
+          ink: '#161616', ink2: '#393939', ink3: '#525252', caption: '#6f6f6f',
+          accent: '#0f62fe', accent2: '#8a3ffc', link: '#0043ce',
+          success: '#24a148', warn: '#f1c21b', error: '#da1e28', idle: '#c6c6c6',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#e0e0e0', inlineCodeBg: '#e0e0e0', module: '#ffffff',
+          sidebarFill: '#ffffff',
           syntax: {
-            keyword: '#1f7a3a', constant: '#b8862b', string: '#4a9d6a', function: '#2f6f8f',
-            parameter: '#a03a2e', comment: '#516b58', punctuation: '#2f4d38',
+            keyword: '#8a3ffc', constant: '#0043ce', string: '#24a148', function: '#ee5396',
+            parameter: '#007d79', comment: '#6f6f6f', punctuation: '#393939',
           },
         },
         dark: {
           dark: true,
-          bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
-          ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
-          accent: '#33ff66', accent2: '#66d9ff',
-          success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
-          primaryFill: '#33ff66', onPrimary: '#021004',
-          codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
-          sidebarFill: '#020402',
+          bg: '#161616', surface: '#262626', surface2: '#393939', surface3: '#525252',
+          ink: '#f4f4f4', ink2: '#c6c6c6', ink3: '#a8a8a8', caption: '#8d8d8d',
+          accent: '#78a9ff', accent2: '#be95ff', link: '#78a9ff',
+          success: '#42be65', warn: '#f1c21b', error: '#ff8389', idle: '#525252',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#262626', inlineCodeBg: '#393939',
+          sidebarFill: '#131313',
           syntax: {
-            keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
-            parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+            keyword: '#be95ff', constant: '#33b1ff', string: '#42be65', function: '#ff7eb6',
+            parameter: '#08bdba', comment: '#8d8d8d', punctuation: '#c6c6c6',
           },
         },
       },
@@ -380,4 +385,3 @@
       if (id === 'default') return null;
       return STYLES.find((style) => style.id === id) || null;
     }
-

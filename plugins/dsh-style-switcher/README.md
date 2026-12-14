@@ -2,11 +2,11 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, twelve bundled SIL OFL 1.1 webfont files across eleven families,
-and a five-slot font override (interface chrome, conversation body, headings,
-code and tools, sidebar terminal) that takes a primary family plus an optional
-CJK fallback per slot and mirrors the three slots the host itself owns into
-**Settings → General**.
+and dark picks, fourteen bundled SIL OFL 1.1 webfont files across eleven
+families, and a five-slot font override (interface chrome, conversation body,
+headings, code and tools, sidebar terminal) that takes a primary family plus an
+optional CJK fallback per slot and mirrors the three slots the host itself owns
+into **Settings → General**.
 
 ## Looks
 
@@ -28,7 +28,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
 | `opencode` | Open Code | The official `oc-2` desktop palette: dark `#161616` canvas, `#1c1c1c` surface, `#ededed`/`#a0a0a0` text ladder and peach `#fab283`; light `#ffffff` canvas with cobalt `#3b5cf6` |
 | `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
-| `terminal` | Terminal / 终端 | CRT phosphor green (`#33ff66`), zero radius, scanlines |
+| `ibm` | IBM | Carbon Design System: IBM Plex type, one interactive blue `#0f62fe` on the ten-step grey ladder, square corners, no decorative wash |
 | `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii |
 
 ## How it works
@@ -97,7 +97,7 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
   - Shiki colours are separated, not just themed: every token is pushed at least
     ΔE 10 from the other core tokens (14 for keywords), so a code block reads as
     highlighted instead of one flat hue. GitHub, VS Code, Claude, Open Code and
-    Terminal pin their real syntax palettes; the rest derive from the look.
+    IBM pin their real syntax palettes; the rest derive from the look.
   - Sets `html[data-dsh-style="<id>"]` for the currently active scheme so
     decorative conversation-area `background-image` watermarks and brand-mark
     tinting (`--dshss-brand-tint`) follow light/dark switches.
@@ -114,6 +114,9 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
       list Chinese families. A `cjk` value stored by an older version still
       applies; there is just no control for it. Code and terminal still filter to
       families built for that slot.
+    - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
+      it and the host draws headings at 600, so a 400-only family would have been
+      synthesised into a fake bold on every heading in that look.
     - Interface chrome, code and terminal are pushed through
       `ctx.theme.setFontFamily(role, value)`, which is the host's own font
       setting: **Settings → General** then shows the same family and the choice
@@ -203,6 +206,35 @@ CJK fallback per slot and mirrors the three slots the host itself owns into
     `connection.authorizeIndex(req, res)` here, but the `connection` service does
     not expose that method, so the handler returned 404 on every request and the
     client could never list local fonts.
+
+## Panel design (Fluent, driven entirely by host tokens)
+
+The settings panel reads as a **Fluent Design** surface — layered cards, a
+shared menu material, depth on hover — while every value it paints still comes
+from the host: the panel is recoloured by whichever look is active and by the
+light/dark scheme, exactly like the rest of the interface.
+
+| Fluent fundamental | How the panel expresses it | Where the value comes from |
+| --- | --- | --- |
+| Material (Acrylic) | The font picker's own popup uses the host's semi-transparent menu surface, `backdrop-filter: blur(18px) saturate(1.25)`, and a 1 px lit top edge | `--dsw-menu-surface-fill`, `--dsw-shadow-lv2` |
+| Depth | A card rests as a hairline and no shadow; hover lifts it 1 px, brightens the border and hands it the **look's own** elevation | `--dsw-shadow-lv1-blur`, `--dsw-alias-border-l4` |
+| Light | Hover, selected and active states are tint washes rather than new colours | `--dsw-alias-interactive-bg-hover`, `--dsw-alias-interactive-bg-hover-accent` |
+| Motion | One 150 ms ease for hover, border, shadow and the slot chevron, disabled wholesale under `prefers-reduced-motion: reduce` | stylesheet only |
+| Scale | A single spacing rhythm (32 px page inset, 20 px between groups) | stylesheet only |
+
+**Geometry is not fixed.** Every radius in the panel is a
+`var(--dsw-radius-*)` reference, so the cards and controls follow the active
+look's own radius scale: a default look renders them rounded, the `pixel-core`,
+`ibm` and other square looks render them with square corners. That is a
+deliberate trade-off — a hardcoded Fluent 4/8 px radius would have flattened the
+geometry of every look into one shape and contradicted the point of the panel.
+The Fluent character therefore lives in the material, depth, motion and spacing,
+none of which fight the look.
+
+Two things are intentionally left alone: the shared ⓘ control keeps the
+repository-wide geometry (16 px ring, fixed-position bubble, 160 ms close), and
+native `<select>` / checkbox controls keep their host styling with an explicit
+`background` and `color` so they stay readable in dark mode.
 
 ## Source layout and the generated bundle
 

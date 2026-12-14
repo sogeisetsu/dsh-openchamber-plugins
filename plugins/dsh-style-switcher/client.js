@@ -322,8 +322,9 @@ window.__ModuleLoader__.load({
     ];
 
     /* ------------------------------------------------------------------ *
-     * The twelve added looks: one comfort palette, five playful ones, two  *
-     * brand homages, two cities and a phosphor terminal.                   *
+     * The twelve added looks: one comfort palette, four playful ones, two  *
+     * brand homages, two cities, a newsprint paper and two workspace       *
+     * palettes (IBM's Carbon, and Z.ai's ZCode).                           *
      * ------------------------------------------------------------------ */
 
     const ADDED_STYLES = [
@@ -623,39 +624,43 @@ window.__ModuleLoader__.load({
           sidebarFill: '#110f16',
         },
       },
+      // IBM's own Carbon Design System: one interactive blue (#0f62fe) on the
+      // ten-step grey ladder, square corners and no decorative wash. The type is
+      // IBM Plex, which this bundle ships, so the look is complete on a machine
+      // that has never installed an IBM font.
       {
-        id: 'terminal',
-        shadow: 'none',
-        fontFamily: '"Cascadia Mono", "Microsoft YaHei", Consolas, "Courier New", monospace',
-        codeFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+        id: 'ibm',
+        shadow: 'soft',
+        fontFamily: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace',
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#070b07', surface: '#101810', ink: '#b8f5c0', accent: '#33ff66', accent2: '#66d9ff' },
+        preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
           dark: false,
-          bg: '#f1f4ec', surface: '#f7faf4', surface2: '#e6ece0', surface3: '#d9e2d2',
-          ink: '#12301c', ink2: '#2f4d38', ink3: '#516b58', caption: '#7a8f7f',
-          accent: '#1f7a3a', accent2: '#2f6f8f',
-          success: '#4a9d6a', warn: '#a9761c', error: '#b03a2e', idle: '#c6d2c0',
-          primaryFill: '#12301c', onPrimary: '#f2f8ee',
-          codeBg: '#e8eee2', inlineCodeBg: '#dfe7d8', module: '#edf2e8',
-          sidebarFill: '#e7ede0',
+          bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
+          ink: '#161616', ink2: '#393939', ink3: '#525252', caption: '#6f6f6f',
+          accent: '#0f62fe', accent2: '#8a3ffc', link: '#0043ce',
+          success: '#24a148', warn: '#f1c21b', error: '#da1e28', idle: '#c6c6c6',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#e0e0e0', inlineCodeBg: '#e0e0e0', module: '#ffffff',
+          sidebarFill: '#ffffff',
           syntax: {
-            keyword: '#1f7a3a', constant: '#b8862b', string: '#4a9d6a', function: '#2f6f8f',
-            parameter: '#a03a2e', comment: '#516b58', punctuation: '#2f4d38',
+            keyword: '#8a3ffc', constant: '#0043ce', string: '#24a148', function: '#ee5396',
+            parameter: '#007d79', comment: '#6f6f6f', punctuation: '#393939',
           },
         },
         dark: {
           dark: true,
-          bg: '#070b07', surface: '#0b110b', surface2: '#101810', surface3: '#162116',
-          ink: '#b8f5c0', ink2: '#8fd79a', ink3: '#6aa874', caption: '#4d7c55',
-          accent: '#33ff66', accent2: '#66d9ff',
-          success: '#7dffb0', warn: '#ffc266', error: '#ff5f5f', idle: '#2b3d2f',
-          primaryFill: '#33ff66', onPrimary: '#021004',
-          codeBg: '#050805', inlineCodeBg: '#122015', module: '#08110a',
-          sidebarFill: '#020402',
+          bg: '#161616', surface: '#262626', surface2: '#393939', surface3: '#525252',
+          ink: '#f4f4f4', ink2: '#c6c6c6', ink3: '#a8a8a8', caption: '#8d8d8d',
+          accent: '#78a9ff', accent2: '#be95ff', link: '#78a9ff',
+          success: '#42be65', warn: '#f1c21b', error: '#ff8389', idle: '#525252',
+          primaryFill: '#0f62fe', onPrimary: '#ffffff',
+          codeBg: '#262626', inlineCodeBg: '#393939',
+          sidebarFill: '#131313',
           syntax: {
-            keyword: '#33ff66', constant: '#ffc266', string: '#7dffb0', function: '#66d9ff',
-            parameter: '#ff8a8a', comment: '#4d7c55', punctuation: '#8fd79a',
+            keyword: '#be95ff', constant: '#33b1ff', string: '#42be65', function: '#ff7eb6',
+            parameter: '#08bdba', comment: '#8d8d8d', punctuation: '#c6c6c6',
           },
         },
       },
@@ -703,7 +708,6 @@ window.__ModuleLoader__.load({
       if (id === 'default') return null;
       return STYLES.find((style) => style.id === id) || null;
     }
-
     /* ------------------------------------------------------------------ *
      * Alias-token expansion. Only values are computed; token names are the *
      * host's own --dsw-alias-* / radius / font / shadow variables.         *
@@ -1196,7 +1200,7 @@ window.__ModuleLoader__.load({
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.4.5';
+    const FONT_FACE_VERSION = '1.5.0';
     const ASSET_VERSION = '1.4.5';
 
     const FONT_FACES = [
@@ -1206,6 +1210,11 @@ window.__ModuleLoader__.load({
       { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
       { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
+      // The headings role draws at weight 600, and a 400-only family would be
+      // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
+      // named after, so it carries the real SemiBold steps instead.
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
       { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
       { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
       { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
@@ -1561,22 +1570,28 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
 
     const STYLESHEET_RAW = [
-      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:30px 44px 56px}',
+      '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:32px 44px 56px}',
       '.dshss-inner{max-width:960px;margin:0 auto}',
       '.dshss-headerRow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
       '.dshss-title{margin:0;font-size:20px;line-height:28px;font-weight:600}',
       '.dshss-subtitle{margin:6px 0 0;max-width:62ch;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color 150ms ease,color 150ms ease}',
       '.dshss-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.dshss-close:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer}',
+      '.dshss-sameRow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);cursor:pointer;transition:border-color 150ms ease}',
+      '.dshss-sameRow:hover{border-color:var(--dsw-alias-border-l3)}',
       '.dshss-check{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
       '.dshss-checkText{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dshss-checkTitle{font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-checkHint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:16px}',
-      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}',
-      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4)}',
+      '.dshss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:20px}',
+      // Rest state is a hairline and no shadow; hover lifts the card by 1px and
+      // hands it the look's own elevation signature (soft, hard offset, glow).
+      // Depth comes from the look rather than a fixed Fluent shadow, so a pixel
+      // look lifts with an offset block and a soft look with a blur.
+      '.dshss-card{position:relative;display:flex;flex-direction:column;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:border-color 150ms ease,box-shadow 150ms ease,transform 150ms ease}',
+      '.dshss-card:hover{border-color:var(--dsw-alias-border-l4);box-shadow:var(--dsw-shadow-lv1-blur);transform:translateY(-1px)}',
+      '.dshss-card:active{transform:translateY(0)}',
       '.dshss-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
       '.dshss-card[data-active="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary)}',
       '.dshss-preview{display:flex;height:86px;width:100%;overflow:hidden}',
@@ -1593,41 +1608,48 @@ window.__ModuleLoader__.load({
       '.dshss-reset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
       '.dshss-reset:disabled{opacity:.45;cursor:default}',
       '.dshss-note{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
-      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '.dshss-split{display:flex;flex-direction:column;gap:12px;margin-top:20px}',
       '.dshss-splitRow{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);padding:12px 14px 14px}',
       '.dshss-splitHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}',
       '.dshss-splitTitle{font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-combo{display:inline-flex;gap:4px}',
       '.dshss-comboDot{display:block;width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}',
       '.dshss-chips{display:flex;flex-wrap:wrap;gap:8px}',
-      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dshss-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:border-color 150ms ease,background-color 150ms ease,color 150ms ease}',
       '.dshss-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}',
       '.dshss-chip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
-      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dshss-chip[data-on="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover-accent)}',
       '.dshss-chipDot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}',
       '.dshss-chipMark{font-size:11px;line-height:1;color:var(--dsw-alias-brand-primary)}',
-      '.dshss-fontSection{margin-top:22px;padding-top:18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshss-fontSection{margin-top:24px;padding-top:20px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshss-fontSection .dshss-sameRow{margin-top:0}',
       '.dshss-slotList{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
       '.dshss-fontActions{display:flex;align-items:center;gap:8px;margin-top:12px}',
-      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.dshss-slot{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden;transition:border-color 150ms ease}',
       '.dshss-slot[data-open="true"]{border-color:var(--dsw-alias-border-l3)}',
-      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+      '.dshss-slotHead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color 150ms ease}',
       '.dshss-slotHead:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.dshss-slotHead:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}',
       '.dshss-slotName{flex:none;font-size:13px;line-height:20px;font-weight:600}',
       '.dshss-slotValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-align:right}',
-      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}',
+      '.dshss-chevron{flex:none;display:block;color:var(--dsw-alias-label-tertiary);transition:transform 150ms ease}',
       '.dshss-slotBody{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}',
       '.dshss-slotSample{display:block;padding:10px 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:15px;line-height:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
       '.dshss-pickerRow{display:flex;flex-wrap:wrap;gap:10px}',
       '.dshss-picker{display:flex;flex:1 1 220px;flex-direction:column;gap:5px;min-width:0}',
       '.dshss-pickerLabel{font-size:11px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-tertiary)}',
-      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
-      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l3)}',
+      '.dshss-pickerTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;transition:border-color 150ms ease}',
+      '.dshss-pickerTrigger:hover{border-color:var(--dsw-alias-border-l4)}',
       '.dshss-pickerTrigger:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
       '.dshss-pickerValue{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2);overflow:hidden}',
+      // Fluent acrylic: a translucent menu material with a 1px lit top edge over
+      // the look's own panel shadow. The fill is the host's own menu surface (a
+      // semi-transparent surface2), so the material still belongs to the theme
+      // instead of being a plugin-scoped tint. The inset highlight is a material
+      // cue like the existing rgba(0,0,0,.1) hairline on the preview swatches,
+      // not a text colour. `backdrop-filter` degrades to the opaque-ish fill in
+      // engines that do not support it, so the list never becomes unreadable.
+      '.dshss-pickerPanel{border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-menu-surface-fill);backdrop-filter:blur(18px) saturate(1.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),var(--dsw-shadow-lv2);overflow:hidden}',
       '.dshss-pickerSearch{display:block;width:100%;box-sizing:border-box;padding:7px 10px;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;outline:none}',
       '.dshss-pickerList{display:flex;flex-direction:column;max-height:220px;overflow:auto;overscroll-behavior:contain}',
       '.dshss-pickerOption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}',
@@ -1640,7 +1662,7 @@ window.__ModuleLoader__.load({
       '.dshss-tweakNote{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-slotHint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption)}',
       '.dshss-tweakSelect{padding:3px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
-      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.dshss-specimen{display:flex;flex-direction:column;gap:8px;margin-top:20px;padding:14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
       '.dshss-specimenTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
       '.dshss-specimenRow{display:flex;gap:12px;align-items:baseline;min-width:0}',
       '.dshss-specimenLabel{flex:none;width:96px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
@@ -1653,7 +1675,7 @@ window.__ModuleLoader__.load({
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
       '.dshss-fontError{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}',
       '.dshss-fontSource{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}',
-      '.dshss-inlineAction{flex:none;font:inherit;font-size:12px;line-height:18px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dshss-inlineAction{flex:none;font:inherit;font-size:12px;line-height:18px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color 150ms ease,color 150ms ease}',
       '.dshss-inlineAction:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.dshss-inlineAction:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}',
       '.dshss-reset[data-confirm="true"]{background:var(--dsw-alias-interactive-bg-hover-danger);border-color:var(--dsw-alias-label-tertiary)}',
@@ -1663,6 +1685,10 @@ window.__ModuleLoader__.load({
       '.dshss-infoTip{position:fixed;z-index:9500;box-sizing:border-box;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:default}',
       '.dshss-infoTip p{margin:0}',
       '.dshss-infoTip p + p{margin-top:8px}',
+      // Fluent's motion fundamental is a 150 ms ease; honour the reader who asked
+      // the system for less. One block, every panel transition and the hover
+      // lift, so a reduced-motion preference never leaves a half-animated panel.
+      '@media (prefers-reduced-motion: reduce){.dshss-page .dshss-card,.dshss-page .dshss-chip,.dshss-page .dshss-slot,.dshss-page .dshss-slotHead,.dshss-page .dshss-sameRow,.dshss-page .dshss-close,.dshss-page .dshss-inlineAction,.dshss-page .dshss-pickerTrigger,.dshss-page .dshss-chevron{transition:none}.dshss-page .dshss-card:hover,.dshss-page .dshss-card:active{transform:none}}',
       // Decorative layers paint on the conversation root's own background, i.e.
       // behind every message: sidebars, the caption row and the style panel stay
       // clean and the art never tints text.
@@ -1700,8 +1726,8 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="mario"] body[data-ds-dark-theme]{--dshss-brand-tint:#ffd23f}',
       'html[data-dsh-style="pixel-core"]{--dshss-brand-tint:#101010}',
       'html[data-dsh-style="pixel-core"] body[data-ds-dark-theme]{--dshss-brand-tint:#d8ffd8}',
-      'html[data-dsh-style="terminal"]{--dshss-brand-tint:#1f7a3a}',
-      'html[data-dsh-style="terminal"] body[data-ds-dark-theme]{--dshss-brand-tint:#33ff66}',
+      'html[data-dsh-style="ibm"]{--dshss-brand-tint:#0f62fe}',
+      'html[data-dsh-style="ibm"] body[data-ds-dark-theme]{--dshss-brand-tint:#78a9ff}',
       'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
       'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
@@ -1752,8 +1778,10 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
       'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
       'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
-      'html[data-dsh-style="terminal"] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(18,48,28,.03) 0 1px,transparent 1px 3px),radial-gradient(70rem 36rem at 50% -10%,rgba(31,122,58,.07),transparent 60%)}',
-      'html[data-dsh-style="terminal"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]){background-image:var(--dshss-veil),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px),radial-gradient(80rem 40rem at 50% -6%,rgba(51,255,102,.10),transparent 60%)}'
+      // IBM's Carbon is a flat grey canvas with a single interactive blue; like
+      // Claude it ships no decorative wash, so there is no background-image rule
+      // for `ibm` at all. Adding a tint here would misrepresent Carbon, whose
+      // whole point is that the greys carry the page.
     ].join('\n');
 
     // Bump ASSET_VERSION whenever an art file changes: the Host serves assets
@@ -1762,7 +1790,6 @@ window.__ModuleLoader__.load({
       /style-switcher\/assets\/([a-z0-9.-]+)\.svg/g,
       'style-switcher/assets/$1.svg?v=' + ASSET_VERSION
     );
-
     /* ------------------------------------------------------------------ *
      * Copy. All eight built-in locales are registered so the panel follows  *
      * the interface language.                                               *
@@ -2047,8 +2074,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': '泉城青碧：泉城广场泉标、趵突泉三股水与千佛山。',
         'style.paris.name': '巴黎',
         'style.paris.desc': '塞纳河暮色：铁塔线稿与玫瑰金天际。',
-        'style.terminal.name': '终端',
-        'style.terminal.desc': 'CRT 磷光绿、等宽字体与老式扫描线。',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex 字体与 Carbon 灰阶：克制的交互蓝、纯灰画布与利落直角。',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Z.ai 的 ZCode 工作台配色：中性灰画布、纯黑白品牌色、克制的蓝色强调，紧凑且不用装饰渐变。',
       },
@@ -2084,8 +2111,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Spring-city teal: the Quancheng Square spring mark, the Baotu springs and the Qianfo ridge.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Seine twilight: an Eiffel line drawing and a rose-gold skyline.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'CRT phosphor green, monospaced type and old scanlines.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': "IBM Plex type on Carbon's grey ladder: one restrained interactive blue, flat greys and crisp square corners.",
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': "Z.ai's ZCode workspace palette: neutral grey canvas, a monochrome black/white brand, restrained blue accents, tight and gradient-free.",
       },
@@ -2121,8 +2148,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': '泉城の青緑：千佛山の稜線と趵突泉の湧き水。',
         'style.paris.name': 'パリ',
         'style.paris.desc': 'セーヌ川の夕暮れ：エッフェル塔の線画とローズゴールドの街並み。',
-        'style.terminal.name': 'ターミナル',
-        'style.terminal.desc': 'CRT の蛍光緑、等幅フォントと古い走査線。',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex の書体と Carbon のグレー階調：抑制された単一のインタラクティブブルー、フラットなグレー、角の立った直角。',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Z.ai の ZCode ワークスペース配色：ニュートラルグレーのキャンバス、モノクロのブランド色、控えめなブルーのアクセント、装飾的なグラデーションなし。',
       },
@@ -2158,8 +2185,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Verde de la ciudad de las fuentes: la cresta de Qianfo y los manantiales de Baotu.',
         'style.paris.name': 'París',
         'style.paris.desc': 'Crepúsculo del Sena: la torre Eiffel a línea y un horizonte rosa dorado.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Verde fósforo de CRT, tipografía monoespaciada y líneas de barrido.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Tipografía IBM Plex sobre la escala de grises de Carbon: un azul interactivo contenido, grises planos y esquinas rectas.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Paleta del espacio de trabajo ZCode de Z.ai: lienzo gris neutro, marca monocroma en blanco y negro, acentos azules contenidos, sin degradados decorativos.',
       },
@@ -2195,8 +2222,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Vert de la ville des sources : la crête de Qianfo et les sources de Baotu.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Crépuscule sur la Seine : la tour Eiffel au trait et un horizon rose doré.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Vert phosphore de CRT, typographie à chasse fixe et lignes de balayage.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': "La typographie IBM Plex sur l'échelle de gris de Carbon : un seul bleu interactif discret, des gris plats et des angles nets.",
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': "Palette de l'espace de travail ZCode de Z.ai : canevas gris neutre, marque monochrome noir et blanc, accents bleus discrets, sans dégradés décoratifs.",
       },
@@ -2232,8 +2259,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Quellstadt-Grün: Qianfo-Grat und Baotu-Quellen.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Seine-Dämmerung: Eiffelturm als Strichzeichnung, roségoldene Skyline.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'CRT-Phosphorgrün, Monospace-Schrift und alte Scanlines.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'IBM Plex auf der Graustufenleiter von Carbon: ein zurückhaltendes Interaktionsblau, flache Grautöne und kantige Ecken.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Arbeitsbereich-Palette von Z.ai ZCode: neutraler grauer Canvas, monochrome Schwarz-Weiß-Marke, zurückhaltende blaue Akzente, ohne dekorative Verläufe.',
       },
@@ -2269,8 +2296,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Зелень города источников: хребет Цяньфо и ключи Баоту.',
         'style.paris.name': 'Париж',
         'style.paris.desc': 'Сумерки на Сене: Эйфелева башня линией и розово-золотой горизонт.',
-        'style.terminal.name': 'Терминал',
-        'style.terminal.desc': 'Фосфорно-зелёный CRT, моноширинный шрифт и старые строки развёртки.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Гарнитура IBM Plex на серой шкале Carbon: один сдержанный интерактивный синий, плоские серые тона и строгие прямые углы.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Палитра рабочего пространства ZCode от Z.ai: нейтральный серый холст, монохромный бренд, сдержанные синие акценты, без декоративных градиентов.',
       },
@@ -2306,8 +2333,8 @@ window.__ModuleLoader__.load({
         'style.jinan.desc': 'Verde da cidade das fontes: a crista de Qianfo e as fontes de Baotu.',
         'style.paris.name': 'Paris',
         'style.paris.desc': 'Crepúsculo no Sena: a torre Eiffel em traço e um horizonte rosa-dourado.',
-        'style.terminal.name': 'Terminal',
-        'style.terminal.desc': 'Verde fósforo de CRT, tipografia monoespaçada e linhas de varredura.',
+        'style.ibm.name': 'IBM',
+        'style.ibm.desc': 'Tipografia IBM Plex sobre a escala de cinzas do Carbon: um azul interativo contido, cinzas planos e cantos retos.',
         'style.zcode.name': 'ZCode',
         'style.zcode.desc': 'Paleta do workspace ZCode da Z.ai: tela cinza neutra, marca monocromática em preto e branco, acentos azuis discretos, sem gradientes decorativos.',
       },
@@ -2734,7 +2761,6 @@ window.__ModuleLoader__.load({
       }
       return merged;
     })();
-
     /* ------------------------------------------------------------------ *
      * Selection state. Persisted per browser, applied through the theme    *
      * service's override layer so it composes with the host palette.      *
