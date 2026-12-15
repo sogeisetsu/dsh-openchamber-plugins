@@ -30,16 +30,42 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
-| `dsh-model-favorites` | 2.4.4 | 2.4.3 → **2.4.4** |
+| `dsh-model-favorites` | 2.4.10 | 2.4.9 → **2.4.10** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
 | `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
-- `dsh-model-favorites` 2.4.4 shows the thinking chip on the row the pointer
-  actually hovers, not only on the first row: visibility now comes from the
-  row's `:hover`, keyboard-highlight and selected state in CSS. The stored
-  per-model level was already keyed by provider/model, so no migration is
-  needed.
+- `dsh-model-favorites` 2.4.5 fixes the audit findings: thinking chips appear
+  on every hovered row (and on touch rows), keyboard focus enters small
+  catalogs and the effort pane, IME composition and Home/End in the search
+  field are respected, collapsed sections keep keyboard highlighting honest,
+  thinking memory is written only after a successful selection (Default clears
+  it, hidden `off` levels are not restored), partial provider failures are
+  reported, `engines.dsh` moves to the top-level manifest, the `modelDirectories`
+  service gates seat registration, seat conflicts degrade without a broken
+  shadow, and the Host capability route has a timeout and per-instance cache.
+  A 2.4.4 one-line follow-up fixed the same hovered-row thinking chip.
+- `dsh-model-favorites` 2.4.6 makes wheel scrolling into a new group snap once
+  to the group top, so the sticky band sits flush and the group's first model
+  stays visible instead of being covered by the just-stuck header.
+- `dsh-model-favorites` 2.4.7 waits for a wheel or touch gesture to settle
+  before snapping to the top of the group it entered, so browser wheel
+  animation and touch momentum can no longer carry the first model back under
+  the sticky band; a deliberate scroll further into the group stays native.
+- `dsh-model-favorites` 2.4.8 replaces the post-scroll snap with an eased
+  wheel scroll and a detent at each group top: a downward wheel step that
+  would cross the next group's top stops exactly there, so the sticky label
+  and first model appear together without a backward jump; the following
+  notch holds at the detent and one more scrolls into the group. Touch,
+  keyboard and programmatic scrolling stay native.
+- `dsh-model-favorites` 2.4.9 aims the wheel detent at the sticky band's own
+  flow top rather than the group's border box, so the 1px group hairline no
+  longer leaves a tiny strip above the label at the detent: the label is fully
+  stuck as soon as the wheel stops there.
+- `dsh-model-favorites` 2.4.10 halves wheel travel so one standard 100px wheel
+  notch moves about 1.5 of the 34px model rows instead of nearly three, while
+  the group-top detent still pauses about one notch so the first model is not
+  easily covered by the sticky label.
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working

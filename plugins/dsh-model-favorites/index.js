@@ -22,11 +22,8 @@ const ROUTE = '/api/dsh-model-favorites/model-info';
 
 /** Model capabilities change with provider discovery, not per request. */
 const CACHE_TTL_MS = 60_000;
-
-/** Last successful read plus its timestamp. */
-let cache = null;
-/** Shared in-flight read so concurrent menu opens do not duplicate provider calls. */
-let inflight = null;
+/** A hung provider must not pin the hover card or the route's shared promise. */
+const MODEL_INFO_TIMEOUT_MS = 8_000;
 
 /** Build a JSON response for the shared fetch carrier. */
 function json(body, status = 200) {
@@ -51,12 +48,18 @@ function modalities(value) {
 /**
  * Read the model capabilities the browser catalog drops.
  * @param llm - Host LLM registry (`ctx.llm`).
+ * @param signal - Optional abort signal for route shutdown or timeout.
  * @returns one entry per model that discloses a context window or modalities.
  */
-export async function collectModelInfo(llm) {
+export async function collectModelInfo(llm, signal) {
+  const aborted = () => {
+    if (signal?.aborted !== true) return false;
+    throw signal.reason instanceof Error ? signal.reason : new Error('model info aborted');
+  };
   const providers = typeof llm?.listProviders === 'function' ? llm.listProviders() : [];
   const items = [];
   for (const provider of Array.isArray(providers) ? providers : []) {
+    aborted();
     if (provider === null || typeof provider !== 'object' || typeof provider.id !== 'string') continue;
     let models;
     try {
@@ -64,13 +67,15 @@ export async function collectModelInfo(llm) {
     } catch { continue; }
     if (!Array.isArray(models)) continue;
     for (const model of models) {
+      aborted();
       if (model === null || typeof model !== 'object' || typeof model.id !== 'string') continue;
       let resolved = model;
       try {
         if (typeof llm.resolveModelInfo === 'function') {
-          resolved = await llm.resolveModelInfo(provider.id, model.id);
+          resolved = await llm.resolveModelInfo(provider.id, model.id, signal);
         }
       } catch { resolved = model; }
+      aborted();
       const contextWindow = positive(resolved?.context?.contextWindow);
       const inputModalities = modalities(resolved?.inputModalities ?? model.inputModalities);
       if (contextWindow === undefined && inputModalities === undefined) continue;
@@ -85,31 +90,69 @@ export async function collectModelInfo(llm) {
   return items;
 }
 
-/** Cached read, shared by concurrent requests. */
-async function readModelInfo(ctx) {
-  if (cache !== null && Date.now() - cache.at < CACHE_TTL_MS) return cache.items;
-  if (inflight !== null) return inflight;
-  inflight = collectModelInfo(ctx.llm)
-    .then((items) => {
-      cache = { at: Date.now(), items };
-      return items;
-    })
-    .finally(() => { inflight = null; });
-  return inflight;
-}
-
 /** Register the read-only capability route and return its cleanup. */
 export function apply(ctx) {
-  return ctx.effect(() => ctx.connection.fetch.register({
-    path: ROUTE,
-    methods: ['GET'],
-    requestBody: 'buffered',
-    fetch: async () => {
-      try {
-        return json({ ok: true, items: await readModelInfo(ctx) });
-      } catch (error) {
-        return json({ ok: false, error: String(error?.message ?? error) }, 500);
-      }
-    },
-  }), 'dsh-model-favorites: model info route');
+  // Cache/inflight belong to one plugin instance: a disable/re-enable or an
+  // upgraded Host must not serve values collected by the previous instance.
+  let cache = null;
+  let inflight = null;
+  let activeController = null;
+  let disposed = false;
+  let generation = 0;
+
+  const readModelInfo = async () => {
+    if (disposed) throw new Error('model info route disposed');
+    if (cache !== null && Date.now() - cache.at < CACHE_TTL_MS) return cache.items;
+    if (inflight !== null) return inflight;
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    activeController = controller;
+    let timer = null;
+    const ownGeneration = ++generation;
+    const request = Promise.race([
+      collectModelInfo(ctx.llm, controller?.signal),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          try { controller?.abort(new Error('model info timeout')); } catch { /* ignore */ }
+          reject(new Error('model info timeout'));
+        }, MODEL_INFO_TIMEOUT_MS);
+      }),
+    ])
+      .then((items) => {
+        if (!disposed && ownGeneration === generation) cache = { at: Date.now(), items };
+        return items;
+      })
+      .finally(() => {
+        if (timer !== null) clearTimeout(timer);
+        if (activeController === controller) activeController = null;
+        if (inflight === request) inflight = null;
+      });
+    inflight = request;
+    return request;
+  };
+
+  return ctx.effect(() => {
+    const route = ctx.connection.fetch.register({
+      path: ROUTE,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: async () => {
+        try {
+          return json({ ok: true, items: await readModelInfo() });
+        } catch (error) {
+          try { ctx.logger?.warn?.('[dsh-model-favorites] model info failed:', error); } catch { /* ignore */ }
+          return json({ ok: false, error: 'model-info-unavailable' }, 500);
+        }
+      },
+    });
+    return () => {
+      disposed = true;
+      generation += 1;
+      cache = null;
+      inflight = null;
+      try { activeController?.abort(new Error('model info route disposed')); } catch { /* ignore */ }
+      activeController = null;
+      try { if (typeof route === 'function') route(); } catch { /* ignore */ }
+    };
+  }, 'dsh-model-favorites: model info route');
 }
