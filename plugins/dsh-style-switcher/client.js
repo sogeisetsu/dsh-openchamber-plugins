@@ -8,12 +8,12 @@ window.__ModuleLoader__.load({
     const NS = 'styleSwitcher';
     const SOURCE = 'dsh-style-switcher';
     const STORAGE_KEY = 'dsh-style-switcher.active';
+    /** Legacy memory from versions that wrote DSH's own font settings; read once for migration. */
     const NATIVE_FONT_KEY = 'dsh-style-switcher.native-fonts';
     const SAFE_MODE_KEY = 'dsh-style-switcher.safe';
     const STYLE_ATTR = 'data-dsh-style';
     const FONTS_ATTR = 'data-dsh-fonts';
     const PANEL_KEY = 'style-switcher';
-
     /* ------------------------------------------------------------------ *
      * Small color helpers: the style header is a compact role palette, and *
      * every alias token below is derived from it, so the five looks stay   *
@@ -523,7 +523,8 @@ window.__ModuleLoader__.load({
         },
         dark: {
           dark: true,
-          bg: '#151515', surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
+          bg: '#151515', conversationBg: '#1c1c1b',
+          surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
           ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
           accent: '#d97757', accent2: '#c6613f', link: '#8ab4f8',
           success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',
@@ -771,6 +772,12 @@ window.__ModuleLoader__.load({
 
       // Surfaces.
       put('--dsw-alias-bg-base', bg);
+      // Claude's dark conversation canvas is intentionally a step lighter than
+      // its app chrome; keep it a separate token so the sidebar and the pages
+      // outside the transcript keep their own depth.
+      if (typeof mode.conversationBg === 'string' && mode.conversationBg !== '') {
+        put('--dshss-conversation-bg', mode.conversationBg);
+      }
       put('--dsw-alias-bg-layer-1', surface);
       put('--dsw-alias-bg-layer-2', surface2);
       put('--dsw-alias-bg-layer-3', surface3);
@@ -1340,21 +1347,24 @@ window.__ModuleLoader__.load({
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
       code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
-      mono: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
     };
 
     /*
-     * Five independent font slots. Each one takes a Latin pick and an optional
+     * Four independent font slots. Each one takes a Latin pick and an optional
      * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
      * come from the first family and Chinese text falls through to the second.
-     * The first three slots that map to a native role are mirrored into the
-     * host's own font settings (see syncNativeFonts); the rest are CSS-only.
+     *
+     * The terminal is deliberately not a slot: DSH's xterm reads its family
+     * from the theme snapshot in JavaScript, so a CSS-only plugin cannot style
+     * it. Settings -> General already owns that role.
+     *
+     * All four slots are CSS-only. The host's own font settings are read as a
+     * baseline, never written: one role has one owner.
      */
-    const FONT_SLOTS = ['ui', 'body', 'heading', 'code', 'terminal'];
-    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code', terminal: 'mono' };
-    const FONT_NATIVE_ROLES = { ui: 'text', code: 'code', terminal: 'terminal' };
-    /** Reverse of {@link FONT_NATIVE_ROLES}: native role → the slot that owns it. */
-    const NATIVE_SLOT_OF = { text: 'ui', code: 'code', terminal: 'terminal' };
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'code'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    /** Host role whose setting supplies a slot's baseline. */
+    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
     const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
     const DEFAULT_FONT = Object.freeze({
       on: false,
@@ -1363,11 +1373,89 @@ window.__ModuleLoader__.load({
         body: DEFAULT_FONT_PICK,
         heading: DEFAULT_FONT_PICK,
         code: DEFAULT_FONT_PICK,
-        terminal: DEFAULT_FONT_PICK,
       }),
       ligatures: null,
       codeWeight: 0,
     });
+
+    /**
+     * The host's current font lists, read-only. `''` means the host's built-in
+     * stack is in charge; this plugin never writes these values.
+     */
+    let hostFontFamilies = { text: '', code: '' };
+    const hostFontListeners = new Set();
+
+    function setHostFontFamilies(next) {
+      const source = next !== null && typeof next === 'object' ? next : {};
+      const families = {
+        text: typeof source.text === 'string' ? source.text : '',
+        code: typeof source.code === 'string' ? source.code : '',
+      };
+      if (families.text === hostFontFamilies.text && families.code === hostFontFamilies.code) return;
+      hostFontFamilies = families;
+      for (const listener of Array.from(hostFontListeners)) {
+        try {
+          listener(families);
+        } catch (_error) {
+          // One broken subscriber must not stop the others.
+        }
+      }
+    }
+
+    /**
+     * The host's built-in stack for a slot, read from the variables DSH owns.
+     * Falling back to the plugin constant keeps the panel honest in a document
+     * that has not installed the host stylesheet (tests, a detached node).
+     */
+    function hostDefaultStack(slot) {
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      try {
+        if (typeof document !== 'undefined' && document.documentElement !== null) {
+          const name = kind === 'code' ? '--dsh-font-family-code-default' : '--dsh-font-family-text-default';
+          const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+          if (value !== '') return value;
+        }
+      } catch (_error) {
+        // A missing document or computed style falls through to the constant.
+      }
+      return FONT_FALLBACKS[kind];
+    }
+
+    /** The host's effective stack for a slot: user list first, built-in stack after it. */
+    function hostStack(slot) {
+      const list = hostFontFamilies[FONT_HOST_ROLES[slot] || 'text'];
+      const fallback = hostDefaultStack(slot);
+      return typeof list === 'string' && list !== '' ? list + ', ' + fallback : fallback;
+    }
+
+    /** The CSS stack a look supplies for a slot, or null (including all terminal-less looks). */
+    function lookStack(slot, look) {
+      if (look === null || look === undefined) return null;
+      const stack = slot === 'code' ? look.codeFontFamily : look.fontFamily;
+      return typeof stack === 'string' && stack !== '' ? stack : null;
+    }
+
+    /**
+     * Resolve one slot to the stack that is actually in charge, plus its owner.
+     *
+     * Precedence is one-directional and shared by the stylesheet and the panel:
+     * an explicit pick, then the look's own face, then the host setting, then
+     * the host's built-in stack. The panel must never invent a second answer.
+     */
+    function resolveSlot(slot, font, look) {
+      const source = font !== null && typeof font === 'object' ? font : DEFAULT_FONT;
+      const pick = source.on === true && source.slots !== null && typeof source.slots === 'object'
+        ? source.slots[slot]
+        : null;
+      const custom = pick !== null && pick !== undefined ? fontStack(slot, pick) : null;
+      if (custom !== null) return { stack: custom, source: 'custom' };
+      const fromLook = lookStack(slot, look);
+      if (fromLook !== null) return { stack: fromLook, source: 'look' };
+      if (hostFontFamilies[FONT_HOST_ROLES[slot] || 'text'] !== '') {
+        return { stack: hostStack(slot), source: 'host' };
+      }
+      return { stack: hostDefaultStack(slot), source: 'default' };
+    }
 
     const FAMILY_MAX_LENGTH = 120;
 
@@ -1416,7 +1504,7 @@ window.__ModuleLoader__.load({
       for (const slot of FONT_SLOTS) {
         const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
         // v3 stored one family per role; read it as that slot's Latin pick.
-        const legacy = slot === 'code' ? source.code : slot === 'terminal' ? source.terminal : source.text;
+        const legacy = slot === 'code' ? source.code : source.text;
         slots[slot] = {
           latin: fontValueOf(raw !== null ? raw.latin : legacy),
           cjk: fontValueOf(raw !== null ? raw.cjk : 'default'),
@@ -1508,8 +1596,8 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Families offered for one picker. The slot kind keeps the code and terminal
-     * pickers on families built for them, while a Chinese face stays a legitimate
+     * Families offered for one picker. The slot kind keeps the code picker on
+     * families built for it, while a Chinese face stays a legitimate
      * primary for a text slot (it covers Latin as well). Latin families are
      * listed first because that is what most drafts use.
      */
@@ -1570,7 +1658,6 @@ window.__ModuleLoader__.load({
       }
       return layer;
     }
-
     /* ------------------------------------------------------------------ *
      * Neon drift path.                                                     *
      *                                                                      *
@@ -1895,6 +1982,12 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="ibm"] body[data-ds-dark-theme]{--dshss-brand-tint:#78a9ff}',
       'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
       'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
+      // The official Claude canvas #151515 is too black for the transcript in
+      // this build. Rebind the canvas token only on the conversation root, so
+      // the sidebar (#111111) and every page outside the transcript keep the
+      // look's original depth. #1c1c1b is the perceptual midpoint between
+      // Claude's #151515 and VS Code's #232326.
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
       'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
@@ -2561,12 +2654,12 @@ window.__ModuleLoader__.load({
       return merged;
     })();
 
-    /* Copy for the five-slot font panel (v1.4–v1.7). Chinese and English are the
+    /* Copy for the four-slot font panel (v1.4–v1.7). Chinese and English are the
        authored pair and every other locale carries the same keys, so the panel
        never falls back to another language mid-sentence. */
     const EXTRA_COPY_V14 = {
       zh: {
-        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与终端五个区域的字体。每个区域只选一款，中文沿字体链回退到下一款能画它的字体。',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与工具四个区域的字体。每个区域只选一款，中文沿字体链回退到下一款能画它的字体。终端字体仍由 设置 → 通用 管理。',
         'panel.fontSlotUi': '界面骨架',
         'panel.fontSlotBody': '对话正文',
         'panel.fontSlotHeading': '标题 H1–H4',
@@ -2596,10 +2689,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': '代码字重',
         'panel.fontWeightAuto': '自动',
         'panel.specimenTitle': '整体预览',
-        'panel.fontsNativeNote': '界面骨架、代码与终端会同时写入「设置 → 通用」的字体，两边保持一致；对话正文与标题只影响本插件。',
+        'panel.fontsNativeNote': 'DSH 的 设置 → 通用 是字体基线：本插件只读取它，不再写入。这里选择的字体只在对应区域覆盖基线；侧栏终端继续跟随 设置 → 通用。',
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
-        'panel.fontResetInfo': '点一下会清空：五个区域的字体选择、连字开关、代码字重，并关闭「使用自定义字体」。',
-        'panel.fontResetPlan': '「设置 → 通用」会变回当前风格的默认设置。',
+        'panel.fontResetInfo': '点一下会清空：四个区域的字体选择、连字开关、代码字重，并关闭「使用自定义字体」。',
+        'panel.fontResetPlan': '「设置 → 通用」不会被改动；清空后各区域回到当前风格或设置基线。',
         'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
         'panel.fontChainHostUnset': '没有设置，跟随 设置 → 通用 的值。',
@@ -2613,7 +2706,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': '清除自定义字体',
       },
       en: {
-        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to give the interface chrome, conversation body, headings, code and terminal a family each. One family per area; Chinese text falls through the chain to the next family that can draw it.',
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set a family for the interface chrome, conversation body, headings, and code & tools. One family per area; Chinese text falls through the chain to the next family that can draw it. The sidebar terminal stays under Settings → General.',
         'panel.fontSlotUi': 'Interface chrome',
         'panel.fontSlotBody': 'Conversation body',
         'panel.fontSlotHeading': 'Headings H1–H4',
@@ -2643,10 +2736,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Code weight',
         'panel.fontWeightAuto': 'Auto',
         'panel.specimenTitle': 'Full preview',
-        'panel.fontsNativeNote': 'Interface chrome, code and terminal are also written to Settings → General so both stay in sync; the conversation body and headings only affect this plugin.',
+        'panel.fontsNativeNote': 'DSH Settings → General is the baseline: this plugin reads it and never writes it. A face chosen here only overrides the matching area; the sidebar terminal keeps following Settings → General.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
-        'panel.fontResetInfo': 'Clears the font choice in all five slots, the ligature switch and the code weight, then turns "Use custom fonts" off.',
-        'panel.fontResetPlan': 'Settings → General goes back to the current look defaults.',
+        'panel.fontResetInfo': 'Clears the font choice in all four slots, the ligature switch and the code weight, then turns "Use custom fonts" off.',
+        'panel.fontResetPlan': 'Settings → General is left untouched; cleared slots fall back to the current look or the Settings baseline.',
         'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
         'panel.fontChainHostUnset': 'Not set; follows Settings → General.',
@@ -2660,7 +2753,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Clear custom fonts',
       },
       ja: {
-        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コード、ターミナルの5つの領域にそれぞれフォントを指定できます。1領域につき1つ選び、中国語はフォントチェーンをたどって描ける次のフォントに切り替わります。',
+        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コードとツールの4つの領域にそれぞれフォントを指定できます。1領域につき1つ選び、中国語はフォントチェーンをたどって描ける次のフォントに切り替わります。サイドバーのターミナルは「設定 → 一般」のままです。',
         'panel.fontSlotUi': 'インターフェース',
         'panel.fontSlotBody': '会話本文',
         'panel.fontSlotHeading': '見出し H1–H4',
@@ -2690,10 +2783,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'コードの太さ',
         'panel.fontWeightAuto': '自動',
         'panel.specimenTitle': '全体プレビュー',
-        'panel.fontsNativeNote': 'インターフェース、コード、ターミナルは「設定 → 一般」のフォントにも書き込まれ、両方が同じ表示になります。会話本文と見出しは本プラグインだけに適用されます。',
+        'panel.fontsNativeNote': 'DSH の「設定 → 一般」はベースラインです。このプラグインは読み取るだけで、書き込みません。ここで選んだフォントは対応する領域だけを上書きし、サイドバーのターミナルは「設定 → 一般」に従います。',
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
-        'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
-        'panel.fontResetPlan': '「設定 → 一般」は現在のスタイルの既定に戻ります。',
+        'panel.fontResetInfo': '消去されるもの：4 つの領域のフォント選択、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
+        'panel.fontResetPlan': '「設定 → 一般」は変更されません。消去後は各領域が現在のスタイルまたは設定のベースラインに戻ります。',
         'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
         'panel.fontChainHostUnset': '未設定。設定 → 一般 の値に従います。',
@@ -2707,7 +2800,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'カスタムフォントを消去',
       },
       es: {
-        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para dar su propia fuente a la interfaz, el cuerpo de la conversación, los títulos, el código y la terminal. Una sola fuente por área; el chino baja por la cadena hasta la siguiente que pueda dibujarlo.',
+        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para dar su propia fuente a la interfaz, el cuerpo de la conversación, los títulos y el código y las herramientas. Una sola fuente por área; el chino baja por la cadena hasta la siguiente que pueda dibujarlo. La terminal lateral sigue en Ajustes → General.',
         'panel.fontSlotUi': 'Interfaz',
         'panel.fontSlotBody': 'Cuerpo de la conversación',
         'panel.fontSlotHeading': 'Títulos H1–H4',
@@ -2737,10 +2830,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Grosor del código',
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Vista completa',
-        'panel.fontsNativeNote': 'La interfaz, el código y la terminal también se escriben en Ajustes → General para que ambos coincidan; el cuerpo y los títulos solo afectan a este plugin.',
+        'panel.fontsNativeNote': 'Ajustes → General de DSH es la base: este plugin la lee y nunca la escribe. La fuente elegida aquí solo sustituye el área correspondiente; la terminal lateral sigue usando Ajustes → General.',
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
-        'panel.fontResetInfo': 'Borra: la fuente de los cinco apartados, el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
-        'panel.fontResetPlan': 'Ajustes → General vuelve a los valores del estilo actual.',
+        'panel.fontResetInfo': 'Borra: la fuente de las cuatro áreas, el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
+        'panel.fontResetPlan': 'Ajustes → General no se modifica; al borrar, cada área vuelve al estilo actual o a la base de Ajustes.',
         'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
         'panel.fontChainHostUnset': 'Sin definir; sigue Ajustes → General.',
@@ -2754,7 +2847,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Borrar fuentes personalizadas',
       },
       fr: {
-        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour donner sa police à l'interface, au corps de la conversation, aux titres, au code et au terminal. Une seule police par zone ; le chinois descend la chaîne jusqu'à la suivante capable de le dessiner.",
+        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour donner sa police à l'interface, au corps de la conversation, aux titres et au code et aux outils. Une seule police par zone ; le chinois descend la chaîne jusqu'à la suivante capable de le dessiner. Le terminal latéral reste géré dans Paramètres → Général.",
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corps de la conversation',
         'panel.fontSlotHeading': 'Titres H1–H4',
@@ -2784,10 +2877,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Graisse du code',
         'panel.fontWeightAuto': 'Automatique',
         'panel.specimenTitle': 'Aperçu complet',
-        'panel.fontsNativeNote': "L'interface, le code et le terminal sont aussi écrits dans Paramètres → Général pour rester cohérents ; le corps et les titres ne concernent que ce plugin.",
+        'panel.fontsNativeNote': "Paramètres → Général de DSH sert de base : ce plugin la lit sans jamais l’écrire. La police choisie ici ne remplace que la zone correspondante ; le terminal latéral continue de suivre Paramètres → Général.",
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
-        'panel.fontResetInfo': 'Efface : le choix de police des cinq zones, l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
-        'panel.fontResetPlan': 'Paramètres → Général revient aux réglages du style actuel.',
+        'panel.fontResetInfo': 'Efface : le choix de police des quatre zones, l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
+        'panel.fontResetPlan': 'Paramètres → Général n’est pas modifié ; après l’effacement, chaque zone revient au style actuel ou à la base des paramètres.',
         'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
         'panel.fontChainHostUnset': 'Non défini ; suit Paramètres → Général.',
@@ -2801,7 +2894,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Effacer les polices personnalisées',
       },
       de: {
-        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert bekommen Oberfläche, Gesprächstext, Überschriften, Code und Terminal jeweils eine eigene Schrift. Eine Schrift pro Bereich; chinesischer Text fällt die Kette hinab zur nächsten, die ihn darstellen kann.',
+        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert bekommen Oberfläche, Gesprächstext, Überschriften sowie Code und Werkzeuge jeweils eine eigene Schrift. Eine Schrift pro Bereich; chinesischer Text fällt die Kette hinab zur nächsten, die ihn darstellen kann. Das Seitenleisten-Terminal bleibt unter Einstellungen → Allgemein.',
         'panel.fontSlotUi': 'Oberfläche',
         'panel.fontSlotBody': 'Gesprächstext',
         'panel.fontSlotHeading': 'Überschriften H1–H4',
@@ -2831,10 +2924,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Code-Schriftstärke',
         'panel.fontWeightAuto': 'Automatisch',
         'panel.specimenTitle': 'Gesamtvorschau',
-        'panel.fontsNativeNote': 'Oberfläche, Code und Terminal werden auch in Einstellungen → Allgemein geschrieben, damit beides übereinstimmt; Gesprächstext und Überschriften betreffen nur dieses Plugin.',
+        'panel.fontsNativeNote': 'Einstellungen → Allgemein von DSH ist die Basis: Dieses Plugin liest sie nur und schreibt sie nie. Die hier gewählte Schrift überschreibt nur den passenden Bereich; das Seitenleisten-Terminal folgt weiterhin Einstellungen → Allgemein.',
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
-        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen, den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
-        'panel.fontResetPlan': 'Einstellungen → Allgemein übernimmt wieder die Vorgaben des aktuellen Stils.',
+        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen vier Bereichen, den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
+        'panel.fontResetPlan': 'Einstellungen → Allgemein bleibt unverändert; nach dem Löschen fallen die Bereiche auf den aktuellen Stil oder die Einstellungsbasis zurück.',
         'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
         'panel.fontChainHostUnset': 'Nicht gesetzt; folgt Einstellungen → Allgemein.',
@@ -2848,7 +2941,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Eigene Schriften löschen',
       },
       ru: {
-        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать собственную гарнитуру интерфейсу, тексту беседы, заголовкам, коду и терминалу. По одной гарнитуре на область; китайский текст спускается по цепочке к следующей, которая его нарисует.',
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать собственную гарнитуру интерфейсу, тексту беседы, заголовкам, а также коду и инструментам. По одной гарнитуре на область; китайский текст спускается по цепочке к следующей, которая его нарисует. Терминал на боковой панели по-прежнему в Настройки → Общие.',
         'panel.fontSlotUi': 'Интерфейс',
         'panel.fontSlotBody': 'Текст беседы',
         'panel.fontSlotHeading': 'Заголовки H1–H4',
@@ -2878,10 +2971,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Насыщенность кода',
         'panel.fontWeightAuto': 'Авто',
         'panel.specimenTitle': 'Общий предпросмотр',
-        'panel.fontsNativeNote': 'Интерфейс, код и терминал также записываются в Настройки → Общие, чтобы настройки совпадали; текст беседы и заголовки действуют только в этом плагине.',
+        'panel.fontsNativeNote': 'Настройки → Общие в DSH — это базовая линия: плагин только читает её и никогда не записывает. Выбранный здесь шрифт заменяет только соответствующую область; терминал на боковой панели продолжает следовать Настройки → Общие.',
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
-        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях, переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
-        'panel.fontResetPlan': 'Настройки → Общие вернутся к значениям текущего стиля.',
+        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех четырёх областях, переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
+        'panel.fontResetPlan': 'Настройки → Общие не изменяются; после очистки области возвращаются к текущему стилю или базовой линии настроек.',
         'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
         'panel.fontChainHostUnset': 'Не задано; берётся из Настройки → Общие.',
@@ -2895,7 +2988,7 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Очистить свои шрифты',
       },
       pt: {
-        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para dar uma fonte própria à interface, ao corpo da conversa, aos títulos, ao código e ao terminal. Uma fonte por área; o chinês percorre a cadeia até a próxima capaz de desenhá-lo.',
+        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para dar uma fonte própria à interface, ao corpo da conversa, aos títulos e ao código e ferramentas. Uma fonte por área; o chinês percorre a cadeia até a próxima capaz de desenhá-lo. O terminal lateral continua em Configurações → Geral.',
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corpo da conversa',
         'panel.fontSlotHeading': 'Títulos H1–H4',
@@ -2925,10 +3018,10 @@ window.__ModuleLoader__.load({
         'panel.fontWeight': 'Peso do código',
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Pré-visualização completa',
-        'panel.fontsNativeNote': 'Interface, código e terminal também são gravados em Configurações → Geral para manter a coerência; o corpo e os títulos afetam apenas este plugin.',
+        'panel.fontsNativeNote': 'Configurações → Geral do DSH é a base: este plugin apenas a lê, nunca a grava. A fonte escolhida aqui substitui apenas a área correspondente; o terminal lateral continua seguindo Configurações → Geral.',
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
-        'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas, a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
-        'panel.fontResetPlan': 'Configurações → Geral volta aos padrões do estilo atual.',
+        'panel.fontResetInfo': 'Limpa: a fonte das quatro áreas, a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
+        'panel.fontResetPlan': 'Configurações → Geral não é alterado; após a limpeza, cada área volta ao estilo atual ou à base das configurações.',
         'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
         'panel.fontChainHostUnset': 'Não definido; segue Configurações → Geral.',
@@ -2957,17 +3050,8 @@ window.__ModuleLoader__.load({
 
     let store = null;
     let applyActive = function () {};
-    /** Cleared by every panel interaction so an explicit choice always wins. */
-    let resetNativeOverrides = function () {};
     /** The look in effect, for the panel's labels. */
     let activeLook = null;
-    /**
-     * What each native role would be without this plugin: the value captured
-     * before the first write, or the host's own value while we do not manage it.
-     * "Follow the look" must resolve against this and never against the live
-     * value, which holds our own write and would feed it back.
-     */
-    const nativeBaseline = { text: '', code: '', terminal: '' };
 
     const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
 
@@ -3115,42 +3199,33 @@ window.__ModuleLoader__.load({
       };
     }
 
-    /**
-     * Picking a look is an explicit instruction: drop any stale "the reader
-     * edited this role by hand" latch and any settling window, so every look —
-     * with or without its own fonts — takes effect on the first click.
-     */
+    /** Picking a look is an explicit instruction: apply it immediately. */
     function selectBoth(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.selectBoth(id);
       applyActive();
     }
 
     function selectLight(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setLight(id);
       applyActive();
     }
 
     function selectDark(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setDark(id);
       applyActive();
     }
 
     function toggleSame(nextSame) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setSame(nextSame);
       applyActive();
     }
 
     function resetStyles() {
       if (store === null) return;
-      resetNativeOverrides();
       store.reset();
       applyActive();
     }
@@ -3158,21 +3233,18 @@ window.__ModuleLoader__.load({
     /** Clear the font section only; the look keeps its own fonts again. */
     function resetFonts() {
       if (store === null) return;
-      resetNativeOverrides();
       store.resetFonts();
       applyActive();
     }
 
     function toggleFonts(nextOn) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontOn(nextOn);
       applyActive();
     }
 
     function pickFontSlot(slot, kind, value) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontPick(slot, kind, value);
       if (slot === 'code' && kind === 'latin') {
         // A family without ligature support cannot honour a ticked box; clear it
@@ -3185,14 +3257,12 @@ window.__ModuleLoader__.load({
 
     function setFontLigatures(nextValue) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontLigatures(nextValue);
       applyActive();
     }
 
     function setFontCodeWeight(nextValue) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontCodeWeight(nextValue);
       applyActive();
     }
@@ -3235,7 +3305,6 @@ window.__ModuleLoader__.load({
       }, []);
       return scheme;
     }
-
     /* ------------------------------------------------------------------ *
      * Components.                                                          *
      * ------------------------------------------------------------------ */
@@ -3530,7 +3599,6 @@ window.__ModuleLoader__.load({
       body: 'panel.fontSlotBody',
       heading: 'panel.fontSlotHeading',
       code: 'panel.fontSlotCode',
-      terminal: 'panel.fontSlotTerminal',
     };
 
     function Chevron(props) {
@@ -3739,14 +3807,13 @@ window.__ModuleLoader__.load({
 
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
-      const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
       if (stack !== null) {
         // A role keyword at the head cannot be named; followLabel renders it as
         // a system default instead.
-        return familyOnDuty(stack) || firstFamily(stack) || firstFamily(nativeBaseline[role]);
+        return familyOnDuty(stack) || firstFamily(stack);
       }
-      return firstFamily(nativeBaseline[role]);
+      return firstFamily(hostFontFamilies[FONT_HOST_ROLES[slot] || 'text']);
     }
 
     /**
@@ -3757,7 +3824,7 @@ window.__ModuleLoader__.load({
      * phrases ("system UI font" vs "system default") made two looks that both
      * leave fonts alone read as if they behaved differently, so the label is now
      * chosen by slot kind only: plain default for text, default monospace for
-     * code and terminal.
+     * code.
      */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
@@ -3773,17 +3840,9 @@ window.__ModuleLoader__.load({
      * keywords are left (`ui-monospace` and friends name a role, not a face).
      */
     function resolvedCodeFamily(font, look) {
-      const picked = familyOfValue(font.slots.code.latin);
-      if (picked !== null) return picked;
-      const stack = lookStack('code', look);
-      if (stack !== null) {
-        // Null when a role keyword leads the stack: the face is the platform's
-        // choice, so no name and no ligature claim is made about it.
-        return familyOnDuty(stack);
-      }
-      // A look that carries no code font (minimal, neon, blue) leaves the host's
-      // own setting in charge, under the same rule.
-      return familyOnDuty(nativeBaseline.code);
+      // Null when a role keyword leads the stack: the face is the platform's
+      // choice, so no name and no ligature claim is made about it.
+      return familyOnDuty(resolveSlot('code', font, look).stack);
     }
 
     /**
@@ -3801,42 +3860,9 @@ window.__ModuleLoader__.load({
       return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
-    /**
-     * Where a slot's stack came from, and what it is.
-     *
-     * `fallback` means nothing else supplied a stack — neither the slot, nor the
-     * look, nor the host — so this is the plugin's own constant. The chain line
-     * says so instead of presenting the plugin's fallback as the live value.
-     */
-    function effectiveStackInfo(slot, pick, look) {
-      const own = fontStack(slot, pick);
-      if (own !== null) return { stack: own, source: 'slot' };
-      const fromLook = lookStack(slot, look);
-      if (typeof fromLook === 'string' && fromLook !== '') return { stack: fromLook, source: 'look' };
-      const role = FONT_NATIVE_ROLES[slot];
-      const baseline = role === undefined ? '' : nativeBaseline[role];
-      if (typeof baseline === 'string' && baseline !== '') return { stack: baseline, source: 'host' };
-      return { stack: FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'], source: 'fallback' };
-    }
-
-    /**
-     * The stack a slot's sample must be painted with.
-     *
-     * Falling back to `undefined` makes the sample inherit the panel's own font,
-     * which is the look's interface face — that is why the terminal sample came
-     * out in a pixel font while the slot read "system monospace": no look sets a
-     * terminal font, so the chain has to continue into the host's own value and
-     * then the plugin's fallbacks instead of stopping at nothing.
-     */
-    function effectiveStack(slot, pick, look) {
-      return effectiveStackInfo(slot, pick, look).stack;
-    }
-
-    /** The CSS stack a slot falls back to when it follows the current look. */
-    function lookStack(slot, look) {
-      if (look === null || look === undefined) return null;
-      const stack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
-      return typeof stack === 'string' && stack !== '' ? stack : null;
+    /** The stack a slot's sample must be painted with. */
+    function effectiveStack(slot, font, look) {
+      return resolveSlot(slot, font, look).stack;
     }
 
     /**
@@ -3879,7 +3905,7 @@ window.__ModuleLoader__.load({
           alive = false;
         };
       }, []);
-      const sampleStyle = { fontFamily: effectiveStack(slot, pick, look) };
+      const sampleStyle = { fontFamily: effectiveStack(slot, font, look) };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -3925,24 +3951,15 @@ window.__ModuleLoader__.load({
               h(
                 'span',
                 { className: 'dshss-slotHint' },
-                t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
+                t('panel.fontSyncLocal')
               ),
               // One picker per slot, because a slot stores one family: the rest of
-              // the chain is the bundled fallbacks. The chain is printed instead
-              // of explained, which is also how the reader can see which Chinese
-              // family will draw.
+              // the chain is the look, the host baseline or the bundled fallbacks.
+              // Print the same resolved chain for every source, so a look that
+              // carries no face never collapses into a "not set" line while a
+              // look that does carries one.
               (function () {
-                // The same stack the sample is painted with, so the chain line
-                // and the preview never disagree. When nothing supplies a stack
-                // (the terminal: no look sets one, the host holds no value) the
-                // line says where the value comes from instead of listing a
-                // candidate chain the plugin never applies.
-                const info = effectiveStackInfo(slot, pick, look);
-                if (info.source === 'fallback') {
-                  return h('span', { className: 'dshss-slotHint' }, t('panel.fontChainHostUnset'));
-                }
-                const stack = info.stack;
-                if (stack === null) return null;
+                const stack = resolveSlot(slot, font, look).stack;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
                 }).filter(function (name) { return name !== ''; });
@@ -4009,7 +4026,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /** All five slots rendered side by side, the way the reader asked to see them. */
+    /** All four slots rendered side by side, the way the reader asked to see them. */
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
@@ -4018,7 +4035,7 @@ window.__ModuleLoader__.load({
       // with `undefined` fell back to the interface font, so the specimen showed
       // the chrome face no matter what the row said.
       const sampleStack = function (slot) {
-        return effectiveStack(slot, font.slots[slot], look);
+        return effectiveStack(slot, font, look);
       };
       const row = function (slot, text, extra) {
         return h(
@@ -4052,7 +4069,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.heading)),
           h(
             'span',
-            { className: 'dshss-specimenHeadings', style: headingStack === null ? undefined : { fontFamily: headingStack } },
+            { className: 'dshss-specimenHeadings', style: { fontFamily: headingStack } },
             h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
             h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
           )
@@ -4062,19 +4079,6 @@ window.__ModuleLoader__.load({
           { key: 'code', className: 'dshss-specimenRow' },
           h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.code)),
           h('span', { className: 'dshss-specimenText dshss-specimenCode', style: codeStyle }, t('panel.fontSample.code'))
-        ),
-        h(
-          'div',
-          { key: 'terminal', className: 'dshss-specimenRow' },
-          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.terminal)),
-          h(
-            'span',
-            {
-              className: 'dshss-specimenText dshss-specimenTerminal',
-              style: { fontFamily: effectiveStack('terminal', font.slots.terminal, look) },
-            },
-            t('panel.fontSample.terminal')
-          )
         )
       );
     }
@@ -4208,10 +4212,23 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** Re-render the panel when DSH's own font settings change. */
+    function useHostFontRefresh() {
+      const [, setRevision] = React.useState(0);
+      React.useEffect(function () {
+        const refresh = function () { setRevision(function (value) { return value + 1; }); };
+        hostFontListeners.add(refresh);
+        return function () {
+          hostFontListeners.delete(refresh);
+        };
+      }, []);
+    }
+
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
       const look = props.look;
+      useHostFontRefresh();
       const system = useSystemFonts(font.on);
       const [openSlot, setOpenSlot] = React.useState(null);
       // Saved picks survive the switch being off, so the section can say so.
@@ -4442,7 +4459,6 @@ window.__ModuleLoader__.load({
         )
       );
     }
-
     /* ------------------------------------------------------------------ *
      * Plugin body.                                                         *
      * ------------------------------------------------------------------ */
@@ -4490,8 +4506,8 @@ window.__ModuleLoader__.load({
       store = createStore(readStoredSelection());
       let disposeLayer = null;
       let fontStyleElement = null;
-      /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
+      /** The one-time cleanup below runs once per page load. */
+      let legacyFontsRestored = false;
 
       /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
       const GENERIC_FAMILIES = [
@@ -4516,33 +4532,13 @@ window.__ModuleLoader__.load({
       };
 
       /**
-       * True when a stored "original" family is really one of the looks' own
-       * stacks. A page reload while a look font is applied captures the value this
-       * plugin wrote as if the reader had chosen it; remembering that as the
-       * original turns every later release into a no-op ("restore" rewrites the
-       * same stack), which is how the interface got stuck on one look's font.
+       * The old versions wrote the look's families into DSH's own font settings.
+       * That is the coupling this version removes. The memory key is kept for
+       * one load only: if the live value is still exactly what the old version
+       * wrote, restore the value it replaced; if the reader has edited Settings
+       * since then, leave their choice alone.
        */
-      const looksOwnedStack = function (role, value) {
-        if (typeof value !== 'string' || value === '') return false;
-        // Compare only within the same role: a look's code stack must never be
-        // mistaken for a text baseline (or the reverse) just because it is one of
-        // the looks' families. No look declares a terminal font.
-        if (role === 'terminal') return false;
-        const key = familySet(value);
-        return STYLES.some(function (style) {
-          if (role === 'code') {
-            return typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key;
-          }
-          return typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key;
-        });
-      };
-
-      /**
-       * A page reload does not run the plugin's cleanup, so the originals we
-       * replaced have to survive in storage; otherwise the next load would
-       * capture the family we wrote as if it were the reader's own.
-       */
-      const readNativeMemory = function () {
+      const readLegacyNativeMemory = function () {
         try {
           const raw = window.localStorage.getItem(NATIVE_FONT_KEY);
           if (raw === null || raw === '') return null;
@@ -4562,15 +4558,68 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const writeNativeMemory = function () {
+      const restoreLegacyNativeFonts = function () {
+        if (legacyFontsRestored) return;
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object') return;
+        if (typeof theme.getTheme !== 'function' || typeof theme.setFontFamily !== 'function') return;
+        const memory = readLegacyNativeMemory();
+        if (memory === null) {
+          legacyFontsRestored = true;
+          return;
+        }
+        let current = null;
         try {
-          if (nativeFont.saved === null || Object.keys(nativeFont.written).length === 0) {
-            window.localStorage.removeItem(NATIVE_FONT_KEY);
-            return;
+          const snapshot = theme.getTheme();
+          current = snapshot !== null && typeof snapshot === 'object'
+            && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+            ? snapshot.fontFamilies
+            : null;
+        } catch (error) {
+          reportOnce('legacy-font-read', error);
+          return;
+        }
+        if (current === null) return;
+        let failed = false;
+        for (const role of ['text', 'code', 'terminal']) {
+          const written = memory.written[role];
+          if (typeof written !== 'string' || written === '') continue;
+          if (familySet(current[role]) !== familySet(written)) continue;
+          try {
+            theme.setFontFamily(role, memory.saved[role] || '');
+          } catch (error) {
+            failed = true;
+            reportOnce('legacy-font-restore', error);
+            break;
           }
-          window.localStorage.setItem(NATIVE_FONT_KEY, JSON.stringify({ saved: nativeFont.saved, written: nativeFont.written }));
-        } catch (_error) {
-          // Storage may be unavailable; the session still restores on its own.
+        }
+        legacyFontsRestored = true;
+        if (!failed) {
+          try {
+            window.localStorage.removeItem(NATIVE_FONT_KEY);
+          } catch (_error) {
+            // Storage may be unavailable; the write itself is already undone.
+          }
+        }
+      };
+
+      /** Read the host's baseline without ever writing it back. */
+      const readHostFontFamilies = function () {
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object' || typeof theme.getTheme !== 'function') {
+          setHostFontFamilies({ text: '', code: '' });
+          return;
+        }
+        try {
+          const snapshot = theme.getTheme();
+          const families = snapshot !== null && typeof snapshot === 'object'
+            && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+            ? snapshot.fontFamilies
+            : {};
+          setHostFontFamilies(families);
+        } catch (error) {
+          setHostFontFamilies({ text: '', code: '' });
+          reportOnce('host-fonts', error);
         }
       };
 
@@ -4608,160 +4657,6 @@ window.__ModuleLoader__.load({
         lastLayerKey = key;
       };
 
-      /**
-       * Mirror the font slots into the host's own font settings for the roles
-       * that have one, so "Settings → General" shows the family the panel shows.
-       * A role the reader edits there afterwards wins: the plugin notices the
-       * value is no longer the one it wrote and stops touching that role.
-       */
-      let writingNativeFonts = false;
-      const applyNativeFonts = function (selection, look) {
-        const theme = ctx.theme;
-        if (theme === null || typeof theme !== 'object') return;
-        if (typeof theme.setFontFamily !== 'function' || typeof theme.getTheme !== 'function') return;
-        const snapshot = theme.getTheme();
-        const current = snapshot !== null && typeof snapshot === 'object'
-          && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
-          ? snapshot.fontFamilies
-          : null;
-        if (current === null) return;
-        if (nativeFont.saved === null) {
-          const remembered = readNativeMemory();
-          if (remembered !== null) {
-            nativeFont.saved = remembered.saved;
-            nativeFont.written = remembered.written;
-          } else {
-            nativeFont.saved = {};
-            for (const role of ['text', 'code', 'terminal']) {
-              nativeFont.saved[role] = typeof current[role] === 'string' ? current[role] : '';
-            }
-          }
-          // Either path can hand us one of our own stacks; fall back to the host
-          // default instead of treating it as the reader's original font. Take the
-          // role over as well, so the next "no look font here" releases it even
-          // when the stored write record was lost with the memory key.
-          for (const role of ['text', 'code', 'terminal']) {
-            if (!looksOwnedStack(role, nativeFont.saved[role])) continue;
-            nativeFont.saved[role] = '';
-            if (nativeFont.written[role] === undefined && typeof current[role] === 'string' && current[role] !== '') {
-              nativeFont.written[role] = current[role];
-            }
-          }
-        }
-        const font = selection.font;
-        const desired = {};
-        for (const role of ['text', 'code', 'terminal']) {
-          const stack = font.on ? fontStack(NATIVE_SLOT_OF[role], font.slots[NATIVE_SLOT_OF[role]]) : null;
-          if (stack !== null) {
-            desired[role] = stack;
-            continue;
-          }
-          if (look !== null && look !== undefined) {
-            const lookStack = role === 'text' ? look.fontFamily : role === 'code' ? look.codeFontFamily : undefined;
-            if (typeof lookStack === 'string' && lookStack !== '') {
-              desired[role] = lookStack;
-              continue;
-            }
-          }
-          desired[role] = null;
-        }
-        const live = {};
-        for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
-        let dirty = false;
-        for (const role of ['text', 'code', 'terminal']) {
-          if (nativeFont.overridden[role] === true) continue;
-          const written = nativeFont.written[role];
-          const previousLive = nativeFont.lastLive[role];
-          const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
-          const stack = desired[role];
-          // While the plugin does not manage a role, whatever the host shows is
-          // the reader's own choice: adopt it as the baseline a later release
-          // returns to, unless it is one of our own look stacks.
-          if (
-            written === undefined
-            && previousLive !== undefined
-            && familySet(live[role]) !== familySet(previousLive)
-            && !looksOwnedStack(role, live[role])
-          ) {
-            nativeFont.saved[role] = live[role];
-          }
-          // A new pick supersedes a write that is still landing. Comparing the
-          // target with what we last wrote separates "the reader changed the
-          // selection" from "our own write has not shown up yet", which the
-          // settling window alone cannot do — on its own it swallowed a style
-          // switch made within 2.5 s of the previous write, so the previous
-          // look's font stayed in place until a second round trip.
-          const targetKey = stack === null ? null : familySet(stack);
-          const writtenKey = written === undefined ? null : familySet(written);
-          const changing = targetKey !== writtenKey;
-          if (settling && !changing) continue;
-          // Only a role whose live value actually moved away from what we last
-          // observed was edited outside the panel. Without the `lastLive` guard a
-          // write that simply had not landed yet looked like a manual edit, which
-          // froze that role: no later style switch could touch it.
-          if (
-            !settling
-            && written !== undefined
-            && previousLive !== undefined
-            && familySet(live[role]) !== familySet(written)
-            && familySet(live[role]) !== familySet(previousLive)
-            && familySet(live[role]) !== familySet(desired[role] === null ? '' : desired[role])
-          ) {
-            // Someone changed this role outside the panel; keep their choice.
-            nativeFont.overridden[role] = true;
-            continue;
-          }
-          if (stack === null) {
-            if (written === undefined) continue;
-            theme.setFontFamily(role, nativeFont.saved[role] || '');
-            nativeFont.pending[role] = Date.now();
-            delete nativeFont.written[role];
-            dirty = true;
-            continue;
-          }
-          if (familySet(live[role]) === familySet(stack)) {
-            if (written !== stack) {
-              nativeFont.written[role] = stack;
-              dirty = true;
-            }
-            continue;
-          }
-          nativeFont.pending[role] = Date.now();
-          theme.setFontFamily(role, stack);
-          nativeFont.written[role] = stack;
-          dirty = true;
-        }
-        // What the host showed this pass: the next pass can tell "our write has
-        // not landed yet" (value unchanged) from "the reader edited Settings"
-        // (value moved), instead of treating both as an outside edit and freezing
-        // the role for every later style switch.
-        for (const role of ['text', 'code', 'terminal']) nativeFont.lastLive[role] = live[role];
-        if (dirty) writeNativeMemory();
-        // Publish the baseline after the write pass, so a "follow" pick resolves
-        // against the host's own value rather than against the family we just
-        // wrote into that role.
-        for (const role of ['text', 'code', 'terminal']) {
-          const saved = nativeFont.saved === null ? undefined : nativeFont.saved[role];
-          nativeBaseline[role] = nativeFont.overridden[role] === true || typeof saved !== 'string'
-            ? live[role]
-            : saved;
-        }
-      };
-
-      /**
-       * setFontFamily publishes theme/change synchronously, so a re-entrant call
-       * would read the old value, write again, and loop until the renderer died.
-       */
-      const syncNativeFonts = function (selection, look) {
-        if (writingNativeFonts) return;
-        writingNativeFonts = true;
-        try {
-          applyNativeFonts(selection, look);
-        } finally {
-          writingNativeFonts = false;
-        }
-      };
-
       const syncFonts = function () {
         const selection = store.getSnapshot();
         const font = selection.font;
@@ -4769,31 +4664,59 @@ window.__ModuleLoader__.load({
         const lightLook = findStyle(selection.light);
         const darkLook = selection.same ? lightLook : findStyle(selection.dark);
         const look = scheme === 'dark' ? darkLook : lightLook;
-        // A scheme flip resolves to a different look when light and dark carry
-        // separate picks. That is a look switch without a panel click, so drop the
-        // same latches a click would: otherwise a stale manual-edit latch keeps the
-        // previous look's font on the side that just became active.
-        if (activeLook !== look) resetNativeOverrides();
         activeLook = look;
-        if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
-        else document.documentElement.removeAttribute(FONTS_ATTR);
-        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"]):not([contenteditable])';
+        readHostFontFamilies();
+
+        const ui = resolveSlot('ui', font, look);
+        const body = resolveSlot('body', font, look);
+        const heading = resolveSlot('heading', font, look);
+        const code = resolveSlot('code', font, look);
+        const uiOwned = ui.source === 'custom' || ui.source === 'look';
+        const bodyOwned = body.source === 'custom' || body.source === 'look';
+        const headingOwned = heading.source === 'custom' || heading.source === 'look';
+        const codeOwned = code.source === 'custom' || code.source === 'look';
+        const prefix = 'html[' + FONTS_ATTR + ']';
         const rules = [];
-        if (font.on) {
-          const bodyStack = fontStack('body', font.slots.body);
-          if (bodyStack !== null) rules.push(scope + '{font-family:' + bodyStack + '}');
-          const headingStack = fontStack('heading', font.slots.heading);
-          if (headingStack !== null) {
-            rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+
+        // The interface owns the body variable only when the theme itself has a
+        // face for it. Otherwise DSH's own setting stays in charge.
+        if (uiOwned) rules.push(prefix + ' body{--dsw-font-family:' + ui.stack + '}');
+
+        // The conversation body must be re-stated on the transcript itself:
+        // assistant Markdown uses a `font:` shorthand, so an ancestor family
+        // alone never reaches it. When only the interface was overridden, reset
+        // the transcript to the host's own baseline rather than letting the
+        // interface face leak into messages. Target the text containers rather
+        // than the whole chat column, so action labels and timestamps stay on
+        // the interface face.
+        const chatStack = bodyOwned ? body.stack : (uiOwned ? hostStack('body') : null);
+        if (chatStack !== null) {
+          rules.push(prefix + ' [data-message-bubble]{font-family:' + chatStack + '}');
+          rules.push(prefix + ' [data-phase] [class*="_markdown"]{font-family:' + chatStack + '}');
+          rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(th,td){font-family:' + chatStack + '}');
+        }
+
+        // Headings are their own slot. If the body was overridden, pin them so
+        // the body stack cannot bleed into h1–h4; without a body override they
+        // already inherit the interface or look face.
+        const headingStack = headingOwned ? heading.stack : (bodyOwned ? hostStack('heading') : null);
+        if (headingStack !== null) {
+          rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+          if (headingOwned) {
             // The conversation header's session title is shell chrome, outside
-            // [data-phase]. DSH renders it as `.titleRow > .titleCluster >
-            // .crumbs` in @deepseek-ai/dsh-client-ui-conversation, and every
-            // class carries a per-build hash prefix, so the CSS-module local
-            // name is the only stable part to match.
-            rules.push('html[' + FONTS_ATTR + '] [class*="_titleCluster"]{font-family:' + headingStack + '}');
+            // [data-chat-flow]. Match the CSS-module local name because the
+            // hash prefix changes with every DSH build.
+            rules.push(prefix + ' [class*="_titleCluster"]{font-family:' + headingStack + '}');
           }
-          const codeStack = fontStack('code', font.slots.code);
-          if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
+        }
+
+        // Code has one global token. Writing it on the body covers Markdown
+        // code, inline code, tool output and the code-block banner without
+        // touching the host's persisted code-font setting.
+        if (codeOwned) rules.push(prefix + ' body{--ds-font-family-code:' + code.stack + '}');
+
+        if (font.on) {
+          const codeScope = prefix + ' [data-chat-flow] :is(pre,code), ' + prefix + ' [data-phase] [class*="_markdown"] :is(pre,code)';
           // Always state the ligature preference. A ligature-capable family (Fira
           // Code, JetBrains Mono) draws ligatures by default, so "off" has to be
           // written out; omitting the rule leaves the family's own default on and
@@ -4810,10 +4733,11 @@ window.__ModuleLoader__.load({
             codeParts.push('font-feature-settings:"liga" 0,"calt" 0');
           }
           if (font.codeWeight > 0) codeParts.push('font-weight:' + font.codeWeight);
-          if (codeParts.length > 0) rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
+          if (codeParts.length > 0) rules.push(codeScope + '{' + codeParts.join(';') + '}');
         }
+        if (rules.length > 0) document.documentElement.setAttribute(FONTS_ATTR, 'on');
+        else document.documentElement.removeAttribute(FONTS_ATTR);
         if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
-        syncNativeFonts(selection, look);
       };
 
       /*
@@ -4923,10 +4847,6 @@ window.__ModuleLoader__.load({
       };
 
       applyActive = sync;
-      resetNativeOverrides = function () {
-        nativeFont.overridden = {};
-        nativeFont.pending = {};
-      };
 
       ctx.effect(function () {
         const element = document.createElement('style');
@@ -4941,6 +4861,9 @@ window.__ModuleLoader__.load({
       }, 'style-switcher: font stylesheet');
 
       ctx.effect(function () {
+        // One-time migration from the versions that mirrored look fonts into
+        // DSH's own settings. After this the plugin only reads those settings.
+        restoreLegacyNativeFonts();
         sync();
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
@@ -4970,42 +4893,6 @@ window.__ModuleLoader__.load({
           }
           document.documentElement.removeAttribute(STYLE_ATTR);
           document.documentElement.removeAttribute(FONTS_ATTR);
-          if (nativeFont.saved !== null) {
-            // Restore only the roles whose live value is still the one we wrote.
-            // A role the reader edited in Settings after us keeps their choice,
-            // so uninstalling never overwrites a later manual change.
-            let liveFamilies = null;
-            try {
-              const snapshot = ctx.theme.getTheme();
-              liveFamilies = snapshot !== null && typeof snapshot === 'object'
-                && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
-                ? snapshot.fontFamilies
-                : null;
-            } catch (_error) {
-              liveFamilies = null;
-            }
-            for (const role of ['text', 'code', 'terminal']) {
-              const written = nativeFont.written[role];
-              if (written === undefined) continue;
-              if (
-                liveFamilies !== null
-                && typeof liveFamilies[role] === 'string'
-                && familySet(liveFamilies[role]) !== familySet(written)
-              ) {
-                continue;
-              }
-              try {
-                ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
-              } catch (error) {
-                reportOnce('restore', error);
-              }
-            }
-            try {
-              window.localStorage.removeItem(NATIVE_FONT_KEY);
-            } catch (_error) {
-              // Nothing to clean up when storage is unavailable.
-            }
-          }
         };
       }, 'style-switcher: active style layer');
 

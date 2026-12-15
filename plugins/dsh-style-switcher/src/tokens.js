@@ -53,6 +53,12 @@
 
       // Surfaces.
       put('--dsw-alias-bg-base', bg);
+      // Claude's dark conversation canvas is intentionally a step lighter than
+      // its app chrome; keep it a separate token so the sidebar and the pages
+      // outside the transcript keep their own depth.
+      if (typeof mode.conversationBg === 'string' && mode.conversationBg !== '') {
+        put('--dshss-conversation-bg', mode.conversationBg);
+      }
       put('--dsw-alias-bg-layer-1', surface);
       put('--dsw-alias-bg-layer-2', surface2);
       put('--dsw-alias-bg-layer-3', surface3);

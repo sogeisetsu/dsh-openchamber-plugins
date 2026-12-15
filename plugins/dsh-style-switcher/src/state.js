@@ -5,17 +5,8 @@
 
     let store = null;
     let applyActive = function () {};
-    /** Cleared by every panel interaction so an explicit choice always wins. */
-    let resetNativeOverrides = function () {};
     /** The look in effect, for the panel's labels. */
     let activeLook = null;
-    /**
-     * What each native role would be without this plugin: the value captured
-     * before the first write, or the host's own value while we do not manage it.
-     * "Follow the look" must resolve against this and never against the live
-     * value, which holds our own write and would feed it back.
-     */
-    const nativeBaseline = { text: '', code: '', terminal: '' };
 
     const DEFAULT_SELECTION = Object.freeze({ same: true, light: 'default', dark: 'default', font: DEFAULT_FONT });
 
@@ -163,42 +154,33 @@
       };
     }
 
-    /**
-     * Picking a look is an explicit instruction: drop any stale "the reader
-     * edited this role by hand" latch and any settling window, so every look —
-     * with or without its own fonts — takes effect on the first click.
-     */
+    /** Picking a look is an explicit instruction: apply it immediately. */
     function selectBoth(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.selectBoth(id);
       applyActive();
     }
 
     function selectLight(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setLight(id);
       applyActive();
     }
 
     function selectDark(id) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setDark(id);
       applyActive();
     }
 
     function toggleSame(nextSame) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setSame(nextSame);
       applyActive();
     }
 
     function resetStyles() {
       if (store === null) return;
-      resetNativeOverrides();
       store.reset();
       applyActive();
     }
@@ -206,21 +188,18 @@
     /** Clear the font section only; the look keeps its own fonts again. */
     function resetFonts() {
       if (store === null) return;
-      resetNativeOverrides();
       store.resetFonts();
       applyActive();
     }
 
     function toggleFonts(nextOn) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontOn(nextOn);
       applyActive();
     }
 
     function pickFontSlot(slot, kind, value) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontPick(slot, kind, value);
       if (slot === 'code' && kind === 'latin') {
         // A family without ligature support cannot honour a ticked box; clear it
@@ -233,14 +212,12 @@
 
     function setFontLigatures(nextValue) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontLigatures(nextValue);
       applyActive();
     }
 
     function setFontCodeWeight(nextValue) {
       if (store === null) return;
-      resetNativeOverrides();
       store.setFontCodeWeight(nextValue);
       applyActive();
     }
@@ -283,4 +260,3 @@
       }, []);
       return scheme;
     }
-
