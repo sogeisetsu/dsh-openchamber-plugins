@@ -7,7 +7,7 @@
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.5.0';
+    const FONT_FACE_VERSION = '1.6.0';
     const ASSET_VERSION = '1.4.5';
 
     const FONT_FACES = [
@@ -16,6 +16,8 @@
       { family: 'Noto Sans SC', file: 'noto-sans-sc-500.woff2', weight: 500 },
       { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
       { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
+      { family: 'Inter', file: 'inter-500.woff2', weight: 500 },
+      { family: 'Inter', file: 'inter-600.woff2', weight: 600 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
       // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
