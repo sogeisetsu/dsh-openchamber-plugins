@@ -29,9 +29,13 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
 | `dsh-model-favorites` | 2.4.10 | 2.4.9 → **2.4.10** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
+| `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-style-switcher` 1.14.0 将自定义字体与 DSH 自己的字体设置解耦：界面、
+  对话正文、标题与代码四个槽位改为纯 CSS 应用，终端交回设置页；字体链始终
+  显示；Claude 深色对话画布提亮到 `#1c1c1b`，侧边栏保持 `#111111`。内置
+  Inter 补齐 500/600 字重，Claude 回退不再依赖合成粗体。
 - `dsh-model-favorites` 2.4.5 修复审计发现：任何悬停行（以及触屏行）都显示
   思考档位 chip；小目录菜单和思考面板也能获得键盘焦点；输入法组合输入与搜索框
   的 Home/End 不再被劫持；折叠分组不再让高亮落到别的模型；思考记忆只有在选择

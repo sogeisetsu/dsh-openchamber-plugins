@@ -12,6 +12,8 @@ served (to the page only) by the Host half at `/style-switcher/assets/<name>`.
 | `noto-sans-sc-500.woff2` | Noto Sans SC 500 | `@fontsource/noto-sans-sc@5.2.5` | 1,159,068 |
 | `noto-serif-sc-400.woff2` | Noto Serif SC 400 | `@fontsource/noto-serif-sc@5.2.5` | 1,506,904 |
 | `inter-400.woff2` | Inter 400 | `@fontsource/inter@5.2.5` | 23,692 |
+| `inter-500.woff2` | Inter 500 | `@fontsource/inter@5.2.5` | 24,368 |
+| `inter-600.woff2` | Inter 600 | `@fontsource/inter@5.2.5` | 24,304 |
 | `ibm-plex-sans-400.woff2` | IBM Plex Sans 400 | `@fontsource/ibm-plex-sans@5.2.5` | 22,588 |
 | `ibm-plex-sans-500.woff2` | IBM Plex Sans 500 | `@fontsource/ibm-plex-sans@5.2.5` | 24,184 |
 | `ibm-plex-sans-600.woff2` | IBM Plex Sans 600 | `@fontsource/ibm-plex-sans@5.2.5` | 24,252 |
@@ -29,6 +31,10 @@ are not bundled.
 IBM Plex Sans ships three weights (400/500/600) because the `ibm` look is built
 on it and the host draws headings at 600: a 400-only family would have been
 synthesised into a fake bold on every heading in that look.
+
+Inter ships 400/500/600 for the same reason: the Claude look uses Inter when
+Anthropic Sans is not installed, and headings and strong labels should not be
+rendered as synthetic bold.
 
 The Chinese faces are the `chinese-simplified` subsets published by Fontsource
 (roughly GB2312 coverage); rare characters fall through to the next family in

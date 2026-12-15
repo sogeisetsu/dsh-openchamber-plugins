@@ -196,7 +196,8 @@
         },
         dark: {
           dark: true,
-          bg: '#151515', surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
+          bg: '#151515', conversationBg: '#1c1c1b',
+          surface: '#1a1a19', surface2: '#20201f', surface3: '#282725',
           ink: '#f0efec', ink2: '#c3c2b7', ink3: '#898781', caption: '#6e6c66',
           accent: '#d97757', accent2: '#c6613f', link: '#8ab4f8',
           success: '#7cc98a', warn: '#e0bd72', error: '#e08a76', idle: '#3a3936',

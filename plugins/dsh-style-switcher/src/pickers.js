@@ -12,7 +12,6 @@
       body: 'panel.fontSlotBody',
       heading: 'panel.fontSlotHeading',
       code: 'panel.fontSlotCode',
-      terminal: 'panel.fontSlotTerminal',
     };
 
     function Chevron(props) {
@@ -221,14 +220,13 @@
 
     /** The family a slot falls back to when it is left on "follow the look". */
     function followFamily(slot, look) {
-      const role = FONT_NATIVE_ROLES[slot] || 'text';
       const stack = lookStack(slot, look);
       if (stack !== null) {
         // A role keyword at the head cannot be named; followLabel renders it as
         // a system default instead.
-        return familyOnDuty(stack) || firstFamily(stack) || firstFamily(nativeBaseline[role]);
+        return familyOnDuty(stack) || firstFamily(stack);
       }
-      return firstFamily(nativeBaseline[role]);
+      return firstFamily(hostFontFamilies[FONT_HOST_ROLES[slot] || 'text']);
     }
 
     /**
@@ -239,7 +237,7 @@
      * phrases ("system UI font" vs "system default") made two looks that both
      * leave fonts alone read as if they behaved differently, so the label is now
      * chosen by slot kind only: plain default for text, default monospace for
-     * code and terminal.
+     * code.
      */
     function followLabel(slot, look, t) {
       const family = followFamily(slot, look);
@@ -255,17 +253,9 @@
      * keywords are left (`ui-monospace` and friends name a role, not a face).
      */
     function resolvedCodeFamily(font, look) {
-      const picked = familyOfValue(font.slots.code.latin);
-      if (picked !== null) return picked;
-      const stack = lookStack('code', look);
-      if (stack !== null) {
-        // Null when a role keyword leads the stack: the face is the platform's
-        // choice, so no name and no ligature claim is made about it.
-        return familyOnDuty(stack);
-      }
-      // A look that carries no code font (minimal, neon, blue) leaves the host's
-      // own setting in charge, under the same rule.
-      return familyOnDuty(nativeBaseline.code);
+      // Null when a role keyword leads the stack: the face is the platform's
+      // choice, so no name and no ligature claim is made about it.
+      return familyOnDuty(resolveSlot('code', font, look).stack);
     }
 
     /**
@@ -283,42 +273,9 @@
       return ligatureVerdict(resolvedCodeFamily(font, look));
     }
 
-    /**
-     * Where a slot's stack came from, and what it is.
-     *
-     * `fallback` means nothing else supplied a stack — neither the slot, nor the
-     * look, nor the host — so this is the plugin's own constant. The chain line
-     * says so instead of presenting the plugin's fallback as the live value.
-     */
-    function effectiveStackInfo(slot, pick, look) {
-      const own = fontStack(slot, pick);
-      if (own !== null) return { stack: own, source: 'slot' };
-      const fromLook = lookStack(slot, look);
-      if (typeof fromLook === 'string' && fromLook !== '') return { stack: fromLook, source: 'look' };
-      const role = FONT_NATIVE_ROLES[slot];
-      const baseline = role === undefined ? '' : nativeBaseline[role];
-      if (typeof baseline === 'string' && baseline !== '') return { stack: baseline, source: 'host' };
-      return { stack: FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'], source: 'fallback' };
-    }
-
-    /**
-     * The stack a slot's sample must be painted with.
-     *
-     * Falling back to `undefined` makes the sample inherit the panel's own font,
-     * which is the look's interface face — that is why the terminal sample came
-     * out in a pixel font while the slot read "system monospace": no look sets a
-     * terminal font, so the chain has to continue into the host's own value and
-     * then the plugin's fallbacks instead of stopping at nothing.
-     */
-    function effectiveStack(slot, pick, look) {
-      return effectiveStackInfo(slot, pick, look).stack;
-    }
-
-    /** The CSS stack a slot falls back to when it follows the current look. */
-    function lookStack(slot, look) {
-      if (look === null || look === undefined) return null;
-      const stack = slot === 'code' ? look.codeFontFamily : slot === 'terminal' ? undefined : look.fontFamily;
-      return typeof stack === 'string' && stack !== '' ? stack : null;
+    /** The stack a slot's sample must be painted with. */
+    function effectiveStack(slot, font, look) {
+      return resolveSlot(slot, font, look).stack;
     }
 
     /**
@@ -361,7 +318,7 @@
           alive = false;
         };
       }, []);
-      const sampleStyle = { fontFamily: effectiveStack(slot, pick, look) };
+      const sampleStyle = { fontFamily: effectiveStack(slot, font, look) };
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -407,24 +364,15 @@
               h(
                 'span',
                 { className: 'dshss-slotHint' },
-                t(FONT_NATIVE_ROLES[slot] === undefined ? 'panel.fontSyncLocal' : 'panel.fontSync' + slot.charAt(0).toUpperCase() + slot.slice(1))
+                t('panel.fontSyncLocal')
               ),
               // One picker per slot, because a slot stores one family: the rest of
-              // the chain is the bundled fallbacks. The chain is printed instead
-              // of explained, which is also how the reader can see which Chinese
-              // family will draw.
+              // the chain is the look, the host baseline or the bundled fallbacks.
+              // Print the same resolved chain for every source, so a look that
+              // carries no face never collapses into a "not set" line while a
+              // look that does carries one.
               (function () {
-                // The same stack the sample is painted with, so the chain line
-                // and the preview never disagree. When nothing supplies a stack
-                // (the terminal: no look sets one, the host holds no value) the
-                // line says where the value comes from instead of listing a
-                // candidate chain the plugin never applies.
-                const info = effectiveStackInfo(slot, pick, look);
-                if (info.source === 'fallback') {
-                  return h('span', { className: 'dshss-slotHint' }, t('panel.fontChainHostUnset'));
-                }
-                const stack = info.stack;
-                if (stack === null) return null;
+                const stack = resolveSlot(slot, font, look).stack;
                 const names = stack.split(',').map(function (part) {
                   return part.trim().replace(/^["']|["']$/g, '');
                 }).filter(function (name) { return name !== ''; });
@@ -491,7 +439,7 @@
       );
     }
 
-    /** All five slots rendered side by side, the way the reader asked to see them. */
+    /** All four slots rendered side by side, the way the reader asked to see them. */
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
@@ -500,7 +448,7 @@
       // with `undefined` fell back to the interface font, so the specimen showed
       // the chrome face no matter what the row said.
       const sampleStack = function (slot) {
-        return effectiveStack(slot, font.slots[slot], look);
+        return effectiveStack(slot, font, look);
       };
       const row = function (slot, text, extra) {
         return h(
@@ -534,7 +482,7 @@
           h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.heading)),
           h(
             'span',
-            { className: 'dshss-specimenHeadings', style: headingStack === null ? undefined : { fontFamily: headingStack } },
+            { className: 'dshss-specimenHeadings', style: { fontFamily: headingStack } },
             h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
             h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
           )
@@ -544,19 +492,6 @@
           { key: 'code', className: 'dshss-specimenRow' },
           h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.code)),
           h('span', { className: 'dshss-specimenText dshss-specimenCode', style: codeStyle }, t('panel.fontSample.code'))
-        ),
-        h(
-          'div',
-          { key: 'terminal', className: 'dshss-specimenRow' },
-          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.terminal)),
-          h(
-            'span',
-            {
-              className: 'dshss-specimenText dshss-specimenTerminal',
-              style: { fontFamily: effectiveStack('terminal', font.slots.terminal, look) },
-            },
-            t('panel.fontSample.terminal')
-          )
         )
       );
     }
@@ -690,10 +625,23 @@
       );
     }
 
+    /** Re-render the panel when DSH's own font settings change. */
+    function useHostFontRefresh() {
+      const [, setRevision] = React.useState(0);
+      React.useEffect(function () {
+        const refresh = function () { setRevision(function (value) { return value + 1; }); };
+        hostFontListeners.add(refresh);
+        return function () {
+          hostFontListeners.delete(refresh);
+        };
+      }, []);
+    }
+
     function FontSection(props) {
       const t = props.t;
       const font = props.font;
       const look = props.look;
+      useHostFontRefresh();
       const system = useSystemFonts(font.on);
       const [openSlot, setOpenSlot] = React.useState(null);
       // Saved picks survive the switch being off, so the section can say so.
@@ -924,4 +872,3 @@
         )
       );
     }
-

@@ -7,7 +7,7 @@
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.5.0';
+    const FONT_FACE_VERSION = '1.6.0';
     const ASSET_VERSION = '1.4.5';
 
     const FONT_FACES = [
@@ -16,6 +16,8 @@
       { family: 'Noto Sans SC', file: 'noto-sans-sc-500.woff2', weight: 500 },
       { family: 'Noto Serif SC', file: 'noto-serif-sc-400.woff2', weight: 400 },
       { family: 'Inter', file: 'inter-400.woff2', weight: 400 },
+      { family: 'Inter', file: 'inter-500.woff2', weight: 500 },
+      { family: 'Inter', file: 'inter-600.woff2', weight: 600 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
       // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
@@ -140,21 +142,24 @@
     const FONT_FALLBACKS = {
       text: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
       code: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
-      mono: 'ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace',
     };
 
     /*
-     * Five independent font slots. Each one takes a Latin pick and an optional
+     * Four independent font slots. Each one takes a Latin pick and an optional
      * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
      * come from the first family and Chinese text falls through to the second.
-     * The first three slots that map to a native role are mirrored into the
-     * host's own font settings (see syncNativeFonts); the rest are CSS-only.
+     *
+     * The terminal is deliberately not a slot: DSH's xterm reads its family
+     * from the theme snapshot in JavaScript, so a CSS-only plugin cannot style
+     * it. Settings -> General already owns that role.
+     *
+     * All four slots are CSS-only. The host's own font settings are read as a
+     * baseline, never written: one role has one owner.
      */
-    const FONT_SLOTS = ['ui', 'body', 'heading', 'code', 'terminal'];
-    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code', terminal: 'mono' };
-    const FONT_NATIVE_ROLES = { ui: 'text', code: 'code', terminal: 'terminal' };
-    /** Reverse of {@link FONT_NATIVE_ROLES}: native role → the slot that owns it. */
-    const NATIVE_SLOT_OF = { text: 'ui', code: 'code', terminal: 'terminal' };
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'code'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    /** Host role whose setting supplies a slot's baseline. */
+    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
     const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
     const DEFAULT_FONT = Object.freeze({
       on: false,
@@ -163,11 +168,89 @@
         body: DEFAULT_FONT_PICK,
         heading: DEFAULT_FONT_PICK,
         code: DEFAULT_FONT_PICK,
-        terminal: DEFAULT_FONT_PICK,
       }),
       ligatures: null,
       codeWeight: 0,
     });
+
+    /**
+     * The host's current font lists, read-only. `''` means the host's built-in
+     * stack is in charge; this plugin never writes these values.
+     */
+    let hostFontFamilies = { text: '', code: '' };
+    const hostFontListeners = new Set();
+
+    function setHostFontFamilies(next) {
+      const source = next !== null && typeof next === 'object' ? next : {};
+      const families = {
+        text: typeof source.text === 'string' ? source.text : '',
+        code: typeof source.code === 'string' ? source.code : '',
+      };
+      if (families.text === hostFontFamilies.text && families.code === hostFontFamilies.code) return;
+      hostFontFamilies = families;
+      for (const listener of Array.from(hostFontListeners)) {
+        try {
+          listener(families);
+        } catch (_error) {
+          // One broken subscriber must not stop the others.
+        }
+      }
+    }
+
+    /**
+     * The host's built-in stack for a slot, read from the variables DSH owns.
+     * Falling back to the plugin constant keeps the panel honest in a document
+     * that has not installed the host stylesheet (tests, a detached node).
+     */
+    function hostDefaultStack(slot) {
+      const kind = FONT_SLOT_KINDS[slot] || 'text';
+      try {
+        if (typeof document !== 'undefined' && document.documentElement !== null) {
+          const name = kind === 'code' ? '--dsh-font-family-code-default' : '--dsh-font-family-text-default';
+          const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+          if (value !== '') return value;
+        }
+      } catch (_error) {
+        // A missing document or computed style falls through to the constant.
+      }
+      return FONT_FALLBACKS[kind];
+    }
+
+    /** The host's effective stack for a slot: user list first, built-in stack after it. */
+    function hostStack(slot) {
+      const list = hostFontFamilies[FONT_HOST_ROLES[slot] || 'text'];
+      const fallback = hostDefaultStack(slot);
+      return typeof list === 'string' && list !== '' ? list + ', ' + fallback : fallback;
+    }
+
+    /** The CSS stack a look supplies for a slot, or null (including all terminal-less looks). */
+    function lookStack(slot, look) {
+      if (look === null || look === undefined) return null;
+      const stack = slot === 'code' ? look.codeFontFamily : look.fontFamily;
+      return typeof stack === 'string' && stack !== '' ? stack : null;
+    }
+
+    /**
+     * Resolve one slot to the stack that is actually in charge, plus its owner.
+     *
+     * Precedence is one-directional and shared by the stylesheet and the panel:
+     * an explicit pick, then the look's own face, then the host setting, then
+     * the host's built-in stack. The panel must never invent a second answer.
+     */
+    function resolveSlot(slot, font, look) {
+      const source = font !== null && typeof font === 'object' ? font : DEFAULT_FONT;
+      const pick = source.on === true && source.slots !== null && typeof source.slots === 'object'
+        ? source.slots[slot]
+        : null;
+      const custom = pick !== null && pick !== undefined ? fontStack(slot, pick) : null;
+      if (custom !== null) return { stack: custom, source: 'custom' };
+      const fromLook = lookStack(slot, look);
+      if (fromLook !== null) return { stack: fromLook, source: 'look' };
+      if (hostFontFamilies[FONT_HOST_ROLES[slot] || 'text'] !== '') {
+        return { stack: hostStack(slot), source: 'host' };
+      }
+      return { stack: hostDefaultStack(slot), source: 'default' };
+    }
 
     const FAMILY_MAX_LENGTH = 120;
 
@@ -216,7 +299,7 @@
       for (const slot of FONT_SLOTS) {
         const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
         // v3 stored one family per role; read it as that slot's Latin pick.
-        const legacy = slot === 'code' ? source.code : slot === 'terminal' ? source.terminal : source.text;
+        const legacy = slot === 'code' ? source.code : source.text;
         slots[slot] = {
           latin: fontValueOf(raw !== null ? raw.latin : legacy),
           cjk: fontValueOf(raw !== null ? raw.cjk : 'default'),
@@ -308,8 +391,8 @@
     }
 
     /**
-     * Families offered for one picker. The slot kind keeps the code and terminal
-     * pickers on families built for them, while a Chinese face stays a legitimate
+     * Families offered for one picker. The slot kind keeps the code picker on
+     * families built for it, while a Chinese face stays a legitimate
      * primary for a text slot (it covers Latin as well). Latin families are
      * listed first because that is what most drafts use.
      */
@@ -370,4 +453,3 @@
       }
       return layer;
     }
-

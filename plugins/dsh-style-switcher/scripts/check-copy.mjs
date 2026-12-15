@@ -70,13 +70,6 @@ const fontsText = await read('fonts.js')
 const slotsMatch = /const FONT_SLOTS = \[([^\]]+)\]/u.exec(fontsText)
 if (slotsMatch === null) fail('could not read FONT_SLOTS from src/fonts.js')
 const slots = slotsMatch[1].split(',').map((part) => part.trim().replace(/^'|'$/gu, ''))
-// Only slots with a native role get a `panel.fontSync<Slot>` hint; the rest use
-// `panel.fontSyncLocal`.
-const rolesMatch = /const FONT_NATIVE_ROLES = \{([^}]+)\}/u.exec(fontsText)
-if (rolesMatch === null) fail('could not read FONT_NATIVE_ROLES from src/fonts.js')
-const nativeSlots = [...rolesMatch[1].matchAll(/([a-z]+)\s*:/gu)].map((match) => match[1])
-const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1)
-
 const used = new Set()
 const sources = (await readdir(SRC)).filter((name) => name.endsWith('.js'))
 for (const name of sources) {
@@ -97,9 +90,6 @@ for (const name of sources) {
   }
   if (text.includes("'panel.fontSample.'")) {
     for (const slot of slots) used.add(`panel.fontSample.${slot}`)
-  }
-  if (text.includes("'panel.fontSync' +")) {
-    for (const slot of nativeSlots) used.add(`panel.fontSync${capitalize(slot)}`)
   }
 }
 

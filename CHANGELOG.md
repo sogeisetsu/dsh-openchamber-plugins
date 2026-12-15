@@ -32,9 +32,15 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.10 | 2.4.9 → **2.4.10** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
-| `dsh-style-switcher` | 1.13.3 | 1.13.2 → **1.13.3** |
+| `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-style-switcher` 1.14.0 decouples custom fonts from DSH's own font
+  settings: the interface, conversation body, headings and code slots are
+  CSS-only, the terminal stays under Settings, the resolved chain is always
+  printed, and Claude's dark conversation canvas is lifted to `#1c1c1b` while
+  its sidebar keeps `#111111`. Bundled Inter gains 500/600 weights so the
+  Claude fallback no longer relies on synthetic bold.
 - `dsh-model-favorites` 2.4.5 fixes the audit findings: thinking chips appear
   on every hovered row (and on touch rows), keyboard focus enters small
   catalogs and the effort pane, IME composition and Home/End in the search

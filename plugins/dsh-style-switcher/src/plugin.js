@@ -45,8 +45,8 @@
       store = createStore(readStoredSelection());
       let disposeLayer = null;
       let fontStyleElement = null;
-      /** Native font writes: the values we replaced and the ones we wrote. */
-      const nativeFont = { saved: null, written: {}, overridden: {}, pending: {}, lastLive: {} };
+      /** The one-time cleanup below runs once per page load. */
+      let legacyFontsRestored = false;
 
       /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
       const GENERIC_FAMILIES = [
@@ -71,33 +71,13 @@
       };
 
       /**
-       * True when a stored "original" family is really one of the looks' own
-       * stacks. A page reload while a look font is applied captures the value this
-       * plugin wrote as if the reader had chosen it; remembering that as the
-       * original turns every later release into a no-op ("restore" rewrites the
-       * same stack), which is how the interface got stuck on one look's font.
+       * The old versions wrote the look's families into DSH's own font settings.
+       * That is the coupling this version removes. The memory key is kept for
+       * one load only: if the live value is still exactly what the old version
+       * wrote, restore the value it replaced; if the reader has edited Settings
+       * since then, leave their choice alone.
        */
-      const looksOwnedStack = function (role, value) {
-        if (typeof value !== 'string' || value === '') return false;
-        // Compare only within the same role: a look's code stack must never be
-        // mistaken for a text baseline (or the reverse) just because it is one of
-        // the looks' families. No look declares a terminal font.
-        if (role === 'terminal') return false;
-        const key = familySet(value);
-        return STYLES.some(function (style) {
-          if (role === 'code') {
-            return typeof style.codeFontFamily === 'string' && familySet(style.codeFontFamily) === key;
-          }
-          return typeof style.fontFamily === 'string' && familySet(style.fontFamily) === key;
-        });
-      };
-
-      /**
-       * A page reload does not run the plugin's cleanup, so the originals we
-       * replaced have to survive in storage; otherwise the next load would
-       * capture the family we wrote as if it were the reader's own.
-       */
-      const readNativeMemory = function () {
+      const readLegacyNativeMemory = function () {
         try {
           const raw = window.localStorage.getItem(NATIVE_FONT_KEY);
           if (raw === null || raw === '') return null;
@@ -117,15 +97,68 @@
         }
       };
 
-      const writeNativeMemory = function () {
+      const restoreLegacyNativeFonts = function () {
+        if (legacyFontsRestored) return;
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object') return;
+        if (typeof theme.getTheme !== 'function' || typeof theme.setFontFamily !== 'function') return;
+        const memory = readLegacyNativeMemory();
+        if (memory === null) {
+          legacyFontsRestored = true;
+          return;
+        }
+        let current = null;
         try {
-          if (nativeFont.saved === null || Object.keys(nativeFont.written).length === 0) {
-            window.localStorage.removeItem(NATIVE_FONT_KEY);
-            return;
+          const snapshot = theme.getTheme();
+          current = snapshot !== null && typeof snapshot === 'object'
+            && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+            ? snapshot.fontFamilies
+            : null;
+        } catch (error) {
+          reportOnce('legacy-font-read', error);
+          return;
+        }
+        if (current === null) return;
+        let failed = false;
+        for (const role of ['text', 'code', 'terminal']) {
+          const written = memory.written[role];
+          if (typeof written !== 'string' || written === '') continue;
+          if (familySet(current[role]) !== familySet(written)) continue;
+          try {
+            theme.setFontFamily(role, memory.saved[role] || '');
+          } catch (error) {
+            failed = true;
+            reportOnce('legacy-font-restore', error);
+            break;
           }
-          window.localStorage.setItem(NATIVE_FONT_KEY, JSON.stringify({ saved: nativeFont.saved, written: nativeFont.written }));
-        } catch (_error) {
-          // Storage may be unavailable; the session still restores on its own.
+        }
+        legacyFontsRestored = true;
+        if (!failed) {
+          try {
+            window.localStorage.removeItem(NATIVE_FONT_KEY);
+          } catch (_error) {
+            // Storage may be unavailable; the write itself is already undone.
+          }
+        }
+      };
+
+      /** Read the host's baseline without ever writing it back. */
+      const readHostFontFamilies = function () {
+        const theme = ctx.theme;
+        if (theme === null || typeof theme !== 'object' || typeof theme.getTheme !== 'function') {
+          setHostFontFamilies({ text: '', code: '' });
+          return;
+        }
+        try {
+          const snapshot = theme.getTheme();
+          const families = snapshot !== null && typeof snapshot === 'object'
+            && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
+            ? snapshot.fontFamilies
+            : {};
+          setHostFontFamilies(families);
+        } catch (error) {
+          setHostFontFamilies({ text: '', code: '' });
+          reportOnce('host-fonts', error);
         }
       };
 
@@ -163,160 +196,6 @@
         lastLayerKey = key;
       };
 
-      /**
-       * Mirror the font slots into the host's own font settings for the roles
-       * that have one, so "Settings → General" shows the family the panel shows.
-       * A role the reader edits there afterwards wins: the plugin notices the
-       * value is no longer the one it wrote and stops touching that role.
-       */
-      let writingNativeFonts = false;
-      const applyNativeFonts = function (selection, look) {
-        const theme = ctx.theme;
-        if (theme === null || typeof theme !== 'object') return;
-        if (typeof theme.setFontFamily !== 'function' || typeof theme.getTheme !== 'function') return;
-        const snapshot = theme.getTheme();
-        const current = snapshot !== null && typeof snapshot === 'object'
-          && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
-          ? snapshot.fontFamilies
-          : null;
-        if (current === null) return;
-        if (nativeFont.saved === null) {
-          const remembered = readNativeMemory();
-          if (remembered !== null) {
-            nativeFont.saved = remembered.saved;
-            nativeFont.written = remembered.written;
-          } else {
-            nativeFont.saved = {};
-            for (const role of ['text', 'code', 'terminal']) {
-              nativeFont.saved[role] = typeof current[role] === 'string' ? current[role] : '';
-            }
-          }
-          // Either path can hand us one of our own stacks; fall back to the host
-          // default instead of treating it as the reader's original font. Take the
-          // role over as well, so the next "no look font here" releases it even
-          // when the stored write record was lost with the memory key.
-          for (const role of ['text', 'code', 'terminal']) {
-            if (!looksOwnedStack(role, nativeFont.saved[role])) continue;
-            nativeFont.saved[role] = '';
-            if (nativeFont.written[role] === undefined && typeof current[role] === 'string' && current[role] !== '') {
-              nativeFont.written[role] = current[role];
-            }
-          }
-        }
-        const font = selection.font;
-        const desired = {};
-        for (const role of ['text', 'code', 'terminal']) {
-          const stack = font.on ? fontStack(NATIVE_SLOT_OF[role], font.slots[NATIVE_SLOT_OF[role]]) : null;
-          if (stack !== null) {
-            desired[role] = stack;
-            continue;
-          }
-          if (look !== null && look !== undefined) {
-            const lookStack = role === 'text' ? look.fontFamily : role === 'code' ? look.codeFontFamily : undefined;
-            if (typeof lookStack === 'string' && lookStack !== '') {
-              desired[role] = lookStack;
-              continue;
-            }
-          }
-          desired[role] = null;
-        }
-        const live = {};
-        for (const role of ['text', 'code', 'terminal']) live[role] = typeof current[role] === 'string' ? current[role] : '';
-        let dirty = false;
-        for (const role of ['text', 'code', 'terminal']) {
-          if (nativeFont.overridden[role] === true) continue;
-          const written = nativeFont.written[role];
-          const previousLive = nativeFont.lastLive[role];
-          const settling = (nativeFont.pending[role] || 0) > Date.now() - 2500;
-          const stack = desired[role];
-          // While the plugin does not manage a role, whatever the host shows is
-          // the reader's own choice: adopt it as the baseline a later release
-          // returns to, unless it is one of our own look stacks.
-          if (
-            written === undefined
-            && previousLive !== undefined
-            && familySet(live[role]) !== familySet(previousLive)
-            && !looksOwnedStack(role, live[role])
-          ) {
-            nativeFont.saved[role] = live[role];
-          }
-          // A new pick supersedes a write that is still landing. Comparing the
-          // target with what we last wrote separates "the reader changed the
-          // selection" from "our own write has not shown up yet", which the
-          // settling window alone cannot do — on its own it swallowed a style
-          // switch made within 2.5 s of the previous write, so the previous
-          // look's font stayed in place until a second round trip.
-          const targetKey = stack === null ? null : familySet(stack);
-          const writtenKey = written === undefined ? null : familySet(written);
-          const changing = targetKey !== writtenKey;
-          if (settling && !changing) continue;
-          // Only a role whose live value actually moved away from what we last
-          // observed was edited outside the panel. Without the `lastLive` guard a
-          // write that simply had not landed yet looked like a manual edit, which
-          // froze that role: no later style switch could touch it.
-          if (
-            !settling
-            && written !== undefined
-            && previousLive !== undefined
-            && familySet(live[role]) !== familySet(written)
-            && familySet(live[role]) !== familySet(previousLive)
-            && familySet(live[role]) !== familySet(desired[role] === null ? '' : desired[role])
-          ) {
-            // Someone changed this role outside the panel; keep their choice.
-            nativeFont.overridden[role] = true;
-            continue;
-          }
-          if (stack === null) {
-            if (written === undefined) continue;
-            theme.setFontFamily(role, nativeFont.saved[role] || '');
-            nativeFont.pending[role] = Date.now();
-            delete nativeFont.written[role];
-            dirty = true;
-            continue;
-          }
-          if (familySet(live[role]) === familySet(stack)) {
-            if (written !== stack) {
-              nativeFont.written[role] = stack;
-              dirty = true;
-            }
-            continue;
-          }
-          nativeFont.pending[role] = Date.now();
-          theme.setFontFamily(role, stack);
-          nativeFont.written[role] = stack;
-          dirty = true;
-        }
-        // What the host showed this pass: the next pass can tell "our write has
-        // not landed yet" (value unchanged) from "the reader edited Settings"
-        // (value moved), instead of treating both as an outside edit and freezing
-        // the role for every later style switch.
-        for (const role of ['text', 'code', 'terminal']) nativeFont.lastLive[role] = live[role];
-        if (dirty) writeNativeMemory();
-        // Publish the baseline after the write pass, so a "follow" pick resolves
-        // against the host's own value rather than against the family we just
-        // wrote into that role.
-        for (const role of ['text', 'code', 'terminal']) {
-          const saved = nativeFont.saved === null ? undefined : nativeFont.saved[role];
-          nativeBaseline[role] = nativeFont.overridden[role] === true || typeof saved !== 'string'
-            ? live[role]
-            : saved;
-        }
-      };
-
-      /**
-       * setFontFamily publishes theme/change synchronously, so a re-entrant call
-       * would read the old value, write again, and loop until the renderer died.
-       */
-      const syncNativeFonts = function (selection, look) {
-        if (writingNativeFonts) return;
-        writingNativeFonts = true;
-        try {
-          applyNativeFonts(selection, look);
-        } finally {
-          writingNativeFonts = false;
-        }
-      };
-
       const syncFonts = function () {
         const selection = store.getSnapshot();
         const font = selection.font;
@@ -324,31 +203,59 @@
         const lightLook = findStyle(selection.light);
         const darkLook = selection.same ? lightLook : findStyle(selection.dark);
         const look = scheme === 'dark' ? darkLook : lightLook;
-        // A scheme flip resolves to a different look when light and dark carry
-        // separate picks. That is a look switch without a panel click, so drop the
-        // same latches a click would: otherwise a stale manual-edit latch keeps the
-        // previous look's font on the side that just became active.
-        if (activeLook !== look) resetNativeOverrides();
         activeLook = look;
-        if (font.on) document.documentElement.setAttribute(FONTS_ATTR, 'on');
-        else document.documentElement.removeAttribute(FONTS_ATTR);
-        const scope = 'html[' + FONTS_ATTR + '] [data-phase]:not([data-phase="plain"]):not([contenteditable])';
+        readHostFontFamilies();
+
+        const ui = resolveSlot('ui', font, look);
+        const body = resolveSlot('body', font, look);
+        const heading = resolveSlot('heading', font, look);
+        const code = resolveSlot('code', font, look);
+        const uiOwned = ui.source === 'custom' || ui.source === 'look';
+        const bodyOwned = body.source === 'custom' || body.source === 'look';
+        const headingOwned = heading.source === 'custom' || heading.source === 'look';
+        const codeOwned = code.source === 'custom' || code.source === 'look';
+        const prefix = 'html[' + FONTS_ATTR + ']';
         const rules = [];
-        if (font.on) {
-          const bodyStack = fontStack('body', font.slots.body);
-          if (bodyStack !== null) rules.push(scope + '{font-family:' + bodyStack + '}');
-          const headingStack = fontStack('heading', font.slots.heading);
-          if (headingStack !== null) {
-            rules.push(scope + ' :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+
+        // The interface owns the body variable only when the theme itself has a
+        // face for it. Otherwise DSH's own setting stays in charge.
+        if (uiOwned) rules.push(prefix + ' body{--dsw-font-family:' + ui.stack + '}');
+
+        // The conversation body must be re-stated on the transcript itself:
+        // assistant Markdown uses a `font:` shorthand, so an ancestor family
+        // alone never reaches it. When only the interface was overridden, reset
+        // the transcript to the host's own baseline rather than letting the
+        // interface face leak into messages. Target the text containers rather
+        // than the whole chat column, so action labels and timestamps stay on
+        // the interface face.
+        const chatStack = bodyOwned ? body.stack : (uiOwned ? hostStack('body') : null);
+        if (chatStack !== null) {
+          rules.push(prefix + ' [data-message-bubble]{font-family:' + chatStack + '}');
+          rules.push(prefix + ' [data-phase] [class*="_markdown"]{font-family:' + chatStack + '}');
+          rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(th,td){font-family:' + chatStack + '}');
+        }
+
+        // Headings are their own slot. If the body was overridden, pin them so
+        // the body stack cannot bleed into h1–h4; without a body override they
+        // already inherit the interface or look face.
+        const headingStack = headingOwned ? heading.stack : (bodyOwned ? hostStack('heading') : null);
+        if (headingStack !== null) {
+          rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
+          if (headingOwned) {
             // The conversation header's session title is shell chrome, outside
-            // [data-phase]. DSH renders it as `.titleRow > .titleCluster >
-            // .crumbs` in @deepseek-ai/dsh-client-ui-conversation, and every
-            // class carries a per-build hash prefix, so the CSS-module local
-            // name is the only stable part to match.
-            rules.push('html[' + FONTS_ATTR + '] [class*="_titleCluster"]{font-family:' + headingStack + '}');
+            // [data-chat-flow]. Match the CSS-module local name because the
+            // hash prefix changes with every DSH build.
+            rules.push(prefix + ' [class*="_titleCluster"]{font-family:' + headingStack + '}');
           }
-          const codeStack = fontStack('code', font.slots.code);
-          if (codeStack !== null) rules.push(scope + ' :is(pre,code){font-family:' + codeStack + '}');
+        }
+
+        // Code has one global token. Writing it on the body covers Markdown
+        // code, inline code, tool output and the code-block banner without
+        // touching the host's persisted code-font setting.
+        if (codeOwned) rules.push(prefix + ' body{--ds-font-family-code:' + code.stack + '}');
+
+        if (font.on) {
+          const codeScope = prefix + ' [data-chat-flow] :is(pre,code), ' + prefix + ' [data-phase] [class*="_markdown"] :is(pre,code)';
           // Always state the ligature preference. A ligature-capable family (Fira
           // Code, JetBrains Mono) draws ligatures by default, so "off" has to be
           // written out; omitting the rule leaves the family's own default on and
@@ -365,10 +272,11 @@
             codeParts.push('font-feature-settings:"liga" 0,"calt" 0');
           }
           if (font.codeWeight > 0) codeParts.push('font-weight:' + font.codeWeight);
-          if (codeParts.length > 0) rules.push(scope + ' :is(pre,code){' + codeParts.join(';') + '}');
+          if (codeParts.length > 0) rules.push(codeScope + '{' + codeParts.join(';') + '}');
         }
+        if (rules.length > 0) document.documentElement.setAttribute(FONTS_ATTR, 'on');
+        else document.documentElement.removeAttribute(FONTS_ATTR);
         if (fontStyleElement !== null) fontStyleElement.textContent = rules.join('\n');
-        syncNativeFonts(selection, look);
       };
 
       /*
@@ -478,10 +386,6 @@
       };
 
       applyActive = sync;
-      resetNativeOverrides = function () {
-        nativeFont.overridden = {};
-        nativeFont.pending = {};
-      };
 
       ctx.effect(function () {
         const element = document.createElement('style');
@@ -496,6 +400,9 @@
       }, 'style-switcher: font stylesheet');
 
       ctx.effect(function () {
+        // One-time migration from the versions that mirrored look fonts into
+        // DSH's own settings. After this the plugin only reads those settings.
+        restoreLegacyNativeFonts();
         sync();
         // The attribute names the look of the scheme currently in effect; the
         // layer is scheme-agnostic, so a scheme flip only moves the attribute.
@@ -525,42 +432,6 @@
           }
           document.documentElement.removeAttribute(STYLE_ATTR);
           document.documentElement.removeAttribute(FONTS_ATTR);
-          if (nativeFont.saved !== null) {
-            // Restore only the roles whose live value is still the one we wrote.
-            // A role the reader edited in Settings after us keeps their choice,
-            // so uninstalling never overwrites a later manual change.
-            let liveFamilies = null;
-            try {
-              const snapshot = ctx.theme.getTheme();
-              liveFamilies = snapshot !== null && typeof snapshot === 'object'
-                && snapshot.fontFamilies !== null && typeof snapshot.fontFamilies === 'object'
-                ? snapshot.fontFamilies
-                : null;
-            } catch (_error) {
-              liveFamilies = null;
-            }
-            for (const role of ['text', 'code', 'terminal']) {
-              const written = nativeFont.written[role];
-              if (written === undefined) continue;
-              if (
-                liveFamilies !== null
-                && typeof liveFamilies[role] === 'string'
-                && familySet(liveFamilies[role]) !== familySet(written)
-              ) {
-                continue;
-              }
-              try {
-                ctx.theme.setFontFamily(role, nativeFont.saved[role] || '');
-              } catch (error) {
-                reportOnce('restore', error);
-              }
-            }
-            try {
-              window.localStorage.removeItem(NATIVE_FONT_KEY);
-            } catch (_error) {
-              // Nothing to clean up when storage is unavailable.
-            }
-          }
         };
       }, 'style-switcher: active style layer');
 

@@ -164,6 +164,12 @@
       'html[data-dsh-style="ibm"] body[data-ds-dark-theme]{--dshss-brand-tint:#78a9ff}',
       'html[data-dsh-style="claude"]{--dshss-brand-tint:#c96442}',
       'html[data-dsh-style="claude"] body[data-ds-dark-theme]{--dshss-brand-tint:#d97757}',
+      // The official Claude canvas #151515 is too black for the transcript in
+      // this build. Rebind the canvas token only on the conversation root, so
+      // the sidebar (#111111) and every page outside the transcript keep the
+      // look's original depth. #1c1c1b is the perceptual midpoint between
+      // Claude's #151515 and VS Code's #232326.
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
       'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
