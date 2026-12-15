@@ -1,7 +1,8 @@
 # Insert only this bundle's own row. A fresh id ("model-favorites") adds a new
 # entry beside the shipped occupants of conversation.input.model.options; it
-# never replaces the "agent-team" row. The Host half is a no-op; all work is
-# done by the Client module.
+# never replaces the "agent-team" row. The Host half only registers the
+# read-only /api/dsh-model-favorites/model-info route; the picker lives in the
+# Client module.
 - insert:
     - id: model-favorites
       name: 'dsh-model-favorites'

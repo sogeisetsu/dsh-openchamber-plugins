@@ -44,6 +44,18 @@ window.__ModuleLoader__.load({
     const CARD_POINTER_DELAY_MS = 450;
     const CARD_KEYBOARD_DELAY_MS = 120;
     const CARD_TOUCH_DELAY_MS = 500;
+    // Sticky group bands sit over rows scrolling beneath them. Instead of
+    // letting a whole wheel notch land past a group's top and then snapping
+    // back, the wheel controller eases scrolling itself and stops once at the
+    // next group's top before the target crosses it, so the header and first
+    // model stay visible together. Further wheel travel passes the detent.
+    // Halving the wheel delta makes a standard 100px notch travel ~1.5 of the
+    // 34px model rows; the 60px hold absorbs about one halved notch at a
+    // group boundary before the following notch scrolls into the group.
+    const WHEEL_SCROLL_SCALE = 0.5;
+    const WHEEL_SCROLL_TAU_MS = 40;
+    const WHEEL_DETENT_HOLD_PX = 60;
+    const WHEEL_DETENT_IDLE_MS = 160;
     const CSS_ID = 'dsh-model-favorites/picker.v2.css';
     // Used only while DSH's text font is untouched; a user/beautifier font wins.
     const SOURCE_HAN_STACK = "'Source Han Sans SC', 'Source Han Sans', 'Source Han Sans CN', 'Noto Sans CJK SC', 'Noto Sans SC', '思源黑体'";
@@ -82,6 +94,7 @@ window.__ModuleLoader__.load({
         loading: 'Loading models…',
         loadFailed: 'Could not load models',
         loadFailedHint: 'Check the provider connection, then retry.',
+        warningGroupLoad: 'Could not load {name}: {message}',
         retry: 'Retry',
         empty: 'No models in this catalog',
         emptySearch: 'No models match “{query}”',
@@ -122,6 +135,7 @@ window.__ModuleLoader__.load({
         loading: '正在加载模型…',
         loadFailed: '模型列表加载失败',
         loadFailedHint: '请检查提供商连接后重试。',
+        warningGroupLoad: '无法加载 {name}：{message}',
         retry: '重试',
         empty: '当前没有可用模型',
         emptySearch: '没有匹配“{query}”的模型',
@@ -135,6 +149,13 @@ window.__ModuleLoader__.load({
     };
     const fallbackTranslate = key => DICTS.en[key] ?? key;
     const services = { translate: fallbackTranslate, ctx: null };
+    const OFF_HIDDEN_PROVIDERS = new Set(['deepseek-account', 'deepseek-official']);
+
+    function offeredEfforts(provider, reasoning) {
+      const efforts = Array.isArray(reasoning?.efforts) ? reasoning.efforts : [];
+      if (!OFF_HIDDEN_PROVIDERS.has(provider)) return efforts;
+      return efforts.filter(effort => effort.id !== 'off' || effort.id === reasoning.defaultEffort);
+    }
 
     // Settings rows are rendered outside the picker, so they infer the UI
     // language from an already-translated key and read the plugin dictionary
@@ -907,12 +928,14 @@ window.__ModuleLoader__.load({
   box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));
   animation:mfp-menu-in 120ms var(--ds-ease-in-out,ease);
   transition:height 120ms var(--ds-ease-in-out,ease)}
+.mfp-menu:focus{outline:none}
 /* No bottom margin here: the sticky group band must sit flush against the
    search's border, otherwise the 2px gap shows rows sliding through it. */
 .mfp-search{display:flex;flex:none;align-items:center;gap:6px;padding:4px 12px 6px;margin:0;
   border-bottom:0.5px solid var(--dsw-alias-border-l1)}
 .mfp-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;
   font:inherit;font-size:12px;line-height:18px;outline:none}
+.mfp-search input:focus-visible{box-shadow:inset 0 -1px 0 var(--dsw-alias-brand-primary)}
 .mfp-search input::placeholder{color:var(--dsw-alias-label-caption)}
 .mfp-search-clear{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
   width:24px;height:24px;padding:0;border:0;border-radius:999px;background:transparent;
@@ -966,7 +989,8 @@ window.__ModuleLoader__.load({
    shadow), whereas :focus-visible only follows keyboard focus. */
 .mfp-section-button:hover,.mfp-section-button:focus-visible{
   background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover))}
-.mfp-section-button:focus-visible{outline:none}
+.mfp-section-button:focus-visible{outline:none;
+  box-shadow:inset 0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 /* OpenChamber groups are divided by a very light rule. l2, not l1: DSH's own
    menu separators use l2 because l1 is near-invisible on the menu surface. */
 .mfp-group + .mfp-group{margin-top:0;border-top:1px solid var(--dsw-alias-border-l2)}
@@ -1109,6 +1133,7 @@ window.__ModuleLoader__.load({
 @media (hover:none),(pointer:coarse){
   .mfp-star{opacity:1;width:28px;height:28px}
   .mfp-row{min-height:36px}
+  .mfp-row-thinking{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;max-width:5.5em}
   .mfp-drag-handle{visibility:hidden;pointer-events:none}
 }
 /* General settings row: owns its label and switch. */
@@ -1160,12 +1185,21 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;font-weight:500}
 .mfp-detail-status{padding:2px 8px 6px;color:var(--dsw-alias-state-error-primary);
   font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.mfp-menu-error{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+  padding:6px 12px;border-bottom:0.5px solid var(--dsw-alias-border-l1);
+  color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.mfp-menu-error .mfp-retry{flex:0 0 auto}
+.mfp-warning{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+  margin:0;padding:6px 12px;border-bottom:0.5px solid var(--dsw-alias-border-l1);
+  color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.mfp-warning .mfp-retry{flex:0 0 auto}
 .mfp-effort-row{display:flex;align-items:center;gap:6px;width:calc(100% - 8px);min-height:34px;margin:0 4px;padding:6px 8px;border:0;
   border-radius:var(--dsw-radius-md,12px);background:transparent;color:inherit;font:inherit;
   font-size:13px;line-height:20px;text-align:left;cursor:pointer;
   transition:background-color 100ms var(--ds-ease-in-out,ease)}
 .mfp-effort-row:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
-.mfp-effort-row:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.mfp-effort-row:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2));
+  box-shadow:inset 0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary))}
 .mfp-effort-value{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--dsw-alias-label-tertiary)}
 .mfp-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);
@@ -1177,7 +1211,10 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion:reduce){
   .mfp-dot{animation:none;opacity:1}
   .mfp-menu,.mfp-info,.mfp-tip{animation:none;transition:none}
-  .mfp-trigger,.mfp-section,.mfp-row,.mfp-effort-row,.mfp-star{transition:none}
+  .mfp-trigger,.mfp-section,.mfp-section-chevron,.mfp-drag-handle,.mfp-section-grip,
+  .mfp-switch,.mfp-switch-thumb,
+  .mfp-row,.mfp-row-thinking,.mfp-effort-row,.mfp-star,.mfp-scroll-thumb{transition:none}
+  .mfp-trigger-chevron svg,.mfp-section-chevron svg{transition:none !important}
 }
 /* Typography: Source Han Sans is the default when DSH's text font is untouched;
    the component syncs --mfp-font-family from DSH's font setting and the resolved
@@ -1276,7 +1313,10 @@ window.__ModuleLoader__.load({
         () => key => DICTS[uiLanguage]?.[key] ?? fallbackTranslate(key),
         [uiLanguage]
       );
-      const directory = React.useMemo(() => directoryOf(sessionId), [sessionId]);
+      // modelDirectories is guaranteed to exist before the seat registers (see
+      // apply); resolve on every render so a transient failure in directoryFor
+      // can heal instead of being frozen as null for the component's lifetime.
+      const directory = directoryOf(sessionId);
       const state = useDirectoryState(directory);
       const favoriteList = useFavorites();
       const recentList = useRecent();
@@ -1288,8 +1328,8 @@ window.__ModuleLoader__.load({
         if (entry === null || entry === undefined) return undefined;
         const remembered = effortMemory.get(entry.provider, entry.model.id);
         if (remembered === undefined) return undefined;
-        const efforts = entry.model.reasoning?.efforts;
-        return Array.isArray(efforts) && efforts.some(level => level.id === remembered)
+        const efforts = offeredEfforts(entry.provider, entry.model.reasoning);
+        return efforts.some(level => level.id === remembered)
           ? remembered
           : undefined;
       }, [effortMemoryEnabledValue, effortMemoryMap]);
@@ -1305,7 +1345,9 @@ window.__ModuleLoader__.load({
       const [highlight, setHighlight] = React.useState(0);
       const [highlightMode, setHighlightMode] = React.useState('pointer');
       const [error, setError] = React.useState(null);
-      const [busy, setBusy] = React.useState(false);
+      const [errorKind, setErrorKind] = React.useState(null);
+      const [submitting, setSubmitting] = React.useState(false);
+      const busy = submitting || state.pending !== null || state.status === 'selecting';
       const [anchor, setAnchor] = React.useState(null);
       const [menuHeight, setMenuHeight] = React.useState(null);
       const triggerRef = React.useRef(null);
@@ -1325,14 +1367,26 @@ window.__ModuleLoader__.load({
       const infoTimer = React.useRef(null);
       const infoHideTimer = React.useRef(null);
       const keyboardNavRef = React.useRef(false);
-      const suppressClickRef = React.useRef(false);
       const touchTimerRef = React.useRef(null);
       const touchStartRef = React.useRef(null);
       const touchOpenedRef = React.useRef(false);
       const previousRecentRef = React.useRef(recentList);
       const recentCurrentRef = React.useRef(null);
       const pendingFocusRef = React.useRef(null);
+      const previousPaneRef = React.useRef('models');
       const pointerIndexRef = React.useRef(-1);
+      const errorKindRef = React.useRef(null);
+      const reportError = React.useCallback((message, kind) => {
+        errorKindRef.current = kind;
+        setError(message);
+        setErrorKind(kind);
+      }, []);
+      const clearError = React.useCallback(kind => {
+        if (kind !== undefined && errorKindRef.current !== kind) return;
+        errorKindRef.current = null;
+        setError(null);
+        setErrorKind(null);
+      }, []);
       // A favorite toggle inserts/removes the Favorites section, so the row
       // indices shift. Drop the JS highlight instead of letting it land on a
       // different row; the pointer's CSS :hover keeps the row under the cursor.
@@ -1340,13 +1394,19 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (previousFavoritesRef.current === favoriteList) return;
         previousFavoritesRef.current = favoriteList;
-        if (open) setHighlight(-1);
+        if (open) {
+          setHighlight(-1);
+          pointerIndexRef.current = -1;
+        }
       }, [favoriteList, open]);
 
       React.useEffect(() => {
         if (previousRecentRef.current === recentList) return;
         previousRecentRef.current = recentList;
-        if (open) setHighlight(-1);
+        if (open) {
+          setHighlight(-1);
+          pointerIndexRef.current = -1;
+        }
       }, [recentList, open]);
 
       const cancelInfoCardHide = React.useCallback(() => {
@@ -1425,6 +1485,21 @@ window.__ModuleLoader__.load({
         }
         return out;
       }, [orderedGroups]);
+      // A catalog that shrinks below the search threshold would otherwise keep
+      // filtering by a query whose input is no longer rendered.
+      React.useEffect(() => {
+        if (models.length <= 8 && query !== '') setQuery('');
+      }, [models.length, query]);
+      // Small catalogs render no search field: put focus in the menu itself so
+      // the menu key handler (and Escape/arrows/Enter) stay reachable.
+      React.useEffect(() => {
+        if (!open || pane !== 'models' || detailPane !== null || models.length > 8) return;
+        const menu = menuRef.current;
+        if (menu === null) return;
+        if (menu.contains(document.activeElement)) return;
+        try { menu.focus({ preventScroll: true }); } catch { /* ignore */ }
+      }, [anchor, detailPane, models.length, open, pane]);
+
       const currentEntry = current === null
         ? null
         : models.find(entry => entry.provider === current.provider && entry.model.id === current.model) ?? null;
@@ -1467,12 +1542,30 @@ window.__ModuleLoader__.load({
         .filter(part => typeof part === 'string' && part.trim() !== '')
         .join(' · ');
 
+      // Load the shared catalog. `load()` is async: a rejected promise here was
+      // previously an unhandled rejection (addressed subagent sessions reject in
+      // assertAvailable before the store ever shows a failure).
+      const requestLoad = React.useCallback(() => {
+        if (directory === null) return;
+        try {
+          const result = directory.load();
+          if (result !== null && result !== undefined && typeof result.catch === 'function') {
+            void result
+              .then(() => { clearError('load'); })
+              .catch(thrown => {
+                const message = String(thrown?.message ?? thrown);
+                reportError(translate(/unavailable/i.test(message) ? 'unavailable' : 'loadFailed'), 'load');
+              });
+          }
+        } catch { /* store carries the failure */ }
+      }, [clearError, directory, reportError, translate]);
+
       // Load the shared catalog the first time the menu opens.
       const ensureLoaded = React.useCallback(() => {
         if (directory === null) return;
         if (state.status === 'ready' || state.status === 'loading' || state.status === 'selecting') return;
-        try { directory.load(); } catch { /* store carries the failure */ }
-      }, [directory, state.status]);
+        requestLoad();
+      }, [directory, requestLoad, state.status]);
 
       const place = React.useCallback(() => {
         const trigger = triggerRef.current;
@@ -1583,7 +1676,7 @@ window.__ModuleLoader__.load({
         fitMenu();
       }, [
         open, anchor, pane, detailPane, error, query, collapsedMap, state.status, state.error,
-        favoriteList.length, models.length, recentList.length, fitMenu
+        state.failures?.length, favoriteList.length, models.length, recentList.length, fitMenu
       ]);
 
       // A pane is a new surface: start it at its top instead of inheriting the
@@ -1592,7 +1685,7 @@ window.__ModuleLoader__.load({
         if (!open) return;
         const body = menuRef.current?.querySelector('.mfp-body');
         if (body !== null && body !== undefined) body.scrollTop = 0;
-      }, [open, pane, detailPane]);
+      }, [detailPane, open, pane, query]);
 
       // The footer slot (Agent Teams and friends) and the conditional search
       // arrive after first paint; re-measure when either changes height.
@@ -1642,9 +1735,20 @@ window.__ModuleLoader__.load({
           if (!insideMenu && !insideTrigger) setOpen(false);
         };
         const onKey = event => {
+          if (event.isComposing || event.keyCode === 229) return;
           if (event.key !== 'Escape') return;
           // Focus outside the card still backs out of a detail pane first.
           if (detailPane !== null) { setDetailPane(null); return; }
+          if (pane === 'effort') {
+            setEffortTarget(null);
+            setPane('models');
+            const refocus = () => {
+              try { (searchRef.current ?? menuRef.current)?.focus({ preventScroll: true }); } catch { /* ignore */ }
+            };
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refocus);
+            else refocus();
+            return;
+          }
           setOpen(false);
           triggerRef.current?.focus();
         };
@@ -1671,7 +1775,185 @@ window.__ModuleLoader__.load({
           window.removeEventListener('resize', onViewportChange);
           window.removeEventListener('scroll', onViewportChange, true);
         };
-      }, [open, place, clearInfoCard, detailPane]);
+      }, [open, place, clearInfoCard, detailPane, pane]);
+
+      // Sticky group bands sit over rows scrolling beneath them. Rather than
+      // letting a whole wheel notch land past a group's top and then snapping
+      // back (which reads as a jump), the wheel controller eases the scroll
+      // itself and clamps the target to the next group's top when a downward
+      // wheel event would cross it. The motion settles with the header and
+      // first model visible; a further notch consumes the detent and scrolls
+      // into the group. Touch, keyboard and programmatic scrolls stay native.
+      React.useEffect(() => {
+        if (!open || anchor === null) return undefined;
+        const menu = menuRef.current;
+        if (menu === null) return undefined;
+        const prefersReducedMotion = () => {
+          try {
+            return typeof matchMedia === 'function'
+              && matchMedia('(prefers-reduced-motion: reduce)').matches;
+          } catch {
+            return false;
+          }
+        };
+        const listBodyOf = target => {
+          if (!(target instanceof Element)) return null;
+          const body = target.closest('.mfp-body');
+          if (body === null || !menu.contains(body)) return null;
+          return body.querySelector('.mfp-group') === null ? null : body;
+        };
+        const boundariesOf = body => {
+          const bodyRect = body.getBoundingClientRect();
+          const scrollTop = body.scrollTop;
+          return Array.from(body.querySelectorAll('.mfp-group'), group => {
+            // The hairline between groups sits on the group's top border,
+            // above the sticky band. Aim at the band's own flow top so it is
+            // fully stuck at the detent, with no 1px strip left above it.
+            const borderTop = parseFloat(getComputedStyle(group).borderTopWidth) || 0;
+            return group.getBoundingClientRect().top - bodyRect.top + scrollTop + borderTop;
+          });
+        };
+        const states = new WeakMap();
+        const stateOf = body => {
+          let state = states.get(body);
+          if (state === undefined) {
+            state = {
+              current: body.scrollTop,
+              target: body.scrollTop,
+              lastWritten: body.scrollTop,
+              lastFrame: 0,
+              hold: 0
+            };
+            states.set(body, state);
+          }
+          return state;
+        };
+        let rafId = null;
+        let idleTimer = null;
+        let activeBody = null;
+        let activeState = null;
+        const stopFrame = () => {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        };
+        const frame = now => {
+          rafId = null;
+          const body = activeBody;
+          const state = activeState;
+          if (body === null || state === null || !body.isConnected || !menu.contains(body)) return;
+          const actual = body.scrollTop;
+          // An outside scroll (keyboard highlight, search reset, layout
+          // change) wins: adopt it instead of pulling back to a stale target.
+          if (Math.abs(actual - state.lastWritten) > 1.5) {
+            state.current = actual;
+            state.target = actual;
+            state.lastWritten = actual;
+            state.lastFrame = 0;
+            return;
+          }
+          const dt = state.lastFrame === 0
+            ? 16
+            : Math.min(64, Math.max(1, now - state.lastFrame));
+          state.lastFrame = now;
+          const difference = state.target - state.current;
+          if (Math.abs(difference) < 0.35) {
+            state.current = state.target;
+            body.scrollTop = state.target;
+            state.lastWritten = body.scrollTop;
+            state.lastFrame = 0;
+            return;
+          }
+          state.current += difference * (1 - Math.exp(-dt / WHEEL_SCROLL_TAU_MS));
+          body.scrollTop = state.current;
+          state.lastWritten = body.scrollTop;
+          rafId = requestAnimationFrame(frame);
+        };
+        const ensureFrame = body => {
+          activeBody = body;
+          activeState = stateOf(body);
+          if (rafId === null) rafId = requestAnimationFrame(frame);
+        };
+        const clearIdle = () => {
+          if (idleTimer !== null) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+          }
+        };
+        const onWheel = event => {
+          const body = listBodyOf(event.target);
+          if (body === null) return;
+          if (event.ctrlKey || event.deltaY === 0) return;
+          event.preventDefault();
+          const state = stateOf(body);
+          // A finished or new gesture starts from the real scroll position;
+          // an in-flight animation keeps its pending target and accumulates.
+          if (activeBody !== body || rafId === null) {
+            const actual = body.scrollTop;
+            state.current = actual;
+            state.target = actual;
+            state.lastWritten = actual;
+            state.lastFrame = 0;
+          }
+          let delta = event.deltaY;
+          if (event.deltaMode === 1) delta *= 32;
+          else if (event.deltaMode === 2) delta *= body.clientHeight;
+          delta *= WHEEL_SCROLL_SCALE;
+          if (delta > 0) {
+            if (state.hold > 0) {
+              if (delta < state.hold) {
+                state.hold -= delta;
+                delta = 0;
+              } else {
+                delta -= state.hold;
+                state.hold = 0;
+              }
+            }
+            if (delta > 0) {
+              let nextBoundary = null;
+              for (const top of boundariesOf(body)) {
+                if (top > state.target + 0.5 && (nextBoundary === null || top < nextBoundary)) {
+                  nextBoundary = top;
+                }
+              }
+              if (nextBoundary !== null && state.target + delta > nextBoundary - 0.5) {
+                state.target = nextBoundary;
+                state.hold = WHEEL_DETENT_HOLD_PX;
+                delta = 0;
+              }
+            }
+          } else {
+            state.hold = 0;
+          }
+          if (delta !== 0) state.target += delta;
+          const max = Math.max(0, body.scrollHeight - body.clientHeight);
+          state.target = Math.max(0, Math.min(max, state.target));
+          clearIdle();
+          idleTimer = setTimeout(() => {
+            idleTimer = null;
+            state.hold = 0;
+          }, WHEEL_DETENT_IDLE_MS);
+          if (prefersReducedMotion()) {
+            stopFrame();
+            state.current = state.target;
+            body.scrollTop = state.target;
+            state.lastWritten = body.scrollTop;
+            state.lastFrame = 0;
+            return;
+          }
+          ensureFrame(body);
+        };
+        menu.addEventListener('wheel', onWheel, { passive: false, capture: true });
+        return () => {
+          clearIdle();
+          stopFrame();
+          menu.removeEventListener('wheel', onWheel, true);
+        };
+      }, [
+        anchor, collapsedMap, detailPane, favoriteList.length, models.length,
+        open, pane, query, recentList.length
+      ]);
 
       // The hover card data arrives from the Host route; fetch once per open.
       React.useEffect(() => {
@@ -1691,7 +1973,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!open) {
           setQuery('');
-          setError(null);
+          clearError();
           setPane('models');
           setDetailPane(null);
           setEffortTarget(null);
@@ -1715,6 +1997,7 @@ window.__ModuleLoader__.load({
         if (!open) return;
         setHighlight(0);
         setHighlightMode('pointer');
+        pointerIndexRef.current = -1;
       }, [query, pane, open]);
 
       React.useEffect(() => {
@@ -1742,7 +2025,7 @@ window.__ModuleLoader__.load({
         } else if (rowRect.bottom > bodyRect.bottom) {
           body.scrollTop += rowRect.bottom - bodyRect.bottom;
         }
-      }, [highlight, open, pane]);
+      }, [highlight, highlightMode, open, pane]);
 
       const filtered = React.useMemo(() => (
         query.trim() === '' ? models : models.filter(entry => matchesModelQuery(entry, query))
@@ -1781,26 +2064,54 @@ window.__ModuleLoader__.load({
         try { triggerRef.current?.focus(); } catch { /* ignore */ }
       }, []);
 
-      const choose = React.useCallback(async selection => {
+      // A focused star/row can be unmounted by the action itself (the last
+      // favorite removed, a failed selection). Keep the card's keys reachable.
+      const restoreMenuFocus = React.useCallback(() => {
+        const focus = () => {
+          const menu = menuRef.current;
+          if (!open || menu === null) return;
+          if (menu.contains(document.activeElement)) return;
+          try {
+            if (models.length > 8 && searchRef.current !== null) {
+              searchRef.current.focus({ preventScroll: true });
+            } else {
+              menu.focus({ preventScroll: true });
+            }
+          } catch { /* focus is best effort */ }
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus);
+        else focus();
+      }, [models.length, open]);
+
+      const choose = React.useCallback(async (selection, afterSuccess) => {
         if (directory === null || locked || busy) return;
-        setBusy(true);
-        setError(null);
+        setSubmitting(true);
+        clearError();
         try {
           const result = await directory.select(selection);
-          if (result && result.ok === false) {
-            const detail = `${result.error.code}: ${result.error.message}`;
-            setError(String(translate('selectFailed')).replace('{message}', detail));
-            return;
+          if (result === undefined || result.ok !== true) {
+            const detail = result?.error === undefined
+              ? String(translate('unavailable'))
+              : `${result.error.code}: ${result.error.message}`;
+            reportError(String(translate('selectFailed')).replace('{message}', detail), 'select');
+            restoreMenuFocus();
+            return false;
+          }
+          if (typeof afterSuccess === 'function') {
+            try { afterSuccess(); } catch { /* memory is best effort */ }
           }
           recent.record(selection.provider, selection.model);
           close();
+          return true;
         } catch (thrown) {
           const detail = String(thrown?.message ?? thrown);
-          setError(String(translate('selectFailed')).replace('{message}', detail));
+          reportError(String(translate('selectFailed')).replace('{message}', detail), 'select');
+          restoreMenuFocus();
+          return false;
         } finally {
-          setBusy(false);
+          setSubmitting(false);
         }
-      }, [busy, close, directory, locked, translate]);
+      }, [busy, clearError, close, directory, locked, reportError, restoreMenuFocus, translate]);
 
       const chooseEntry = React.useCallback(entry => {
         const remembered = rememberedEffortFor(entry);
@@ -1812,9 +2123,12 @@ window.__ModuleLoader__.load({
       }, [choose, rememberedEffortFor]);
 
       const toggleFavorite = React.useCallback((provider, model) => {
-        try { favorites.toggle(provider, model); }
-        catch { setError(translate('saveFailed')); }
-      }, [translate]);
+        try {
+          favorites.toggle(provider, model);
+          restoreMenuFocus();
+        }
+        catch { reportError(translate('saveFailed'), 'save'); }
+      }, [restoreMenuFocus, translate]);
 
       const renderLabel = (entry, placement, selected) => {
         const fallback = h('span', {
@@ -1850,20 +2164,71 @@ window.__ModuleLoader__.load({
 
       const effortNameFor = (entry, effortId) => {
         if (effortId === undefined) return translate('effortDefault');
-        return entry.model.reasoning?.efforts?.find(level => level.id === effortId)?.name
+        return offeredEfforts(entry.provider, entry.model.reasoning).find(level => level.id === effortId)?.name
           ?? String(effortId);
       };
 
       const effortChoices = React.useMemo(() => {
         const reasoning = effortEntry?.model?.reasoning;
         if (reasoning === undefined) return [];
+        const stored = effortMemoryEnabledValue && effortEntry !== null
+          ? effortMemory.get(effortEntry.provider, effortEntry.model.id)
+          : undefined;
+        // A provider-defined default is already one of the efforts and needs no
+        // extra row. Once this model has a remembered level, however, offer
+        // Default so the user can clear that memory from the UI.
+        const showDefault = reasoning.defaultEffort === undefined || stored !== undefined;
         const choices = [];
-        if (reasoning.defaultEffort === undefined) choices.push({ id: undefined, label: translate('effortDefault') });
-        for (const level of reasoning.efforts ?? []) choices.push({ id: level.id, label: level.name ?? level.id });
+        if (showDefault) choices.push({ id: undefined, label: translate('effortDefault') });
+        for (const level of offeredEfforts(effortEntry.provider, reasoning)) {
+          choices.push({ id: level.id, label: level.name ?? level.id });
+        }
         return choices;
-      }, [effortEntry, translate]);
+      }, [effortEntry, effortMemoryEnabledValue, rememberedEffortFor, translate]);
+
+      // The row chip / footer entry that opened this pane is unmounted by the
+      // pane switch. Put focus on the checked level (or the first level) so
+      // arrows and Enter work immediately.
+      React.useEffect(() => {
+        const entered = pane === 'effort' && previousPaneRef.current !== 'effort';
+        previousPaneRef.current = pane;
+        if (!open || pane !== 'effort' || !entered) return undefined;
+        const focus = () => {
+          const menu = menuRef.current;
+          if (menu === null) return;
+          const checked = menu.querySelector('.mfp-effort-option[aria-checked="true"]:not([disabled])');
+          const first = menu.querySelector('.mfp-effort-option:not([disabled])');
+          const target = checked ?? first ?? menu;
+          try { target.focus({ preventScroll: true }); } catch { /* ignore */ }
+        };
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(focus) : null;
+        if (raf === null) focus();
+        return () => {
+          if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
+        };
+      }, [open, pane]);
+
+      const backFromEffort = React.useCallback(() => {
+        setEffortTarget(null);
+        setPane('models');
+        restoreMenuFocus();
+      }, [restoreMenuFocus]);
+
+      const moveEffortFocus = offset => {
+        const rows = Array.from(menuRef.current?.querySelectorAll('.mfp-effort-nav:not([disabled])') ?? []);
+        if (rows.length === 0) return;
+        const active = rows.indexOf(document.activeElement);
+        const next = active === -1
+          ? (offset > 0 ? 0 : rows.length - 1)
+          : (active + offset + rows.length) % rows.length;
+        try { rows[next]?.focus({ preventScroll: true }); } catch { /* ignore */ }
+      };
 
       const onMenuKeyDown = event => {
+        // Input-method composition owns Enter/Escape/arrows until it settles.
+        if (event.isComposing || event.nativeEvent?.isComposing
+          || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
+        if (!open) return;
         // A detail pane is not a menu: Escape and Shift+Tab back out to the
         // root rows, and Tab leaves the card the way it does in the shell.
         if (detailPane !== null) {
@@ -1880,8 +2245,35 @@ window.__ModuleLoader__.load({
           }
           return;
         }
-        if (pane !== 'models') return;
         const target = event.target;
+        if (pane === 'effort') {
+          if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
+            event.preventDefault();
+            event.stopPropagation();
+            backFromEffort();
+            return;
+          }
+          if (event.key === 'Tab') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+            return;
+          }
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveEffortFocus(event.key === 'ArrowDown' ? 1 : -1);
+            return;
+          }
+          if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            const rows = Array.from(menuRef.current?.querySelectorAll('.mfp-effort-nav:not([disabled])') ?? []);
+            const row = event.key === 'Home' ? rows[0] : rows[rows.length - 1];
+            try { row?.focus({ preventScroll: true }); } catch { /* ignore */ }
+            return;
+          }
+          return;
+        }
+        if (pane !== 'models') return;
         const inFooter = target instanceof Element && target.closest('.mfp-foot') !== null;
         const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
         // Pointer hover is a ref, not the keyboard cursor. It may seed the next
@@ -1922,9 +2314,19 @@ window.__ModuleLoader__.load({
           const entry = navigation.selectable[activeIndex];
           if (entry === undefined) return;
           const focusKey = `${entry.provider}\u0000${entry.model.id}`;
-          const favoriteIndex = favoriteEntries.findIndex(item => (
-            item.provider === entry.provider && item.model.id === entry.model.id
-          ));
+          const activeSection = sections.find(section => section.entries.some(item => (
+            item.index === activeIndex
+            && item.entry.provider === entry.provider
+            && item.entry.model.id === entry.model.id
+          )));
+          // A favorite is rendered twice. Only the row inside the Favorites
+          // section reorders Favorites; its provider-group copy moves the
+          // provider, as the documentation describes.
+          const favoriteIndex = activeSection?.kind === 'favorites'
+            ? favoriteEntries.findIndex(item => (
+              item.provider === entry.provider && item.model.id === entry.model.id
+            ))
+            : -1;
           if (favoriteIndex >= 0) {
             const targetEntry = favoriteEntries[favoriteIndex + (event.key === 'ArrowUp' ? -1 : 1)];
             if (targetEntry === undefined) return;
@@ -1960,6 +2362,11 @@ window.__ModuleLoader__.load({
         }
 
         if (!arrow && event.key !== 'Home' && event.key !== 'End' && event.key !== 'Enter') return;
+        // The search field owns Home/End: keep native caret movement instead of
+        // jumping the highlighted model.
+        if ((event.key === 'Home' || event.key === 'End')
+          && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+            || (target instanceof Element && target.isContentEditable))) return;
         if (event.key === 'Enter') {
           // A focused button owns its Enter (star, section toggle, footer
           // control); the list must not select a row underneath it.
@@ -1979,17 +2386,18 @@ window.__ModuleLoader__.load({
           if (inFooter) return;
           try {
             target.blur();
-            searchRef.current?.focus({ preventScroll: true });
+            (searchRef.current ?? menuRef.current)?.focus({ preventScroll: true });
           } catch { /* ignore */ }
         }
         keyboardNavRef.current = true;
         setHighlightMode('keyboard');
+        const seeded = highlightMode === 'keyboard' || pointerIndexRef.current >= 0;
         if (event.key === 'ArrowDown') {
           event.preventDefault();
-          setHighlight(Math.min(activeIndex + 1, navigation.selectable.length - 1));
+          setHighlight(seeded ? Math.min(activeIndex + 1, navigation.selectable.length - 1) : 0);
         } else if (event.key === 'ArrowUp') {
           event.preventDefault();
-          setHighlight(Math.max(activeIndex - 1, 0));
+          setHighlight(seeded ? Math.max(activeIndex - 1, 0) : 0);
         } else if (event.key === 'Home') {
           event.preventDefault();
           setHighlight(0);
@@ -2084,6 +2492,10 @@ window.__ModuleLoader__.load({
             index += 1;
           }
         }
+        // The row the keyboard was on is no longer rendered (its section was
+        // collapsed). Do not leave the old index pointing at a different model.
+        setHighlight(-1);
+        setHighlightMode('pointer');
       }, [open, sections]);
 
       // Keyboard navigation opens the same card the pointer gets, but after a
@@ -2098,7 +2510,7 @@ window.__ModuleLoader__.load({
         const row = menuRef.current?.querySelector('.mfp-row[data-hl="1"]');
         if (!row) return;
         showInfoCard(entry, row, CARD_KEYBOARD_DELAY_MS, 'keyboard');
-      }, [clearInfoCard, highlight, open, pane, showInfoCard]);
+      }, [clearInfoCard, highlight, highlightMode, open, pane, showInfoCard]);
 
       const renderRow = (entry, index, sectionKind) => {
         const key = `${entry.provider}\u0000${entry.model.id}`;
@@ -2109,7 +2521,9 @@ window.__ModuleLoader__.load({
         const info = modelInfo.byKey?.get(key);
         const contextLabel = info?.contextWindow === undefined ? '' : formatContextWindow(info.contextWindow);
         const reasoning = entry.model.reasoning;
-        const hasThinking = Array.isArray(reasoning?.efforts) && reasoning.efforts.length > 0;
+        const visibleEfforts = offeredEfforts(entry.provider, reasoning);
+        const hasThinking = reasoning !== undefined
+          && (visibleEfforts.length > 0 || reasoning.defaultEffort === undefined);
         const remembered = rememberedEffortFor(entry);
         const thinkingLabel = selected
           ? (effortLabel ?? translate('effortDefault'))
@@ -2170,6 +2584,13 @@ window.__ModuleLoader__.load({
           },
           onPointerDown: event => {
             if (event.pointerType !== 'touch') return;
+            // A long press on a control inside the row must remain a tap on
+            // that control, not open the details card and then also activate it.
+            if (event.target instanceof Element && event.target.closest('button') !== null) {
+              cancelTouch();
+              touchOpenedRef.current = false;
+              return;
+            }
             cancelTouch();
             const element = event.currentTarget;
             touchOpenedRef.current = false;
@@ -2193,7 +2614,6 @@ window.__ModuleLoader__.load({
             openInfoCard(entry, event.currentTarget);
           },
           onClick: () => {
-            if (suppressClickRef.current) { suppressClickRef.current = false; return; }
             if (touchOpenedRef.current) { touchOpenedRef.current = false; return; }
             if (!locked && !busy) void chooseEntry(entry);
           },
@@ -2298,6 +2718,7 @@ window.__ModuleLoader__.load({
             const row = menuRef.current?.querySelector(`[data-model-menu-pane="${key}"]`);
             row?.focus({ preventScroll: true });
           } catch { /* the row may be gone after the re-render */ }
+          if (menuRef.current?.contains(document.activeElement) !== true) restoreMenuFocus();
         };
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusBack);
         else focusBack();
@@ -2306,13 +2727,13 @@ window.__ModuleLoader__.load({
         const refit = () => { try { fitMenuRef.current?.(); } catch { /* ignore */ } };
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refit);
         else refit();
-      }, [detailPane]);
+      }, [detailPane, restoreMenuFocus]);
 
       const openPane = React.useCallback(target => {
         if (target === null || target === undefined) return;
         setDetailPane({ key: String(target.key), title: String(target.title ?? '') });
         setQuery('');
-        setError(null);
+        clearError();
         if (typeof requestAnimationFrame !== 'function') return;
         // The pane places its own initial focus (autoFocus); only a pane that
         // does not must not leave the keyboard on the removed root row.
@@ -2325,7 +2746,7 @@ window.__ModuleLoader__.load({
             backRef.current?.focus({ preventScroll: true });
           } catch { /* ignore */ }
         });
-      }, []);
+      }, [clearError]);
 
       // The pane body owns its height: `flex: none` keeps the wrapper out of
       // the list's flex sizing, and its own max-height lets a long pane scroll
@@ -2354,7 +2775,7 @@ window.__ModuleLoader__.load({
           ? renderSlot('conversation.input.model.pane', {
             locked: locked || busy,
             dismiss: close,
-            reportFailure: message => setError(message)
+            reportFailure: message => reportError(message, 'pane')
           }, { entryKey: detailPane.key })
           : null);
 
@@ -2373,21 +2794,24 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 role: 'menuitemradio',
                 'aria-checked': active,
-                className: 'mfp-effort-row',
+                className: 'mfp-effort-row mfp-effort-option mfp-effort-nav',
                 disabled: locked || busy,
                 onClick: () => {
                   if (effortEntry === null) return;
-                  if (effortMemoryEnabledValue) {
-                    if (choice.id === undefined) {
-                      effortMemory.clear(effortEntry.provider, effortEntry.model.id);
-                    } else {
-                      effortMemory.set(effortEntry.provider, effortEntry.model.id, choice.id);
-                    }
-                  }
+                  const target = effortEntry;
                   void choose({
-                    provider: effortEntry.provider,
-                    model: effortEntry.model.id,
+                    provider: target.provider,
+                    model: target.model.id,
                     ...(choice.id === undefined ? {} : { reasoningEffort: choice.id })
+                  }, () => {
+                    if (choice.id === undefined) {
+                      // Always clear the stored level on Default, even when the
+                      // remember switch is off, so an old memory cannot return
+                      // when the user re-enables it.
+                      effortMemory.clear(target.provider, target.model.id);
+                    } else if (effortMemoryEnabledValue) {
+                      effortMemory.set(target.provider, target.model.id, choice.id);
+                    }
                   });
                 }
               },
@@ -2397,30 +2821,42 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               role: 'menuitem',
-              className: 'mfp-effort-row',
-              onClick: () => { setEffortTarget(null); setPane('models'); }
+              className: 'mfp-effort-row mfp-effort-nav',
+              onClick: backFromEffort
             }, h('span', {}, translate('effortBack')))
           );
         }
-        if (state.status === 'loading' || (state.status === 'idle' && groups.length === 0)) {
+        const failures = Array.isArray(state.failures) ? state.failures : [];
+        const warnings = failures.length === 0
+          ? null
+          : h('div', { className: 'mfp-warnings', role: 'status' },
+            failures.map(failure => h('div', { className: 'mfp-warning', key: failure.id },
+              h('span', {}, String(translate('warningGroupLoad'))
+                .replace('{name}', failure.name ?? failure.id)
+                .replace('{message}', failure.message ?? '')),
+              h('button', { type: 'button', className: 'mfp-retry', onClick: requestLoad }, translate('retry')))));
+        if (error === null && (state.status === 'loading' || (state.status === 'idle' && groups.length === 0))) {
           return h('div', { className: 'mfp-body' },
+            warnings,
             h('div', { className: 'mfp-status', role: 'status', 'aria-live': 'polite' },
               h('span', { className: 'mfp-dot' }), translate('loading')));
         }
-        if (state.error !== null && groups.length === 0) {
+        if ((state.error !== null || error !== null) && groups.length === 0) {
           return h('div', { className: 'mfp-body' },
+            warnings,
             h('div', { className: 'mfp-status mfp-status-error', role: 'alert' },
-              h('span', { className: 'mfp-status-title' }, translate('loadFailed')),
+              h('span', { className: 'mfp-status-title' }, error !== null ? String(error) : translate('loadFailed')),
               h('span', { className: 'mfp-status-detail' }, translate('loadFailedHint')),
               h('button', {
                 type: 'button',
                 className: 'mfp-retry',
-                onClick: () => { try { directory.load(); } catch { setError(translate('loadFailed')); } }
+                onClick: requestLoad
               }, translate('retry'))));
         }
         if (filtered.length === 0) {
           if (query.trim() !== '') {
             return h('div', { className: 'mfp-body' },
+              warnings,
               h('div', { className: 'mfp-status', role: 'status' },
                 h('span', { className: 'mfp-status-title' },
                   String(translate('emptySearch')).replace('{query}', query.trim())),
@@ -2434,16 +2870,18 @@ window.__ModuleLoader__.load({
                 }, translate('searchClear'))));
           }
           return h('div', { className: 'mfp-body' },
+            warnings,
             h('div', { className: 'mfp-status', role: 'status' },
               h('span', { className: 'mfp-status-title' }, translate('empty'))));
         }
         return h('div', { className: 'mfp-body', role: 'listbox', 'aria-label': translate('menuAria') },
+          warnings,
           sections.map(section => {
             const sectionKey = section.kind === 'favorites'
               ? 'favorites'
               : section.kind === 'recent' ? 'recent' : `provider:${section.provider}`;
             const dropKey = section.kind === 'provider' ? `provider:${section.provider}` : null;
-            return h('div', { key: sectionKey, className: 'mfp-group' },
+            return h('div', { key: sectionKey, className: 'mfp-group', 'data-group-key': sectionKey },
               h('div', { className: 'mfp-section' },
                 h('button', {
                   type: 'button',
@@ -2473,8 +2911,23 @@ window.__ModuleLoader__.load({
                     setDragProvider(null);
                     setDropTarget(null);
                     setHighlight(-1);
+                    pointerIndexRef.current = -1;
                   },
-                  onClick: () => collapsedStore.toggle(sectionKey)
+                  onClick: () => {
+                    // A search keeps every section expanded; do not silently
+                    // persist a collapse that is only visible after clearing it.
+                    if (query.trim() !== '') return;
+                    if (highlightMode === 'keyboard') {
+                      const entry = navigation.selectable[highlight];
+                      if (entry !== undefined) {
+                        pendingFocusRef.current = `${entry.provider}\u0000${entry.model.id}`;
+                      }
+                    } else {
+                      setHighlight(-1);
+                    }
+                    pointerIndexRef.current = -1;
+                    collapsedStore.toggle(sectionKey);
+                  }
                 },
                   h('span', { className: 'mfp-section-leading' },
                     section.kind === 'favorites'
@@ -2537,11 +2990,14 @@ window.__ModuleLoader__.load({
           ? renderSlot('conversation.input.model.options', {
             locked: locked || busy,
             dismiss: close,
-            reportFailure: message => setError(message),
+            reportFailure: message => reportError(message, 'pane'),
             openPane
           })
           : null);
 
+      const menuError = groups.length > 0
+        ? (error !== null ? error : state.error)
+        : null;
       const menu = open && anchor !== null
         ? h('div', {
           ref: menuRef,
@@ -2557,9 +3013,19 @@ window.__ModuleLoader__.load({
           },
           role: detailPane === null ? 'dialog' : 'group',
           'aria-label': detailPane === null ? translate('menuAria') : detailPane.title,
-          onKeyDown: onMenuKeyDown
+          tabIndex: -1,
+          onMouseDown: event => {
+            // Keep keyboard navigation alive when pressing non-focusable menu
+            // content (blank space, separators, warning text). Detail panes
+            // keep native selection so their prose stays selectable.
+            if (detailPane !== null) return;
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const interactive = target.closest('button, a[href], input, select, textarea, [role="button"], [contenteditable], [tabindex]');
+            if (interactive === null || interactive === event.currentTarget) event.preventDefault();
+          }
         },
-          detailPane === null && models.length > 8
+          detailPane === null && pane === 'models' && models.length > 8
             ? h('div', { className: 'mfp-search' },
               h('input', {
                 ref: searchRef,
@@ -2582,7 +3048,13 @@ window.__ModuleLoader__.load({
                   onClick: () => { setQuery(''); try { searchRef.current?.focus(); } catch { /* ignore */ } }
                 }, h(CloseIcon)))
             : null,
-          detailPane !== null || error === null ? null : h('div', { className: 'mfp-status mfp-status-error' }, error),
+          detailPane !== null || menuError === null
+            ? null
+            : h('div', { className: 'mfp-menu-error', role: 'alert' },
+              h('span', {}, String(menuError)),
+              errorKind === 'load' || (error === null && state.error !== null)
+                ? h('button', { type: 'button', className: 'mfp-retry', onClick: requestLoad }, translate('retry'))
+                : null),
           h('div', { className: detailPane === null ? 'mfp-scroll-wrap' : 'mfp-scroll-wrap mfp-scroll-wrap-auto' },
             menuBody,
             h('div', { ref: thumbRef, className: 'mfp-scroll-thumb', 'aria-hidden': true })),
@@ -2617,12 +3089,12 @@ window.__ModuleLoader__.load({
         effortLabel === undefined
           ? null
           : h('span', { key: 'effort', className: 'mfp-trigger-effort' }, effortLabel),
-        busy || state.pending !== null
+        busy || state.status === 'loading'
           ? h('span', { key: 'busy', className: 'mfp-dot' })
           : h('span', { key: 'chevron', className: 'mfp-trigger-chevron' }, h(ChevronIcon, { open }))
       ];
 
-      return h('div', { className: 'mfp-root' },
+      return h('div', { className: 'mfp-root', onKeyDown: onMenuKeyDown },
         h('button', {
           ref: triggerRef,
           type: 'button',
@@ -2671,8 +3143,15 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         services.ctx = ctx;
-        try { ctx.locale.register(NS, { en: DICTS.en, zh: DICTS.zh }); }
-        catch { /* dictionary registration must never block activation */ }
+        ctx.effect(() => {
+          try {
+            const dispose = ctx.locale.register(NS, { en: DICTS.en, zh: DICTS.zh });
+            return dispose ?? (() => {});
+          } catch (error) {
+            try { console.error('[dsh-model-favorites] locale registration failed:', error); } catch { /* ignore */ }
+            return () => {};
+          }
+        }, 'model-favorites: dictionaries');
         try {
           const bound = ctx.locale.bind(NS);
           services.translate = (key, params) => {
@@ -2775,21 +3254,20 @@ window.__ModuleLoader__.load({
           },
           inject: () => ({ translate: services.translate })
         };
-        ctx.slots.inject('conversation.input.model', () => {
-          try {
-            return ctx.slots.register(seatOptions, ModelPicker);
-          } catch (error) {
-            // A conflicting child declaration must not take the seat down with
-            // it: fall back to a seat without children (plain names, no inline
-            // label contributions) and report the reason.
-            try { console.error('[dsh-model-favorites] seat registration failed:', error); } catch { /* ignore */ }
-            return ctx.slots.register({
-              name: seatOptions.name,
-              locale: seatOptions.locale,
-              priority: seatOptions.priority,
-              inject: seatOptions.inject
-            }, ModelPicker);
-          }
+        // Register the seat only once modelDirectories exists, matching the
+        // shipped selector's ctx.inject(['slots', 'modelDirectories']) pattern.
+        // If child-seat ownership conflicts, skip this occupant: registering a
+        // childless shadow would throw SlotOwnershipError when it renders the
+        // options/pane seats and break every contribution those seats carry.
+        ctx.inject(['slots', 'modelDirectories'], scope => {
+          scope.slots.inject('conversation.input.model', () => {
+            try {
+              return scope.slots.register(seatOptions, ModelPicker);
+            } catch (error) {
+              try { console.error('[dsh-model-favorites] seat registration skipped:', error); } catch { /* ignore */ }
+              return () => {};
+            }
+          });
         });
 
         ctx.slots.inject('settings.general.item', () => {

@@ -1,7 +1,7 @@
 {
   "name": "dsh-model-favorites",
   "description": "OpenChamber-style model picker: a replacement for the DSH composer model selector with stars/favorites, Recent, fuzzy search, collapsible groups, thinking, inline context, provider/capability details, drag reordering and DSH-matched UI.",
-  "version": "2.4.4",
+  "version": "2.4.10",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -34,10 +34,10 @@
     "openchamber"
   ],
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.3.0-rc.1"
+  },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.3.0-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
