@@ -37,7 +37,10 @@ beautification plugin that replaced `--dsw-font-family` or the body's
    so the stylesheet still works before JS runs or if the sync fails.
 
 Do not overwrite `--dsh-font-family-text`, `--dsh-font-family-text-default`, or
-`--dsw-font-family`; they belong to DSH and to other plugins.
+`--dsw-font-family` when the goal is to follow the user's setting; they belong to
+DSH and to other plugins. A theme that intentionally replaces the visible face
+should read [`dsh-font-scope-and-markdown.md`](dsh-font-scope-and-markdown.md):
+it can scope the override and must still leave the persisted settings alone.
 
 ## Keeping it in sync
 

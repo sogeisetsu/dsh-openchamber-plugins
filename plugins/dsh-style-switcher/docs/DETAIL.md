@@ -1,7 +1,7 @@
 # Visual styles
 
 Eighteen curated looks for the whole DeepSeek Harness interface, picked
-independently for light and dark, plus a five-slot font override.
+independently for light and dark, plus a four-slot CSS-only font override.
 
 ![The style panel with two look cards and a font sample](preview.svg)
 
@@ -17,29 +17,30 @@ and is saved on this device.
   VS Code, IBM, ZCode, pixel, city and illustrated themes.
 - **Independent light and dark picks**: one look for both, or a different one per
   side.
-- **Fonts, five slots** — interface chrome, conversation body, headings, code and
-  tools, sidebar terminal. Each slot takes one family; Chinese text falls through
-  the chain, with a specimen that renders all five at once.
-- **Fourteen bundled OFL font files across eleven families** (Noto Sans/Serif SC,
+- **Fonts, four slots** — interface chrome, conversation body, headings, and code
+  and tools. Each slot takes one family; Chinese text falls through the chain,
+  with a specimen that renders all four at once.
+- **Sixteen bundled OFL font files across eleven families** (Noto Sans/Serif SC,
   Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code, Inter and others)
   plus everything installed on this machine.
-- **Settings stay in sync**: interface chrome, code and terminal fonts are
-  written into **Settings → General**, so both pages show the same family.
+- **Settings stay in charge of their own fonts**: **Settings → General** is the
+  baseline this panel reads, never writes. The sidebar terminal is managed there
+  too, because DSH's xterm takes its family from the theme snapshot.
 - **Code ligatures and weight** are optional; the toggle is disabled when the
   resolved font cannot draw ligatures.
 
 ## Notes
 
-- Three looks ship colour only (minimal, neon, blue) and keep the text font you
-  already use; GitHub ships a code family but no text family. Every other look
+- Three looks ship colour only (minimal, neon, blue) and keep the host text font;
+  GitHub ships a code family but no text family. Every other look
   carries both.
 - Switching custom fonts off stops applying them but keeps your picks; a scoped
   **Clear custom fonts** action clears them without changing the look. It asks
   for a second click and explains itself through the shared ⓘ control, because
-  body and code fall back to the look's own fonts rather than to whatever was set
-  before the plugin was installed.
-- A slot that follows the look prints the font chain it uses, so the family that
-  draws — Latin and Chinese — is visible instead of described.
+  body and code fall back to the current look or the Settings baseline.
+- Every expanded slot prints the chain it really uses — custom, look, Settings or
+  built-in — so the family that draws (Latin and Chinese) is visible instead of
+  described, whether or not the look ships a text face.
 - The ligature switch appears only for a family known to draw ligatures; a
   family known not to gets a note instead of a control, and an unlisted family
   gets neither.

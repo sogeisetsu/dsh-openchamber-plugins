@@ -2,11 +2,12 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, fourteen bundled SIL OFL 1.1 webfont files across eleven
-families, and a five-slot font override (interface chrome, conversation body,
-headings, code and tools, sidebar terminal) that takes a primary family plus an
-optional CJK fallback per slot and mirrors the three slots the host itself owns
-into **Settings → General**.
+and dark picks, sixteen bundled SIL OFL 1.1 webfont files across eleven
+families, and a four-slot CSS-only font override (interface chrome, conversation
+body, headings, code and tools) that takes a primary family plus an optional CJK
+fallback per slot. DSH's own **Settings → General** fonts stay the baseline: the
+plugin reads them and writes them only once, to undo the old versions' mirrored
+values during the upgrade; the sidebar terminal remains theirs.
 
 ## Looks
 
@@ -24,7 +25,7 @@ into **Settings → General**.
 | `sakura` | Sakura / 樱花 | Warm paper and low-alpha drifting sakura blossom tile |
 | `ocean` | Deep sea / 深海 | Deep blue water with thin line-art wave and bubble watermark |
 | `newsprint` | Newsprint / 报纸 | Cream paper, Noto Serif SC, and halftone dot grid |
-| `claude` | Claude | Claude Desktop's real ladder: `#fcfcfb` light canvas / `#151515` dark, ivory `#f0efec` text, clay `#d97757` fills with the deeper `#c6613f` brand, and a separate blue link role (`#184f95` / `#8ab4f8`) |
+| `claude` | Claude | Claude Desktop's real ladder: `#fcfcfb` light canvas / `#151515` dark, ivory `#f0efec` text, clay `#d97757` fills with the deeper `#c6613f` brand, and a separate blue link role (`#184f95` / `#8ab4f8`); the dark **conversation** canvas alone is lifted to `#1c1c1b` so the transcript is not a black field against the unchanged `#111111` sidebar |
 | `opencode` | Open Code | The official `oc-2` desktop palette: dark `#161616` canvas, `#1c1c1c` surface, `#ededed`/`#a0a0a0` text ladder and peach `#fab283`; light `#ffffff` canvas with cobalt `#3b5cf6` |
 | `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
@@ -59,29 +60,22 @@ into **Settings → General**.
     on dark) instead of letting one fall below the UI floor. Open Code's light
     warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
     now uses VS Code's real `editorWarning` gold `#cca700`.
-  - Resolves a slot left on "follow the look" against the host's own **baseline**
-    family — the value captured before the plugin first wrote that role — and
-    never against the live value, which is the plugin's own write. A look that
-    ships no font for a slot (GitHub defines only a code family) therefore
-    releases that role back to the host instead of pinning whatever family the
-    reader picked last.
-  - Switching a look is an explicit instruction, for every look and every native
-    role: the plugin drops its stale "the reader edited this role by hand" latch
-    and any settling window, writes what the new look wants, and only re-arms the
-    latch when the host's live value actually **moves** away from what it last
-    observed. A look that carries no font of its own releases the role back to the
-    host, and a remembered baseline that turns out to be one of the looks' own
-    stacks is discarded (a reload during a look font can capture the plugin's own
-    write as "the original", which used to pin that font forever).
-  - Owns its font families end to end: the override layer no longer carries
-    `--dsw-font-family` or `--ds-font-family-code`, so the host's own rebinding to
-    the user's setting is what reaches the page and **Settings → General** is the
-    single source of truth. The look's families and the five slots are written
-    through `setFontFamily` instead.
+  - Resolves every slot through one read-only ladder: the slot's own pick, the
+    look's face, DSH's current **Settings → General** list, then DSH's built-in
+    stack. A look that ships no font for a slot (GitHub defines only a code
+    family) therefore falls through to the host baseline instead of inventing a
+    family, and the panel prints the same chain the stylesheet applies.
+  - **Never writes DSH's font settings.** The plugin used to mirror the
+    interface, code and terminal slots into `ui-theme` through
+    `ctx.theme.setFontFamily`, which made the panel's "interface" slot change
+    the conversation body too. That coupling is gone: the host setting is a
+    baseline read from the theme snapshot, and all plugin faces are applied with
+    scoped CSS. A one-time upgrade migration restores the values the old
+    versions wrote, but only when the live value is still exactly the old
+    write; a reader's later edit in Settings wins.
   - **Crash containment** (a renderer must never die because of a theme):
-    - `theme/change` is handled through a microtask, and native font writes run
-      under a re-entrancy lock — `setFontFamily` publishes synchronously, so a
-      re-entrant sync would otherwise write again and loop.
+    - `theme/change` is handled through a microtask, so a host snapshot change
+      cannot re-enter the sync that observed it.
     - `overrideTokens` publishes `theme/change` as well, so the token layer is
       registered once per selection signature and the `theme/change` reaction
       only refreshes the scheme-dependent parts. Without that split the plugin
@@ -165,34 +159,35 @@ into **Settings → General**.
     contrast), and the host's 6% hairline border is raised to the accent at 55%.
     The border rule matches both the hashed `_markdown` module class and the
     shared renderer's plain `.markdown`.
-  - **Fonts (`v1.4`, extended through `v1.7`)**:
-    - Five independent slots — interface chrome, conversation body, headings
-      (H1–H4), code & tools, sidebar terminal. Each takes **one** family and
+  - **Fonts (`v1.4`, decoupled in `v1.14`)**:
+    - Four independent slots — interface chrome, conversation body, headings
+      (H1–H4), and code & tools. Each takes **one** family and
       composes `"Family", fallbacks`, so the chosen family serves every glyph it
       has and Chinese text falls through the chain. The separate CJK picker was
       removed: it was the second entry of the same chain but read as a second,
       independent setting, and it is redundant because the text pickers already
       list Chinese families. A `cjk` value stored by an older version still
-      applies; there is just no control for it. Code and terminal still filter to
-      families built for that slot.
+      applies; there is just no control for it. The code slot still filters to
+      families built for it.
     - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
       it and the host draws headings at 600, so a 400-only family would have been
       synthesised into a fake bold on every heading in that look.
-    - Interface chrome, code and terminal are pushed through
-      `ctx.theme.setFontFamily(role, value)`, which is the host's own font
-      setting: **Settings → General** then shows the same family and the choice
-      survives a restart. The plugin remembers the value it replaced, restores it
-      on reset or uninstall, and stops writing a role whose value the reader
-      edited by hand. That concession lasts for the current page load: picking a
-      look (or a scheme flip to a different light/dark pick) is an explicit
-      instruction and re-takes the role, and a reload starts from the look again.
-    - Conversation body and headings have no native role, so they are applied
-      with a scoped rule under `html[data-dsh-fonts]`; the panel says so. The
-      heading slot also styles the conversation header's session title, which is
-      shell chrome outside `[data-phase]`: the rule matches the CSS-module local
-      name (`[class*="_titleCluster"]`) because DSH prefixes every class with a
-      per-build hash — see
+    - All four slots are CSS-only, under `html[data-dsh-fonts]`. The interface
+      face writes `--dsw-font-family` on `body`; the conversation body re-states
+      its family on `[data-message-bubble]` and on the assistant Markdown root
+      itself, because `.markdown` uses a `font:` shorthand that would otherwise
+      ignore an ancestor family. Headings are pinned separately so a body face
+      cannot bleed into them, and the heading slot also styles the conversation
+      header's session title (shell chrome outside `[data-phase]`) by matching
+      the CSS-module local name `[class*="_titleCluster"]` — see
       [`docs/dsh-conversation-header-dom.md`](../../docs/dsh-conversation-header-dom.md).
+    - The code slot writes `--ds-font-family-code` on `body`; that reaches
+      Markdown code, inline code and tool output without changing the host's
+      persisted code-font setting.
+    - The sidebar terminal is **not** a slot. DSH's xterm reads
+      `theme.fontFamilies.terminal` in JavaScript and cannot be styled by a CSS
+      contract, so its font stays under **Settings → General**. No look declared
+      a terminal family anyway.
     - Code gets optional ligatures (`=>`, `!==`) and a weight override.
     - The switch keeps what you configured: turning custom fonts off only stops
       applying them, and the section says the picks are still saved. A scoped
@@ -200,10 +195,12 @@ into **Settings → General**.
       selected look (the footer's restore resets both). Because clearing is not
       reversible, it asks once — the first click arms it for five seconds — and
       the shared ⓘ control beside it states what is cleared and that body and
-      code fall back to the current look's fonts rather than to the fonts you had
-      before installing the plugin.
-    - A slot that follows the look prints the chain it will use, so the reader
-      can see which family draws and where Chinese sits. Availability is measured
+      code fall back to the current look or the Settings baseline.
+    - Every expanded slot prints its resolved chain — custom pick, look face,
+      host setting or built-in stack — so the reader can see which family draws
+      and where Chinese sits. The line never disappears just because the source
+      is the host baseline: a look without a text face and a look with one both
+      show what is in charge. Availability is measured
       with a canvas advance-width check for installed families (the
       `document.fonts.check()` call reports success for families that do not
       exist), while a family this bundle ships counts as available without a
@@ -234,7 +231,7 @@ into **Settings → General**.
       control, and an unlisted family gets neither. There is no disabled switch
       and no "depends on the font" sentence: a control that cannot keep its
       promise is worse than no control.
-    - A full specimen renders all five slots at once; each slot also previews its
+    - A full specimen renders all four slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
       `fr`, `de`, `ru`, `pt`). `node scripts/check-copy.mjs` asserts that every
@@ -307,17 +304,17 @@ readable, everything lives under `src/` and `client.js` is **generated**:
 | --- | --- | --- |
 | `src/00-boot.js` | loader wrapper, React handle, shared constants | ~15 |
 | `src/palette.js` | colour maths: contrast floors, hue steps, ΔE separation | ~130 |
-| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~560 |
-| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~240 |
+| `src/looks-base.js`, `src/looks-added.js` | the eighteen looks' role palettes | ~570 |
+| `src/tokens.js` | role palette → `--dsw-*` alias/radius/shadow tokens | ~260 |
 | `src/host-tokens.js` | generated snapshot of the host's own token values | ~230 |
-| `src/fonts.js` | font model: slots, stacks, options, ligature support | ~240 |
-| `src/neon-path.js` | per-load randomised drift path for the neon glow | ~150 |
-| `src/styles.js` | the panel's own stylesheet and decorative overlays | ~190 |
-| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~870 |
+| `src/fonts.js` | font model: slots, stacks, resolver, ligature support | ~450 |
+| `src/neon-path.js` | per-load randomised drift path for the neon glow | ~160 |
+| `src/styles.js` | the panel's own stylesheet and decorative overlays | ~290 |
+| `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~940 |
 | `src/state.js` | persisted selection, store, apply hooks | ~260 |
-| `src/components.js` | shared panel pieces and the font specimen | ~230 |
-| `src/pickers.js` | the combobox font pickers | ~690 |
-| `src/plugin.js` | `apply()`: token layer, attribute, font sync, slots | ~570 |
+| `src/components.js` | shared panel pieces and the font specimen | ~280 |
+| `src/pickers.js` | the combobox font pickers | ~880 |
+| `src/plugin.js` | `apply()`: token layer, attribute, font CSS, slots | ~470 |
 | `src/99-tail.js` | the exported `{ inject, apply }` | ~8 |
 
 Rebuild after any edit under `src/`:
@@ -369,7 +366,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.9.8
+dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
 ```
 
 Or install the release tarball from
