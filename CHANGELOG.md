@@ -29,7 +29,7 @@ Not in any `v*` tag yet.
 | `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
@@ -91,6 +91,12 @@ Not in any `v*` tag yet.
   fonts without a Medium face previously fell back to regular 400, so group
   headings looked lighter under some visual styles than others. The 600 request
   uses a real bold face or browser-synthesized bold where none exists.
+- `@sogeisetsu/dsh-mermaid` 1.0.4 fixes preview updates and cleanup: a code
+  block that stops being Mermaid now drops its old diagram, stale asynchronous
+  renders can no longer replace a newer diagram or notice, detached Markdown
+  previews release their observers and timers, and PNG export revokes its
+  temporary blob URL after the fallback image loads or fails. Shared SVG size
+  logic is consolidated.
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working

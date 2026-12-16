@@ -26,7 +26,7 @@
 | `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
+| `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
@@ -73,6 +73,10 @@
 - `dsh-model-favorites` 2.4.11 把组名字重从 500 提到 600：没有 Medium 字面的
   字体原先会落回 400 常规字重，导致不同视觉风格下组名有的偏粗、有的不加粗。
   改成 600 后，有粗体面时用真实粗体，没有时由浏览器合成粗体。
+- `@sogeisetsu/dsh-mermaid` 1.0.4 修复预览更新与清理：代码块不再属于 Mermaid
+  时会移除旧图表；过期的异步渲染不会覆盖更新的图表或错误提示；脱离文档的
+  Markdown 预览会释放观察器与定时器；PNG 导出的临时 blob URL 会在回退图片
+  加载成功或失败后释放。共享的 SVG 尺寸计算已合并。
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
 - `dsh-selection-tools` 0.5.27 重写插件简介与用户文档，让引用评论与查词、翻译

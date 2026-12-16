@@ -4031,6 +4031,7 @@ function appearanceChanged() {
 }
 
 let renderSequence = 0;
+const renderGenerations = new WeakMap();
 
 /**
  * Render one Mermaid source into a target element, replacing its content.
@@ -4040,12 +4041,16 @@ let renderSequence = 0;
  * @returns whether a diagram was produced.
  */
 async function renderInto(target, source, failedLabel) {
+  const generation = (renderGenerations.get(target) ?? 0) + 1;
+  renderGenerations.set(target, generation);
+  const current = () => renderGenerations.get(target) === generation;
   const id = `dsh-mermaid-${(renderSequence += 1)}`;
   target.setAttribute('data-state', 'pending');
   target.textContent = '';
   try {
     const library = mermaid();
     const result = await library.render(id, source);
+    if (!current()) return false;
     target.innerHTML = result.svg;
     target.setAttribute('data-state', 'ready');
     if (typeof result.bindFunctions === 'function') {
@@ -4053,6 +4058,7 @@ async function renderInto(target, source, failedLabel) {
     }
     return true;
   } catch (error) {
+    if (!current()) return false;
     target.textContent = '';
     const notice = document.createElement('div');
     notice.className = 'dsh-mermaid-notice';
@@ -4082,15 +4088,22 @@ function tokenColor(name, fallback) {
   return value === '' ? fallback : value;
 }
 
+/** Intrinsic size of a rendered diagram in CSS pixels. */
+function diagramDimensions(svg) {
+  const viewBox = svg.viewBox !== undefined ? svg.viewBox.baseVal : null;
+  const box = svg.getBoundingClientRect();
+  return {
+    width: Math.max(1, Math.round(viewBox !== null && viewBox.width > 0 ? viewBox.width : box.width || 800)),
+    height: Math.max(1, Math.round(viewBox !== null && viewBox.height > 0 ? viewBox.height : box.height || 600)),
+  };
+}
+
 /** Serialize one rendered diagram as a standalone SVG document. */
 function serializeSvg(svg) {
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
-  const viewBox = svg.viewBox !== undefined ? svg.viewBox.baseVal : null;
-  const box = svg.getBoundingClientRect();
-  const width = Math.max(1, Math.round(viewBox !== null && viewBox.width > 0 ? viewBox.width : box.width || 800));
-  const height = Math.max(1, Math.round(viewBox !== null && viewBox.height > 0 ? viewBox.height : box.height || 600));
+  const { width, height } = diagramDimensions(svg);
   clone.setAttribute('width', String(width));
   clone.setAttribute('height', String(height));
   clone.style.maxWidth = 'none';
@@ -4133,20 +4146,23 @@ function toBase64(text) {
  */
 async function loadDiagramImage(text) {
   return await new Promise((resolve, reject) => {
-    const trySource = (sources, index) => {
-      if (index >= sources.length) {
-        reject(new Error('the diagram could not be rasterized'));
-        return;
-      }
+    const attempt = (source, revoke) => {
       const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => trySource(sources, index + 1);
-      image.src = sources[index];
+      image.onload = () => {
+        if (revoke) URL.revokeObjectURL(source);
+        resolve(image);
+      };
+      image.onerror = () => {
+        if (revoke) {
+          URL.revokeObjectURL(source);
+          reject(new Error('the diagram could not be rasterized'));
+          return;
+        }
+        attempt(URL.createObjectURL(new Blob([text], { type: 'image/svg+xml;charset=utf-8' })), true);
+      };
+      image.src = source;
     };
-    trySource([
-      `data:image/svg+xml;base64,${toBase64(text)}`,
-      URL.createObjectURL(new Blob([text], { type: 'image/svg+xml;charset=utf-8' })),
-    ], 0);
+    attempt(`data:image/svg+xml;base64,${toBase64(text)}`, false);
   });
 }
 
@@ -4329,10 +4345,7 @@ function createOverlay(translate) {
     openSvg(svg) {
       const clone = svg.cloneNode(true);
       clone.style.maxWidth = 'none';
-      const viewBox = svg.viewBox !== undefined ? svg.viewBox.baseVal : null;
-      const box = svg.getBoundingClientRect();
-      const width = Math.max(1, Math.round(viewBox !== null && viewBox.width > 0 ? viewBox.width : box.width || 800));
-      const height = Math.max(1, Math.round(viewBox !== null && viewBox.height > 0 ? viewBox.height : box.height || 600));
+      const { width, height } = diagramDimensions(svg);
       natural = { width, height };
       zoom = Math.min(1, Math.min(window.innerWidth * 0.92 / width, window.innerHeight * 0.86 / height)) || 1;
       open(clone, natural);
@@ -4640,6 +4653,8 @@ function createPreviewAugmenter(translate) {
    * @param source - the reconstructed source.
    */
   async function verifyAndPaint(card, host, source) {
+    const hash = host.getAttribute('data-source');
+    const isCurrent = () => !disposed && host.isConnected && host.getAttribute('data-source') === hash;
     let valid = false;
     try {
       await mermaid().parse(source);
@@ -4647,15 +4662,16 @@ function createPreviewAugmenter(translate) {
     } catch (_failure) {
       valid = false;
     }
-    if (disposed) return;
+    if (!isCurrent()) return;
     if (!valid) {
-      rejected.set(card, host.getAttribute('data-source'));
+      rejected.set(card, hash);
       host.remove();
       return;
     }
     const figure = host.querySelector('.dsh-mermaid-figure');
     if (figure === null) return;
     await renderInto(figure, source, translate('renderFailed'));
+    if (!isCurrent()) return;
     host.setAttribute('data-state', figure.getAttribute('data-state') ?? 'pending');
   }
 
@@ -4669,13 +4685,15 @@ function createPreviewAugmenter(translate) {
       const card = cardOf(content);
       if (card === null) continue;
       const source = fenceSource(content);
-      if (source.trim() === '') continue;
-      const hash = sourceHash(source);
       const host = card.nextElementSibling;
       const reusable = host !== null && host.hasAttribute(HOST_ATTRIBUTE) ? host : null;
+      if (source.trim() === '' || !looksLikeMermaid(source)) {
+        if (reusable !== null) reusable.remove();
+        continue;
+      }
+      const hash = sourceHash(source);
       if (reusable !== null && reusable.getAttribute('data-source') === hash) continue;
       if (reusable === null && rejected.get(card) === hash) continue;
-      if (!looksLikeMermaid(source)) continue;
       const target = reusable ?? createHost(translate);
       if (reusable === null) card.after(target);
       target.setAttribute('data-source', hash);
@@ -4720,18 +4738,31 @@ function createPreviewAugmenter(translate) {
     sync(container);
   }
 
+  /** Stop watching one preview body and release its pending work. */
+  function forget(container) {
+    const entry = observed.get(container);
+    if (entry === undefined) return;
+    entry.observer.disconnect();
+    container.removeEventListener('click', entry.imageClick);
+    observed.delete(container);
+    const pending = timers.get(container);
+    if (pending !== undefined) {
+      clearTimeout(pending);
+      timers.delete(container);
+    }
+  }
+
+  /** Forget preview bodies that left the document. */
+  function pruneDetached() {
+    for (const container of [...observed.keys()]) {
+      if (!container.isConnected) forget(container);
+    }
+  }
+
   /** Watch every preview body that is present now, and forget detached ones. */
   function ensureWatched() {
     for (const container of document.querySelectorAll(PREVIEW_SELECTOR)) watch(container);
-    for (const [container, entry] of [...observed]) {
-      if (container.isConnected) continue;
-      entry.observer.disconnect();
-      container.removeEventListener('click', entry.imageClick);
-      observed.delete(container);
-      const pending = timers.get(container);
-      if (pending !== undefined) clearTimeout(pending);
-      timers.delete(container);
-    }
+    pruneDetached();
   }
 
   /** Whether an added node introduces a preview body. */
@@ -4741,11 +4772,18 @@ function createPreviewAugmenter(translate) {
   }
 
   discovery = new MutationObserver(records => {
+    let added = false;
     for (const record of records) {
       for (const node of record.addedNodes) {
-        if (introducesPreview(node)) { ensureWatched(); return }
+        if (introducesPreview(node)) {
+          added = true;
+          break;
+        }
       }
+      if (added) break;
     }
+    if (added) ensureWatched();
+    else pruneDetached();
   });
   discovery.observe(document.body, { childList: true, subtree: true });
   ensureWatched();
@@ -4763,12 +4801,10 @@ function createPreviewAugmenter(translate) {
       disposed = true;
       if (discovery !== null) discovery.disconnect();
       discovery = null;
-      for (const [container, entry] of observed) {
-        entry.observer.disconnect();
-        container.removeEventListener('click', entry.imageClick);
+      for (const container of [...observed.keys()]) {
         for (const host of [...container.querySelectorAll(`[${HOST_ATTRIBUTE}]`)]) host.remove();
+        forget(container);
       }
-      observed.clear();
       for (const pending of timers.values()) clearTimeout(pending);
       timers.clear();
     },
