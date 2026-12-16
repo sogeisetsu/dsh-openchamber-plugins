@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-12-16
+
+- **Windows `args` direct argv fast path.** A single Git command now resolves `git` and runs through `ctx.sandbox.confine` + `ctx.subprocess.spawn` when those optional services exist, skipping the fresh PowerShell process while preserving the file-policy sandbox, timeout/kill, output caps and spill files, stdin, abort handling, sandbox denial and runner-failure classification, and the per-call credential environment. `queries`/`chain` keep their one-shell marker protocol; non-Windows and profiles without the services fall back to `ctx.shell`.
+- **Network path improvements for push/fetch/clone.** Host remote resolution reads only the first positional remote while skipping option values (`--depth 1`, `-o ci.skip`, …), resolved remote URLs are cached in memory for 60 seconds per repo/remote/direction with userinfo stripped, and an optional `fallbackProxy` config / `DSH_GIT_FALLBACK_PROXY` environment value lets the existing transient-failure retry for `fetch`/`ls-remote` use `-c http.proxy=…` without overriding an explicit proxy. `push` and `clone` remain non-retrying; credentials are still looked up per call and never cached.
+- **Expanded batching and chain support.** `queries` accepts `for-each-ref`, `ls-tree`, `show-ref`, `describe`, `shortlog`, `name-rev`, `blame`, single-ref read-only `symbolic-ref`, display-only `reflog`, and explicit-object `cat-file` (rejecting `--batch*`, `--stdin`, `--filters`, and `reflog` write forms); `chain` allows safe `branch -d`/`--delete` while rejecting `-D`/`--force` and rename/copy forms. Batch and chain limits are configurable through `batchMax` / `chainMax` (default 4, clamped 1–8), and the routing prompt/tool description now push multi-call read steps into one `queries` call.
+- Tool suite: 91 → 112 tests; direct path, proxy fallback, URL cache, new whitelist forms, chain branch deletion, and configurable limits covered.
+
 ## 1.4.4 — 2026-12-14
 
 - **Documentation and dead-code cleanup, no behaviour change.** The README version line had drifted to 1.1.0 and now tracks the package version; a misplaced comment above `isAllowedChainCommand` and one unreachable stdin check inside the file-option validation are removed (the reachable `-F -` rejection above it is unchanged).

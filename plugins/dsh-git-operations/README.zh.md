@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**1.4.4**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**1.5.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -10,11 +10,13 @@
 
 | 方式 | 跑什么 | 什么时候用 |
 |---|---|---|
-| `args` | 一条 Git 命令 | 默认方式：clone、fetch、pull、push、add、commit、log 等 |
-| `queries` | 最多 4 条互相独立的只读命令，放在**同一次** shell 进程里 | 一次问好几个"现在是什么状态"。仅受限 Windows 会话 |
-| `chain` | 最多 4 条有依赖的本地写命令，**第一条失败就停** | `add` → `commit`、`switch` → `merge`。仅受限 Windows 会话 |
+| `args` | 一条 Git 命令；Windows 上可用时直接通过沙箱 subprocess 服务执行 `git` | 默认方式：clone、fetch、pull、push、add、commit、log 等 |
+| `queries` | 最多 `batchMax`（默认 4，可配置 1–8）条互相独立的只读命令，放在**同一次** shell 进程里 | 一次问好几个"现在是什么状态"。Windows 会话（任意权限模式） |
+| `chain` | 最多 `chainMax`（默认 4，可配置 1–8）条有依赖的本地写命令，**第一条失败就停** | `add` → `commit`、`switch` → `merge`。Windows 会话（任意权限模式） |
 
 `queries` 在本机同仓库实测：4 条命令一次跑完 1746 ms，分成 4 次调用 3418 ms（约 1.96×）；`chain` 省掉的是同样的多次 shell 启动。两种批量模式都不接受网络命令，凭据不会跨命令共享。
+
+Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会走直接 argv 快速路径：解析 `git` 路径后，在同一个文件策略沙箱、超时、输出上限和拒绝分类下直接启动，不再为每条命令新起 PowerShell 进程。可选服务缺失或非 Windows 平台会原样回退到挂载的 shell executor。`queries` 与 `chain` 保留单 shell 进程的标记协议。
 
 ## 它解决什么问题
 
@@ -57,14 +59,25 @@
 
 | 字段 | 含义 |
 |---|---|
-| `args` | 一条 Git 命令，字符串数组，原样传给 Git，例如 `["status", "--short"]` |
-| `queries` | 最多 4 条互相独立的只读命令，每条是字符串数组；与 `args`、`chain` 互斥，Windows 任意权限模式可用 |
-| `chain` | 最多 4 条**有依赖的本地写命令**，按顺序执行、**第一条失败即停止**；与 `args`、`queries` 互斥，Windows 任意权限模式可用 |
+| `args` | 一条 Git 命令，字符串数组，原样传给 Git，例如 `["status", "--short"]`；Windows 上可用时走直接 argv |
+| `queries` | 最多 `batchMax`（默认 4）条互相独立的只读命令，每条是字符串数组；与 `args`、`chain` 互斥，Windows 任意权限模式可用 |
+| `chain` | 最多 `chainMax`（默认 4）条**有依赖的本地写命令**，按顺序执行、**第一条失败即停止**；与 `args`、`queries` 互斥，Windows 任意权限模式可用 |
 | `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内 |
 | `timeoutMs` | 命令超时；shell executor 会应用默认值和上限 |
 | `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用 |
 
-每条命令都经过当前挂载的 shell executor，因此文件策略仍然约束写入。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
+每条命令仍受当前文件策略约束：`args` 要么直接经过沙箱 subprocess 服务，要么经过 shell executor；`queries` 与 `chain` 经过 shell executor。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
+
+### 直接 argv 执行（Windows）
+
+单条 `args` 调用不需要 shell 解释器。插件能看到宿主的 `sandbox` 与 `subprocess` 服务时，会解析 `git` 并在同一个文件策略沙箱内直接运行 `[git, ...args]`：
+
+- 沙箱包装来自 `ctx.sandbox.confine(argv, policy)`，由 `ctx.subprocess.spawn` 启动子进程，超时与输出预算取自 shell 解析结果。
+- 输出保持相同的有界截断标记与 spill 路径，stdin 以数据形式传入，取消会杀掉受管进程，超时返回同样的 `[timed out after ...]` 结果。
+- 沙箱 runner 失败与文件访问拒绝使用包装返回的 confinement 事实分类，与 shell 路径一致。
+- 每次调用的环境（包括 Host 注入的 `GIT_CONFIG_*` 凭据头）保持不变。可选服务不可用或非 Windows 宿主时，工具回退到 `ctx.shell`，行为不变。
+
+`queries` 与 `chain` 仍共享一个 shell 进程，不走直接路径。
 
 ### 批量只读查询（Windows）
 
@@ -92,7 +105,7 @@ abc123 docs: ...
 [batch: 3 commands, 0 failed]
 ```
 
-- **只允许** `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` 的只读形态：`tag` 仅允许列表形式（`--list`、`--points-at` 等，禁止 `-d`/`-a`/`-f`）、`stash` 仅允许 `list`/`ls`（裸 `git stash` 是写操作）、`worktree` 仅允许 `list`（`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` 全部拒绝）、`config` 必须带显式读标志（`--get`/`--get-all`/`--get-regexp`/`--list`），写/编辑标志与 `--file`/`--blob` 一律拒绝、`branch` 允许 `-vv`/`-avv`/`--all`/`--remotes`/`--list <模式>`，但禁止裸分支名与 `-D/-d/-m/-c/-C`；`check-ignore` 报告给定路径命中哪条 `.gitignore` 规则（不打开文件内容），至少需要一个路径参数，并拒绝 `--stdin`（批量模式不提供 stdin）。禁止前置全局选项（`-c`、`-C`、`--git-dir`、`--exec-path` 等，含 `--opt=value` 内联形式）、`--no-index`、`--output`、`--textconv`（会执行仓库配置里的转换程序）、`remote set-url/prune/update`，`remote` 仅允许 `-v` 和 `get-url`。所有模式的输出都会在返回前统一打码 URL 中的用户名/密码（含密码里出现 `@` 的情况）。
+- **只允许** `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` 的只读形态，以及扩展只读集合 `for-each-ref` / `ls-tree` / `show-ref` / `describe` / `shortlog` / `name-rev` / `blame`：`tag` 仅允许列表形式（`--list`、`--points-at` 等，禁止 `-d`/`-a`/`-f`）、`stash` 仅允许 `list`/`ls`（裸 `git stash` 是写操作）、`worktree` 仅允许 `list`（`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` 全部拒绝）、`config` 必须带显式读标志（`--get`/`--get-all`/`--get-regexp`/`--list`），写/编辑标志与 `--file`/`--blob` 一律拒绝、`branch` 允许 `-vv`/`-avv`/`--all`/`--remotes`/`--list <模式>`，但禁止裸分支名与 `-D/-d/-m/-c/-C`；`check-ignore` 报告给定路径命中哪条 `.gitignore` 规则（不打开文件内容），至少需要一个路径参数，并拒绝 `--stdin`（批量模式不提供 stdin）。`symbolic-ref` 只接受恰好一个 ref，拒绝 `-d`/`--delete`；`reflog` 只允许展示形式（`show`/`list`/`exists` 或默认），拒绝 `expire`/`delete`/`drop` 与写专用选项；`cat-file` 只允许显式对象读取，拒绝 `--batch*`、`--stdin` 与 `--filters`；`shortlog` 拒绝 `--stdin`。禁止前置全局选项（`-c`、`-C`、`--git-dir`、`--exec-path` 等，含 `--opt=value` 内联形式）、`--no-index`、`--output`、`--textconv`（会执行仓库配置里的转换程序）、`remote set-url/prune/update`，`remote` 仅允许 `-v` 和 `get-url`。所有模式的输出都会在返回前统一打码 URL 中的用户名/密码（含密码里出现 `@` 的情况）。
 - 有依赖关系、需要网络或写操作的命令仍用 `args` 分次调用；优先用 Git 自带组合参数（`status -sb`、`log --stat -n 5`、`diff --stat`）直接省掉一次调用。
 - 标记解析失败时只返回原始输出加 `[batch: parse desync]`，不会伪造退出码；整批超时/取消时未执行的段标 `[not run: …]`。
 - 批量在 Windows 任意会话生效（受限或完全权限均可）；非 Windows 用 `args`。实测同机同仓 4 条只读命令：4 次独立 shell 中位 3418ms，单 shell 批量 1746ms（约 1.96×）。
@@ -120,11 +133,18 @@ abc123 docs: ...
 [chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
 ```
 
-- **只允许**本地写命令：`add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`，以及 `tag`（仅创建，拒 `-d`/`-s`）和 `stash push`/`pop`/`apply`（裸 `stash` 等同 push，拒 `clear`/`drop`/`--patch`）。文件选项的值（`-F`/`--file`/`-t`/`--template`，内联或分离形态）一律按工作区内的路径校验。`switch -c <分支名>` / `switch -C <分支名>` 是新建分支，已放行；但 `-c`/`-C` 作为全局配置选项仍被禁止。
+- **只允许**本地写命令：`add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`，以及 `tag`（仅创建，拒 `-d`/`-s`）、`stash push`/`pop`/`apply`（裸 `stash` 等同 push，拒 `clear`/`drop`/`--patch`）和 `branch -d`/`--delete`（仅安全本地删除，拒绝 `-D`/`--force`、重命名和复制形态，并且必须给出分支名）。文件选项的值（`-F`/`--file`/`-t`/`--template`，内联或分离形态）一律按工作区内的路径校验。`switch -c <分支名>` / `switch -C <分支名>` 是新建分支，已放行；但 `-c`/`-C` 作为全局配置选项仍被禁止。
 - **禁止**网络命令（`push`/`fetch`/`pull`/`clone` 等）进入链——凭据只注入给单次 Git 调用，链里无法归属；网络命令继续用 `args` 一次一条。
 - 禁止前置全局选项（`-c`/`-C`/`--git-dir`/`--work-tree` 等）、交互式编辑器（`commit -e`）、`commit --no-verify`、`apply --index`/`--3way`，以及会解析到工作区外的路径参数。
 - **Git 没有事务**：链中已成功的步骤不会回滚。失败时要自行检查暂存区和工作区状态。
 - 标记解析失败时只返回原始输出加 `[chain: parse desync]`，不伪造退出码；未执行的段不会被补上 exit code。
+
+### 网络远端解析、URL 缓存与代理回退
+
+- `fetch` / `push` / `pull` 现在只把第一个位置参数当作远端名（会跳过 `--depth 1`、`-o ci.skip` 这类选项值）。`HEAD:main` 这样的 refspec 不会再被当作远端探测；没有显式远端时仍按当前分支上游解析。
+- 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键，并限制条目数）。URL 进缓存前会去掉其中包含的 userinfo；命中缓存可省掉一次 Host `git remote get-url` 进程。
+- 不缓存凭据：每条网络命令仍按下面描述逐次执行 Host `git credential fill`；URL 缓存不保存凭据头。
+- 可选代理回退：在插件配置里设置 `fallbackProxy`，或设置环境变量 `DSH_GIT_FALLBACK_PROXY`。`fetch` / `ls-remote` 瞬时失败后的一次自动重试会在参数前加 `-c http.proxy=<值>`；`args` 里已经显式给的代理不会被覆盖。`push` 与 `clone` 仍不自动重试。
 
 ## 认证机制
 
@@ -133,6 +153,7 @@ abc123 docs: ...
 - 凭据必须已存在于 Git 凭据管理器中。若没有，先在完全权限下执行一次认证，或在沙箱外通过 GCM 登录。凭据被拒时会说明“被拒”，而不是暗示你没登录。
 - `push` 时 Host 解析的是 **push** URL；定位子命令时会跳过前置全局选项（`-c <k=v>`、`-C <dir>`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
 - 凭据对该次调用中的沙箱 Git 进程及其子进程可见；请只在可信工作区使用。SSH 远端不走这条路径。额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现，也没有配置开关。
+- 远端 URL 解析按上文缓存，但凭据查询本身仍然是每条 HTTPS 网络命令各做一次；插件不保留凭据缓存。
 
 ## 可能看到的失败提示
 
@@ -146,7 +167,7 @@ abc123 docs: ...
 | `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 可复制的前缀，如 `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
 
-`ls-remote` 和 `fetch` 遇瞬时网络失败自动重试一次，重试成功会显示 `[note: …自动重试一次并成功]`；`push` 不自动重试，但会注明可重试。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 自身的退出码仍是 0，工具会把 `[partial success: …]` 放在最后一行，不让 0 掩盖错误。
+`ls-remote` 和 `fetch` 遇瞬时网络失败自动重试一次，重试成功会显示 `[note: …自动重试一次并成功]`；设置了 `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` 时，这次重试会使用配置的代理，并在提示里说明。`push` 不自动重试，但会注明可重试。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 自身的退出码仍是 0，工具会把 `[partial success: …]` 放在最后一行，不让 0 掩盖错误。
 
 ## 限制
 
@@ -156,8 +177,9 @@ abc123 docs: ...
 - Windows 上始终使用 OpenSSL 后端。需要 Schannel 特定 TLS 检查的环境可在完全权限下使用 shell Git。
 - Windows 沙箱下不能用本地路径或 `file://` 远端：Git for Windows 的这类传输依赖 `sh.exe`，沙箱里起不来。请改用 HTTPS 远端；工具现在会明确说明，而不是把它归咎于凭据。
 - 不带显式远端的 `push` / `pull` 依赖当前分支的上游远端名；Host 会先解析该名字。
-- `queries` 与 `chain` 在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
-- `chain` 只含本地写命令；网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
+- `queries` 与 `chain` 默认最多 4 条命令，可通过插件配置 `batchMax` / `chainMax` 设为 1–8；无效值回退到 4。它们在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
+- `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`）；网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
+- 直接 argv 快速路径只适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args`；否则使用 `ctx.shell`。`queries` 与 `chain` 始终走 shell executor。
 - 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 
 ## 随包提供的技能：`git-usage-report`

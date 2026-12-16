@@ -60,11 +60,13 @@ export function buildCommand(platform, args) {
 
 export const BATCH_MAX = 4
 export const CHAIN_MAX = 4
+export const BATCH_LIMIT_MAX = 8
 
 const BATCH_COMMANDS = new Set([
   'status', 'log', 'diff', 'show', 'branch', 'remote', 'tag', 'stash',
   'rev-list', 'merge-base', 'rev-parse', 'worktree', 'config', 'ls-files',
-  'check-ignore',
+  'check-ignore', 'for-each-ref', 'ls-tree', 'show-ref', 'symbolic-ref',
+  'reflog', 'cat-file', 'describe', 'shortlog', 'name-rev', 'blame',
 ])
 
 /** `git config` flags that write, edit, or read an arbitrary file/blob. */
@@ -94,7 +96,7 @@ const TAG_READ_ANCHORS = new Set([
  * (push/pop/apply) are local writes; their forms are restricted below. */
 const CHAIN_COMMANDS = new Set([
   'add', 'commit', 'switch', 'checkout', 'merge', 'mv', 'rm', 'apply', 'restore',
-  'tag', 'stash',
+  'tag', 'stash', 'branch',
 ])
 
 /** Option values that are pure text or refs, never filesystem paths. */
@@ -233,6 +235,62 @@ export function isAllowedBatchQuery(args) {
     return rest[0] === 'get-url' && rest.length <= 3
       && rest.slice(1).every((item) => item === '--push' || !item.startsWith('-'))
   }
+  if (command === 'symbolic-ref') {
+    // Reading a symbolic ref needs exactly one name. A second positional (or
+    // -d/--delete) writes or deletes the ref.
+    const rest = args.slice(1)
+    const READ_FLAGS = new Set(['-q', '--quiet', '--short', '--recurse', '--no-recurse'])
+    let positional = 0
+    let afterSeparator = false
+    for (const item of rest) {
+      if (item === '--') {
+        afterSeparator = true
+        continue
+      }
+      if (!afterSeparator && item.startsWith('-')) {
+        if (!READ_FLAGS.has(item)) return false
+      } else {
+        positional += 1
+      }
+    }
+    return positional === 1
+  }
+  if (command === 'reflog') {
+    // `show`/`list`/`exists` and the default display are read-only; the
+    // expire/delete/drop subcommands rewrite history metadata.
+    const rest = args.slice(1)
+    const WRITE_SUBCOMMANDS = new Set(['expire', 'delete', 'drop'])
+    const WRITE_OPTIONS = new Set(['--rewrite', '--updateref', '--stale-fix'])
+    let firstPositional
+    let afterSeparator = false
+    for (const item of rest) {
+      if (item === '--') {
+        afterSeparator = true
+        continue
+      }
+      if (!afterSeparator && item.startsWith('-')) {
+        if (WRITE_OPTIONS.has(item) || item === '--expire' || item.startsWith('--expire=')) return false
+        continue
+      }
+      if (firstPositional === undefined) firstPositional = item
+    }
+    return firstPositional === undefined || !WRITE_SUBCOMMANDS.has(firstPositional)
+  }
+  if (command === 'cat-file') {
+    // Batch modes feed no stdin, and `--filters` can execute configured
+    // clean/smudge drivers. Only explicit object reads are allowed.
+    const rest = args.slice(1)
+    if (rest.some((item) => item === '--batch' || item.startsWith('--batch=')
+      || item.startsWith('--batch-check') || item === '--batch-command'
+      || item === '--batch-command=' || item === '--batch-all-objects'
+      || item === '--stdin' || item === '--filters' || item.startsWith('--filters='))) {
+      return false
+    }
+    return rest.some((item) => !item.startsWith('-'))
+  }
+  if (command === 'shortlog') {
+    return !args.slice(1).some((item) => item === '--stdin')
+  }
   return true
 }
 
@@ -242,10 +300,10 @@ export function isAllowedBatchQuery(args) {
  * shell metacharacters stay literal. Only the final `exit` runs; a per-query
  * exit code is captured into the stdout marker stream instead.
  */
-export function buildBatchCommand(platform, queries, nonce) {
+export function buildBatchCommand(platform, queries, nonce, max = BATCH_MAX) {
   if (platform !== 'win32') throw new Error('batch commands require win32')
-  if (!Array.isArray(queries) || queries.length === 0 || queries.length > BATCH_MAX) {
-    throw new Error(`batch requires 1 to ${BATCH_MAX} queries`)
+  if (!Array.isArray(queries) || queries.length === 0 || queries.length > max) {
+    throw new Error(`batch requires 1 to ${max} queries`)
   }
   // PowerShell 5.1 delivers native stderr as strings, not ErrorRecord objects,
   // so the two-stream split below would silently misattribute it. Fail closed.
@@ -299,6 +357,16 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
     if (rest.some((item) => ['-p', '--patch'].includes(item))) return false
     const sub = rest.find((item) => !item.startsWith('-'))
     if (sub !== undefined && !['push', 'pop', 'apply'].includes(sub)) return false
+  }
+  if (command === 'branch') {
+    // Only safe local deletion (`-d`/`--delete`, which refuses unmerged
+    // branches) is a chain write. Force `-D`, `--force`, renames and copy move
+    // or overwrite branches and stay rejected.
+    const rest = args.slice(1)
+    if (!rest.some((item) => item === '-d' || item === '--delete')) return false
+    if (rest.some((item) => item !== '--' && item.startsWith('-')
+      && item !== '-d' && item !== '--delete')) return false
+    if (!rest.some((item) => !item.startsWith('-'))) return false
   }
   const root = workspaceRoot ?? workdir ?? process.cwd()
   const validatePath = (value) => {
@@ -364,10 +432,10 @@ function looksLikePath(value) {
  * stops the shell immediately, so later segments emit no markers and are
  * reported as not run. The nonce markers keep stdout/stderr attributable.
  */
-export function buildChainCommand(platform, chain, nonce) {
+export function buildChainCommand(platform, chain, nonce, max = CHAIN_MAX) {
   if (platform !== 'win32') throw new Error('chain commands require win32')
-  if (!Array.isArray(chain) || chain.length === 0 || chain.length > CHAIN_MAX) {
-    throw new Error(`chain requires 1 to ${CHAIN_MAX} commands`)
+  if (!Array.isArray(chain) || chain.length === 0 || chain.length > max) {
+    throw new Error(`chain requires 1 to ${max} commands`)
   }
   const parts = [
     `if ($PSVersionTable.PSVersion.Major -lt 7) { [Console]::Error.WriteLine('${nonce}_UNSUPPORTED'); exit 2 }`,
@@ -758,11 +826,119 @@ export function remoteUrlCommand(workdir, name, direction) {
   return args
 }
 
+/**
+ * Options accepted by fetch / push / pull whose following token is a value,
+ * not the remote name. Used to find the first real positional argument
+ * without probing Git for option values such as a `--depth 1` number.
+ */
+const NETWORK_VALUE_OPTIONS = new Set([
+  '--repo', '--receive-pack', '--exec', '--upload-pack', '-o', '--push-option',
+  '--depth', '--shallow-since', '--shallow-exclude', '--negotiation-tip',
+  '--filter', '--server-option', '-j', '--jobs',
+])
+
+function isNetworkRemoteToken(token) {
+  return typeof token === 'string'
+    && token !== ''
+    && !token.startsWith('-')
+    && !token.startsWith('+')
+    && token !== 'HEAD'
+    && !token.includes(':')
+}
+
+/**
+ * Return the first positional argument that names a remote for a network
+ * command, skipping option values. Refspecs (`HEAD:main`) and `HEAD` are not
+ * remote names; an absent result lets the caller fall back to the upstream.
+ */
+export function firstNetworkRemote(rest) {
+  if (!Array.isArray(rest)) return undefined
+  let skipValue = false
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index]
+    if (skipValue) {
+      skipValue = false
+      continue
+    }
+    if (typeof token !== 'string') continue
+    if (token === '--') {
+      const next = rest[index + 1]
+      return isNetworkRemoteToken(next) ? next : undefined
+    }
+    if (token.startsWith('-') && token !== '-') {
+      if (NETWORK_VALUE_OPTIONS.has(token)) skipValue = true
+      continue
+    }
+    return isNetworkRemoteToken(token) ? token : undefined
+  }
+  return undefined
+}
+
+/** Strip userinfo before a remote URL is retained in the in-memory cache. */
+export function sanitizeCachedRemoteUrl(value) {
+  const text = String(value ?? '')
+  try {
+    const parsed = new URL(text)
+    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:')
+      && (parsed.username !== '' || parsed.password !== '')) {
+      parsed.username = ''
+      parsed.password = ''
+      return parsed.toString()
+    }
+  } catch {}
+  return text
+}
+
+/**
+ * Small per-instance cache of resolved remote URLs. It stores only URLs with
+ * userinfo removed, expires entries after a short TTL, and is discarded with
+ * the plugin fiber (unless explicitly cleared earlier).
+ */
+export function createRemoteUrlCache(options = {}) {
+  const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : 60_000
+  const maxEntries = Number.isInteger(options.maxEntries) && options.maxEntries > 0 ? options.maxEntries : 64
+  const now = typeof options.now === 'function' ? options.now : () => Date.now()
+  const entries = new Map()
+  return {
+    ttlMs,
+    get size() {
+      return entries.size
+    },
+    get(key) {
+      const entry = entries.get(key)
+      if (entry === undefined) return undefined
+      if (entry.expiresAt <= now()) {
+        entries.delete(key)
+        return undefined
+      }
+      return entry.value
+    },
+    set(key, value) {
+      entries.delete(key)
+      if (entries.size >= maxEntries) {
+        const oldest = entries.keys().next().value
+        if (oldest !== undefined) entries.delete(oldest)
+      }
+      entries.set(key, { value, expiresAt: now() + ttlMs })
+    },
+    clear() {
+      entries.clear()
+    },
+  }
+}
+
 /** Resolve the URLs a remote uses for one direction. */
-async function remoteUrls(workdir, name, direction) {
+async function remoteUrls(workdir, name, direction, cache) {
+  const cacheKey = `${workdir ?? ''}\u0000${name}\u0000${direction}`
+  const cached = cache?.get(cacheKey)
+  if (cached !== undefined) return [...cached]
   const result = await runHostGit(remoteUrlCommand(workdir, name, direction), { cwd: workdir, timeoutMs: 3000 })
   if (result.error) return []
-  return result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '')
+  const urls = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '')
+  if (cache !== undefined && urls.length > 0) {
+    cache.set(cacheKey, urls.map(sanitizeCachedRemoteUrl))
+  }
+  return urls
 }
 
 /**
@@ -770,7 +946,7 @@ async function remoteUrls(workdir, name, direction) {
  * records that a remote URL was found but none was HTTPS, so the caller can
  * tell "no remote" apart from "SSH or plain-HTTP remote".
  */
-async function resolveHttpsRemote(args, workdir) {
+async function resolveHttpsRemote(args, workdir, cache) {
   const none = { url: undefined, sawRemote: false, nonHttpsUrl: undefined, remoteName: undefined }
   if (!Array.isArray(args) || args.length === 0) return none
   const { command, rest } = splitGlobalOptions(args)
@@ -785,11 +961,11 @@ async function resolveHttpsRemote(args, workdir) {
     return { ...none, nonHttpsUrl: directRemote }
   }
   const direction = command === 'push' ? 'push' : 'fetch'
-  const candidates = rest
-    .filter((arg) => arg !== '' && !arg.startsWith('-') && !arg.startsWith('+')
-      && !arg.includes(':') && arg !== 'HEAD')
-    .slice(0, 3)
-  if (candidates.length === 0) {
+  const candidates = []
+  const named = firstNetworkRemote(rest)
+  if (named !== undefined) {
+    candidates.push(named)
+  } else {
     const upstream = await defaultRemoteName(workdir)
     if (upstream !== undefined) candidates.push(upstream)
   }
@@ -797,7 +973,7 @@ async function resolveHttpsRemote(args, workdir) {
   let nonHttpsUrl = directRemote
   let remoteName
   for (const candidate of candidates) {
-    const urls = await remoteUrls(workdir, candidate, direction)
+    const urls = await remoteUrls(workdir, candidate, direction, cache)
     if (urls.length > 0) sawRemote = true
     const resolved = pickHttpsUrl(urls)
     if (resolved !== undefined) return { url: resolved, sawRemote: true }
@@ -859,11 +1035,11 @@ async function readHostCredential(url) {
  * `skipped` records why no header was added so the caller can explain a later
  * authentication failure.
  */
-async function credentialConfig(args, workdir, confined) {
+async function credentialConfig(args, workdir, confined, cache) {
   if (process.platform !== 'win32') return { config: [], skipped: 'platform' }
   if (!confined) return { config: [], skipped: 'not-confined' }
   try {
-    const resolved = await resolveHttpsRemote(args, workdir)
+    const resolved = await resolveHttpsRemote(args, workdir, cache)
     if (resolved.url === undefined) {
       const skipped = resolved.sawRemote || resolved.nonHttpsUrl !== undefined ? 'non-https-remote' : 'no-remote'
       return { config: [], skipped, nonHttpsUrl: resolved.nonHttpsUrl, remoteName: resolved.remoteName }
@@ -880,8 +1056,26 @@ async function credentialConfig(args, workdir, confined) {
 }
 
 
+/**
+ * Resolve configurable batch/chain limits (1..BATCH_LIMIT_MAX, default 4).
+ * Invalid values fall back to the default instead of widening the surface.
+ */
+export function resolveBatchLimits(config = {}) {
+  const clamp = (value, fallback) => {
+    if (value === undefined || value === null || value === '') return fallback
+    const parsed = Number(value)
+    if (!Number.isInteger(parsed)) return fallback
+    return Math.min(BATCH_LIMIT_MAX, Math.max(1, parsed))
+  }
+  return {
+    batchMax: clamp(config?.batchMax, BATCH_MAX),
+    chainMax: clamp(config?.chainMax, CHAIN_MAX),
+  }
+}
+
 /** Validate the raw model arguments before any work starts. */
-export function validateArgs(value) {
+export function validateArgs(value, limits = {}) {
+  const { batchMax, chainMax } = resolveBatchLimits(limits)
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('invalid arguments: expected an object')
   }
@@ -899,8 +1093,8 @@ export function validateArgs(value) {
       throw new Error('invalid arguments: args must not contain NUL bytes')
     }
   } else if (hasQueries) {
-    if (!Array.isArray(value.queries) || value.queries.length < 1 || value.queries.length > BATCH_MAX) {
-      throw new Error(`invalid arguments: queries must be an array of 1 to ${BATCH_MAX} arrays`)
+    if (!Array.isArray(value.queries) || value.queries.length < 1 || value.queries.length > batchMax) {
+      throw new Error(`invalid arguments: queries must be an array of 1 to ${batchMax} arrays`)
     }
     for (const query of value.queries) {
       if (!Array.isArray(query) || query.length === 0 || !query.every((item) => typeof item === 'string')) {
@@ -917,8 +1111,8 @@ export function validateArgs(value) {
       throw new Error('invalid arguments: queries are only supported on Windows')
     }
   } else {
-    if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > CHAIN_MAX) {
-      throw new Error(`invalid arguments: chain must be an array of 1 to ${CHAIN_MAX} arrays`)
+    if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
+      throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays`)
     }
     for (const link of value.chain) {
       if (!Array.isArray(link) || link.length === 0 || !link.every((item) => typeof item === 'string')) {
@@ -1068,6 +1262,31 @@ export function buildNetworkHint() {
   return `[hint: 网络连接失败（本机直连 github.com:443 时通时断）。可在 args 前面加 "-c", "http.proxy=${DEFAULT_PROXY}" 再试一次，例如 ["-c", "http.proxy=${DEFAULT_PROXY}", "fetch", "origin"]；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]`
 }
 
+/** Normalize an optional proxy value; empty or non-string means disabled. */
+export function normalizeFallbackProxy(value) {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
+/** True when the caller already passed a per-command HTTP proxy setting. */
+export function hasProxyConfig(args) {
+  if (!Array.isArray(args)) return false
+  return args.some((token) => typeof token === 'string'
+    && /^http\.(?:.+\.)?proxy(?:=|$)/i.test(token))
+}
+
+/**
+ * Build args for a transient-network retry through a configured proxy.
+ * An explicit caller proxy is never overridden, and an empty proxy disables
+ * the fallback entirely.
+ */
+export function buildProxyRetryArgs(args, proxy) {
+  const normalized = normalizeFallbackProxy(proxy)
+  if (!Array.isArray(args) || normalized === undefined || hasProxyConfig(args)) return undefined
+  return ['-c', `http.proxy=${normalized}`, ...args]
+}
+
 /** Git can exit 0 after pushing even when the local remote-tracking ref fails. */
 export function isPartialPushFailure(result) {
   if (result === null || typeof result !== 'object' || result.exitCode !== 0) return false
@@ -1079,11 +1298,214 @@ export function isConfinedMode(mode, platform = process.platform) {
   return platform === 'win32' && mode !== undefined && mode !== 'danger-full-access'
 }
 
+/* -------------------------------------------------------------------------- *
+ * Direct argv execution (Windows fast path for single `args` commands).
+ *
+ * A Git invocation does not need a shell interpreter. Running the resolved
+ * `git` argv straight through the sandboxed subprocess seam skips the fresh
+ * PowerShell process every `args` call otherwise pays, while keeping the same
+ * workspace sandbox, per-call credential environment, output caps, timeout,
+ * cancellation, and shell fallback when those optional services are absent.
+ * -------------------------------------------------------------------------- */
+
+export const DIRECT_GRACE_MS = 3000
+export const DIRECT_SPILL_MAX_BYTES = 64 * 1024 * 1024
+
+/** Read an optional Cordis service without failing when it is not mounted. */
+function optionalService(ctx, name) {
+  try {
+    return typeof ctx.get === 'function' ? ctx.get(name) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** True when a failed run matches the active sandbox backend's denial dialect. */
+export function matchesSandboxDenial(exitCode, stderr, signatures) {
+  if (exitCode === null || exitCode === 0 || !Array.isArray(signatures)) return false
+  const lowered = String(stderr ?? '').toLowerCase()
+  return signatures.some((signature) => typeof signature === 'string'
+    && signature.trim() !== ''
+    && lowered.includes(signature.toLowerCase()))
+}
+
+/**
+ * Classify a failed run against structured sandbox runner-failure rules.
+ * Mirrors the shell sandbox classifier: a fatal line wins over a denial, and
+ * informational lines are excluded before signature matching.
+ */
+export function classifySandboxRunnerFailure(exitCode, stderr, rules) {
+  if (exitCode === null || exitCode === 0 || !Array.isArray(rules)) return undefined
+  const lines = String(stderr ?? '').split(/\r?\n/)
+  for (const rule of rules) {
+    if (rule === null || typeof rule !== 'object') continue
+    if (Array.isArray(rule.allowedExitCodes) && !rule.allowedExitCodes.includes(exitCode)) continue
+    const informational = new Set((rule.informationalLines ?? []).map((line) => String(line).toLowerCase()))
+    const fatal = (rule.fatalSignatures ?? [])
+      .filter((signature) => typeof signature === 'string' && signature.trim().length > 0)
+      .map((signature) => signature.toLowerCase())
+    for (const line of lines) {
+      const lowered = line.toLowerCase()
+      if (informational.has(lowered)) continue
+      if (fatal.some((signature) => lowered.includes(signature))) return { detail: line }
+    }
+  }
+  return undefined
+}
+
+function readDirectOutput(reader) {
+  if (reader === undefined || typeof reader.readFrom !== 'function') {
+    return { text: '', truncated: false }
+  }
+  const read = reader.readFrom(0)
+  return {
+    text: typeof read.text === 'string' ? read.text : '',
+    truncated: read.lossy === true,
+    ...(typeof read.spillPath === 'string' ? { spillPath: read.spillPath } : {}),
+  }
+}
+
+function directRuntimeFor(ctx, mode) {
+  if (process.platform !== 'win32') return undefined
+  const subprocess = optionalService(ctx, 'subprocess')
+  if (subprocess === undefined || typeof subprocess.spawn !== 'function'
+    || typeof subprocess.resolveExecutable !== 'function') return undefined
+  if (mode === 'danger-full-access') return { subprocess, sandbox: undefined }
+  const sandbox = optionalService(ctx, 'sandbox')
+  if (sandbox === undefined || typeof sandbox.confine !== 'function') return undefined
+  return { subprocess, sandbox }
+}
+
+function createDirectDeadline(signal, timeoutMs) {
+  const controller = new AbortController()
+  let timedOut = false
+  let outerAborted = false
+  let timer
+  const abortFromOuter = () => {
+    outerAborted = true
+    if (!controller.signal.aborted) controller.abort(signal.reason ?? new Error('aborted'))
+  }
+  if (signal !== undefined) {
+    if (signal.aborted) abortFromOuter()
+    else signal.addEventListener('abort', abortFromOuter, { once: true })
+  }
+  if (!controller.signal.aborted && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true
+      if (!controller.signal.aborted) controller.abort(new Error('timeout'))
+    }, timeoutMs)
+  }
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    outerAborted: () => outerAborted,
+    dispose() {
+      if (timer !== undefined) clearTimeout(timer)
+      if (signal !== undefined) signal.removeEventListener('abort', abortFromOuter)
+    },
+  }
+}
+
+function directSandboxFacts(mode, confined, exitCode, stderrText) {
+  if (mode === 'danger-full-access' || confined === undefined) {
+    return { sandbox: { mode, denied: false }, runnerFailure: undefined }
+  }
+  const runnerFailure = classifySandboxRunnerFailure(exitCode, stderrText, confined.runnerFailureRules)
+  const denied = runnerFailure === undefined
+    && matchesSandboxDenial(exitCode, stderrText, confined.denialSignatures)
+  return {
+    sandbox: { mode, denied, enforcement: confined.enforcement },
+    runnerFailure,
+  }
+}
+
+function directTimeoutResult(mode, timeoutMs) {
+  return {
+    exitCode: null,
+    timedOut: true,
+    timeoutMs,
+    stdout: { text: '', truncated: false },
+    stderr: { text: '', truncated: false },
+    sandbox: { mode, denied: false },
+  }
+}
+
+/**
+ * Run one Git argv directly through the sandboxed subprocess seam.
+ * `options.runtime` is the result of `directRuntimeFor`; callers pass the
+ * resolved shell spec so timeout and output budgets match the shell path.
+ */
+export async function runDirectGit(options) {
+  const {
+    runtime, spec, gitArgs, workdir, env, policy, signal, stdin,
+  } = options
+  const mode = policy?.mode ?? 'danger-full-access'
+  const timeoutMs = spec.timeoutMs
+  const deadline = createDirectDeadline(signal, timeoutMs)
+  let confined
+  try {
+    const program = await runtime.subprocess.resolveExecutable('git', env, deadline.signal)
+    const argv = [program, ...gitArgs]
+    if (runtime.sandbox !== undefined && mode !== 'danger-full-access') {
+      confined = await runtime.sandbox.confine(argv, policy, deadline.signal)
+    }
+    const spawnArgv = confined !== undefined ? confined.argv : argv
+    const maxBytes = typeof spec.stdoutMaxBytes === 'number' && spec.stdoutMaxBytes > 0
+      ? spec.stdoutMaxBytes
+      : 64000
+    const collect = { maxBytes, spill: { maxBytes: DIRECT_SPILL_MAX_BYTES } }
+    const handle = runtime.subprocess.spawn({
+      argv: spawnArgv,
+      cwd: workdir,
+      stdio: {
+        stdin: stdin !== undefined ? { data: stdin } : 'ignore',
+        stdout: collect,
+        stderr: { maxBytes, spill: { maxBytes: DIRECT_SPILL_MAX_BYTES } },
+      },
+      graceMs: DIRECT_GRACE_MS,
+      signal: deadline.signal,
+      env,
+    })
+    let outcome
+    try {
+      outcome = await handle.done
+    } catch (error) {
+      if (deadline.outerAborted()) throw abortError()
+      if (deadline.timedOut()) return directTimeoutResult(mode, timeoutMs)
+      throw error
+    }
+    const stdout = readDirectOutput(handle.collected?.stdout)
+    const stderr = readDirectOutput(handle.collected?.stderr)
+    const exitCode = typeof outcome?.exitCode === 'number' ? outcome.exitCode : null
+    if (deadline.outerAborted()) throw abortError()
+    const facts = directSandboxFacts(mode, confined, exitCode, stderr.text)
+    if (facts.runnerFailure !== undefined) {
+      throw new Error(`sandbox runner failed: ${facts.runnerFailure.detail}`)
+    }
+    return {
+      exitCode,
+      ...(typeof outcome?.signal === 'string' ? { signal: outcome.signal } : {}),
+      ...(deadline.timedOut() ? { timedOut: true } : {}),
+      timeoutMs,
+      stdout,
+      stderr,
+      sandbox: facts.sandbox,
+    }
+  } catch (error) {
+    if (error && error.name === 'AbortError') throw error
+    if (deadline.outerAborted()) throw abortError()
+    if (deadline.timedOut()) return directTimeoutResult(mode, timeoutMs)
+    throw error
+  } finally {
+    deadline.dispose()
+  }
+}
+
 /** Append only the explanations that apply to a confined Windows sandbox run. */
 export function buildFailureHints(result, context = {}) {
   const {
     mode, assist, command, retried = false, credentialHintAdded = false, platform,
-    localPath = false, localPaths = [],
+    localPath = false, localPaths = [], proxyRetried = false,
   } = context
   if (!isConfinedMode(mode, platform)) return ''
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -1124,9 +1546,15 @@ export function buildFailureHints(result, context = {}) {
   }
 
   if (retried) {
-    lines.push(networkFailed
-      ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
-      : '[note: 首次调用遇到瞬时网络失败，已自动重试一次并成功。]')
+    if (proxyRetried) {
+      lines.push(networkFailed
+        ? '[note: 已因瞬时网络失败通过配置的 fallback 代理自动重试一次，仍然失败。]'
+        : '[note: 首次调用遇到瞬时网络失败，已通过配置的 fallback 代理自动重试一次并成功。]')
+    } else {
+      lines.push(networkFailed
+        ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
+        : '[note: 首次调用遇到瞬时网络失败，已自动重试一次并成功。]')
+    }
   }
 
   if (command === 'push' && isPartialPushFailure(result)) {
@@ -1210,18 +1638,26 @@ function checkWorkdir(workdir, policy) {
  * Register the `git` tool and its short routing prompt. Disposal follows the
  * plugin fiber: both registrations are effect-owned by the Cordis context.
  */
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
+  const remoteUrlCache = createRemoteUrlCache()
+  const limits = resolveBatchLimits(config)
+  const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
+    ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
   ctx.systemPrompt.section({
     name: PROMPT_SECTION,
     order: 1011,
     text: 'Use the `git` tool for Git commands; it runs Git under the current file policy. '
-      + 'When several independent read-only inspections are needed on Windows in one step, pass them as `queries` '
-      + '(at most 4; status/log/diff/show/branch/remote/tag/stash-list/rev-list/rev-parse/'
-      + 'worktree-list/config-get/ls-files/check-ignore/merge-base only) '
+      + `When several independent read-only inspections are needed on Windows in one step, pass them as \`queries\` `
+      + `(at most ${limits.batchMax}; status/log/diff/show/branch/remote/tag/stash-list/reflog-show/rev-list/rev-parse/`
+      + 'worktree-list/config-get/ls-files/ls-tree/for-each-ref/show-ref/symbolic-ref-read/cat-file/describe/'
+      + 'shortlog/name-rev/blame/check-ignore/merge-base only) '
       + 'so they share one shell process and finish faster. '
-      + 'For dependent local write steps (add then commit, switch then merge), pass them as `chain` '
+      + 'Before issuing several local Git calls in one step, combine all independent read-only checks into one `queries` call; '
+      + '`status -sb` already reports the branch. '
+      + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
+      + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
       + 'so a failed step stops the rest. Keep network commands in `args` one at a time. '
       + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
       + 'to remove a call entirely.',
@@ -1231,8 +1667,8 @@ export function apply(ctx) {
     name: TOOL_NAME,
     description: 'Run Git commands in the session workspace. Use this tool instead of pwsh or bash for Git: '
       + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
-      + 'Provide exactly one of `args` (one Git command), `queries` (up to 4 independent read-only commands '
-      + 'in one shell call), or `chain` (up to 4 dependent local write commands that stop on first failure). '
+      + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
+      + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
       + 'Batch modes work in any Windows session; network commands are not allowed in batch modes. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
       + 'because global/system config writes are outside the sandbox.',
@@ -1249,10 +1685,12 @@ export function apply(ctx) {
         queries: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: 'Up to 4 independent read-only Git commands to run in one shell call on Windows, '
+          description: `Up to ${limits.batchMax} independent read-only Git commands to run in one shell call on Windows, `
             + 'for example [["status","--short"],["log","--oneline","-3"]]. '
-            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, rev-list, '
-            + 'rev-parse, worktree list, config --get/--list, ls-files, check-ignore <path>, merge-base. '
+            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, reflog show/list/exists, rev-list, '
+            + 'rev-parse, worktree list, config --get/--list, ls-files, ls-tree, for-each-ref, show-ref, '
+            + 'symbolic-ref (read form), cat-file (explicit objects, no --batch), describe, shortlog, name-rev, '
+            + 'blame, check-ignore <path>, merge-base. '
             + '`branch --list --all <pattern>` and `branch --remotes` are listing forms. '
             + 'No leading global options, stdin, network commands, or write commands; tag creation/deletion '
             + 'and bare branch names are rejected. Results are returned per command with exit codes. '
@@ -1261,11 +1699,12 @@ export function apply(ctx) {
         chain: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: 'Up to 4 dependent local Git commands in one shell call on Windows, '
+          description: `Up to ${limits.chainMax} dependent local Git commands in one shell call on Windows, `
             + 'for example [["add","README.md"],["commit","-m","update"]]. '
             + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
             + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
-            + 'stash push/pop/apply (no clear/drop/--patch); switch -c/-C create a branch and are accepted. '
+            + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
+            + 'switch -c/-C create a branch and are accepted. '
             + 'No network commands, no global config options, no interactive editors; file-option values '
             + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
             + '(inside the cwd repo under full access). '
@@ -1294,7 +1733,7 @@ export function apply(ctx) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(args, exec) {
-      validateArgs(args)
+      validateArgs(args, limits)
       const signal = exec.signal
       if (signal && signal.aborted) throw abortError()
 
@@ -1330,31 +1769,71 @@ export function apply(ctx) {
       const nonce = batched || chained ? randomUUID() : undefined
       const assist = batched || chained
         ? { config: [], skipped: undefined }
-        : await credentialConfig(args.args, workdir, confined)
+        : await credentialConfig(args.args, workdir, confined, remoteUrlCache)
       const { command } = batched || chained ? { command: undefined } : splitGlobalOptions(args.args)
       const localPaths = batched || chained ? [] : localPathTargets(args.args)
       const env = batched || chained
         ? { ...buildGitEnv(process.platform, assist.config), GIT_PAGER: 'cat', NO_COLOR: '1' }
         : buildGitEnv(process.platform, assist.config)
-      const request = {
-        command: chained
-          ? buildChainCommand(process.platform, args.chain, nonce)
-          : batched
-            ? buildBatchCommand(process.platform, args.queries, nonce)
-            : buildCommand(process.platform, args.args),
+      const directEnv = { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...env }
+      // Only `args` uses the direct argv fast path; batch and chain keep their
+      // one-shell-process protocol, and non-Windows sessions fall back to the
+      // shell executor unchanged.
+      const directRuntime = batched || chained || policy === undefined
+        ? undefined
+        : directRuntimeFor(ctx, mode)
+      const buildArgsRequest = (argv) => ({
+        command: buildCommand(process.platform, argv),
         env,
         ...(workdir !== undefined ? { workdir } : {}),
         ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
         ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
         ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
-      }
+      })
+      const request = chained
+        ? {
+          command: buildChainCommand(process.platform, args.chain, nonce, limits.chainMax),
+          env,
+          ...(workdir !== undefined ? { workdir } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+          ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
+          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+        }
+        : batched
+          ? {
+            command: buildBatchCommand(process.platform, args.queries, nonce, limits.batchMax),
+            env,
+            ...(workdir !== undefined ? { workdir } : {}),
+            ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+            ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
+            ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+          }
+          : buildArgsRequest(args.args)
 
-      const runOnce = async () => {
+      const runOnce = async (attemptRequest = request, attemptArgs = args.args) => {
         let spec
         try {
-          spec = ctx.shell.resolve(request)
+          spec = ctx.shell.resolve(attemptRequest)
         } catch (error) {
           throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (directRuntime !== undefined) {
+          try {
+            return await runDirectGit({
+              runtime: directRuntime,
+              spec,
+              gitArgs: attemptArgs,
+              workdir: spec.workdir,
+              env: directEnv,
+              policy,
+              signal,
+              stdin: args.stdin,
+            })
+          } catch (error) {
+            if (error && error.name === 'AbortError') throw error
+            if (signal && signal.aborted) throw abortError()
+            throw wrapFailure(error)
+          }
         }
         let handle
         try {
@@ -1384,6 +1863,7 @@ export function apply(ctx) {
         }))
       }
       let retried = false
+      let proxyRetried = false
       const retryable = isConfinedMode(mode) && (command === 'fetch' || command === 'ls-remote')
       if (retryable && !(signal && signal.aborted)) {
         const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -1397,14 +1877,22 @@ export function apply(ctx) {
         if (failed && !result.sandbox?.denied
           && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
           retried = true
-          result = await runOnce()
+          const proxyArgs = !batched && !chained
+            ? buildProxyRetryArgs(args.args, fallbackProxy)
+            : undefined
+          if (proxyArgs !== undefined) {
+            proxyRetried = true
+            result = await runOnce(buildArgsRequest(proxyArgs), proxyArgs)
+          } else {
+            result = await runOnce()
+          }
         }
       }
 
       const base = renderGitResult(result)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       return finalizeToolText(withCredential + buildFailureHints(result, {
-        mode, assist, command, retried, credentialHintAdded: withCredential !== base,
+        mode, assist, command, retried, proxyRetried, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
       }))
     },
