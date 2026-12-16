@@ -208,8 +208,19 @@ window.__ModuleLoader__.load({
     // Favorites store (localStorage, JSON array of {provider, model})
     // -------------------------------------------------------------------------
     function readRaw(key) {
-      try { return typeof localStorage === 'undefined' ? null : localStorage.getItem(key || STORAGE_KEY); }
+      try { return typeof localStorage === 'undefined' ? null : localStorage.getItem(key); }
       catch { return null; }
+    }
+
+    function writeRaw(key, raw) {
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, raw); }
+      catch { /* in-memory for this page; the UI stays consistent */ }
+    }
+
+    function notifyListeners(listeners) {
+      for (const listener of listeners) {
+        try { listener(); } catch { /* a broken subscriber must not stop the rest */ }
+      }
     }
 
     // Shared parser for the favorites and recent lists: de-duplicated
@@ -237,12 +248,11 @@ window.__ModuleLoader__.load({
     }
 
     const parse = (raw) => parseModelList(raw, MAX_FAVORITES, false);
+    const sameModelPairs = (a, b) => a.length === b.length
+      && a.every((item, i) => item.provider === b[i].provider && item.model === b[i].model);
 
-    let snapshot = parse(readRaw());
+    let snapshot = parse(readRaw(STORAGE_KEY));
     const listeners = new Set();
-    const notify = () => { for (const fn of listeners) { try { fn(); } catch { /* ignore */ } } };
-    const sameList = (a, b) => a.length === b.length
-      && a.every((f, i) => f.provider === b[i].provider && f.model === b[i].model);
 
     const favorites = {
       subscribe(listener) {
@@ -258,9 +268,8 @@ window.__ModuleLoader__.load({
         snapshot = exists
           ? snapshot.filter(f => !(f.provider === provider && f.model === model))
           : [{ provider, model }, ...snapshot].slice(0, MAX_FAVORITES);
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        notify();
+        writeRaw(STORAGE_KEY, JSON.stringify(snapshot));
+        notifyListeners(listeners);
       },
       reorder(active, over) {
         const from = snapshot.findIndex(item => item.provider === active.provider && item.model === active.model);
@@ -270,9 +279,8 @@ window.__ModuleLoader__.load({
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved);
         snapshot = next;
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        notify();
+        writeRaw(STORAGE_KEY, JSON.stringify(snapshot));
+        notifyListeners(listeners);
       },
       reorderTo(active, over, after) {
         const from = snapshot.findIndex(item => item.provider === active.provider && item.model === active.model);
@@ -284,15 +292,14 @@ window.__ModuleLoader__.load({
         const moved = snapshot[from];
         next.splice(at + (after ? 1 : 0), 0, moved);
         snapshot = next;
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        notify();
+        writeRaw(STORAGE_KEY, JSON.stringify(snapshot));
+        notifyListeners(listeners);
       },
       reload() {
-        const next = parse(readRaw());
-        if (sameList(next, snapshot)) return;
+        const next = parse(readRaw(STORAGE_KEY));
+        if (sameModelPairs(next, snapshot)) return;
         snapshot = next;
-        notify();
+        notifyListeners(listeners);
       }
     };
 
@@ -304,8 +311,6 @@ window.__ModuleLoader__.load({
 
     let recentSnapshot = parseRecent(readRaw(RECENT_STORAGE_KEY));
     const recentListeners = new Set();
-    const sameRecent = (a, b) => a.length === b.length
-      && a.every((item, index) => item.provider === b[index].provider && item.model === b[index].model);
 
     const recent = {
       subscribe(listener) {
@@ -320,15 +325,14 @@ window.__ModuleLoader__.load({
           { provider, model, at: Date.now() },
           ...recentSnapshot.filter(item => !(item.provider === provider && item.model === model))
         ].slice(0, MAX_RECENT);
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentSnapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const listener of recentListeners) { try { listener(); } catch { /* ignore */ } }
+        writeRaw(RECENT_STORAGE_KEY, JSON.stringify(recentSnapshot));
+        notifyListeners(recentListeners);
       },
       reload() {
         const next = parseRecent(readRaw(RECENT_STORAGE_KEY));
-        if (sameRecent(next, recentSnapshot)) return;
+        if (sameModelPairs(next, recentSnapshot)) return;
         recentSnapshot = next;
-        for (const listener of recentListeners) { try { listener(); } catch { /* ignore */ } }
+        notifyListeners(recentListeners);
       }
     };
 
@@ -364,9 +368,8 @@ window.__ModuleLoader__.load({
       setOrder(ids) {
         const unique = [...new Set(ids.filter(id => typeof id === 'string' && id !== ''))];
         providerOrderSnapshot = unique;
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(PROVIDER_ORDER_STORAGE_KEY, JSON.stringify(unique)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const listener of providerOrderListeners) { try { listener(); } catch { /* ignore */ } }
+        writeRaw(PROVIDER_ORDER_STORAGE_KEY, JSON.stringify(unique));
+        notifyListeners(providerOrderListeners);
       },
       reorder(activeId, overId, currentIds) {
         const ids = [...currentIds];
@@ -381,7 +384,7 @@ window.__ModuleLoader__.load({
         const next = parseProviderOrder(readRaw(PROVIDER_ORDER_STORAGE_KEY));
         if (sameOrder(next, providerOrderSnapshot)) return;
         providerOrderSnapshot = next;
-        for (const listener of providerOrderListeners) { try { listener(); } catch { /* ignore */ } }
+        notifyListeners(providerOrderListeners);
       }
     };
 
@@ -414,17 +417,13 @@ window.__ModuleLoader__.load({
         return () => { effortMemoryListeners.delete(listener); };
       },
       getSnapshot() { return effortMemorySnapshot; },
-      get(provider, model) {
-        return effortMemorySnapshot[effortMemoryKey(provider, model)];
-      },
       set(provider, model, effort) {
         if (typeof effort !== 'string' || effort === '') return;
         const key = effortMemoryKey(provider, model);
         if (effortMemorySnapshot[key] === effort) return;
         effortMemorySnapshot = { ...effortMemorySnapshot, [key]: effort };
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+        writeRaw(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot));
+        notifyListeners(effortMemoryListeners);
       },
       clear(provider, model) {
         const key = effortMemoryKey(provider, model);
@@ -432,15 +431,14 @@ window.__ModuleLoader__.load({
         const next = { ...effortMemorySnapshot };
         delete next[key];
         effortMemorySnapshot = next;
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+        writeRaw(EFFORT_STORAGE_KEY, JSON.stringify(effortMemorySnapshot));
+        notifyListeners(effortMemoryListeners);
       },
       reload() {
         const next = parseEffortMemory(readRaw(EFFORT_STORAGE_KEY));
         if (JSON.stringify(next) === JSON.stringify(effortMemorySnapshot)) return;
         effortMemorySnapshot = next;
-        for (const listener of effortMemoryListeners) { try { listener(); } catch { /* ignore */ } }
+        notifyListeners(effortMemoryListeners);
       }
     };
 
@@ -460,20 +458,18 @@ window.__ModuleLoader__.load({
         return () => { effortMemoryEnabledListeners.delete(listener); };
       },
       getSnapshot() { return effortMemoryEnabledSnapshot; },
-      isEnabled() { return effortMemoryEnabledSnapshot; },
       setEnabled(enabled) {
         const next = Boolean(enabled);
         if (next === effortMemoryEnabledSnapshot) return;
         effortMemoryEnabledSnapshot = next;
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(EFFORT_MEMORY_ENABLED_KEY, next ? '1' : '0'); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const listener of effortMemoryEnabledListeners) { try { listener(); } catch { /* ignore */ } }
+        writeRaw(EFFORT_MEMORY_ENABLED_KEY, next ? '1' : '0');
+        notifyListeners(effortMemoryEnabledListeners);
       },
       reload() {
         const next = parseEffortMemoryEnabled(readRaw(EFFORT_MEMORY_ENABLED_KEY));
         if (next === effortMemoryEnabledSnapshot) return;
         effortMemoryEnabledSnapshot = next;
-        for (const listener of effortMemoryEnabledListeners) { try { listener(); } catch { /* ignore */ } }
+        notifyListeners(effortMemoryEnabledListeners);
       }
     };
 
@@ -505,15 +501,14 @@ window.__ModuleLoader__.load({
       getSnapshot() { return collapsedSnapshot; },
       toggle(key) {
         collapsedSnapshot = { ...collapsedSnapshot, [key]: !collapsedSnapshot[key] };
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(SECTION_STORAGE_KEY, JSON.stringify(collapsedSnapshot)); }
-        catch { /* in-memory for this page; the UI stays consistent */ }
-        for (const fn of collapsedListeners) { try { fn(); } catch { /* ignore */ } }
+        writeRaw(SECTION_STORAGE_KEY, JSON.stringify(collapsedSnapshot));
+        notifyListeners(collapsedListeners);
       },
       reload() {
         const next = parseCollapsed(readRaw(SECTION_STORAGE_KEY));
         if (JSON.stringify(next) === JSON.stringify(collapsedSnapshot)) return;
         collapsedSnapshot = next;
-        for (const fn of collapsedListeners) { try { fn(); } catch { /* ignore */ } }
+        notifyListeners(collapsedListeners);
       }
     };
 
@@ -543,15 +538,9 @@ window.__ModuleLoader__.load({
       return `${provider}\u0000${model}`;
     }
 
-    function notifyModelInfo() {
-      for (const listener of modelInfoListeners) {
-        try { listener(); } catch { /* a broken subscriber must not stop the rest */ }
-      }
-    }
-
     function setModelInfo(patch) {
       modelInfoSnapshot = { ...modelInfoSnapshot, ...patch };
-      notifyModelInfo();
+      notifyListeners(modelInfoListeners);
     }
 
     function parseModelInfo(body) {
@@ -1326,7 +1315,7 @@ window.__ModuleLoader__.load({
       const rememberedEffortFor = React.useCallback(entry => {
         if (!effortMemoryEnabledValue) return undefined;
         if (entry === null || entry === undefined) return undefined;
-        const remembered = effortMemory.get(entry.provider, entry.model.id);
+        const remembered = effortMemoryMap[effortMemoryKey(entry.provider, entry.model.id)];
         if (remembered === undefined) return undefined;
         const efforts = offeredEfforts(entry.provider, entry.model.reasoning);
         return efforts.some(level => level.id === remembered)
@@ -2172,7 +2161,7 @@ window.__ModuleLoader__.load({
         const reasoning = effortEntry?.model?.reasoning;
         if (reasoning === undefined) return [];
         const stored = effortMemoryEnabledValue && effortEntry !== null
-          ? effortMemory.get(effortEntry.provider, effortEntry.model.id)
+          ? effortMemoryMap[effortMemoryKey(effortEntry.provider, effortEntry.model.id)]
           : undefined;
         // A provider-defined default is already one of the efforts and needs no
         // extra row. Once this model has a remembered level, however, offer
@@ -2184,7 +2173,7 @@ window.__ModuleLoader__.load({
           choices.push({ id: level.id, label: level.name ?? level.id });
         }
         return choices;
-      }, [effortEntry, effortMemoryEnabledValue, rememberedEffortFor, translate]);
+      }, [effortEntry, effortMemoryEnabledValue, effortMemoryMap, translate]);
 
       // The row chip / footer entry that opened this pane is unmounted by the
       // pane switch. Put focus on the checked level (or the first level) so
@@ -2229,28 +2218,15 @@ window.__ModuleLoader__.load({
         if (event.isComposing || event.nativeEvent?.isComposing
           || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
         if (!open) return;
-        // A detail pane is not a menu: Escape and Shift+Tab back out to the
-        // root rows, and Tab leaves the card the way it does in the shell.
-        if (detailPane !== null) {
+        // A detail pane and the effort pane are layers over the model list:
+        // Escape and Shift+Tab back out to the layer beneath, and Tab leaves
+        // the card the way it does in the shell.
+        if (detailPane !== null || pane === 'effort') {
           if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
             event.preventDefault();
             event.stopPropagation();
-            backFromPane();
-            return;
-          }
-          if (event.key === 'Tab') {
-            event.preventDefault();
-            event.stopPropagation();
-            close();
-          }
-          return;
-        }
-        const target = event.target;
-        if (pane === 'effort') {
-          if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
-            event.preventDefault();
-            event.stopPropagation();
-            backFromEffort();
+            if (detailPane !== null) backFromPane();
+            else backFromEffort();
             return;
           }
           if (event.key === 'Tab') {
@@ -2259,6 +2235,7 @@ window.__ModuleLoader__.load({
             close();
             return;
           }
+          if (detailPane !== null) return;
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             moveEffortFocus(event.key === 'ArrowDown' ? 1 : -1);
@@ -2274,6 +2251,7 @@ window.__ModuleLoader__.load({
           return;
         }
         if (pane !== 'models') return;
+        const target = event.target;
         const inFooter = target instanceof Element && target.closest('.mfp-foot') !== null;
         const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
         // Pointer hover is a ref, not the keyboard cursor. It may seed the next
@@ -3065,7 +3043,7 @@ window.__ModuleLoader__.load({
         ? null
         : (() => {
           const position = placeInfoCard(infoCard.rect);
-          const card = h(ModelInfoCard, {
+          return createPortal(h(ModelInfoCard, {
             card: infoCard,
             // Every label uses the plugin dictionary and inferred UI language;
             // the seat t/services binding may predate new keys or values.
@@ -3074,8 +3052,7 @@ window.__ModuleLoader__.load({
             style: { left: position.left, top: position.top },
             onMouseEnter: cancelInfoCardHide,
             onMouseLeave: clearInfoCard
-          });
-          return card === null ? null : createPortal(card, document.body);
+          }), document.body);
         })();
 
       const triggerBody = [
