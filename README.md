@@ -23,7 +23,7 @@ dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.2
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.6
 dsh plugin --profile <profile> add dsh-git-operations@1.4.4
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.2
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.3
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.10
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.26
@@ -45,7 +45,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.1.6 | Eye toggle on the files page header to show or hide dotfiles. |
 | [`dsh-git-operations`](plugins/dsh-git-operations) | 1.4.4 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, plus a usage-report skill. |
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.9 | Turns large pasted text into a file attachment instead of filling the composer. |
-| [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.1.2 | Copy button on tables in assistant replies; copies one table as Markdown. |
+| [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | Copy buttons on tables in assistant replies; copies one table as Markdown text or a PNG image. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.3 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.10 | Model picker with row stars, favorites, provider groups and search. |
 | [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.26 | Word card and chunked/AI translation for selected text; quote comments staged as draft chips. |
