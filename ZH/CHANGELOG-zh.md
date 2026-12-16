@@ -19,10 +19,10 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
+| `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
-| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
+| `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
 | `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
@@ -40,6 +40,11 @@
 - `dsh-collapse-long-user-messages` 0.1.14 不再把自己定位的省略号当成正文
   文本测量（此前每次重算都会把省略号继续向右推），并合并了翻译查找与 DOM
   扫描记账的重复代码。
+- `dsh-ai-rename` 0.2.10 修复被围栏代码块包裹的标题：开头围栏行会被跳过，
+  而不是当成标题剥掉。语言字典注册移入 `ctx.effect`，禁用或升级时会清理；
+  结果、标记与菜单辅助函数已去重。
+- `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
+  激活存活标记，并让两个眼睛图标共用轮廓路径。
 - `dsh-git-operations` 1.5.1 修复批量模式的安全逃逸：`cat-file --batch*`
   （含 `--batch=<format>` 与 `--batch-command=<format>`）、`blame --contents`
   以及 `ls-files -X` / `--exclude-from` / `--exclude-per-directory` 一律拒绝，

@@ -22,10 +22,10 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
+| `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
-| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
+| `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
 | `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
@@ -44,6 +44,12 @@ Not in any `v*` tag yet.
 - `dsh-collapse-long-user-messages` 0.1.14 stops measuring its own positioned
   ellipsis as body text, which had pushed the ellipsis further right on every
   re-sync. Translator lookup and DOM scan bookkeeping are also deduplicated.
+- `dsh-ai-rename` 0.2.10 fixes titles wrapped in a fenced block: the
+  opening fence line is skipped instead of being stripped as the title. The
+  locale dictionary registration now lives in `ctx.effect` so disabling or
+  upgrading cleans it up, and outcome/mark/menu helpers are deduplicated.
+- `dsh-files-show-hidden` 0.1.7 re-arms its alive ref when React replays the
+  effect (StrictMode) and shares the eye outline between its two icons.
 - `dsh-git-operations` 1.5.1 closes batch-mode escapes: `cat-file --batch*`
   (including `--batch=<format>` and `--batch-command=<format>`), `blame
   --contents`, and `ls-files -X` / `--exclude-from` / `--exclude-per-directory`

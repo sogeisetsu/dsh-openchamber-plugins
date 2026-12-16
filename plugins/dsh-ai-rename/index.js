@@ -264,10 +264,15 @@ function buildInput(turns, currentTitle) {
 
 /** Remove reasoning tags, Markdown wrapping and extra lines from model output. */
 export function cleanTitle(raw) {
-  let text = String(raw ?? '')
+  const lines = String(raw ?? '')
     .replace(/<think>[\s\S]*?<\/think>/gi, ' ')
-    .replace(/<\/?think>/gi, ' ');
-  text = text.split(/\r?\n/).map(line => line.trim()).find(line => line.length > 0) ?? '';
+    .replace(/<\/?think>/gi, ' ')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.length > 0);
+  // A fenced block puts its opening fence on a line of its own before the title.
+  const fenced = /^```[A-Za-z]*$/.test(lines[0] ?? '');
+  let text = fenced ? (lines[1] ?? '') : (lines[0] ?? '');
   text = text.replace(/^```[A-Za-z]*\s*|\s*```$/g, '')
     .replace(/^[\s"'*_`>#]+|[\s"'*_`>#]+$/g, '')
     .replace(/[*`]/g, '')
@@ -294,7 +299,6 @@ export function chunkText(chunk) {
   if (chunk.type === 'block-end' || chunk.type === 'block-start'
     || chunk.type === 'reasoning-delta' || chunk.type === 'reasoning'
     || chunk.type === 'usage' || chunk.type === 'finish') return '';
-  if (chunk.type === 'text-delta' && typeof chunk.text === 'string') return chunk.text;
   if (typeof chunk.text === 'string') return chunk.text;
   if (typeof chunk.delta === 'string') return chunk.delta;
   if (chunk.delta !== null && typeof chunk.delta === 'object' && typeof chunk.delta.text === 'string') {
@@ -388,7 +392,7 @@ async function runTitleCall(ctx, sessionId, route, sampled, currentTitle, maxTok
     if (kind === 'finish') finishKind = String(chunk.reason?.kind ?? 'unknown');
     text += chunkText(chunk);
   }
-  return { text, finishKind, kinds, maxTokens };
+  return { text, finishKind, kinds };
 }
 
 /** Generate and apply one title, honouring per-session run versions. */
@@ -399,6 +403,7 @@ async function generate(ctx, sessionId, runId) {
   const timeout = setTimeout(() => controller.abort(), TITLE_TIMEOUT_MS);
   runs.set(sessionId, { runId, controller, timeout });
   let lastAttempt;
+  let attempts = 0;
   try {
     const log = await readSession(ctx, sessionId);
     if (log === undefined) return { ok: false, error: REASON.NOT_FOUND };
@@ -421,6 +426,7 @@ async function generate(ctx, sessionId, runId) {
       const attempt = await runTitleCall(
         ctx, sessionId, route, sampled, currentTitle, budget, controller.signal,
       );
+      attempts += 1;
       lastAttempt = attempt;
       const title = cleanTitle(attempt.text);
       if (title !== '') {
@@ -429,7 +435,7 @@ async function generate(ctx, sessionId, runId) {
           return { ok: false, stale: true };
         }
         await applyTitle(ctx, sessionId, title);
-        return { ok: true, title, model: `${route.provider}/${route.model}`, attempts: TITLE_TOKEN_BUDGETS.indexOf(budget) + 1 };
+        return { ok: true, title, model: `${route.provider}/${route.model}`, attempts };
       }
       if (attempt.finishKind !== 'max-tokens') break;
     }
@@ -443,7 +449,7 @@ async function generate(ctx, sessionId, runId) {
       reason,
       finish: lastAttempt?.finishKind,
       chunks: lastAttempt?.kinds,
-      budgets: TITLE_TOKEN_BUDGETS.slice(0, lastAttempt === undefined ? 0 : TITLE_TOKEN_BUDGETS.indexOf(lastAttempt.maxTokens) + 1),
+      budgets: TITLE_TOKEN_BUDGETS.slice(0, attempts),
     });
     return { ok: false, error: reason };
   } catch (error) {
