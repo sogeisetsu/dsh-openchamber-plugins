@@ -19,7 +19,7 @@ DSH profile 名），装完重启一次 DSH：
 
 ```sh
 dsh plugin --profile <profile> add dsh-ai-rename@0.2.9
-dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.13
+dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.14
 dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.2
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.6
 dsh plugin --profile <profile> add dsh-git-operations@1.5.0
@@ -40,7 +40,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 | 插件 | 版本 | 功能 |
 | --- | --- | --- |
 | [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 0.2.9 | 侧栏会话菜单的 AI 重命名；标题取自最近轮次。 |
-| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 0.1.13 | 把超长用户消息折叠为可配置的行数，带展开控件。 |
+| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 0.1.14 | 把超长用户消息折叠为可配置的行数，带展开控件。 |
 | [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 0.1.2 | 输入框旁的星星按钮：把草稿改写成更清晰的请求，可一键撤销。 |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.1.6 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
 | [`dsh-git-operations`](../plugins/dsh-git-operations) | 1.5.0 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告技能。 |

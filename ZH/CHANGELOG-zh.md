@@ -20,7 +20,7 @@
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
-| `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
+| `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
 | `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
@@ -37,6 +37,9 @@
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
   文本换行；剪贴板写入在点击时通过带 Promise 值的 `ClipboardItem` 同步发起。
   Markdown 复制按钮保持不变。
+- `dsh-collapse-long-user-messages` 0.1.14 不再把自己定位的省略号当成正文
+  文本测量（此前每次重算都会把省略号继续向右推），并合并了翻译查找与 DOM
+  扫描记账的重复代码。
 - `dsh-git-operations` 1.5.0 为单条 `args` 调用增加 Windows 直接 argv 快速
   路径（跳过 PowerShell 包装，同时保留沙箱、超时、输出上限与单次调用凭据
   环境），收窄远端解析并把非敏感远端 URL 缓存 60 秒，新增可选的
