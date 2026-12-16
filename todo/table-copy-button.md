@@ -2,7 +2,7 @@
 title: 表格上加一个复制按钮，只复制这张表格
 status: done
 created: 2026-11-15
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-16
 owner: 我
 related:
   - plugins/dsh-markdown-table-to-clipboard/
@@ -78,6 +78,16 @@ Excel 里时是干净的表格。
 - 视觉一致性：图标、tooltip、成功态文案复用 DSH 的 i18n 与主题 token。
 - 是否顺带做 CSV/TSV 与下载；先把「复制表格（Markdown）」做对。
 
+## 复制为图片（2026-12-16 扩展）
+
+- 同一张表格的工具条加第二个按钮「复制为图片（Copy table as image）」。
+  点击后从渲染后的 DOM 读取计算样式，在 2 倍 Canvas 上重绘表格（页面有效
+  背景、列宽、字体、颜色、边框、对齐、行内代码背景胶囊、链接颜色/下划线、
+  CJK/拉丁文换行），生成 PNG blob 后写入剪贴板。
+- 写入走 `navigator.clipboard.write` + `ClipboardItem`；点击时同步创建带
+  Promise Blob 的 ClipboardItem，Canvas 异步绘制期间不丢用户激活。
+- 不提供图片下载或预览界面；缺少异步剪贴板或 `ClipboardItem` 时按钮显示失败叉号。
+
 ## 实现记录
 
 - 2026-11-15 —— 创建。
@@ -91,3 +101,6 @@ Excel 里时是干净的表格。
   视觉效果待重启后由用户确认。
 - 2026-12-14 —— 0.1.1 补上按钮悬停提示（「点击复制这张表格」）；已合并到
   `main` 并推送，bundle tag `dsh-markdown-table-to-clipboard-v0.1.1`。
+- 2026-12-16 —— 0.1.3 增加「复制为图片」按钮：Canvas 2 倍重绘渲染表格并
+  以 PNG 写入剪贴板；纯函数区补了颜色解析/合成与样式化换行测试；文案、
+  README、DETAIL 中英文与插件元数据同步更新。

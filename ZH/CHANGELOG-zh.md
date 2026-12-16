@@ -25,13 +25,18 @@
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
 | `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
-| `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-markdown-table-to-clipboard` 0.1.3 在工具条上增加第二个按钮，把表格
+  复制为 PNG 图片。图片在 2 倍 Canvas 上按渲染后的单元格绘制，使用当前主题
+  的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
+  文本换行；剪贴板写入在点击时通过带 Promise 值的 `ClipboardItem` 同步发起。
+  Markdown 复制按钮保持不变。
 - `dsh-style-switcher` 1.14.0 将自定义字体与 DSH 自己的字体设置解耦：界面、
   对话正文、标题与代码四个槽位改为纯 CSS 应用，终端交回设置页；字体链始终
   显示；Claude 深色对话画布提亮到 `#1c1c1b`，侧边栏保持 `#111111`。内置

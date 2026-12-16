@@ -1,10 +1,16 @@
 # Markdown table copy button
 
-Adds a small copy button at the top-right of every Markdown table in an
-assistant reply. One click copies **only that table** as Markdown text, so it
-pastes cleanly into documents, issues, or spreadsheets without the
-surrounding explanation. The button turns into a check mark for 2 seconds on
-success, or a cross when the clipboard write fails.
+Adds a small two-button toolbar at the top-right of every Markdown table in an
+assistant reply:
+
+- **Copy** copies **only that table** as Markdown text, so it pastes cleanly
+  into documents, issues, or spreadsheets without the surrounding explanation.
+- **Copy as image** paints the rendered table onto a canvas as a 2x PNG image,
+  using the page's effective background and the table's own fonts, colours,
+  borders, and alignment, and writes that PNG to the clipboard.
+
+Each button turns into a check mark for 2 seconds on success, or a cross when
+the clipboard write fails.
 
 This is the DSH port of the table tool of the backlog idea in
 [`todo/table-copy-button.md`](../../todo/table-copy-button.md); the reference
@@ -13,15 +19,16 @@ behaviour is OpenChamber's `MarkdownTable` controls.
 ## Usage
 
 - Hover a table in an assistant reply (or reach it with the keyboard); the
-  copy button appears at its top-right corner. On touch devices
-  (`hover: none`) it is always visible.
-- Click to copy. The copy is built in the browser from the rendered cells;
-  nothing leaves the machine.
+  toolbar appears at its top-right corner. On touch devices (`hover: none`) it
+  is always visible.
+- Click the copy icon to copy the table as Markdown text, or the picture icon
+  to copy it as a PNG image. Both are built in the browser from the rendered
+  cells; nothing leaves the machine.
 - Regenerating/streaming is safe: while a reply streams, the button copies
   the table as currently rendered.
 
-Out of scope for this first version (by design): CSV/TSV formats, table
-download, tables in reasoning content, tool results, and product UI.
+Out of scope (by design): CSV/TSV formats, table download, tables in reasoning
+content, tool results, and product UI.
 
 ## Serializer rules
 
@@ -36,6 +43,25 @@ Aligned with OpenChamber's table copy:
   spaces; `colspan`/`rowspan` flatten to ordinary cells.
 - Ragged rows are padded with empty cells to the widest row.
 
+## Image copy
+
+The image copy is painted from the same rendered DOM the Markdown serializer
+reads:
+
+- Column widths, cell padding, borders, text alignment, fonts, colours, and the
+  page's effective background are read from `getComputedStyle` at click time,
+  so the image follows the active theme and custom fonts.
+- Inline formatting is preserved: bold/italic faces, link colours and
+  underlines, and inline-code background pills. Text wraps inside its cell;
+  CJK breaks per character and over-long words split.
+- The output is a 2x PNG (downscaled when the longest side would exceed
+  8192 px). Cells are measured and wrapped for the canvas rather than
+  screenshotting the live table, and the DOM toolbar is never drawn.
+- Writing an image needs `navigator.clipboard.write` and `ClipboardItem`; when
+  either is unavailable the button shows the failure cross. The clipboard item
+  is created synchronously from the click with a promise-valued blob so the
+  browser's user activation is kept while the canvas renders.
+
 ## How it works
 
 Client-only. A `MutationObserver` on `document.body` (rAF-throttled) scans
@@ -44,8 +70,9 @@ assistant-step seats for `<table>` elements and inserts a toolbar into a
 to wrap or move the table, and a rebuilt table is simply re-decorated on the
 next scan. The caption is sticky-pinned to the right edge, keeping the button
 reachable while a wide table scrolls horizontally. A single delegated click
-listener runs the copy: rendered rows → Markdown text → Clipboard API, with a
-temporary-textarea `execCommand` fallback.
+listener dispatches the two actions: Markdown goes rendered rows → Markdown
+text → Clipboard API with a temporary-textarea `execCommand` fallback; image
+goes computed layout → 2x canvas → PNG blob → Clipboard API image write.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
@@ -69,8 +96,9 @@ inserted.
 ## Not the same as
 
 - `dsh-table-copy` (community): hover toolbar on **every** Markdown table,
-  with PNG image export. This plugin targets assistant replies only and
-  copies Markdown text only, preserving links.
+  with PNG image export. This plugin targets assistant replies only and copies
+  Markdown text (preserving links) or a PNG image to the clipboard, with no
+  file download or preview surface.
 - `dsh-plugin-table-zoom` (community): an oversized-table preview popup with
   copy. This plugin adds no preview surface.
 
@@ -91,15 +119,16 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/test-serializer.mjs
 node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 ```
 
-`test-serializer.mjs` lifts the pure serializer section out of `client.js`
-(between the `BEGIN/END PURE SERIALIZER` markers) and exercises it under
-Node, including the DOM walker against fake nodes. Breaking the cell
-escaping flips 3 cases red — keep it that way.
+`test-serializer.mjs` lifts the pure section out of `client.js` (between the
+`BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
+serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
+and the styled line wrapper. Breaking the cell escaping flips 3 cases red —
+keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.2
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
 ```
 
 Or install the release tarball from

@@ -28,13 +28,19 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
 | `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
-| `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
+- `dsh-markdown-table-to-clipboard` 0.1.3 adds a second toolbar button that
+  copies the table as a PNG image. The image is painted on a 2x canvas from
+  the rendered cells using the active theme's effective background, fonts,
+  colours, borders and column widths, preserving inline code pills, link
+  styling and text wrapping; the clipboard write starts synchronously through
+  a promise-valued `ClipboardItem`. The Markdown copy button is unchanged.
 - `dsh-style-switcher` 1.14.0 decouples custom fonts from DSH's own font
   settings: the interface, conversation body, headings and code slots are
   CSS-only, the terminal stays under Settings, the resolved chain is always
