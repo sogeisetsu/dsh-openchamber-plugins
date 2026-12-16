@@ -44,10 +44,25 @@ export function quotePosix(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`
 }
 
+function powerShellGit(args) {
+  const quoted = args.map((arg) => quotePowerShell(arg)).join(' ')
+  return `& git${quoted === '' ? '' : ` ${quoted}`}`
+}
+
+function powerShell7Guard(nonce) {
+  return `if ($PSVersionTable.PSVersion.Major -lt 7) { [Console]::Error.WriteLine('${nonce}_UNSUPPORTED'); exit 2 }`
+}
+
+function powerShellSegment(args, nonce, index) {
+  return `${powerShellGit(args)} 2>&1 | ForEach-Object { `
+    + `if ($_ -is [System.Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine('${nonce}_E_${index}_' + $_.ToString()) } `
+    + `else { [Console]::Out.WriteLine('${nonce}_O_${index}_' + $_.ToString()) } }`
+}
+
 /** Build the shell command that runs Git with the given arguments. */
 export function buildCommand(platform, args) {
-  const quoted = args.map((arg) => (platform === 'win32' ? quotePowerShell(arg) : quotePosix(arg))).join(' ')
-  if (platform === 'win32') return `& git${quoted === '' ? '' : ` ${quoted}`}; exit $LASTEXITCODE`
+  if (platform === 'win32') return `${powerShellGit(args)}; exit $LASTEXITCODE`
+  const quoted = args.map((arg) => quotePosix(arg)).join(' ')
   return `git${quoted === '' ? '' : ` ${quoted}`}`
 }
 
@@ -124,24 +139,26 @@ const GLOBAL_VALUE_OPTIONS = [
   '--super-prefix', '--exec-path', '--attr-source', '--shallow-file',
 ]
 
-/** Options that could run another program, write a file, or escape the workspace. */
+/** Options that could run another program, read/write a file, or escape the workspace. */
 const BATCH_DENIED_OPTIONS = new Set([
   ...GLOBAL_VALUE_OPTIONS,
   '--no-index', '--ext-diff', '--external-diff', '--textconv', '--no-textconv',
-  '--output', '--paginate',
+  '--output', '--paginate', '--contents', '--exclude-from', '--exclude-per-directory',
 ])
 
 /** Inline (`--opt=value`) forms of the same escape hatches. */
 const BATCH_DENIED_PREFIXES = [
   '--output=', '--git-dir=', '--work-tree=', '--config-env=', '--exec-path=',
   '--namespace=', '--super-prefix=', '--attr-source=', '--shallow-file=',
-  '--color=',
+  '--color=', '--contents=', '--exclude-from=', '--exclude-per-directory=',
 ]
 
 /** True when any argument is a denied option, in bare or inline form. */
 function hasDeniedOption(args) {
   return args.some((item) => BATCH_DENIED_OPTIONS.has(item)
-    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix)))
+    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix))
+    // `ls-files -X<file>` reads an arbitrary exclude file.
+    || item.startsWith('-X'))
 }
 
 /** Exact, conservative validation for one batched read-only query. */
@@ -280,10 +297,8 @@ export function isAllowedBatchQuery(args) {
     // Batch modes feed no stdin, and `--filters` can execute configured
     // clean/smudge drivers. Only explicit object reads are allowed.
     const rest = args.slice(1)
-    if (rest.some((item) => item === '--batch' || item.startsWith('--batch=')
-      || item.startsWith('--batch-check') || item === '--batch-command'
-      || item === '--batch-command=' || item === '--batch-all-objects'
-      || item === '--stdin' || item === '--filters' || item.startsWith('--filters='))) {
+    if (rest.some((item) => item.startsWith('--batch')
+      || item.startsWith('--filters') || item === '--stdin')) {
       return false
     }
     return rest.some((item) => !item.startsWith('-'))
@@ -307,18 +322,12 @@ export function buildBatchCommand(platform, queries, nonce, max = BATCH_MAX) {
   }
   // PowerShell 5.1 delivers native stderr as strings, not ErrorRecord objects,
   // so the two-stream split below would silently misattribute it. Fail closed.
-  const parts = [
-    `if ($PSVersionTable.PSVersion.Major -lt 7) { [Console]::Error.WriteLine('${nonce}_UNSUPPORTED'); exit 2 }`,
-  ]
+  const parts = [powerShell7Guard(nonce)]
   queries.forEach((args, index) => {
-    const quoted = args.map((arg) => quotePowerShell(arg)).join(' ')
-    const git = `& git${quoted === '' ? '' : ` ${quoted}`}`
     parts.push(
       `[Console]::Out.WriteLine('${nonce}_S_${index}_O')`,
       `[Console]::Error.WriteLine('${nonce}_S_${index}_E')`,
-      `${git} 2>&1 | ForEach-Object { `
-        + `if ($_ -is [System.Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine('${nonce}_E_${index}_' + $_.ToString()) } `
-        + `else { [Console]::Out.WriteLine('${nonce}_O_${index}_' + $_.ToString()) } }`,
+      powerShellSegment(args, nonce, index),
       `[Console]::Out.WriteLine('${nonce}_X_${index}_' + $LASTEXITCODE)`,
     )
   })
@@ -437,17 +446,12 @@ export function buildChainCommand(platform, chain, nonce, max = CHAIN_MAX) {
   if (!Array.isArray(chain) || chain.length === 0 || chain.length > max) {
     throw new Error(`chain requires 1 to ${max} commands`)
   }
-  const parts = [
-    `if ($PSVersionTable.PSVersion.Major -lt 7) { [Console]::Error.WriteLine('${nonce}_UNSUPPORTED'); exit 2 }`,
-  ]
+  const parts = [powerShell7Guard(nonce)]
   chain.forEach((args, index) => {
-    const quoted = args.map((arg) => quotePowerShell(arg)).join(' ')
     parts.push(
       `[Console]::Out.WriteLine('${nonce}_S_${index}_O')`,
       `[Console]::Error.WriteLine('${nonce}_S_${index}_E')`,
-      `& git${quoted === '' ? '' : ` ${quoted}`} 2>&1 | ForEach-Object { `
-        + `if ($_ -is [System.Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine('${nonce}_E_${index}_' + $_.ToString()) } `
-        + `else { [Console]::Out.WriteLine('${nonce}_O_${index}_' + $_.ToString()) } }`,
+      powerShellSegment(args, nonce, index),
       `[Console]::Out.WriteLine('${nonce}_X_${index}_' + $LASTEXITCODE)`,
       `if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`,
     )
@@ -577,27 +581,26 @@ export function parseBatchResult(result, queries, nonce, options = {}) {
   if (segments.desync) return `${base}\n[${prefix}: parse desync]`
 
   const failed = []
-  const notRun = []
+  let notRunCount = 0
   const blocks = []
   queries.forEach((args, index) => {
     const label = `[${index + 1}/${queries.length}] git ${args.join(' ')}`
     if (!started[index]) {
-      notRun.push(index)
+      notRunCount += 1
       blocks.push(`${label}\n[not run: ${flavor.notRun}]`)
       return
     }
-    const stdoutText = out[index].join('\n')
-    const stderrText = err[index].join('\n')
-    const code = codes[index]
-    const rendered = renderGitResult({
-      stdout: { text: stdoutText }, stderr: { text: stderrText }, exitCode: code,
+    const output = {
+      stdout: { text: out[index].join('\n') },
+      stderr: { text: err[index].join('\n') },
+      exitCode: codes[index],
+    }
+    const rendered = renderGitResult(output)
+    const hints = buildFailureHints({ ...output, sandbox: result.sandbox, timedOut: result.timedOut }, {
+      mode, platform, command: args[0], retried: false, credentialHintAdded: false,
     })
-    const hints = buildFailureHints({
-      stdout: { text: stdoutText }, stderr: { text: stderrText }, exitCode: code,
-      sandbox: result.sandbox, timedOut: result.timedOut,
-    }, { mode, platform, command: args[0], retried: false, credentialHintAdded: false })
-    if (code !== 0) failed.push(index)
-    blocks.push(`${label} (exit ${code})\n${rendered}${hints}`)
+    if (output.exitCode !== 0) failed.push(index)
+    blocks.push(`${label} (exit ${output.exitCode})\n${rendered}${hints}`)
   })
 
   const notes = []
@@ -612,7 +615,7 @@ export function parseBatchResult(result, queries, nonce, options = {}) {
   const footnote = flavor.footnote(failed.length)
   if (footnote !== undefined) notes.push(footnote)
   const counts = `${queries.length} commands, ${failed.length} failed`
-    + (notRun.length > 0 ? `, ${notRun.length} not run` : '')
+    + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
   return `${blocks.join('\n')}\n[${prefix}: ${counts}]`
     + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
 }
@@ -633,13 +636,11 @@ export function buildGitEnv(platform, extraConfig = []) {
     GCM_INTERACTIVE: 'never',
     GIT_OPTIONAL_LOCKS: '0',
   }
-  if (entries.length > 0) {
-    env.GIT_CONFIG_COUNT = String(entries.length)
-    entries.forEach(([key, value], index) => {
-      env[`GIT_CONFIG_KEY_${index}`] = key
-      env[`GIT_CONFIG_VALUE_${index}`] = value
-    })
-  }
+  env.GIT_CONFIG_COUNT = String(entries.length)
+  entries.forEach(([key, value], index) => {
+    env[`GIT_CONFIG_KEY_${index}`] = key
+    env[`GIT_CONFIG_VALUE_${index}`] = value
+  })
   return env
 }
 
@@ -1153,6 +1154,15 @@ export function resolveWorkdir(cwd, sessionCwd) {
 /** Signatures of Git falling back to a credential helper it cannot run. */
 const HELPER_FAILURE = /could not read Username for '([^']+)'|couldn't create signal pipe/i
 
+/** Format the push-URL advice shared by credential and failure hints. */
+function pushUrlAdvice(assist) {
+  const https = sshUrlToHttps(assist.nonHttpsUrl)
+  const name = assist.remoteName ?? 'origin'
+  return https !== undefined
+    ? `git remote set-url --push ${name} ${https}`
+    : 'git remote set-url --push origin <https-url>'
+}
+
 /**
  * Explain a helper failure instead of leaving "could not read Username" alone.
  * That message reads like "you are not signed in", but inside the Windows
@@ -1186,13 +1196,8 @@ export function buildCredentialHint(text, assist, mode, context = {}) {
       + 'Check the helper in a full-access session, then retry; an SSH remote bypasses this path.]'
   }
   if (assist.skipped === 'non-https-remote') {
-    const https = sshUrlToHttps(assist.nonHttpsUrl)
-    const name = assist.remoteName ?? 'origin'
-    const advice = https !== undefined
-      ? `git remote set-url --push ${name} ${https}`
-      : 'git remote set-url --push origin <https-url>'
     return `${text}\n[hint: ${cause}. This command's remote is not HTTPS, so the credential path does not apply; `
-      + `SSH remotes rely on your SSH agent or key. To let the Host inject a credential, switch the push URL: ${advice}.]`
+      + `SSH remotes rely on your SSH agent or key. To let the Host inject a credential, switch the push URL: ${pushUrlAdvice(assist)}.]`
   }
   if (assist.skipped === 'no-remote') {
     return `${text}\n[hint: ${cause}, and the credential lookup could not resolve an HTTPS remote for this command. `
@@ -1492,8 +1497,8 @@ export async function runDirectGit(options) {
       sandbox: facts.sandbox,
     }
   } catch (error) {
-    if (error && error.name === 'AbortError') throw error
     if (deadline.outerAborted()) throw abortError()
+    if (error && error.name === 'AbortError') throw error
     if (deadline.timedOut()) return directTimeoutResult(mode, timeoutMs)
     throw error
   } finally {
@@ -1532,12 +1537,7 @@ export function buildFailureHints(result, context = {}) {
   // buildCredentialHint already supplied the concrete set-url command when it
   // matched a helper failure; do not print the same advice twice.
   if (assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
-    const https = sshUrlToHttps(assist.nonHttpsUrl)
-    const name = assist.remoteName ?? 'origin'
-    const advice = https !== undefined
-      ? `git remote set-url --push ${name} ${https}`
-      : 'git remote set-url --push origin <https-url>'
-    lines.push(`[hint: 远端不是 HTTPS，Host 无法注入凭据；SSH 请用 agent/key，或改用 HTTPS push URL：${advice}。]`)
+    lines.push(`[hint: 远端不是 HTTPS，Host 无法注入凭据；SSH 请用 agent/key，或改用 HTTPS push URL：${pushUrlAdvice(assist)}。]`)
   }
 
   if (!localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
@@ -1770,7 +1770,7 @@ export function apply(ctx, config = {}) {
       const assist = batched || chained
         ? { config: [], skipped: undefined }
         : await credentialConfig(args.args, workdir, confined, remoteUrlCache)
-      const { command } = batched || chained ? { command: undefined } : splitGlobalOptions(args.args)
+      const command = batched || chained ? undefined : splitGlobalOptions(args.args).command
       const localPaths = batched || chained ? [] : localPathTargets(args.args)
       const env = batched || chained
         ? { ...buildGitEnv(process.platform, assist.config), GIT_PAGER: 'cat', NO_COLOR: '1' }
@@ -1782,33 +1782,31 @@ export function apply(ctx, config = {}) {
       const directRuntime = batched || chained || policy === undefined
         ? undefined
         : directRuntimeFor(ctx, mode)
-      const buildArgsRequest = (argv) => ({
-        command: buildCommand(process.platform, argv),
+      const requestBase = {
         env,
         ...(workdir !== undefined ? { workdir } : {}),
         ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
         ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
         ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+      }
+      const buildArgsRequest = (argv) => ({
+        command: buildCommand(process.platform, argv),
+        ...requestBase,
       })
-      const request = chained
-        ? {
+      let request
+      if (chained) {
+        request = {
           command: buildChainCommand(process.platform, args.chain, nonce, limits.chainMax),
-          env,
-          ...(workdir !== undefined ? { workdir } : {}),
-          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
-          ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
-          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+          ...requestBase,
         }
-        : batched
-          ? {
-            command: buildBatchCommand(process.platform, args.queries, nonce, limits.batchMax),
-            env,
-            ...(workdir !== undefined ? { workdir } : {}),
-            ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
-            ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
-            ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
-          }
-          : buildArgsRequest(args.args)
+      } else if (batched) {
+        request = {
+          command: buildBatchCommand(process.platform, args.queries, nonce, limits.batchMax),
+          ...requestBase,
+        }
+      } else {
+        request = buildArgsRequest(args.args)
+      }
 
       const runOnce = async (attemptRequest = request, attemptArgs = args.args) => {
         let spec
@@ -1830,8 +1828,8 @@ export function apply(ctx, config = {}) {
               stdin: args.stdin,
             })
           } catch (error) {
-            if (error && error.name === 'AbortError') throw error
             if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
             throw wrapFailure(error)
           }
         }
@@ -1877,9 +1875,7 @@ export function apply(ctx, config = {}) {
         if (failed && !result.sandbox?.denied
           && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
           retried = true
-          const proxyArgs = !batched && !chained
-            ? buildProxyRetryArgs(args.args, fallbackProxy)
-            : undefined
+          const proxyArgs = buildProxyRetryArgs(args.args, fallbackProxy)
           if (proxyArgs !== undefined) {
             proxyRetried = true
             result = await runOnce(buildArgsRequest(proxyArgs), proxyArgs)

@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
-| `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
+| `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -44,6 +44,13 @@ Not in any `v*` tag yet.
 - `dsh-collapse-long-user-messages` 0.1.14 stops measuring its own positioned
   ellipsis as body text, which had pushed the ellipsis further right on every
   re-sync. Translator lookup and DOM scan bookkeeping are also deduplicated.
+- `dsh-git-operations` 1.5.1 closes batch-mode escapes: `cat-file --batch*`
+  (including `--batch=<format>` and `--batch-command=<format>`), `blame
+  --contents`, and `ls-files -X` / `--exclude-from` / `--exclude-per-directory`
+  are rejected so batch queries cannot read files outside the workspace or
+  object database. Outer cancellation now always reports `tool call aborted`
+  even when it arrives before spawn, and duplicated PowerShell builders,
+  request assembly and result rendering helpers are consolidated.
 - `dsh-git-operations` 1.5.0 adds a Windows direct-argv fast path for single
   `args` calls (skipping the PowerShell wrapper while keeping the sandbox,
   timeout, output caps and per-call credential environment), narrows remote

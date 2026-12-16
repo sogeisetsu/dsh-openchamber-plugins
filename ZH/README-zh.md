@@ -22,7 +22,7 @@ dsh plugin --profile <profile> add dsh-ai-rename@0.2.9
 dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.14
 dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.2
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.6
-dsh plugin --profile <profile> add dsh-git-operations@1.5.0
+dsh plugin --profile <profile> add dsh-git-operations@1.5.1
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
@@ -43,7 +43,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 | [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 0.1.14 | 把超长用户消息折叠为可配置的行数，带展开控件。 |
 | [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 0.1.2 | 输入框旁的星星按钮：把草稿改写成更清晰的请求，可一键撤销。 |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.1.6 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
-| [`dsh-git-operations`](../plugins/dsh-git-operations) | 1.5.0 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告技能。 |
+| [`dsh-git-operations`](../plugins/dsh-git-operations) | 1.5.1 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告技能。 |
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.9 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
 | [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | 助手回复里表格的复制按钮；把这一张表格复制为 Markdown 文本或 PNG 图片。 |
 | [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.4 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
