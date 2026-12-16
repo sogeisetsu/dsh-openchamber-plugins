@@ -3,17 +3,20 @@
 Adds a small copy button at the top-right of every Markdown table in an
 assistant reply. One click copies **only that table** as Markdown text — no
 surrounding explanation — ready to paste into a document, an issue, or a
-spreadsheet. The button briefly turns into a check mark on success (2 seconds)
-or a cross when the clipboard write fails.
+spreadsheet. A second button beside it copies the table as a PNG image instead.
+Each button briefly turns into a check mark on success (2 seconds) or a cross
+when the clipboard write fails.
 
 ## Usage
 
 - Hover a table in an assistant reply (or focus it with the keyboard); the
-  copy button appears at the table's top-right corner, and hovering the
-  button itself shows a "Click to copy this table" hint. On touch devices
-  the button is always visible.
-- Click it and paste. Nothing is sent anywhere: the table is serialized from
-  the rendered cells in the browser and written straight to the clipboard.
+  toolbar appears at the table's top-right corner, and hovering a button shows
+  its hint ("Click to copy this table" for Markdown, "Copy table as image" for
+  PNG). On touch devices the buttons are always visible.
+- Click the copy icon and paste Markdown, or click the picture icon and paste
+  the table as an image. Nothing is sent anywhere: the table is serialized or
+  painted from the rendered cells in the browser and written straight to the
+  clipboard.
 - Tables in reasoning content, tool results, and product UI (settings,
   plugin lists) get no button. User messages render as plain text and cannot
   contain tables.
@@ -28,6 +31,20 @@ or a cross when the clipboard write fails.
 - Pipes and backslashes inside cells are escaped. `colspan`/`rowspan` are
   flattened to ordinary cells.
 
+## Image copy
+
+- The PNG is painted on a 2x canvas from the rendered table: column widths,
+  padding, borders, alignment, fonts, colours, and the page's effective
+  background come from computed styles, so it matches the active theme and
+  custom fonts.
+- Inline formatting survives: bold/italic faces, link colours and underlines,
+  and inline-code background pills. Text wraps inside its cell (CJK per
+  character, Latin at spaces) and over-long words split.
+- The image includes padding around the table and never includes the toolbar.
+  Writing it needs the async Clipboard API with `ClipboardItem`; the item is
+  created synchronously from the click with a promise-valued blob so user
+  activation is preserved while the canvas renders.
+
 ## Requirements and notes
 
 - DSH `>= 0.3.0-rc.1` with the shipped Chat view. The plugin is Client-only
@@ -40,4 +57,5 @@ or a cross when the clipboard write fails.
 - Not the same as the community `dsh-table-copy` (hover toolbar on every
   Markdown table, Markdown + PNG image export) or `dsh-plugin-table-zoom`
   (oversized-table preview popup): this plugin decorates assistant replies
-  only and copies Markdown text only.
+  only and copies Markdown text or a PNG image to the clipboard, with no file
+  download or preview surface.
