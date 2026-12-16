@@ -758,11 +758,119 @@ export function remoteUrlCommand(workdir, name, direction) {
   return args
 }
 
+/**
+ * Options accepted by fetch / push / pull whose following token is a value,
+ * not the remote name. Used to find the first real positional argument
+ * without probing Git for option values such as a `--depth 1` number.
+ */
+const NETWORK_VALUE_OPTIONS = new Set([
+  '--repo', '--receive-pack', '--exec', '--upload-pack', '-o', '--push-option',
+  '--depth', '--shallow-since', '--shallow-exclude', '--negotiation-tip',
+  '--filter', '--server-option', '-j', '--jobs',
+])
+
+function isNetworkRemoteToken(token) {
+  return typeof token === 'string'
+    && token !== ''
+    && !token.startsWith('-')
+    && !token.startsWith('+')
+    && token !== 'HEAD'
+    && !token.includes(':')
+}
+
+/**
+ * Return the first positional argument that names a remote for a network
+ * command, skipping option values. Refspecs (`HEAD:main`) and `HEAD` are not
+ * remote names; an absent result lets the caller fall back to the upstream.
+ */
+export function firstNetworkRemote(rest) {
+  if (!Array.isArray(rest)) return undefined
+  let skipValue = false
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index]
+    if (skipValue) {
+      skipValue = false
+      continue
+    }
+    if (typeof token !== 'string') continue
+    if (token === '--') {
+      const next = rest[index + 1]
+      return isNetworkRemoteToken(next) ? next : undefined
+    }
+    if (token.startsWith('-') && token !== '-') {
+      if (NETWORK_VALUE_OPTIONS.has(token)) skipValue = true
+      continue
+    }
+    return isNetworkRemoteToken(token) ? token : undefined
+  }
+  return undefined
+}
+
+/** Strip userinfo before a remote URL is retained in the in-memory cache. */
+export function sanitizeCachedRemoteUrl(value) {
+  const text = String(value ?? '')
+  try {
+    const parsed = new URL(text)
+    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:')
+      && (parsed.username !== '' || parsed.password !== '')) {
+      parsed.username = ''
+      parsed.password = ''
+      return parsed.toString()
+    }
+  } catch {}
+  return text
+}
+
+/**
+ * Small per-instance cache of resolved remote URLs. It stores only URLs with
+ * userinfo removed, expires entries after a short TTL, and is discarded with
+ * the plugin fiber (unless explicitly cleared earlier).
+ */
+export function createRemoteUrlCache(options = {}) {
+  const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : 60_000
+  const maxEntries = Number.isInteger(options.maxEntries) && options.maxEntries > 0 ? options.maxEntries : 64
+  const now = typeof options.now === 'function' ? options.now : () => Date.now()
+  const entries = new Map()
+  return {
+    ttlMs,
+    get size() {
+      return entries.size
+    },
+    get(key) {
+      const entry = entries.get(key)
+      if (entry === undefined) return undefined
+      if (entry.expiresAt <= now()) {
+        entries.delete(key)
+        return undefined
+      }
+      return entry.value
+    },
+    set(key, value) {
+      entries.delete(key)
+      if (entries.size >= maxEntries) {
+        const oldest = entries.keys().next().value
+        if (oldest !== undefined) entries.delete(oldest)
+      }
+      entries.set(key, { value, expiresAt: now() + ttlMs })
+    },
+    clear() {
+      entries.clear()
+    },
+  }
+}
+
 /** Resolve the URLs a remote uses for one direction. */
-async function remoteUrls(workdir, name, direction) {
+async function remoteUrls(workdir, name, direction, cache) {
+  const cacheKey = `${workdir ?? ''}\u0000${name}\u0000${direction}`
+  const cached = cache?.get(cacheKey)
+  if (cached !== undefined) return [...cached]
   const result = await runHostGit(remoteUrlCommand(workdir, name, direction), { cwd: workdir, timeoutMs: 3000 })
   if (result.error) return []
-  return result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '')
+  const urls = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '')
+  if (cache !== undefined && urls.length > 0) {
+    cache.set(cacheKey, urls.map(sanitizeCachedRemoteUrl))
+  }
+  return urls
 }
 
 /**
@@ -770,7 +878,7 @@ async function remoteUrls(workdir, name, direction) {
  * records that a remote URL was found but none was HTTPS, so the caller can
  * tell "no remote" apart from "SSH or plain-HTTP remote".
  */
-async function resolveHttpsRemote(args, workdir) {
+async function resolveHttpsRemote(args, workdir, cache) {
   const none = { url: undefined, sawRemote: false, nonHttpsUrl: undefined, remoteName: undefined }
   if (!Array.isArray(args) || args.length === 0) return none
   const { command, rest } = splitGlobalOptions(args)
@@ -785,11 +893,11 @@ async function resolveHttpsRemote(args, workdir) {
     return { ...none, nonHttpsUrl: directRemote }
   }
   const direction = command === 'push' ? 'push' : 'fetch'
-  const candidates = rest
-    .filter((arg) => arg !== '' && !arg.startsWith('-') && !arg.startsWith('+')
-      && !arg.includes(':') && arg !== 'HEAD')
-    .slice(0, 3)
-  if (candidates.length === 0) {
+  const candidates = []
+  const named = firstNetworkRemote(rest)
+  if (named !== undefined) {
+    candidates.push(named)
+  } else {
     const upstream = await defaultRemoteName(workdir)
     if (upstream !== undefined) candidates.push(upstream)
   }
@@ -797,7 +905,7 @@ async function resolveHttpsRemote(args, workdir) {
   let nonHttpsUrl = directRemote
   let remoteName
   for (const candidate of candidates) {
-    const urls = await remoteUrls(workdir, candidate, direction)
+    const urls = await remoteUrls(workdir, candidate, direction, cache)
     if (urls.length > 0) sawRemote = true
     const resolved = pickHttpsUrl(urls)
     if (resolved !== undefined) return { url: resolved, sawRemote: true }
@@ -859,11 +967,11 @@ async function readHostCredential(url) {
  * `skipped` records why no header was added so the caller can explain a later
  * authentication failure.
  */
-async function credentialConfig(args, workdir, confined) {
+async function credentialConfig(args, workdir, confined, cache) {
   if (process.platform !== 'win32') return { config: [], skipped: 'platform' }
   if (!confined) return { config: [], skipped: 'not-confined' }
   try {
-    const resolved = await resolveHttpsRemote(args, workdir)
+    const resolved = await resolveHttpsRemote(args, workdir, cache)
     if (resolved.url === undefined) {
       const skipped = resolved.sawRemote || resolved.nonHttpsUrl !== undefined ? 'non-https-remote' : 'no-remote'
       return { config: [], skipped, nonHttpsUrl: resolved.nonHttpsUrl, remoteName: resolved.remoteName }
@@ -1066,6 +1174,31 @@ export function buildLocalTransportHint(localPaths = []) {
 
 export function buildNetworkHint() {
   return `[hint: 网络连接失败（本机直连 github.com:443 时通时断）。可在 args 前面加 "-c", "http.proxy=${DEFAULT_PROXY}" 再试一次，例如 ["-c", "http.proxy=${DEFAULT_PROXY}", "fetch", "origin"]；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]`
+}
+
+/** Normalize an optional proxy value; empty or non-string means disabled. */
+export function normalizeFallbackProxy(value) {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
+/** True when the caller already passed a per-command HTTP proxy setting. */
+export function hasProxyConfig(args) {
+  if (!Array.isArray(args)) return false
+  return args.some((token) => typeof token === 'string'
+    && /^http\.(?:.+\.)?proxy(?:=|$)/i.test(token))
+}
+
+/**
+ * Build args for a transient-network retry through a configured proxy.
+ * An explicit caller proxy is never overridden, and an empty proxy disables
+ * the fallback entirely.
+ */
+export function buildProxyRetryArgs(args, proxy) {
+  const normalized = normalizeFallbackProxy(proxy)
+  if (!Array.isArray(args) || normalized === undefined || hasProxyConfig(args)) return undefined
+  return ['-c', `http.proxy=${normalized}`, ...args]
 }
 
 /** Git can exit 0 after pushing even when the local remote-tracking ref fails. */
@@ -1286,7 +1419,7 @@ export async function runDirectGit(options) {
 export function buildFailureHints(result, context = {}) {
   const {
     mode, assist, command, retried = false, credentialHintAdded = false, platform,
-    localPath = false, localPaths = [],
+    localPath = false, localPaths = [], proxyRetried = false,
   } = context
   if (!isConfinedMode(mode, platform)) return ''
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -1327,9 +1460,15 @@ export function buildFailureHints(result, context = {}) {
   }
 
   if (retried) {
-    lines.push(networkFailed
-      ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
-      : '[note: 首次调用遇到瞬时网络失败，已自动重试一次并成功。]')
+    if (proxyRetried) {
+      lines.push(networkFailed
+        ? '[note: 已因瞬时网络失败通过配置的 fallback 代理自动重试一次，仍然失败。]'
+        : '[note: 首次调用遇到瞬时网络失败，已通过配置的 fallback 代理自动重试一次并成功。]')
+    } else {
+      lines.push(networkFailed
+        ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
+        : '[note: 首次调用遇到瞬时网络失败，已自动重试一次并成功。]')
+    }
   }
 
   if (command === 'push' && isPartialPushFailure(result)) {
@@ -1413,8 +1552,11 @@ function checkWorkdir(workdir, policy) {
  * Register the `git` tool and its short routing prompt. Disposal follows the
  * plugin fiber: both registrations are effect-owned by the Cordis context.
  */
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
+  const remoteUrlCache = createRemoteUrlCache()
+  const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
+    ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
   ctx.systemPrompt.section({
     name: PROMPT_SECTION,
@@ -1533,7 +1675,7 @@ export function apply(ctx) {
       const nonce = batched || chained ? randomUUID() : undefined
       const assist = batched || chained
         ? { config: [], skipped: undefined }
-        : await credentialConfig(args.args, workdir, confined)
+        : await credentialConfig(args.args, workdir, confined, remoteUrlCache)
       const { command } = batched || chained ? { command: undefined } : splitGlobalOptions(args.args)
       const localPaths = batched || chained ? [] : localPathTargets(args.args)
       const env = batched || chained
@@ -1546,23 +1688,38 @@ export function apply(ctx) {
       const directRuntime = batched || chained || policy === undefined
         ? undefined
         : directRuntimeFor(ctx, mode)
-      const request = {
-        command: chained
-          ? buildChainCommand(process.platform, args.chain, nonce)
-          : batched
-            ? buildBatchCommand(process.platform, args.queries, nonce)
-            : buildCommand(process.platform, args.args),
+      const buildArgsRequest = (argv) => ({
+        command: buildCommand(process.platform, argv),
         env,
         ...(workdir !== undefined ? { workdir } : {}),
         ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
         ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
         ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
-      }
+      })
+      const request = chained
+        ? {
+          command: buildChainCommand(process.platform, args.chain, nonce),
+          env,
+          ...(workdir !== undefined ? { workdir } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+          ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
+          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+        }
+        : batched
+          ? {
+            command: buildBatchCommand(process.platform, args.queries, nonce),
+            env,
+            ...(workdir !== undefined ? { workdir } : {}),
+            ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+            ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
+            ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+          }
+          : buildArgsRequest(args.args)
 
-      const runOnce = async () => {
+      const runOnce = async (attemptRequest = request, attemptArgs = args.args) => {
         let spec
         try {
-          spec = ctx.shell.resolve(request)
+          spec = ctx.shell.resolve(attemptRequest)
         } catch (error) {
           throw signal && signal.aborted ? abortError() : wrapFailure(error)
         }
@@ -1571,7 +1728,7 @@ export function apply(ctx) {
             return await runDirectGit({
               runtime: directRuntime,
               spec,
-              gitArgs: args.args,
+              gitArgs: attemptArgs,
               workdir: spec.workdir,
               env: directEnv,
               policy,
@@ -1612,6 +1769,7 @@ export function apply(ctx) {
         }))
       }
       let retried = false
+      let proxyRetried = false
       const retryable = isConfinedMode(mode) && (command === 'fetch' || command === 'ls-remote')
       if (retryable && !(signal && signal.aborted)) {
         const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -1625,14 +1783,22 @@ export function apply(ctx) {
         if (failed && !result.sandbox?.denied
           && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
           retried = true
-          result = await runOnce()
+          const proxyArgs = !batched && !chained
+            ? buildProxyRetryArgs(args.args, fallbackProxy)
+            : undefined
+          if (proxyArgs !== undefined) {
+            proxyRetried = true
+            result = await runOnce(buildArgsRequest(proxyArgs), proxyArgs)
+          } else {
+            result = await runOnce()
+          }
         }
       }
 
       const base = renderGitResult(result)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       return finalizeToolText(withCredential + buildFailureHints(result, {
-        mode, assist, command, retried, credentialHintAdded: withCredential !== base,
+        mode, assist, command, retried, proxyRetried, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
       }))
     },

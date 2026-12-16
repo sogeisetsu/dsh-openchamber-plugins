@@ -15,9 +15,13 @@ import {
   buildLocalTransportHint,
   buildNetworkHint,
   buildNoPermissionHint,
+  buildProxyRetryArgs,
   buildSandboxPathHint,
+  createRemoteUrlCache,
   DEFAULT_PROXY,
   DIRECT_GRACE_MS,
+  firstNetworkRemote,
+  hasProxyConfig,
   isConfinedMode,
   isInside,
   isAllowedBatchQuery,
@@ -41,6 +45,7 @@ import {
   renderGitResult,
   resolveWorkdir,
   runDirectGit,
+  sanitizeCachedRemoteUrl,
   sandboxDeniedPath,
   splitGlobalOptions,
   sshUrlToHttps,
@@ -464,8 +469,8 @@ test('isConfinedMode gates every new hint to confined Windows sessions', () => {
   }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), '')
 })
 
-function fakeSandboxContext(results, mode = 'workspace-write') {
-  const state = { executions: 0, tool: undefined }
+function fakeSandboxContext(results, mode = 'workspace-write', config = {}) {
+  const state = { executions: 0, tool: undefined, commands: [] }
   apply({
     get: (key) => {
       assert.equal(key, 'sandboxPolicy')
@@ -476,7 +481,10 @@ function fakeSandboxContext(results, mode = 'workspace-write') {
     workingDirectory: { ensure: async () => process.cwd() },
     shell: {
       sandboxMode: mode === 'danger-full-access' ? undefined : mode,
-      resolve: (request) => request,
+      resolve: (request) => {
+        state.commands.push(request.command)
+        return request
+      },
       execute: async () => ({
         result: async () => {
           state.executions += 1
@@ -484,7 +492,7 @@ function fakeSandboxContext(results, mode = 'workspace-write') {
         },
       }),
     },
-  })
+  }, config)
   return { tool: state.tool, state }
 }
 
@@ -1338,6 +1346,91 @@ await testAsync('runDirectGit preserves injected credential env and argv', async
   assert.equal(spawn.env.GIT_CONFIG_VALUE_0, 'Authorization: Basic placeholder')
   assert.equal(spawn.env.GIT_CONFIG_KEY_1, 'credential.helper')
   assert.equal(spawn.env.GIT_CONFIG_VALUE_1, '')
+})
+
+// --- I. network remote resolution, url cache and proxy fallback --------------
+
+test('firstNetworkRemote finds only the first positional remote', () => {
+  assert.equal(firstNetworkRemote(['origin', 'main']), 'origin')
+  assert.equal(firstNetworkRemote(['--depth', '1', 'origin', 'main']), 'origin')
+  assert.equal(firstNetworkRemote(['-o', 'ci.skip', '--force', 'origin', 'main']), 'origin')
+  assert.equal(firstNetworkRemote(['--push-option=ci.skip', 'upstream']), 'upstream')
+  assert.equal(firstNetworkRemote(['HEAD:main']), undefined)
+  assert.equal(firstNetworkRemote(['--all']), undefined)
+  assert.equal(firstNetworkRemote(['--', 'origin', 'main']), 'origin')
+  assert.equal(firstNetworkRemote([]), undefined)
+})
+
+test('remote url cache expires, evicts oldest, and clears', () => {
+  let now = 1000
+  const cache = createRemoteUrlCache({ ttlMs: 100, maxEntries: 2, now: () => now })
+  cache.set('a', ['https://a.example/r.git'])
+  assert.deepEqual(cache.get('a'), ['https://a.example/r.git'])
+  now = 1099
+  assert.deepEqual(cache.get('a'), ['https://a.example/r.git'])
+  now = 1100
+  assert.equal(cache.get('a'), undefined)
+  cache.set('b', ['https://b.example/r.git'])
+  cache.set('c', ['https://c.example/r.git'])
+  cache.set('d', ['https://d.example/r.git'])
+  assert.equal(cache.size, 2)
+  assert.equal(cache.get('b'), undefined)
+  assert.deepEqual(cache.get('c'), ['https://c.example/r.git'])
+  cache.clear()
+  assert.equal(cache.size, 0)
+  assert.equal(cache.get('c'), undefined)
+})
+
+test('cached remote urls never retain embedded credentials', () => {
+  assert.equal(
+    sanitizeCachedRemoteUrl('https://user:secret@github.com/owner/repo.git'),
+    'https://github.com/owner/repo.git',
+  )
+  assert.equal(sanitizeCachedRemoteUrl('git@github.com:owner/repo.git'), 'git@github.com:owner/repo.git')
+  assert.equal(sanitizeCachedRemoteUrl('ssh://git@github.com/owner/repo.git'), 'ssh://git@github.com/owner/repo.git')
+})
+
+test('proxy fallback helpers respect an explicit proxy', () => {
+  assert.equal(hasProxyConfig(['-c', 'http.proxy=http://127.0.0.1:7897', 'fetch']), true)
+  assert.equal(hasProxyConfig(['-c', 'http.https://github.com.proxy=http://p', 'push']), true)
+  assert.equal(hasProxyConfig(['fetch', 'origin']), false)
+  assert.deepEqual(
+    buildProxyRetryArgs(['fetch', 'origin'], ' http://127.0.0.1:7897 '),
+    ['-c', 'http.proxy=http://127.0.0.1:7897', 'fetch', 'origin'],
+  )
+  assert.equal(buildProxyRetryArgs(['-c', 'http.proxy=http://user', 'fetch'], 'http://fallback'), undefined)
+  assert.equal(buildProxyRetryArgs(['fetch'], ''), undefined)
+  assert.equal(buildProxyRetryArgs('not-args', 'http://fallback'), undefined)
+})
+
+await testAsync('apply retries a transient fetch failure through the configured proxy', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://127.0.0.1:7897' },
+  )
+  const text = await tool.execute({ args: ['fetch', 'origin', 'main'] }, {})
+  assert.equal(state.executions, 2)
+  assert.equal(state.commands.length, 2)
+  assert.ok(state.commands[0].includes("'fetch' 'origin' 'main'"), state.commands[0])
+  assert.ok(
+    state.commands[1].includes("'-c' 'http.proxy=http://127.0.0.1:7897' 'fetch' 'origin' 'main'"),
+    state.commands[1],
+  )
+  assert.match(text, /通过配置的 fallback 代理自动重试一次并成功/)
+})
+
+await testAsync('apply keeps an explicit proxy on retry and never overrides it', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://127.0.0.1:7897' },
+  )
+  const text = await tool.execute({ args: ['-c', 'http.proxy=http://user-proxy:8080', 'fetch', 'origin'] }, {})
+  assert.equal(state.executions, 2)
+  assert.equal((state.commands[1].match(/http\.proxy=/g) ?? []).length, 1)
+  assert.ok(state.commands[1].includes('http://user-proxy:8080'), state.commands[1])
+  assert.doesNotMatch(text, /fallback 代理/)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
