@@ -15,10 +15,11 @@
     }
 
     function normalizeSelection(value) {
-      const same = !(value !== null && typeof value === 'object' && value.same === false);
-      const light = normalizeStyleId(value !== null && typeof value === 'object' ? value.light : 'default');
-      const dark = normalizeStyleId(value !== null && typeof value === 'object' ? value.dark : 'default');
-      const font = normalizeFont(value !== null && typeof value === 'object' ? value.font : null);
+      const source = value !== null && typeof value === 'object' ? value : {};
+      const same = source.same !== false;
+      const light = normalizeStyleId(source.light);
+      const dark = normalizeStyleId(source.dark);
+      const font = normalizeFont(source.font);
       if (same) {
         const unified = light === 'default' ? dark : light;
         return { same: true, light: unified, dark: unified, font: font };

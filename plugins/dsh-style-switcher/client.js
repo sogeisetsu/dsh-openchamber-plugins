@@ -146,7 +146,7 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
-     * The nine looks. Each one carries a light and a dark palette so the   *
+     * The six base looks. Each carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
      * are expanded into every alias token by modeTokens().                 *
      * ------------------------------------------------------------------ */
@@ -752,12 +752,14 @@ window.__ModuleLoader__.load({
       // hairline border, which is what happened to Open Code's dark look after
       // its canvas moved to the official #161616. Keep a visible step away from
       // the canvas even when a look declares a code fill of its own.
-      const codeBg = contrastOn(mode.codeBg || mix(bg, ink, 0.06), bg) < 1.04
+      const declaredCodeBg = mode.codeBg || mix(bg, ink, 0.06);
+      const codeBg = contrastOn(declaredCodeBg, bg) < 1.04
         ? mix(bg, ink, mode.dark ? 0.09 : 0.055)
-        : mode.codeBg || mix(bg, ink, 0.06);
-      const inlineCode = contrastOn(mode.inlineCodeBg || mix(bg, ink, 0.09), codeBg) < 1.03
+        : declaredCodeBg;
+      const declaredInlineCodeBg = mode.inlineCodeBg || mix(bg, ink, 0.09);
+      const inlineCode = contrastOn(declaredInlineCodeBg, codeBg) < 1.03
         ? mix(codeBg, ink, 0.06)
-        : mode.inlineCodeBg || mix(bg, ink, 0.09);
+        : declaredInlineCodeBg;
       const primary = mode.primaryFill || ink;
       const onPrimary = mode.onPrimary || readableOn(primary);
       // Links are their own role: several looks (Claude, Open Code) keep the
@@ -1227,8 +1229,8 @@ window.__ModuleLoader__.load({
       { family: 'Inter', file: 'inter-600.woff2', weight: 600 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
-      // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
-      // named after, so it carries the real SemiBold steps instead.
+      // synthesised into a fake bold. The `ibm` look is built on IBM Plex Sans,
+      // so it carries the real SemiBold steps instead.
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
       { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
@@ -1603,10 +1605,10 @@ window.__ModuleLoader__.load({
      * primary for a text slot (it covers Latin as well). Latin families are
      * listed first because that is what most drafts use.
      */
-    function fontOptions(slot, cjkOnly, systemFonts) {
+    function fontOptions(slot, systemFonts) {
       const kind = FONT_SLOT_KINDS[slot] || 'text';
       const rank = function (isCjk) {
-        return cjkOnly ? (isCjk ? 0 : 1) : isCjk ? 1 : 0;
+        return isCjk ? 1 : 0;
       };
       const byRank = function (left, right) {
         return left.rank - right.rank;
@@ -1759,8 +1761,8 @@ window.__ModuleLoader__.load({
 
     /**
      * Build the replacement `@keyframes dshss-neon-drift` for one page load.
-     * Returns null when there is no document to rand in; the stylesheet's fixed
-     * keyframes are a complete fallback in that case.
+     * `applyNeonPath` keeps the stylesheet's fixed keyframes as a fallback when
+     * there is no document to inject into.
      */
     function neonDriftKeyframes() {
       const rand = neonRandom((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
@@ -1774,12 +1776,9 @@ window.__ModuleLoader__.load({
           return [p[0], Math.max(16, Math.min(50, p[1])), Math.max(15, Math.min(50, p[2]))];
         });
       });
-      const trackTimes = tracks.map(function (points) {
-        return points.map(function (point) { return point[0]; });
-      });
       const trackAxis = function (track, axis) {
-        return tracks[track].map(function (point, index) {
-          return [trackTimes[track][index], point[axis]];
+        return tracks[track].map(function (point) {
+          return [point[0], point[axis]];
         });
       };
       const leftX = trackAxis(0, 1);
@@ -1955,11 +1954,6 @@ window.__ModuleLoader__.load({
       // to read. Art anchored to the bottom is offset above the veil instead.
       'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
-      // The host styles code blocks with the `font:` shorthand fed by
-      // --dsw-font-markdown-code-block. If that variable does not resolve on the
-      // element the shorthand is dropped and the block inherits 16px, which reads
-      // larger than the 14px body copy. Pin the intended values explicitly; they
-      // still follow the user's --dsh-code-font-size when the host sets it.
       // Brand mark. The official whale and wordmark artwork stay in place: they
       // are the product's own mark and the mark slot is sized by the host, so
       // swapping its geometry is what broke the hero before. Each look only
@@ -3062,10 +3056,11 @@ window.__ModuleLoader__.load({
     }
 
     function normalizeSelection(value) {
-      const same = !(value !== null && typeof value === 'object' && value.same === false);
-      const light = normalizeStyleId(value !== null && typeof value === 'object' ? value.light : 'default');
-      const dark = normalizeStyleId(value !== null && typeof value === 'object' ? value.dark : 'default');
-      const font = normalizeFont(value !== null && typeof value === 'object' ? value.font : null);
+      const source = value !== null && typeof value === 'object' ? value : {};
+      const same = source.same !== false;
+      const light = normalizeStyleId(source.light);
+      const dark = normalizeStyleId(source.dark);
+      const font = normalizeFont(source.font);
       if (same) {
         const unified = light === 'default' ? dark : light;
         return { same: true, light: unified, dark: unified, font: font };
@@ -3633,7 +3628,7 @@ window.__ModuleLoader__.load({
       const rootRef = React.useRef(null);
       const searchRef = React.useRef(null);
 
-      const options = fontOptions(props.slot, false, props.systemFonts);
+      const options = fontOptions(props.slot, props.systemFonts);
       const needle = query.trim().toLowerCase();
       const matches = function (option) {
         if (needle === '') return true;
@@ -4511,24 +4506,18 @@ window.__ModuleLoader__.load({
       /** The one-time cleanup below runs once per page load. */
       let legacyFontsRestored = false;
 
-      /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
-      const GENERIC_FAMILIES = [
-        'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
-        'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji',
-        '-apple-system', 'blinkmacsystemfont',
-      ];
-
       /**
        * A family list as a comparable set. The host normalises whatever we write
        * (it re-quotes families and may reorder generic keywords), so comparing
        * raw strings would report a difference after every write and the plugin
-       * would mistake its own write for a manual edit.
+       * would mistake its own write for a manual edit. Generic CSS keywords
+       * carry no identity, so they never count as a user edit.
        */
       const familySet = function (value) {
         return String(value === undefined || value === null ? '' : value)
           .split(',')
           .map(function (part) { return part.trim().replace(/^["']|["']$/g, '').toLowerCase(); })
-          .filter(function (part) { return part !== '' && GENERIC_FAMILIES.indexOf(part) === -1; })
+          .filter(function (part) { return part !== '' && !isGenericFamily(part); })
           .sort()
           .join('|');
       };
@@ -4760,6 +4749,13 @@ window.__ModuleLoader__.load({
           // Logging must never throw.
         }
       };
+      const runPhase = function (key, phase) {
+        try {
+          phase();
+        } catch (error) {
+          reportOnce(key, error);
+        }
+      };
 
       const suspend = function () {
         if (breaker.halted) return;
@@ -4806,21 +4802,9 @@ window.__ModuleLoader__.load({
 
       const sync = function () {
         if (!allowSync()) return;
-        try {
-          syncAttribute();
-        } catch (error) {
-          reportOnce('attribute', error);
-        }
-        try {
-          syncLayer();
-        } catch (error) {
-          reportOnce('layer', error);
-        }
-        try {
-          syncFonts();
-        } catch (error) {
-          reportOnce('fonts', error);
-        }
+        runPhase('attribute', syncAttribute);
+        runPhase('layer', syncLayer);
+        runPhase('fonts', syncFonts);
       };
 
       // theme/change is emitted synchronously by setFontFamily and by our own
@@ -4835,16 +4819,8 @@ window.__ModuleLoader__.load({
         queueMicrotask(function () {
           syncScheduled = false;
           if (breaker.halted) return;
-          try {
-            syncAttribute();
-          } catch (error) {
-            reportOnce('attribute', error);
-          }
-          try {
-            syncFonts();
-          } catch (error) {
-            reportOnce('fonts', error);
-          }
+          runPhase('attribute', syncAttribute);
+          runPhase('fonts', syncFonts);
         });
       };
 

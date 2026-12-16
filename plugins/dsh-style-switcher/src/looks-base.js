@@ -1,5 +1,5 @@
     /* ------------------------------------------------------------------ *
-     * The nine looks. Each one carries a light and a dark palette so the   *
+     * The six base looks. Each carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
      * are expanded into every alias token by modeTokens().                 *
      * ------------------------------------------------------------------ */

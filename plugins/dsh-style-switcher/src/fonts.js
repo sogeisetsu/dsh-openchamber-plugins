@@ -20,8 +20,8 @@
       { family: 'Inter', file: 'inter-600.woff2', weight: 600 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
-      // synthesised into a fake bold. IBM Plex Sans is the look this bundle is
-      // named after, so it carries the real SemiBold steps instead.
+      // synthesised into a fake bold. The `ibm` look is built on IBM Plex Sans,
+      // so it carries the real SemiBold steps instead.
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
       { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
@@ -396,10 +396,10 @@
      * primary for a text slot (it covers Latin as well). Latin families are
      * listed first because that is what most drafts use.
      */
-    function fontOptions(slot, cjkOnly, systemFonts) {
+    function fontOptions(slot, systemFonts) {
       const kind = FONT_SLOT_KINDS[slot] || 'text';
       const rank = function (isCjk) {
-        return cjkOnly ? (isCjk ? 0 : 1) : isCjk ? 1 : 0;
+        return isCjk ? 1 : 0;
       };
       const byRank = function (left, right) {
         return left.rank - right.rank;
