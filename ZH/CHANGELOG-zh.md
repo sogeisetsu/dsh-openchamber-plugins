@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
-| `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
+| `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
@@ -37,6 +37,13 @@
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
   文本换行；剪贴板写入在点击时通过带 Promise 值的 `ClipboardItem` 同步发起。
   Markdown 复制按钮保持不变。
+- `dsh-git-operations` 1.5.0 为单条 `args` 调用增加 Windows 直接 argv 快速
+  路径（跳过 PowerShell 包装，同时保留沙箱、超时、输出上限与单次调用凭据
+  环境），收窄远端解析并把非敏感远端 URL 缓存 60 秒，新增可选的
+  `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` 供 `fetch` / `ls-remote` 瞬时
+  失败重试，扩展只读 `queries`，允许 `chain` 安全执行 `branch -d`，并让
+  `batchMax` / `chainMax` 可配置（默认 4，范围 1–8）。凭据仍逐次查询且不
+  缓存；`push` 与 `clone` 仍不自动重试。
 - `dsh-style-switcher` 1.14.0 将自定义字体与 DSH 自己的字体设置解耦：界面、
   对话正文、标题与代码四个槽位改为纯 CSS 应用，终端交回设置页；字体链始终
   显示；Claude 深色对话画布提亮到 `#1c1c1b`，侧边栏保持 `#111111`。内置

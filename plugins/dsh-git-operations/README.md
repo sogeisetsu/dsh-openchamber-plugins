@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **1.4.4** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **1.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -10,11 +10,13 @@ This package installs two plugin rows: the `git` tool itself, and a bundled **`g
 
 | Mode | What it runs | When to use it |
 |---|---|---|
-| `args` | One Git command | Default for everything: clone, fetch, pull, push, add, commit, log, … |
-| `queries` | Up to 4 independent read-only commands in **one** shell process | Several "what is the state" checks at once. Confined Windows only |
-| `chain` | Up to 4 dependent local write commands, **stop at the first failure** | `add` → `commit`, `switch` → `merge`. Confined Windows only |
+| `args` | One Git command; on Windows runs `git` directly through the sandboxed subprocess seam when available | Default for everything: clone, fetch, pull, push, add, commit, log, … |
+| `queries` | Up to `batchMax` (default 4, configurable 1–8) independent read-only commands in **one** shell process | Several "what is the state" checks at once. Windows sessions (any permission mode) |
+| `chain` | Up to `chainMax` (default 4, configurable 1–8) dependent local write commands, **stop at the first failure** | `add` → `commit`, `switch` → `merge`. Windows sessions (any permission mode) |
 
 `queries` was measured on this machine and repository at 4 commands in 1746 ms versus 3418 ms as 4 separate calls (about 1.96×); `chain` saves the same one-shell startup per multi-step write. Network commands are kept out of both batch modes so a credential is never shared across a batch.
+
+On Windows, `args` takes a direct argv fast path when the host exposes its sandbox and subprocess services: it resolves `git` and spawns it under the same sandbox policy, timeout, output cap and denial classifier without starting a fresh PowerShell process. If either optional service is absent, or on other platforms, the command falls back to the mounted shell executor unchanged. `queries` and `chain` keep their one-shell-process marker protocol.
 
 ## What problem does it solve
 
@@ -57,14 +59,25 @@ Ask the agent to use Git. Arguments are everything after `git`:
 
 | Field | Meaning |
 |---|---|
-| `args` | One Git command as an array of strings passed to Git, e.g. `["status", "--short"]` |
-| `queries` | Up to 4 independent read-only commands, each an array of strings; mutually exclusive with `args` and `chain`, Windows sessions (any permission mode) |
-| `chain` | Up to 4 dependent local write commands, run in order and **stopped at the first failure**; mutually exclusive with `args` and `queries`, Windows sessions (any permission mode) |
+| `args` | One Git command as an array of strings passed to Git, e.g. `["status", "--short"]`; direct argv on Windows when available |
+| `queries` | Up to `batchMax` (default 4) independent read-only commands, each an array of strings; mutually exclusive with `args` and `chain`, Windows sessions (any permission mode) |
+| `chain` | Up to `chainMax` (default 4) dependent local write commands, run in order and **stopped at the first failure**; mutually exclusive with `args` and `queries`, Windows sessions (any permission mode) |
 | `cwd` | Working directory; defaults to the session workspace, must be inside it while the sandbox is confined |
 | `timeoutMs` | Command timeout; the shell executor applies its default and cap |
 | `stdin` | Text written to Git's stdin, then closed; not allowed with `queries` |
 
-Every command goes through the mounted shell executor, so the current file policy still governs writes. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
+Every command is still governed by the current file policy: `args` either runs directly through the sandboxed subprocess seam or goes through the shell executor; `queries` and `chain` go through the shell executor. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
+
+### Direct argv execution (Windows)
+
+Single `args` calls do not need a shell interpreter. When the plugin can see the host's `sandbox` and `subprocess` services, it resolves `git` and runs `[git, ...args]` directly inside the same file-policy sandbox:
+
+- The sandbox wrap is obtained from `ctx.sandbox.confine(argv, policy)`; the child is spawned by `ctx.subprocess.spawn`, with the shell-resolved timeout and output budget.
+- Output stays bounded with the same truncation flag and spill path, stdin is passed as data, cancellation kills the managed process, and timeouts produce the same `[timed out after ...]` result.
+- Sandbox runner failures and file-access denials use the confinement facts returned by the wrap, matching the shell path's classification.
+- The per-call environment (including any Host-injected `GIT_CONFIG_*` credential header) is unchanged. If the optional services are unavailable, or on non-Windows hosts, the tool falls back to `ctx.shell` with no behaviour change.
+
+`queries` and `chain` still share one shell process and are not routed through the direct path.
 
 ### Batched read-only queries (Windows)
 
@@ -92,7 +105,7 @@ abc123 docs: ...
 [batch: 3 commands, 0 failed]
 ```
 
-- Only read-only forms of `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` are allowed: `tag` accepts listing forms only (`--list`, `--points-at`, …; `-d`/`-a`/`-f` rejected), `stash` accepts `list`/`ls` only (bare `git stash` is a write), `worktree` accepts `list` only (`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` rejected), `config` requires an explicit read flag (`--get`/`--get-all`/`--get-regexp`/`--list`) and rejects write/edit flags plus `--file`/`--blob`, `branch` accepts `-vv`/`-avv`/`--all`/`--remotes`/`--list <pattern>` but not a bare branch name or `-D/-d/-m/-c/-C`, and `check-ignore` reports which `.gitignore` rule matches the paths given (it never opens them); it requires at least one path and rejects `--stdin`, because the batch runner supplies no stdin. Leading global options (`-c`, `-C`, `--git-dir`, `--exec-path`, … including inline `--opt=value` forms), `--no-index`, `--output`, `--textconv` (runs repo-configured converters), and `remote set-url/prune/update` are rejected; `remote` only accepts `-v` and `get-url`. Every mode's output is redacted at one boundary, including passwords that contain `@`.
+- Only read-only forms of `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` are allowed, plus the expanded read-only set `for-each-ref` / `ls-tree` / `show-ref` / `describe` / `shortlog` / `name-rev` / `blame`: `tag` accepts listing forms only (`--list`, `--points-at`, …; `-d`/`-a`/`-f` rejected), `stash` accepts `list`/`ls` only (bare `git stash` is a write), `worktree` accepts `list` only (`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` rejected), `config` requires an explicit read flag (`--get`/`--get-all`/`--get-regexp`/`--list`) and rejects write/edit flags plus `--file`/`--blob`, `branch` accepts `-vv`/`-avv`/`--all`/`--remotes`/`--list <pattern>` but not a bare branch name or `-D/-d/-m/-c/-C`, and `check-ignore` reports which `.gitignore` rule matches the paths given (it never opens them); it requires at least one path and rejects `--stdin`, because the batch runner supplies no stdin. `symbolic-ref` requires exactly one ref and rejects `-d`/`--delete`; `reflog` allows display forms (`show`/`list`/`exists` or default) and rejects `expire`/`delete`/`drop` plus write-only options; `cat-file` allows explicit object reads only and rejects `--batch*`, `--stdin` and `--filters`; `shortlog` rejects `--stdin`. Leading global options (`-c`, `-C`, `--git-dir`, `--exec-path`, … including inline `--opt=value` forms), `--no-index`, `--output`, `--textconv` (runs repo-configured converters), and `remote set-url/prune/update` are rejected; `remote` only accepts `-v` and `get-url`. Every mode's output is redacted at one boundary, including passwords that contain `@`.
 - Dependent, network, or write commands still use `args` in separate calls. Prefer Git's own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) to remove a call entirely.
 - If marker parsing fails, the raw output plus `[batch: parse desync]` is returned; no exit code is invented. Segments that never ran are marked `[not run: …]` on a whole-batch timeout/abort.
 - Batch modes work in any Windows session, confined or full access. Other platforms use `args`. Measured on the same host/repo: 4 independent shells median 3418ms vs one batched shell 1746ms (about 1.96×).
@@ -120,11 +133,18 @@ Later links that never ran are labeled explicitly:
 [chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
 ```
 
-- Only local write commands are allowed: `add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`, plus `tag` (creation only — `-d`/`-s` rejected) and `stash push`/`pop`/`apply` (bare `stash` is push; `clear`/`drop`/`--patch` rejected). `switch -c <name>` / `switch -C <name>` create a branch and are accepted; `-c`/`-C` as a global config option is still rejected. File-option values (`-F`/`--file`/`-t`/`--template`, inline or separate) are validated as workspace-contained paths.
+- Only local write commands are allowed: `add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`, plus `tag` (creation only — `-d`/`-s` rejected), `stash push`/`pop`/`apply` (bare `stash` is push; `clear`/`drop`/`--patch` rejected) and `branch -d`/`--delete` (safe local deletion only; `-D`/`--force`, rename and copy forms rejected, and a branch name is required). `switch -c <name>` / `switch -C <name>` create a branch and are accepted; `-c`/`-C` as a global config option is still rejected. File-option values (`-F`/`--file`/`-t`/`--template`, inline or separate) are validated as workspace-contained paths.
 - Network commands (`push`/`fetch`/`pull`/`clone`, …) are forbidden in a chain — the credential is scoped to one invocation and cannot be attributed to a segment. Use `args` for those, one call at a time.
 - Leading global options (`-c`, `-C`, `--git-dir`, …), interactive editors (`commit -e`), `commit --no-verify`, `apply --index`/`--3way`, and path arguments resolving outside the workspace are rejected.
 - **Git has no transaction**: steps that succeeded before the failure are kept. Inspect the index/worktree yourself after a failed chain.
 - A marker desync returns the raw output plus `[chain: parse desync]`; no exit code is invented, and unrun links never get one.
+
+### Network resolution, URL cache and proxy fallback
+
+- For `fetch` / `push` / `pull`, the Host now reads only the first positional remote (skipping option values such as `--depth 1` or `-o ci.skip`). A refspec like `HEAD:main` is never probed as a remote name; when no remote is named, the current branch's upstream is resolved as before.
+- Resolved remote URLs are cached in memory per plugin instance for 60 seconds per repo/remote/direction (bounded entry count). URLs have any embedded userinfo stripped before entering the cache; a hit avoids a Host `git remote get-url` process.
+- Credentials are not cached: every network command still performs the per-call Host `git credential fill` described below. The URL cache stores no credential header.
+- Optional proxy fallback: set plugin config `fallbackProxy` or environment `DSH_GIT_FALLBACK_PROXY` to a proxy URL. After a transient `fetch` / `ls-remote` failure, the one automatic retry prepends `-c http.proxy=<value>`; an explicit proxy already present in `args` is never overridden. `push` and `clone` are still never automatically retried.
 
 ## Authentication
 
@@ -133,6 +153,7 @@ Later links that never ran are labeled explicitly:
 - The credential must already exist in your Git Credential Manager store. If it does not, store it once under full access or sign in through GCM outside the sandbox. A rejected credential is reported as rejected, not as "not signed in".
 - For `push`, the Host resolves the **push** URL; leading global options (`-c <k=v>`, `-C <dir>`, `--no-pager`, `--git-dir=…`) are skipped when locating the command, so `-c http.proxy=… push …` is still recognized.
 - The credential is visible to the sandboxed Git process and its children during that call. Only use the tool in workspaces you trust. SSH remotes do not use this path. Optional extra sources (`GIT_ASKPASS`, a token from an environment variable) are intentionally not implemented; there is no switch to enable them.
+- Remote URL resolution is cached as described above, but the credential lookup itself is still done for each HTTPS network command; the plugin keeps no credential cache.
 
 ## Failure messages you may see
 
@@ -146,7 +167,7 @@ Only in a confined Windows session does the tool append explanations:
 | `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix such as `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`, or `HTTPS_PROXY` |
 | Non-HTTPS remote | The Host cannot inject a credential | A concrete `git remote set-url --push origin https://…` command |
 
-`ls-remote` and `fetch` are retried once automatically after a transient network failure; a successful retry is marked with `[note: …自动重试一次并成功]`. `push` is not retried and says it can be retried. A push that reaches the remote but fails to update `refs/remotes/*` keeps Git's exit code 0 but gets the `[partial success: …]` line last, so 0 cannot hide the error.
+`ls-remote` and `fetch` are retried once automatically after a transient network failure; a successful retry is marked with `[note: …自动重试一次并成功]`. With `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` set, that retry uses the configured proxy and the note says so. `push` is not retried and says it can be retried. A push that reaches the remote but fails to update `refs/remotes/*` keeps Git's exit code 0 but gets the `[partial success: …]` line last, so 0 cannot hide the error.
 
 ## Limits
 
@@ -156,8 +177,9 @@ Only in a confined Windows session does the tool append explanations:
 - On Windows the OpenSSL backend is always used. Environments needing Schannel-specific TLS inspection can use shell Git under full access.
 - Local paths and `file://` remotes do not work in the Windows sandbox: Git for Windows runs those transports through `sh.exe`, which cannot start there. Use an HTTPS remote; the tool now says this explicitly instead of blaming credentials.
 - `push` / `pull` without an explicit remote use the current branch's upstream name; the Host resolves it before running.
-- `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
-- `chain` accepts only local write commands; network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
+- `queries` and `chain` default to 4 commands and can be configured to 1–8 through plugin config `batchMax` / `chainMax`; invalid values fall back to 4. They work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
+- `chain` accepts only local write commands (including safe `branch -d`/`--delete`); network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
+- The direct argv fast path applies only to `args` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and `chain` always use the shell executor.
 - Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 
 ## Bundled skill: `git-usage-report`

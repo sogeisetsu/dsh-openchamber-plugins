@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
 | `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
-| `dsh-git-operations` | 1.4.4 | 1.4.3 → **1.4.4** |
+| `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
@@ -41,6 +41,15 @@ Not in any `v*` tag yet.
   colours, borders and column widths, preserving inline code pills, link
   styling and text wrapping; the clipboard write starts synchronously through
   a promise-valued `ClipboardItem`. The Markdown copy button is unchanged.
+- `dsh-git-operations` 1.5.0 adds a Windows direct-argv fast path for single
+  `args` calls (skipping the PowerShell wrapper while keeping the sandbox,
+  timeout, output caps and per-call credential environment), narrows remote
+  resolution and caches non-sensitive remote URLs for 60 seconds, adds optional
+  `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` retry for transient `fetch` /
+  `ls-remote` failures, expands read-only `queries`, allows safe `branch -d` in
+  `chain`, and makes `batchMax` / `chainMax` configurable (default 4, 1–8).
+  Credentials are still looked up per call and never cached; `push` and
+  `clone` still never auto-retry.
 - `dsh-style-switcher` 1.14.0 decouples custom fonts from DSH's own font
   settings: the interface, conversation body, headings and code slots are
   CSS-only, the terminal stays under Settings, the resolved chain is always
