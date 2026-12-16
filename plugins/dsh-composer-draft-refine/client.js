@@ -226,7 +226,7 @@ window.__ModuleLoader__.load({
 				}
 			}, [mode, draft, props.sessionId]);
 
-			const showStatus = (key) => setStatus({ text: services.translate(key), seq: Date.now() });
+			const showStatus = (key) => setStatus({ text: services.translate(key) });
 
 			const insertWhole = (actions, text, snapshot) => {
 				const span = wholeDraftSpan(snapshot.draft, snapshot.draftRev);
