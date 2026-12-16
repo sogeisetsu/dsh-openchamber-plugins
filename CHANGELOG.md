@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
-| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
 | `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
@@ -41,6 +41,7 @@ Not in any `v*` tag yet.
   colours, borders and column widths, preserving inline code pills, link
   styling and text wrapping; the clipboard write starts synchronously through
   a promise-valued `ClipboardItem`. The Markdown copy button is unchanged.
+- `dsh-composer-draft-refine` 0.1.3 rewords the undo rule in plain language.
 - `dsh-collapse-long-user-messages` 0.1.14 stops measuring its own positioned
   ellipsis as body text, which had pushed the ellipsis further right on every
   re-sync. Translator lookup and DOM scan bookkeeping are also deduplicated.

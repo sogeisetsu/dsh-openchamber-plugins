@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
-| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
+| `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
 | `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
@@ -37,6 +37,7 @@
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
   文本换行；剪贴板写入在点击时通过带 Promise 值的 `ClipboardItem` 同步发起。
   Markdown 复制按钮保持不变。
+- `dsh-composer-draft-refine` 0.1.3 用直白措辞说明撤销规则。
 - `dsh-collapse-long-user-messages` 0.1.14 不再把自己定位的省略号当成正文
   文本测量（此前每次重算都会把省略号继续向右推），并合并了翻译查找与 DOM
   扫描记账的重复代码。
