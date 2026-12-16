@@ -85,7 +85,7 @@ window.__ModuleLoader__.load({
 
 		/** Collapse every whitespace run (including NBSP) to one space and trim. */
 		function normalizeCellText(text) {
-			return String(text ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+			return String(text ?? "").replace(/\s+/g, " ").trim();
 		}
 
 		/** Escape the two characters that would break a Markdown table cell. */
@@ -570,15 +570,14 @@ window.__ModuleLoader__.load({
 							cell.borderRight.width
 					);
 					cell.lines = wrapStyledRuns(cell.runs, innerWidth, measure);
-					if (cell.lines.length === 0) cell.lines = [[]];
-					const textHeight = Math.max(1, cell.lines.length) * cell.lineHeight;
+					const textHeight = cell.lines.length * cell.lineHeight;
 					const cellHeight =
 						cell.paddingTop + cell.paddingBottom + textHeight + cell.borderTop.width + cell.borderBottom.width;
 					if (cellHeight > height) height = cellHeight;
 				}
 				row.height = Math.max(height, row.originalHeight, 1);
 			}
-			return { rows, columnWidths, columnCount, spanWidth };
+			return { rows, columnWidths };
 		}
 
 		/** Fill a rounded rectangle, falling back to arcs when `roundRect` is missing. */
@@ -628,8 +627,7 @@ window.__ModuleLoader__.load({
 					const canvas = document.createElement("canvas");
 					const ctx = canvas.getContext("2d");
 					if (!ctx) throw new Error("2D canvas context unavailable");
-					const layout = readTableLayout(table, ctx);
-					const { rows, columnWidths, spanWidth } = layout;
+					const { rows, columnWidths } = readTableLayout(table, ctx);
 					const padding = 16;
 					let tableWidth = 0;
 					for (const width of columnWidths) tableWidth += width;
