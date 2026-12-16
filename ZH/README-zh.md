@@ -5,7 +5,7 @@
 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的
 插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
 [OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，
-包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词翻译、草稿优化等等。
+包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。
 需要 DSH `>= 0.3.0-rc.1`。
 
 版本历史（每个版本发布了哪些插件）：[`CHANGELOG.md`](../CHANGELOG.md)，中文版：
@@ -27,7 +27,7 @@ dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.2
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.3
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.10
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.26
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.27
 dsh plugin --profile <profile> add dsh-style-switcher@1.13.3
 dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 ```
@@ -48,7 +48,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 | [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.1.2 | 助手回复里表格的复制按钮；只复制这一张为 Markdown。 |
 | [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.3 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.10 | 模型选择器：行内星标、收藏、分组与搜索。 |
-| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.26 | 选中文字的单词卡与分段/AI 翻译；引用评论暂存为草稿芯片。 |
+| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.27 | 对话与 Markdown 预览划词：引用评论、单词卡、分段与 AI 翻译。 |
 | [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 1.13.3 | 视觉样式面板：精调外观与五种文本角色的内置字体。 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 2.1.5 | 斜杠菜单里的 `/summary` 行，生成可交接的会话总结。 |
 
@@ -102,7 +102,7 @@ plugins/
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
-  dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
+  dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-markdown-table-to-clipboard/ # assistant-reply Markdown table copy button (client half, host stub)
   dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)

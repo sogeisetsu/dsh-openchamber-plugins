@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Selection tools",
-    "description": "Translate selected chat text with an offline word card (US/UK IPA, pronunciation, meanings), chunked sentence translation, and optional AI translation through this conversation's own model. Also owns the selection bubble's quote action.",
+    "description": "Select text in DSH chat or Markdown previews to add a quoted comment, look up a word, or translate. Comments are staged above the composer and written into the message with their quote on send; translation offers offline word cards (US/UK IPA, meanings, pronunciation), chunked sentences, and optional AI translation through the conversation's model.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -4,7 +4,7 @@ Plugins and skills for [DeepSeek Harness](https://github.com/deepseek-ai/deepsee
 (DSH): everyday conveniences DSH does not ship, ported from
 [OpenChamber](https://github.com/openchamber/openchamber) and selected from other
 agent ecosystems — long-message folding, a model picker with favorites, Mermaid
-diagrams, word lookup, prompt refinement, and more. Requires DSH `>= 0.3.0-rc.1`.
+diagrams, selection tools, prompt refinement, and more. Requires DSH `>= 0.3.0-rc.1`.
 
 Chinese docs: [ZH/README-zh.md](ZH/README-zh.md). Release history (which bundles
 each version shipped): [`CHANGELOG.md`](CHANGELOG.md), Chinese:
@@ -26,7 +26,7 @@ dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.2
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.3
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.10
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.26
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.27
 dsh plugin --profile <profile> add dsh-style-switcher@1.13.3
 dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 ```
@@ -48,7 +48,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.1.2 | Copy button on tables in assistant replies; copies one table as Markdown. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.3 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.10 | Model picker with row stars, favorites, provider groups and search. |
-| [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.26 | Word card and chunked/AI translation for selected text; quote comments staged as draft chips. |
+| [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.27 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
 | [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.13.3 | Visual styles panel with curated looks and bundled fonts for five text roles. |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | 2.1.5 | `/summary` row in the slash menu that produces a hand-off-ready session summary. |
 
@@ -104,7 +104,7 @@ plugins/
   dsh-summary-command/  # /summary slash-menu row (client half, host stub)
   dsh-ai-rename/        # session menu AI rename (host routes + client action)
   dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
-  dsh-selection-tools/ # selection tools: word card with IPA/meanings, chunked sentences, optional AI
+  dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
   dsh-markdown-table-to-clipboard/ # assistant-reply Markdown table copy button (client half, host stub)
   dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)

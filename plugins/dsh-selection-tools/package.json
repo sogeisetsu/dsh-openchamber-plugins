@@ -1,7 +1,7 @@
 {
   "name": "dsh-selection-tools",
-  "description": "Translate selected text in DSH chat with an offline word card (US/UK IPA, pronunciation), chunked sentence translation, and optional AI translation through the conversation's own model; also owns the selection bubble's quote action.",
-  "version": "0.5.26",
+  "description": "Select text in DSH chat or Markdown previews to add quoted comments, look up words, or translate. Comments stay staged above the composer and merge with their quotes on send; word cards give offline US/UK IPA, meanings and pronunciation; sentences translate in chunks, with optional AI translation through the conversation's model.",
+  "version": "0.5.27",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -34,11 +34,13 @@
     "dsh",
     "deepseek-harness",
     "dsh-plugin",
+    "comment",
     "translation",
     "dictionary",
     "ipa",
     "selection",
-    "quote"
+    "quote",
+    "markdown"
   ],
   "license": "MIT",
   "dsh": {
