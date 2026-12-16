@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   apply,
+  BATCH_LIMIT_MAX,
   BATCH_MAX,
   CHAIN_MAX,
   buildAuthConfig,
@@ -43,6 +44,7 @@ import {
   redactRemoteUrls,
   remoteUrlCommand,
   renderGitResult,
+  resolveBatchLimits,
   resolveWorkdir,
   runDirectGit,
   sanitizeCachedRemoteUrl,
@@ -875,7 +877,7 @@ if (process.platform === 'win32') {
     assert.throws(() => validateArgs({ queries: [['status']], stdin: 'x' }), /stdin/)
   })
 
-  function fakeBatchContext(mode = 'workspace-write') {
+  function fakeBatchContext(mode = 'workspace-write', config = {}) {
     const state = { executions: 0, commands: [] }
     let tool
     apply({
@@ -904,7 +906,7 @@ if (process.platform === 'win32') {
           },
         }),
       },
-    })
+    }, config)
     return { tool, state }
   }
 
@@ -1431,6 +1433,131 @@ await testAsync('apply keeps an explicit proxy on retry and never overrides it',
   assert.equal((state.commands[1].match(/http\.proxy=/g) ?? []).length, 1)
   assert.ok(state.commands[1].includes('http://user-proxy:8080'), state.commands[1])
   assert.doesNotMatch(text, /fallback 代理/)
+})
+
+// --- J. expanded read-only whitelist, branch -d chain, configurable limits ----
+
+test('isAllowedBatchQuery accepts the expanded read-only command set', () => {
+  for (const q of [
+    ['for-each-ref', '--format=%(refname:short)', 'refs/heads'],
+    ['ls-tree', '-r', '--name-only', 'HEAD'],
+    ['show-ref', '--heads'],
+    ['symbolic-ref', '--short', 'HEAD'],
+    ['symbolic-ref', '-q', 'refs/remotes/origin/HEAD'],
+    ['reflog', 'show', '--oneline', '-5'],
+    ['reflog', 'HEAD'],
+    ['reflog', 'exists', 'HEAD'],
+    ['cat-file', '-t', 'HEAD'],
+    ['cat-file', '-p', 'HEAD:README.md'],
+    ['describe', '--tags', '--always'],
+    ['shortlog', '-sn', 'HEAD'],
+    ['name-rev', '--name-only', 'HEAD'],
+    ['blame', '--line-porcelain', '-L', '1,2', 'README.md'],
+  ]) {
+    assert.equal(isAllowedBatchQuery(q), true, q.join(' '))
+  }
+})
+
+test('isAllowedBatchQuery rejects mutations and stdin escapes in new commands', () => {
+  for (const q of [
+    ['symbolic-ref', 'HEAD', 'refs/heads/other'],
+    ['symbolic-ref', '-d', 'HEAD'],
+    ['symbolic-ref', '--delete', 'HEAD'],
+    ['symbolic-ref', '--short'],
+    ['reflog', 'expire', '--all'],
+    ['reflog', 'delete', 'HEAD@{1}'],
+    ['reflog', 'drop', 'HEAD@{1}'],
+    ['reflog', 'show', '--expire=now'],
+    ['reflog', 'show', '--rewrite'],
+    ['cat-file', '--batch'],
+    ['cat-file', '--batch-check'],
+    ['cat-file', '--batch-command'],
+    ['cat-file', '--batch-all-objects'],
+    ['cat-file', '--stdin'],
+    ['cat-file', '--filters', 'HEAD:README.md'],
+    ['cat-file', '-t', 'HEAD', '--output=x'],
+    ['cat-file'],
+    ['shortlog', '--stdin'],
+    ['for-each-ref', '--output=x'],
+  ]) {
+    assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
+  }
+})
+
+test('isAllowedChainCommand accepts only safe branch deletion in chain', () => {
+  const w = 'C:\\work'
+  assert.equal(isAllowedChainCommand(['branch', '-d', 'feature/x'], w, w), true)
+  assert.equal(isAllowedChainCommand(['branch', '--delete', 'feature/x'], w, w), true)
+  for (const link of [
+    ['branch'], ['branch', 'feature/x'], ['branch', '-D', 'feature/x'],
+    ['branch', '-d'], ['branch', '-d', '-f', 'feature/x'],
+    ['branch', '--delete', '--force', 'feature/x'],
+    ['branch', '-m', 'old', 'new'], ['branch', '-d', '..\\outside'],
+  ]) {
+    assert.equal(isAllowedChainCommand(link, w, w), false, link.join(' '))
+  }
+})
+
+test('resolveBatchLimits defaults, clamps, and ignores invalid values', () => {
+  assert.deepEqual(resolveBatchLimits(), { batchMax: 4, chainMax: 4 })
+  assert.deepEqual(resolveBatchLimits({}), { batchMax: 4, chainMax: 4 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: 6, chainMax: 8 }), { batchMax: 6, chainMax: 8 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: 99, chainMax: 0 }), { batchMax: BATCH_LIMIT_MAX, chainMax: 1 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: '6', chainMax: 'nope' }), { batchMax: 6, chainMax: 4 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: 2.5, chainMax: -1 }), { batchMax: 4, chainMax: 1 })
+})
+
+test('validateArgs and batch builders honour configured limits', () => {
+  validateArgs({ queries: new Array(6).fill(['status']) }, { batchMax: 6 })
+  validateArgs({ chain: new Array(6).fill(['add', 'x']) }, { chainMax: 6 })
+  assert.throws(
+    () => validateArgs({ queries: new Array(7).fill(['status']) }, { batchMax: 6 }),
+    /1 to 6/,
+  )
+  assert.throws(
+    () => validateArgs({ chain: new Array(7).fill(['add', 'x']) }, { chainMax: 6 }),
+    /1 to 6/,
+  )
+  assert.throws(
+    () => validateArgs({ queries: new Array(9).fill(['status']) }, { batchMax: 99 }),
+    /1 to 8/,
+  )
+  assert.ok(buildBatchCommand('win32', new Array(6).fill(['status']), 'N', 6).includes('N_X_5_'))
+  assert.throws(
+    () => buildBatchCommand('win32', new Array(7).fill(['status']), 'N', 6),
+    /1 to 6/,
+  )
+  assert.ok(buildChainCommand('win32', new Array(6).fill(['add', 'x']), 'N', 6).includes('N_X_5_'))
+  assert.throws(
+    () => buildChainCommand('win32', new Array(7).fill(['add', 'x']), 'N', 6),
+    /1 to 6/,
+  )
+})
+
+await testAsync('apply enforces configured batchMax in the tool schema path', async () => {
+  let tool
+  let executions = 0
+  apply({
+    get: (key) => key === 'sandboxPolicy'
+      ? { resolve: () => ({ mode: 'workspace-write', workspaceRoot: process.cwd() }) }
+      : undefined,
+    systemPrompt: { section() {} },
+    tools: { register(value) { tool = value } },
+    workingDirectory: { ensure: async () => process.cwd() },
+    shell: {
+      sandboxMode: 'workspace-write',
+      resolve: (request) => request,
+      execute: async () => {
+        executions += 1
+        throw new Error('shell path should not run')
+      },
+    },
+  }, { batchMax: 1 })
+  await assert.rejects(
+    () => tool.execute({ queries: [['status'], ['log']] }, {}),
+    /queries must be an array of 1 to 1 arrays/,
+  )
+  assert.equal(executions, 0)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

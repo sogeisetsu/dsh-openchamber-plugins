@@ -60,11 +60,13 @@ export function buildCommand(platform, args) {
 
 export const BATCH_MAX = 4
 export const CHAIN_MAX = 4
+export const BATCH_LIMIT_MAX = 8
 
 const BATCH_COMMANDS = new Set([
   'status', 'log', 'diff', 'show', 'branch', 'remote', 'tag', 'stash',
   'rev-list', 'merge-base', 'rev-parse', 'worktree', 'config', 'ls-files',
-  'check-ignore',
+  'check-ignore', 'for-each-ref', 'ls-tree', 'show-ref', 'symbolic-ref',
+  'reflog', 'cat-file', 'describe', 'shortlog', 'name-rev', 'blame',
 ])
 
 /** `git config` flags that write, edit, or read an arbitrary file/blob. */
@@ -94,7 +96,7 @@ const TAG_READ_ANCHORS = new Set([
  * (push/pop/apply) are local writes; their forms are restricted below. */
 const CHAIN_COMMANDS = new Set([
   'add', 'commit', 'switch', 'checkout', 'merge', 'mv', 'rm', 'apply', 'restore',
-  'tag', 'stash',
+  'tag', 'stash', 'branch',
 ])
 
 /** Option values that are pure text or refs, never filesystem paths. */
@@ -233,6 +235,62 @@ export function isAllowedBatchQuery(args) {
     return rest[0] === 'get-url' && rest.length <= 3
       && rest.slice(1).every((item) => item === '--push' || !item.startsWith('-'))
   }
+  if (command === 'symbolic-ref') {
+    // Reading a symbolic ref needs exactly one name. A second positional (or
+    // -d/--delete) writes or deletes the ref.
+    const rest = args.slice(1)
+    const READ_FLAGS = new Set(['-q', '--quiet', '--short', '--recurse', '--no-recurse'])
+    let positional = 0
+    let afterSeparator = false
+    for (const item of rest) {
+      if (item === '--') {
+        afterSeparator = true
+        continue
+      }
+      if (!afterSeparator && item.startsWith('-')) {
+        if (!READ_FLAGS.has(item)) return false
+      } else {
+        positional += 1
+      }
+    }
+    return positional === 1
+  }
+  if (command === 'reflog') {
+    // `show`/`list`/`exists` and the default display are read-only; the
+    // expire/delete/drop subcommands rewrite history metadata.
+    const rest = args.slice(1)
+    const WRITE_SUBCOMMANDS = new Set(['expire', 'delete', 'drop'])
+    const WRITE_OPTIONS = new Set(['--rewrite', '--updateref', '--stale-fix'])
+    let firstPositional
+    let afterSeparator = false
+    for (const item of rest) {
+      if (item === '--') {
+        afterSeparator = true
+        continue
+      }
+      if (!afterSeparator && item.startsWith('-')) {
+        if (WRITE_OPTIONS.has(item) || item === '--expire' || item.startsWith('--expire=')) return false
+        continue
+      }
+      if (firstPositional === undefined) firstPositional = item
+    }
+    return firstPositional === undefined || !WRITE_SUBCOMMANDS.has(firstPositional)
+  }
+  if (command === 'cat-file') {
+    // Batch modes feed no stdin, and `--filters` can execute configured
+    // clean/smudge drivers. Only explicit object reads are allowed.
+    const rest = args.slice(1)
+    if (rest.some((item) => item === '--batch' || item.startsWith('--batch=')
+      || item.startsWith('--batch-check') || item === '--batch-command'
+      || item === '--batch-command=' || item === '--batch-all-objects'
+      || item === '--stdin' || item === '--filters' || item.startsWith('--filters='))) {
+      return false
+    }
+    return rest.some((item) => !item.startsWith('-'))
+  }
+  if (command === 'shortlog') {
+    return !args.slice(1).some((item) => item === '--stdin')
+  }
   return true
 }
 
@@ -242,10 +300,10 @@ export function isAllowedBatchQuery(args) {
  * shell metacharacters stay literal. Only the final `exit` runs; a per-query
  * exit code is captured into the stdout marker stream instead.
  */
-export function buildBatchCommand(platform, queries, nonce) {
+export function buildBatchCommand(platform, queries, nonce, max = BATCH_MAX) {
   if (platform !== 'win32') throw new Error('batch commands require win32')
-  if (!Array.isArray(queries) || queries.length === 0 || queries.length > BATCH_MAX) {
-    throw new Error(`batch requires 1 to ${BATCH_MAX} queries`)
+  if (!Array.isArray(queries) || queries.length === 0 || queries.length > max) {
+    throw new Error(`batch requires 1 to ${max} queries`)
   }
   // PowerShell 5.1 delivers native stderr as strings, not ErrorRecord objects,
   // so the two-stream split below would silently misattribute it. Fail closed.
@@ -299,6 +357,16 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
     if (rest.some((item) => ['-p', '--patch'].includes(item))) return false
     const sub = rest.find((item) => !item.startsWith('-'))
     if (sub !== undefined && !['push', 'pop', 'apply'].includes(sub)) return false
+  }
+  if (command === 'branch') {
+    // Only safe local deletion (`-d`/`--delete`, which refuses unmerged
+    // branches) is a chain write. Force `-D`, `--force`, renames and copy move
+    // or overwrite branches and stay rejected.
+    const rest = args.slice(1)
+    if (!rest.some((item) => item === '-d' || item === '--delete')) return false
+    if (rest.some((item) => item !== '--' && item.startsWith('-')
+      && item !== '-d' && item !== '--delete')) return false
+    if (!rest.some((item) => !item.startsWith('-'))) return false
   }
   const root = workspaceRoot ?? workdir ?? process.cwd()
   const validatePath = (value) => {
@@ -364,10 +432,10 @@ function looksLikePath(value) {
  * stops the shell immediately, so later segments emit no markers and are
  * reported as not run. The nonce markers keep stdout/stderr attributable.
  */
-export function buildChainCommand(platform, chain, nonce) {
+export function buildChainCommand(platform, chain, nonce, max = CHAIN_MAX) {
   if (platform !== 'win32') throw new Error('chain commands require win32')
-  if (!Array.isArray(chain) || chain.length === 0 || chain.length > CHAIN_MAX) {
-    throw new Error(`chain requires 1 to ${CHAIN_MAX} commands`)
+  if (!Array.isArray(chain) || chain.length === 0 || chain.length > max) {
+    throw new Error(`chain requires 1 to ${max} commands`)
   }
   const parts = [
     `if ($PSVersionTable.PSVersion.Major -lt 7) { [Console]::Error.WriteLine('${nonce}_UNSUPPORTED'); exit 2 }`,
@@ -988,8 +1056,26 @@ async function credentialConfig(args, workdir, confined, cache) {
 }
 
 
+/**
+ * Resolve configurable batch/chain limits (1..BATCH_LIMIT_MAX, default 4).
+ * Invalid values fall back to the default instead of widening the surface.
+ */
+export function resolveBatchLimits(config = {}) {
+  const clamp = (value, fallback) => {
+    if (value === undefined || value === null || value === '') return fallback
+    const parsed = Number(value)
+    if (!Number.isInteger(parsed)) return fallback
+    return Math.min(BATCH_LIMIT_MAX, Math.max(1, parsed))
+  }
+  return {
+    batchMax: clamp(config?.batchMax, BATCH_MAX),
+    chainMax: clamp(config?.chainMax, CHAIN_MAX),
+  }
+}
+
 /** Validate the raw model arguments before any work starts. */
-export function validateArgs(value) {
+export function validateArgs(value, limits = {}) {
+  const { batchMax, chainMax } = resolveBatchLimits(limits)
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('invalid arguments: expected an object')
   }
@@ -1007,8 +1093,8 @@ export function validateArgs(value) {
       throw new Error('invalid arguments: args must not contain NUL bytes')
     }
   } else if (hasQueries) {
-    if (!Array.isArray(value.queries) || value.queries.length < 1 || value.queries.length > BATCH_MAX) {
-      throw new Error(`invalid arguments: queries must be an array of 1 to ${BATCH_MAX} arrays`)
+    if (!Array.isArray(value.queries) || value.queries.length < 1 || value.queries.length > batchMax) {
+      throw new Error(`invalid arguments: queries must be an array of 1 to ${batchMax} arrays`)
     }
     for (const query of value.queries) {
       if (!Array.isArray(query) || query.length === 0 || !query.every((item) => typeof item === 'string')) {
@@ -1025,8 +1111,8 @@ export function validateArgs(value) {
       throw new Error('invalid arguments: queries are only supported on Windows')
     }
   } else {
-    if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > CHAIN_MAX) {
-      throw new Error(`invalid arguments: chain must be an array of 1 to ${CHAIN_MAX} arrays`)
+    if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
+      throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays`)
     }
     for (const link of value.chain) {
       if (!Array.isArray(link) || link.length === 0 || !link.every((item) => typeof item === 'string')) {
@@ -1555,6 +1641,7 @@ function checkWorkdir(workdir, policy) {
 export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
   const remoteUrlCache = createRemoteUrlCache()
+  const limits = resolveBatchLimits(config)
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
@@ -1562,11 +1649,15 @@ export function apply(ctx, config = {}) {
     name: PROMPT_SECTION,
     order: 1011,
     text: 'Use the `git` tool for Git commands; it runs Git under the current file policy. '
-      + 'When several independent read-only inspections are needed on Windows in one step, pass them as `queries` '
-      + '(at most 4; status/log/diff/show/branch/remote/tag/stash-list/rev-list/rev-parse/'
-      + 'worktree-list/config-get/ls-files/check-ignore/merge-base only) '
+      + `When several independent read-only inspections are needed on Windows in one step, pass them as \`queries\` `
+      + `(at most ${limits.batchMax}; status/log/diff/show/branch/remote/tag/stash-list/reflog-show/rev-list/rev-parse/`
+      + 'worktree-list/config-get/ls-files/ls-tree/for-each-ref/show-ref/symbolic-ref-read/cat-file/describe/'
+      + 'shortlog/name-rev/blame/check-ignore/merge-base only) '
       + 'so they share one shell process and finish faster. '
-      + 'For dependent local write steps (add then commit, switch then merge), pass them as `chain` '
+      + 'Before issuing several local Git calls in one step, combine all independent read-only checks into one `queries` call; '
+      + '`status -sb` already reports the branch. '
+      + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
+      + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
       + 'so a failed step stops the rest. Keep network commands in `args` one at a time. '
       + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
       + 'to remove a call entirely.',
@@ -1576,8 +1667,8 @@ export function apply(ctx, config = {}) {
     name: TOOL_NAME,
     description: 'Run Git commands in the session workspace. Use this tool instead of pwsh or bash for Git: '
       + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
-      + 'Provide exactly one of `args` (one Git command), `queries` (up to 4 independent read-only commands '
-      + 'in one shell call), or `chain` (up to 4 dependent local write commands that stop on first failure). '
+      + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
+      + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
       + 'Batch modes work in any Windows session; network commands are not allowed in batch modes. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
       + 'because global/system config writes are outside the sandbox.',
@@ -1594,10 +1685,12 @@ export function apply(ctx, config = {}) {
         queries: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: 'Up to 4 independent read-only Git commands to run in one shell call on Windows, '
+          description: `Up to ${limits.batchMax} independent read-only Git commands to run in one shell call on Windows, `
             + 'for example [["status","--short"],["log","--oneline","-3"]]. '
-            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, rev-list, '
-            + 'rev-parse, worktree list, config --get/--list, ls-files, check-ignore <path>, merge-base. '
+            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, reflog show/list/exists, rev-list, '
+            + 'rev-parse, worktree list, config --get/--list, ls-files, ls-tree, for-each-ref, show-ref, '
+            + 'symbolic-ref (read form), cat-file (explicit objects, no --batch), describe, shortlog, name-rev, '
+            + 'blame, check-ignore <path>, merge-base. '
             + '`branch --list --all <pattern>` and `branch --remotes` are listing forms. '
             + 'No leading global options, stdin, network commands, or write commands; tag creation/deletion '
             + 'and bare branch names are rejected. Results are returned per command with exit codes. '
@@ -1606,11 +1699,12 @@ export function apply(ctx, config = {}) {
         chain: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: 'Up to 4 dependent local Git commands in one shell call on Windows, '
+          description: `Up to ${limits.chainMax} dependent local Git commands in one shell call on Windows, `
             + 'for example [["add","README.md"],["commit","-m","update"]]. '
             + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
             + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
-            + 'stash push/pop/apply (no clear/drop/--patch); switch -c/-C create a branch and are accepted. '
+            + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
+            + 'switch -c/-C create a branch and are accepted. '
             + 'No network commands, no global config options, no interactive editors; file-option values '
             + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
             + '(inside the cwd repo under full access). '
@@ -1639,7 +1733,7 @@ export function apply(ctx, config = {}) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(args, exec) {
-      validateArgs(args)
+      validateArgs(args, limits)
       const signal = exec.signal
       if (signal && signal.aborted) throw abortError()
 
@@ -1698,7 +1792,7 @@ export function apply(ctx, config = {}) {
       })
       const request = chained
         ? {
-          command: buildChainCommand(process.platform, args.chain, nonce),
+          command: buildChainCommand(process.platform, args.chain, nonce, limits.chainMax),
           env,
           ...(workdir !== undefined ? { workdir } : {}),
           ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
@@ -1707,7 +1801,7 @@ export function apply(ctx, config = {}) {
         }
         : batched
           ? {
-            command: buildBatchCommand(process.platform, args.queries, nonce),
+            command: buildBatchCommand(process.platform, args.queries, nonce, limits.batchMax),
             env,
             ...(workdir !== undefined ? { workdir } : {}),
             ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
