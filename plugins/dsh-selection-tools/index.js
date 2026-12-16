@@ -60,6 +60,33 @@ async function readJson(req) {
   return value
 }
 
+/** Parse one request body; on failure answer 400 and return null. */
+async function parseBody(req, res, parse) {
+  let request
+  try {
+    request = parse(await readJson(req))
+  } catch (error) {
+    sendJson(res, 400, { ok: false, error: failureOf(error) })
+    return null
+  }
+  if (request === null) {
+    sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
+    return null
+  }
+  return request
+}
+
+/** Run one request under an abort timer; failures propagate to the handler. */
+async function runWithTimeout(ms, message, run) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error(message)), ms)
+  try {
+    return await run(controller.signal)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** One failure in the shape the client card renders. */
 function failureOf(error) {
   return {
@@ -105,14 +132,11 @@ function endpointRequest(request, provider) {
   const source = request.sourceLanguage === 'auto'
     ? 'auto' : endpointLanguage(request.sourceLanguage, provider)
   if (provider === 'google') {
-    const url = new URL(ENDPOINTS.google)
     const form = new URLSearchParams({ client: 'gtx', sl: source, tl: target, dt: 't', q: request.text })
-    for (const key of form.keys()) url.searchParams.delete(key)
-    return { url, init: { method: 'POST', body: form.toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } } }
+    return { url: new URL(ENDPOINTS.google), init: { method: 'POST', body: form.toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } } }
   }
   const url = new URL(ENDPOINTS.bing)
-  if (source === 'auto') url.searchParams.delete('from')
-  else url.searchParams.set('from', source)
+  if (source !== 'auto') url.searchParams.set('from', source)
   url.searchParams.set('to', target)
   url.searchParams.set('isEnterpriseClient', 'false')
   return { url, init: { method: 'POST', body: JSON.stringify([request.text]), headers: { 'content-type': 'application/json' } } }
@@ -307,28 +331,56 @@ function usageOf(usage) {
 }
 
 /**
+ * Resolve what an AI translation needs before streaming: the mounted llm
+ * service, the selected model route, its lowest reasoning effort, and the
+ * stream options. Returns `{ error }` when the route cannot be used.
+ */
+async function prepareAiCall(ctx, request, signal) {
+  const llm = ctx.get('llm')
+  if (llm === undefined) {
+    return { error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } }
+  }
+  const selection = pinnedModelOf(request) ?? modelSelectionOf(ctx, request.sessionId)
+  if (selection === null) {
+    return { error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
+  }
+  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
+  return {
+    llm,
+    selection,
+    effort,
+    mode,
+    reason,
+    detail,
+    options: {
+      provider: selection.provider,
+      model: selection.model,
+      system: aiSystemPrompt(request),
+      messages: [{ role: 'user', content: [{ type: 'text', text: request.text }] }],
+      signal,
+      ...(effort === undefined ? {} : { reasoningEffort: effort }),
+    },
+  }
+}
+
+/** One completed model stream: error, abnormal finish and empty output are failures. */
+function finishAiAnswer(text, finish) {
+  if (finish?.kind === 'error') return { error: { code: 'AI_REQUEST_FAILED', message: 'the model request failed' } }
+  if (finish?.kind !== 'stop') return { error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } }
+  const translated = text.trim()
+  if (translated === '') return { error: { code: 'AI_EMPTY', message: 'the model returned no translation' } }
+  return { text: translated }
+}
+
+/**
  * Translate through the conversation's own model, without an Agent turn: the
  * request carries one system instruction and one user fragment, so nothing is
  * appended to the Session log.
  */
 async function runAiTranslation(ctx, request, signal) {
-  const llm = ctx.get('llm')
-  if (llm === undefined) {
-    return { ok: false, error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } }
-  }
-  const selection = pinnedModelOf(request) ?? modelSelectionOf(ctx, request.sessionId)
-  if (selection === null) {
-    return { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
-  }
-  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
-  const options = {
-    provider: selection.provider,
-    model: selection.model,
-    system: aiSystemPrompt(request),
-    messages: [{ role: 'user', content: [{ type: 'text', text: request.text }] }],
-    signal,
-    ...(effort === undefined ? {} : { reasoningEffort: effort }),
-  }
+  const prepared = await prepareAiCall(ctx, request, signal)
+  if (prepared.error !== undefined) return { ok: false, error: prepared.error }
+  const { llm, selection, options, effort, mode, reason, detail } = prepared
   let text = ''
   let finish
   let usage = null
@@ -339,12 +391,10 @@ async function runAiTranslation(ctx, request, signal) {
     else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
     else if (chunk.type === 'finish') finish = chunk.reason
   }
+  const answer = finishAiAnswer(text, finish)
+  if (answer.error !== undefined) return { ok: false, error: answer.error }
   const model = `${selection.provider}/${selection.model}`
-  if (finish?.kind === 'error') return { ok: false, error: { code: 'AI_REQUEST_FAILED', message: 'the model request failed' } }
-  if (finish?.kind !== 'stop') return { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } }
-  const translated = text.trim()
-  if (translated === '') return { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } }
-  return { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail }
+  return { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail }
 }
 
 /** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
@@ -406,24 +456,13 @@ export function apply(ctx) {
     handler: async (req, res) => {
       if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
-      let request
+      const request = await parseBody(req, res, parseRequest)
+      if (request === null) return
       try {
-        request = parseRequest(await readJson(req))
-      } catch (error) {
-        return sendJson(res, 400, { ok: false, error: failureOf(error) })
-      }
-      if (request === null) {
-        return sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
-      }
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(new Error('translation timed out')), REQUEST_TIMEOUT_MS)
-      try {
-        const result = await runTranslation(ctx, request, controller.signal)
+        const result = await runWithTimeout(REQUEST_TIMEOUT_MS, 'translation timed out', (signal) => runTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
-      } finally {
-        clearTimeout(timer)
       }
     },
   }), 'selection-tools: POST /selection-tools/translate')
@@ -434,24 +473,13 @@ export function apply(ctx) {
     handler: async (req, res) => {
       if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
-      let request
+      const request = await parseBody(req, res, parseAiRequest)
+      if (request === null) return
       try {
-        request = parseAiRequest(await readJson(req))
-      } catch (error) {
-        return sendJson(res, 400, { ok: false, error: failureOf(error) })
-      }
-      if (request === null) {
-        return sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
-      }
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(new Error('ai translation timed out')), AI_TIMEOUT_MS)
-      try {
-        const result = await runAiTranslation(ctx, request, controller.signal)
+        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', (signal) => runAiTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
-      } finally {
-        clearTimeout(timer)
       }
     },
   }), 'selection-tools: POST /selection-tools/ai-translate')
@@ -462,15 +490,8 @@ export function apply(ctx) {
     handler: async (req, res) => {
       if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
-      let request
-      try {
-        request = parseAiRequest(await readJson(req))
-      } catch (error) {
-        return sendJson(res, 400, { ok: false, error: failureOf(error) })
-      }
-      if (request === null) {
-        return sendJson(res, 400, { ok: false, error: { code: 'INVALID_REQUEST', message: 'invalid text or targetLanguage' } })
-      }
+      const request = await parseBody(req, res, parseAiRequest)
+      if (request === null) return
       res.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-store',
@@ -493,25 +514,12 @@ export function apply(ctx) {
       // 'error' on the response.
       res.on('error', () => {})
       try {
-        const llm = ctx.get('llm')
-        if (llm === undefined) {
-          sendSse(res, 'error', { ok: false, error: { code: 'AI_UNAVAILABLE', message: 'the llm service is not mounted in this profile' } })
+        const prepared = await prepareAiCall(ctx, request, controller.signal)
+        if (prepared.error !== undefined) {
+          sendSse(res, 'error', { ok: false, error: prepared.error })
           return
         }
-        const selection = pinnedModelOf(request) ?? modelSelectionOf(ctx, request.sessionId)
-        if (selection === null) {
-          sendSse(res, 'error', { ok: false, error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } })
-          return
-        }
-        const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, controller.signal)
-        const options = {
-          provider: selection.provider,
-          model: selection.model,
-          system: aiSystemPrompt(request),
-          messages: [{ role: 'user', content: [{ type: 'text', text: request.text }] }],
-          signal: controller.signal,
-          ...(effort === undefined ? {} : { reasoningEffort: effort }),
-        }
+        const { llm, selection, options, effort, mode, reason, detail } = prepared
         let text = ''
         let finish
         let usage = null
@@ -528,21 +536,13 @@ export function apply(ctx) {
           } else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
           else if (chunk.type === 'finish') finish = chunk.reason
         }
+        const answer = finishAiAnswer(text, finish)
+        if (answer.error !== undefined) {
+          sendSse(res, 'error', { ok: false, error: answer.error })
+          return
+        }
         const model = `${selection.provider}/${selection.model}`
-        if (finish?.kind === 'error') {
-          sendSse(res, 'error', { ok: false, error: { code: 'AI_REQUEST_FAILED', message: 'the model request failed' } })
-          return
-        }
-        if (finish?.kind !== 'stop') {
-          sendSse(res, 'error', { ok: false, error: { code: 'AI_INCOMPLETE', message: 'the model did not finish normally' } })
-          return
-        }
-        const translated = text.trim()
-        if (translated === '') {
-          sendSse(res, 'error', { ok: false, error: { code: 'AI_EMPTY', message: 'the model returned no translation' } })
-          return
-        }
-        sendSse(res, 'done', { ok: true, text: translated, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail })
+        sendSse(res, 'done', { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail })
       } catch (error) {
         try {
           sendSse(res, 'error', { ok: false, error: failureOf(error) })

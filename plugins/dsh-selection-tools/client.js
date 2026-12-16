@@ -34,7 +34,6 @@ window.__ModuleLoader__.load({
 				'card.translation': 'Translation',
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
 				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
-				'card.viaBing': 'via Bing', 'card.viaGoogle': 'via Google',
 				'card.engineService': 'Translation by the built-in service',
 				'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
 				'card.engineFromFallback': 'Translation by {engine} (fallback)',
@@ -97,7 +96,6 @@ window.__ModuleLoader__.load({
 				'card.translation': '译文',
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
 				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
-				'card.viaBing': '经必应翻译', 'card.viaGoogle': '经谷歌翻译',
 				'card.engineService': '译文来自内置翻译服务',
 				'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
 				'card.engineFromFallback': '译文来自{engine}（回落）',
@@ -374,27 +372,8 @@ window.__ModuleLoader__.load({
 			};
 		}
 
-		/** Current result card; the bar opens it and the overlay renders it. */
-		function createCardStore() {
-			let current = null;
-			const listeners = new Set();
-			const publish = (value) => {
-				current = value;
-				for (const listener of listeners) listener();
-			};
-			return {
-				get: () => current,
-				subscribe(listener) {
-					listeners.add(listener);
-					return () => listeners.delete(listener);
-				},
-				open: (value) => publish(value),
-				close: () => publish(null),
-			};
-		}
-
-		/** Which comment the editor is working on; null while it is closed. */
-		function createCommentStore() {
+		/** One nullable value plus its subscribers; the bar opens it and the overlay renders it. */
+		function createValueStore() {
 			let current = null;
 			const listeners = new Set();
 			const publish = (value) => {
@@ -447,8 +426,8 @@ window.__ModuleLoader__.load({
 					? unavailableTransport()
 					: { ...net.createNet(ROUTES), speak: net.speak };
 
-				const cardStore = createCardStore();
-				const commentStore = createCommentStore();
+				const cardStore = createValueStore();
+				const commentStore = createValueStore();
 				const api = {
 					t: i18n.t,
 					onLocaleChange: i18n.onLocaleChange,

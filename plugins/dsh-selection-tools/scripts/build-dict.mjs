@@ -130,9 +130,6 @@ function parseTranslation(text) {
       if (POS_ALIASES.has(tag)) {
         pos = POS_ALIASES.get(tag);
         line = m[2].trim();
-      } else if (tag.startsWith('[')) {
-        // Domain tag such as [医] / [网络]: keep it as part of the meaning.
-        line = line.trim();
       }
     }
     line = line.replace(/\s+/g, ' ').trim();

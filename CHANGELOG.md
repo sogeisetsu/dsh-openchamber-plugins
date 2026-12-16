@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
-| `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
+| `dsh-selection-tools` | 0.5.28 | 0.5.27 → **0.5.28** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
@@ -111,6 +111,10 @@ Not in any `v*` tag yet.
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
+- `dsh-selection-tools` 0.5.28 fixes ghost comment dismissal and failed
+  removals: clicking the ghost row's × now re-renders immediately, and a
+  failed remove no longer leaves the id suppressed. Shared request parsing,
+  timeout wrappers, AI result mapping and UI helpers are deduplicated.
 - `dsh-selection-tools` 0.5.27 rewrites its plugin description and user docs so
   quoted comments carry the same weight as word lookup and translation, and
   states the staging, restore, file-comment, queue-steer, AI-thinking and
