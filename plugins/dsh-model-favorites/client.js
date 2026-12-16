@@ -965,7 +965,7 @@ window.__ModuleLoader__.load({
 /* Keep the sticky header's containing block explicit (DSH's MenuGroup does the
    same with position:relative). */
 .mfp-group{position:relative}
-/* A group caption is a section heading: 14/20 medium over the 13/20 regular
+/* A group caption is a section heading: 14/20 semibold over the 13/20 regular
    rows, in the provider's own casing. The structural separation is the sticky
    header band (DSH's --dsw-alias-menu-group-header-fill, the token the shipped
    MenuGroup pins its headings with), not more font size or a case transform.
@@ -981,7 +981,7 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-primary)}
 .mfp-section-button{display:flex;align-items:center;gap:6px;width:100%;padding:6px 12px;
   border:0;border-radius:0;background:transparent;color:inherit;
-  font:inherit;font-size:14px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;
+  font:inherit;font-size:14px;line-height:20px;font-weight:600;letter-spacing:0;text-transform:none;
   text-align:left;cursor:pointer}
 /* Tint over the opaque band so a hovered/focused sticky header does not become
    see-through. The tint sits on the button, not on the parent: a parent
@@ -1044,7 +1044,7 @@ window.__ModuleLoader__.load({
      theme exposes; it follows the theme (no literal hue is hardcoded), at the
      cost that a theme recolouring links also recolours this heading. Fall back
      to the primary label when the token is absent. */
-  color:var(--dsw-alias-link,var(--dsw-alias-label-primary));font-weight:500}
+  color:var(--dsw-alias-link,var(--dsw-alias-label-primary));font-weight:600}
 .mfp-section-star{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-brand-primary)}
 .mfp-section-clock{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .mfp-section-grip{display:inline-flex;color:var(--dsw-alias-label-tertiary);opacity:0;
