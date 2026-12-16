@@ -30,7 +30,7 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
-| `dsh-model-favorites` | 2.4.10 | 2.4.9 → **2.4.10** |
+| `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
@@ -72,6 +72,10 @@ Not in any `v*` tag yet.
   notch moves about 1.5 of the 34px model rows instead of nearly three, while
   the group-top detent still pauses about one notch so the first model is not
   easily covered by the sticky label.
+- `dsh-model-favorites` 2.4.11 raises the group-label weight from 500 to 600:
+  fonts without a Medium face previously fell back to regular 400, so group
+  headings looked lighter under some visual styles than others. The 600 request
+  uses a real bold face or browser-synthesized bold where none exists.
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working

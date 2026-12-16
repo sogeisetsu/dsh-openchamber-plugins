@@ -27,7 +27,7 @@
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
-| `dsh-model-favorites` | 2.4.10 | 2.4.9 → **2.4.10** |
+| `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
 | `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
@@ -58,6 +58,9 @@
 - `dsh-model-favorites` 2.4.10 把滚轮滚动距离减半，使标准 100px 一格滚轮
   约移动 1.5 个 34px 模型行，而不是接近三行；分组顶部的停顿仍保留约一格
   滚轮的量，第一个模型不会被吸顶组名轻易盖住。
+- `dsh-model-favorites` 2.4.11 把组名字重从 500 提到 600：没有 Medium 字面的
+  字体原先会落回 400 常规字重，导致不同视觉风格下组名有的偏粗、有的不加粗。
+  改成 600 后，有粗体面时用真实粗体，没有时由浏览器合成粗体。
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
 - `dsh-style-switcher` 1.10.2 把「终端」外观换成「IBM」——IBM 的 Carbon
