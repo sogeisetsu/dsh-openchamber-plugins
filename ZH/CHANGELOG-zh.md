@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.1.2 | 0.1.1 → **0.1.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
-| `dsh-selection-tools` | 0.5.26 | 0.5.25 → **0.5.26** |
+| `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
@@ -63,6 +63,9 @@
   改成 600 后，有粗体面时用真实粗体，没有时由浏览器合成粗体。
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
+- `dsh-selection-tools` 0.5.27 重写插件简介与用户文档，让引用评论与查词、翻译
+  获得同等篇幅，并用直白说法说明评论暂存与恢复、文件预览评论、队列整队插话、
+  AI 思考档位与翻译回落行为。
 - `dsh-style-switcher` 1.10.2 把「终端」外观换成「IBM」——IBM 的 Carbon
   设计系统配色（十级灰阶上的 `#0f62fe` 交互蓝、直角），字体用本 bundle 已自带的
   IBM Plex，并补上真正的 500 / 600 字重，标题不再是合成假粗体。存量选择
