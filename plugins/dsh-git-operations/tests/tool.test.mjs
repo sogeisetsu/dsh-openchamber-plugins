@@ -17,12 +17,15 @@ import {
   buildNoPermissionHint,
   buildSandboxPathHint,
   DEFAULT_PROXY,
+  DIRECT_GRACE_MS,
   isConfinedMode,
   isInside,
   isAllowedBatchQuery,
   isAllowedChainCommand,
   isPartialPushFailure,
+  classifySandboxRunnerFailure,
   finalizeToolText,
+  matchesSandboxDenial,
   parseSegments,
   isTransientNetworkFailure,
   localPathTargets,
@@ -37,6 +40,7 @@ import {
   remoteUrlCommand,
   renderGitResult,
   resolveWorkdir,
+  runDirectGit,
   sandboxDeniedPath,
   splitGlobalOptions,
   sshUrlToHttps,
@@ -1081,6 +1085,260 @@ if (process.platform === 'win32') {
     assert.equal(state.executions, 0)
   })
 }
+
+// --- H. direct argv fast path (Windows) ---------------------------------------
+
+test('sandbox denial and runner-failure classifiers mirror the shell facts', () => {
+  assert.equal(matchesSandboxDenial(128, 'fatal: Access is denied.', ['access is denied']), true)
+  assert.equal(matchesSandboxDenial(0, 'Access is denied', ['access is denied']), false)
+  assert.equal(matchesSandboxDenial(null, 'Access is denied', ['access is denied']), false)
+  const rules = [{
+    allowedExitCodes: [127],
+    fatalSignatures: ['windows-acl-run: '],
+    informationalLines: ['windows-acl-run: partial enforcement'],
+  }]
+  assert.deepEqual(
+    classifySandboxRunnerFailure(127, 'windows-acl-run: partial enforcement\nwindows-acl-run: failed', rules),
+    { detail: 'windows-acl-run: failed' },
+  )
+  assert.equal(classifySandboxRunnerFailure(127, 'windows-acl-run: partial enforcement', rules), undefined)
+  assert.equal(classifySandboxRunnerFailure(1, 'windows-acl-run: failed', rules), undefined)
+})
+
+function fakeDirectContext(options = {}) {
+  const mode = options.mode ?? 'workspace-write'
+  const policy = { mode, workspaceRoot: process.cwd() }
+  const state = {
+    executions: 0,
+    spawns: [],
+    confined: [],
+    tool: undefined,
+    stdout: options.stdout ?? '',
+    stderr: options.stderr ?? '',
+    outcome: options.outcome ?? { exitCode: 0, signal: null },
+  }
+  const sandbox = options.noSandbox === true ? undefined : {
+    confine: async (argv, callPolicy) => {
+      state.confined.push({ argv: [...argv], policy: callPolicy })
+      return {
+        argv: ['runner.exe', '--', ...argv],
+        enforcement: 'partial',
+        denialSignatures: ['access is denied'],
+        runnerFailureRules: [{
+          allowedExitCodes: [127],
+          fatalSignatures: ['windows-acl-run: '],
+        }],
+      }
+    },
+  }
+  const subprocess = options.noSubprocess === true ? undefined : {
+    resolveExecutable: async (command, env, signal) => {
+      state.resolved = { command, env }
+      signal?.throwIfAborted()
+      return 'C:\\Program Files\\Git\\cmd\\git.exe'
+    },
+    spawn: (spec) => {
+      state.spawns.push(spec)
+      if (typeof options.spawnFactory === 'function') return options.spawnFactory(spec)
+      const stdout = state.stdout
+      const stderr = state.stderr
+      return {
+        collected: {
+          stdout: {
+            readFrom: () => ({
+              text: stdout,
+              nextOffset: stdout.length,
+              lossy: options.stdoutLossy === true,
+              ...(options.stdoutSpill ? { spillPath: options.stdoutSpill } : {}),
+            }),
+          },
+          stderr: {
+            readFrom: () => ({ text: stderr, nextOffset: stderr.length, lossy: false }),
+          },
+        },
+        done: Promise.resolve(state.outcome),
+      }
+    },
+  }
+  apply({
+    get: (key) => {
+      if (key === 'sandboxPolicy') return { resolve: () => policy }
+      if (key === 'subprocess') return subprocess
+      if (key === 'sandbox') return sandbox
+      return undefined
+    },
+    systemPrompt: { section() {} },
+    tools: { register(tool) { state.tool = tool } },
+    workingDirectory: { ensure: async () => process.cwd() },
+    shell: {
+      sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+      resolve: (request) => ({
+        ...request,
+        timeoutMs: request.timeoutMs ?? 120000,
+        workdir: request.workdir ?? process.cwd(),
+        stdoutMaxBytes: request.stdoutMaxBytes ?? 64000,
+        onExpiry: 'kill',
+      }),
+      execute: async () => {
+        state.executions += 1
+        throw new Error('shell path should not run')
+      },
+    },
+  })
+  return { tool: state.tool, state, policy }
+}
+
+await testAsync('apply runs a local args command directly through the sandbox', async () => {
+  const { tool, state, policy } = fakeDirectContext({ stdout: '## main\n?? file.txt\n' })
+  const text = await tool.execute({ args: ['status', '--short', '--branch'] }, {})
+  assert.equal(state.executions, 0)
+  assert.equal(state.confined.length, 1)
+  assert.deepEqual(state.confined[0].policy, policy)
+  assert.deepEqual(state.confined[0].argv, [
+    'C:\\Program Files\\Git\\cmd\\git.exe', 'status', '--short', '--branch',
+  ])
+  assert.equal(state.spawns.length, 1)
+  const spec = state.spawns[0]
+  assert.deepEqual(spec.argv, ['runner.exe', '--', 'C:\\Program Files\\Git\\cmd\\git.exe', 'status', '--short', '--branch'])
+  assert.equal(spec.cwd, process.cwd())
+  assert.equal(spec.graceMs, DIRECT_GRACE_MS)
+  assert.equal(spec.stdio.stdin, 'ignore')
+  assert.equal(spec.env.GIT_TERMINAL_PROMPT, '0')
+  assert.equal(spec.env.GCM_INTERACTIVE, 'never')
+  assert.equal(spec.env.GIT_OPTIONAL_LOCKS, '0')
+  assert.equal(spec.env.NO_COLOR, '1')
+  assert.equal(spec.env.PAGER, 'cat')
+  assert.equal(spec.env.GIT_PAGER, 'cat')
+  assert.equal(spec.env.GIT_CONFIG_COUNT, '2')
+  assert.equal(spec.env.GIT_CONFIG_KEY_0, 'http.sslBackend')
+  assert.equal(spec.env.GIT_CONFIG_VALUE_0, 'openssl')
+  assert.equal(spec.env.GIT_CONFIG_KEY_1, 'core.quotepath')
+  assert.equal(spec.env.GIT_CONFIG_VALUE_1, 'false')
+  assert.match(text, /## main/)
+  assert.doesNotMatch(text, /\[exit code/)
+})
+
+await testAsync('apply passes args.stdin to the direct spawn', async () => {
+  const { tool, state } = fakeDirectContext()
+  await tool.execute({ args: ['commit', '-F', '-'], stdin: 'message from stdin' }, {})
+  assert.deepEqual(state.spawns[0].stdio.stdin, { data: 'message from stdin' })
+  assert.deepEqual(state.spawns[0].argv.slice(-3), ['commit', '-F', '-'])
+  assert.match(state.spawns[0].argv.at(-4), /git\.exe$/)
+})
+
+await testAsync('apply direct path renders truncation and spill paths', async () => {
+  const { tool, state } = fakeDirectContext({
+    stdout: 'tail lines',
+    stdoutLossy: true,
+    stdoutSpill: 'C:\\temp\\full.txt',
+  })
+  const text = await tool.execute({ args: ['log', '-n', '100'] }, {})
+  assert.match(text, /tail lines/)
+  assert.ok(text.includes('[output truncated: stdout (full output: C:\\temp\\full.txt)]'), text)
+  assert.equal(state.spawns.length, 1)
+})
+
+await testAsync('apply direct path reports sandbox path denials', async () => {
+  const { tool, state } = fakeDirectContext({
+    outcome: { exitCode: 128, signal: null },
+    stderr: 'fatal: cannot create work tree: Access is denied.\n',
+  })
+  const text = await tool.execute({ args: ['add', 'a.txt'] }, {})
+  assert.equal(state.spawns.length, 1)
+  assert.match(text, /\[sandbox: file access denied under workspace-write mode; 目标路径对沙箱不可写\]/)
+  assert.match(text, /\[exit code: 128\]/)
+})
+
+await testAsync('apply direct path surfaces sandbox runner failures', async () => {
+  const { tool } = fakeDirectContext({
+    outcome: { exitCode: 127, signal: null },
+    stderr: 'windows-acl-run: CreateRestrictedToken failed\n',
+  })
+  await assert.rejects(
+    () => tool.execute({ args: ['status'] }, {}),
+    /git: sandbox runner failed: windows-acl-run: CreateRestrictedToken failed/,
+  )
+})
+
+await testAsync('apply direct path maps a timeout to the shared timeout result', async () => {
+  const { tool, state } = fakeDirectContext({
+    spawnFactory: (spec) => ({
+      collected: {},
+      done: new Promise((resolve) => {
+        const finish = () => resolve({ exitCode: null, signal: 'SIGTERM' })
+        if (spec.signal.aborted) finish()
+        else spec.signal.addEventListener('abort', finish, { once: true })
+      }),
+    }),
+  })
+  const started = Date.now()
+  const text = await tool.execute({ args: ['status'], timeoutMs: 25 }, {})
+  assert.ok(Date.now() - started < 2000)
+  assert.equal(state.spawns.length, 1)
+  assert.match(text, /\[timed out after 25ms\]/)
+})
+
+await testAsync('apply direct path propagates outer cancellation as an abort', async () => {
+  const { tool } = fakeDirectContext({
+    spawnFactory: (spec) => ({
+      collected: {},
+      done: new Promise((resolve) => {
+        const finish = () => resolve({ exitCode: null, signal: 'SIGTERM' })
+        if (spec.signal.aborted) finish()
+        else spec.signal.addEventListener('abort', finish, { once: true })
+      }),
+    }),
+  })
+  const controller = new AbortController()
+  const pending = tool.execute({ args: ['fetch'] }, { signal: controller.signal })
+  setTimeout(() => controller.abort(), 15)
+  await assert.rejects(() => pending, /tool call aborted/)
+})
+
+await testAsync('runDirectGit preserves injected credential env and argv', async () => {
+  const captured = []
+  const runtime = {
+    subprocess: {
+      resolveExecutable: async (command) => {
+        captured.push({ command })
+        return 'C:\\git.exe'
+      },
+      spawn: (spec) => {
+        captured.push(spec)
+        return {
+          collected: {},
+          done: Promise.resolve({ exitCode: 0, signal: null }),
+        }
+      },
+    },
+    sandbox: undefined,
+  }
+  const env = {
+    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_KEY_0: 'http.https://github.com/.extraHeader',
+    GIT_CONFIG_VALUE_0: 'Authorization: Basic placeholder',
+    GIT_CONFIG_KEY_1: 'credential.helper',
+    GIT_CONFIG_VALUE_1: '',
+  }
+  const result = await runDirectGit({
+    runtime,
+    spec: { timeoutMs: 1000, stdoutMaxBytes: 4096 },
+    gitArgs: ['push', 'origin', 'main'],
+    workdir: process.cwd(),
+    env,
+    policy: { mode: 'danger-full-access', workspaceRoot: process.cwd() },
+    signal: undefined,
+    stdin: undefined,
+  })
+  assert.equal(result.exitCode, 0)
+  assert.deepEqual(result.sandbox, { mode: 'danger-full-access', denied: false })
+  const spawn = captured.find((item) => Array.isArray(item.argv))
+  assert.deepEqual(spawn.argv, ['C:\\git.exe', 'push', 'origin', 'main'])
+  assert.equal(spawn.env.GIT_CONFIG_KEY_0, 'http.https://github.com/.extraHeader')
+  assert.equal(spawn.env.GIT_CONFIG_VALUE_0, 'Authorization: Basic placeholder')
+  assert.equal(spawn.env.GIT_CONFIG_KEY_1, 'credential.helper')
+  assert.equal(spawn.env.GIT_CONFIG_VALUE_1, '')
+})
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exitCode = 1
