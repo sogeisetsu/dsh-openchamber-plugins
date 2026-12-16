@@ -105,10 +105,36 @@ window.__ModuleLoader__.load({
 				return { text: value.text, route: value.route }
 			}
 
+			/** Result shape shared by the plain AI route and both stream terminators. */
+			function aiResult(value) {
+				return {
+					text: value.text, model: value.model, usage: value.usage ?? null,
+					hadReasoning: value.hadReasoning ?? false, effort: value.effort,
+					effortMode: value.effortMode, effortReason: value.effortReason, effortDetail: value.effortDetail,
+				}
+			}
+
+			/** Error reported by an SSE `error` event. */
+			function sseError(path, data) {
+				const error = new Error(data?.error?.message ?? `route ${path} reported a stream error`)
+				error.code = data?.error?.code ?? 'AI_FAILED'
+				return error
+			}
+
+			/** Read a response body as text first so an empty answer keeps its route hint. */
+			async function readErrorPayload(response) {
+				const body = await response.text()
+				let payload = null
+				if (body !== '') {
+					try { payload = JSON.parse(body) } catch { payload = null }
+				}
+				return { body, payload }
+			}
+
 			/** One fragment through the conversation's own model; slower, better on nuance. */
 			async function aiTranslate(request, signal) {
 				const value = await postRoute(routes.aiTranslate, request, signal, 'AI_FAILED')
-				return { text: value.text, model: value.model, usage: value.usage ?? null, hadReasoning: value.hadReasoning ?? false, effort: value.effort, effortMode: value.effortMode, effortReason: value.effortReason, effortDetail: value.effortDetail }
+				return aiResult(value)
 			}
 
 			/**
@@ -154,11 +180,7 @@ window.__ModuleLoader__.load({
 					signal,
 				})
 				if (!response.ok) {
-					const body = await response.text()
-					let payload = null
-					if (body !== '') {
-						try { payload = JSON.parse(body) } catch { payload = null }
-					}
+					const { body, payload } = await readErrorPayload(response)
 					const error = new Error(payload?.error?.message
 						?? (body === ''
 							? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
@@ -169,17 +191,8 @@ window.__ModuleLoader__.load({
 				}
 				const contentType = response.headers?.get?.('content-type') ?? ''
 				if (!contentType.includes('text/event-stream')) {
-					const body = await response.text()
-					let payload = null
-					if (body !== '') {
-						try { payload = JSON.parse(body) } catch { payload = null }
-					}
-					if (payload?.ok === true) {
-						return {
-							text: payload.text, model: payload.model, usage: payload.usage ?? null,
-							hadReasoning: payload.hadReasoning ?? false, effort: payload.effort, effortMode: payload.effortMode, effortReason: payload.effortReason, effortDetail: payload.effortDetail,
-						}
-					}
+					const { body, payload } = await readErrorPayload(response)
+					if (payload?.ok === true) return aiResult(payload)
 					const error = new Error(payload?.error?.message
 						?? (body === ''
 							? `route ${path} answered ${response.status} with no body — restart DSH so the updated Host half loads`
@@ -234,14 +247,9 @@ window.__ModuleLoader__.load({
 							} else if (name === 'text') {
 								try { onPhase?.('outputting') } catch { /* listener-only */ }
 							} else if (name === 'done') {
-								return {
-									text: data?.text, model: data?.model, usage: data?.usage ?? null,
-									hadReasoning: data?.hadReasoning ?? false, effort: data?.effort, effortMode: data?.effortMode, effortReason: data?.effortReason, effortDetail: data?.effortDetail,
-								}
+								return aiResult(data ?? {})
 							} else if (name === 'error') {
-								const error = new Error(data?.error?.message ?? `route ${path} reported a stream error`)
-								error.code = data?.error?.code ?? 'AI_FAILED'
-								throw error
+								throw sseError(path, data)
 							}
 						}
 					}
@@ -250,15 +258,10 @@ window.__ModuleLoader__.load({
 						const parsed = processBlock(buffer)
 						if (parsed !== null) {
 							if (parsed.name === 'done') {
-								return {
-									text: parsed.data?.text, model: parsed.data?.model, usage: parsed.data?.usage ?? null,
-									hadReasoning: parsed.data?.hadReasoning ?? false, effort: parsed.data?.effort, effortMode: parsed.data?.effortMode, effortReason: parsed.data?.effortReason, effortDetail: parsed.data?.effortDetail,
-								}
+								return aiResult(parsed.data ?? {})
 							}
 							if (parsed.name === 'error') {
-								const error = new Error(parsed.data?.error?.message ?? `route ${path} reported a stream error`)
-								error.code = parsed.data?.error?.code ?? 'AI_FAILED'
-								throw error
+								throw sseError(path, parsed.data)
 							}
 						}
 					}

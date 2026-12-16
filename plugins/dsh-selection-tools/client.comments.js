@@ -346,7 +346,7 @@ window.__ModuleLoader__.load({
 		}
 
 		function createCommentsUi({ api, shared, sessions, ops, commentStore }) {
-			const { card, muted, divider, body } = shared;
+			const { card, muted, divider } = shared;
 
 			/** Force a re-render when the host language changes. */
 			function useLocaleTick() {
@@ -535,6 +535,7 @@ window.__ModuleLoader__.load({
 					: true;
 				const state = useInputState(sessionId);
 				const [hint, setHint] = React.useState('');
+				const [, forceRender] = React.useState(0);
 				const hintTimer = React.useRef(0);
 				React.useEffect(() => () => clearTimeout(hintTimer.current), []);
 				const flash = (key) => {
@@ -634,9 +635,13 @@ window.__ModuleLoader__.load({
 					});
 				};
 				const removeRow = (row) => {
-					if (row.decoded !== undefined && row.decoded.id !== '') dismissed.add(row.decoded.id);
+					const id = row.decoded !== undefined && row.decoded.id !== '' ? row.decoded.id : null;
+					const wasDismissed = id !== null && dismissed.has(id);
+					if (id !== null) dismissed.add(id);
 					const outcome = ops.remove({ inputActions: props.inputActions, state, target: row });
-					if (outcome !== 'ok') flash(outcome === 'polluted' ? 'comment.errorPolluted'
+					if (outcome === 'ok') return;
+					if (id !== null && !wasDismissed) dismissed.delete(id);
+					flash(outcome === 'polluted' ? 'comment.errorPolluted'
 						: outcome === 'phase' ? 'comment.errorPhase' : 'comment.errorUnavailable');
 				};
 				const restore = async (id) => {
@@ -693,7 +698,10 @@ window.__ModuleLoader__.load({
 							h('button', {
 								type: 'button', className: 'sr-btn sr-icon-btn',
 								title: api.t('comment.remove'), 'aria-label': api.t('comment.remove'),
-								onClick: () => dismissed.add(id),
+								onClick: () => {
+									dismissed.add(id);
+									forceRender((value) => value + 1);
+								},
 							}, '×')))));
 			}
 

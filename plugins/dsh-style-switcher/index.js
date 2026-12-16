@@ -213,6 +213,23 @@ async function serveAsset(req, res) {
   res.end(req.method === 'HEAD' ? undefined : body)
 }
 
+/** List the fonts installed on this machine for the custom-font picker. */
+async function serveSystemFonts(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { allow: 'GET, HEAD' })
+    res.end()
+    return
+  }
+  // Authentication is the web server's job: `register` ships the route
+  // behind the host's own connection check, so an unauthenticated request
+  // is already refused before this handler runs. The guard that used to sit
+  // here called `connection.authorizeIndex`, which the `connection` service
+  // does not expose (it carries `authentication`, `fetchRoutes`, peers), so
+  // every request got a 404 and the client could never list local fonts.
+  const families = await installedFamilies()
+  sendJson(res, 200, { families })
+}
+
 /**
  * Mount the asset route and the installed-font list. The list is behind the
  * application cookie: font names describe this machine, so they stay local.
@@ -221,26 +238,12 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: ASSET_ROUTE,
-    handler: (req, res) => serveAsset(req, res),
+    handler: serveAsset,
   }), 'style-switcher: bundled assets')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: SYSTEM_ROUTE,
-    handler: async (req, res) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.writeHead(405, { allow: 'GET, HEAD' })
-        res.end()
-        return
-      }
-      // Authentication is the web server's job: `register` ships the route
-      // behind the host's own connection check, so an unauthenticated request
-      // is already refused before this handler runs. The guard that used to sit
-      // here called `connection.authorizeIndex`, which the `connection` service
-      // does not expose (it carries `authentication`, `fetchRoutes`, peers), so
-      // every request got a 404 and the client could never list local fonts.
-      const families = await installedFamilies()
-      sendJson(res, 200, { families })
-    },
+    handler: serveSystemFonts,
   }), 'style-switcher: installed font list')
 }

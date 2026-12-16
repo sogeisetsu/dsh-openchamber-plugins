@@ -22,16 +22,16 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
-| `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
-| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
-| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
-| `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
+| `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
+| `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
+| `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
+| `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
+| `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.3 | renamed from `dsh-mermaid` **1.0.1** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
-| `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
+| `dsh-selection-tools` | 0.5.28 | 0.5.27 → **0.5.28** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
@@ -41,6 +41,23 @@ Not in any `v*` tag yet.
   colours, borders and column widths, preserving inline code pills, link
   styling and text wrapping; the clipboard write starts synchronously through
   a promise-valued `ClipboardItem`. The Markdown copy button is unchanged.
+- `dsh-composer-draft-refine` 0.1.3 rewords the undo rule in plain language.
+- `dsh-collapse-long-user-messages` 0.1.14 stops measuring its own positioned
+  ellipsis as body text, which had pushed the ellipsis further right on every
+  re-sync. Translator lookup and DOM scan bookkeeping are also deduplicated.
+- `dsh-ai-rename` 0.2.10 fixes titles wrapped in a fenced block: the
+  opening fence line is skipped instead of being stripped as the title. The
+  locale dictionary registration now lives in `ctx.effect` so disabling or
+  upgrading cleans it up, and outcome/mark/menu helpers are deduplicated.
+- `dsh-files-show-hidden` 0.1.7 re-arms its alive ref when React replays the
+  effect (StrictMode) and shares the eye outline between its two icons.
+- `dsh-git-operations` 1.5.1 closes batch-mode escapes: `cat-file --batch*`
+  (including `--batch=<format>` and `--batch-command=<format>`), `blame
+  --contents`, and `ls-files -X` / `--exclude-from` / `--exclude-per-directory`
+  are rejected so batch queries cannot read files outside the workspace or
+  object database. Outer cancellation now always reports `tool call aborted`
+  even when it arrives before spawn, and duplicated PowerShell builders,
+  request assembly and result rendering helpers are consolidated.
 - `dsh-git-operations` 1.5.0 adds a Windows direct-argv fast path for single
   `args` calls (skipping the PowerShell wrapper while keeping the sandbox,
   timeout, output caps and per-call credential environment), narrows remote
@@ -91,10 +108,20 @@ Not in any `v*` tag yet.
   fonts without a Medium face previously fell back to regular 400, so group
   headings looked lighter under some visual styles than others. The 600 request
   uses a real bold face or browser-synthesized bold where none exists.
+- `@sogeisetsu/dsh-mermaid` 1.0.4 fixes preview updates and cleanup: a code
+  block that stops being Mermaid now drops its old diagram, stale asynchronous
+  renders can no longer replace a newer diagram or notice, detached Markdown
+  previews release their observers and timers, and PNG export revokes its
+  temporary blob URL after the fallback image loads or fails. Shared SVG size
+  logic is consolidated.
 - `@sogeisetsu/dsh-mermaid` 1.0.3 renames the package: the unscoped
   `dsh-mermaid` name is already published on npm by another author, so it
   cannot be published from this repository. Existing installs keep working
   from their tarball; a fresh install uses the scoped name.
+- `dsh-selection-tools` 0.5.28 fixes ghost comment dismissal and failed
+  removals: clicking the ghost row's × now re-renders immediately, and a
+  failed remove no longer leaves the id suppressed. Shared request parsing,
+  timeout wrappers, AI result mapping and UI helpers are deduplicated.
 - `dsh-selection-tools` 0.5.27 rewrites its plugin description and user docs so
   quoted comments carry the same weight as word lookup and translation, and
   states the staging, restore, file-comment, queue-steer, AI-thinking and

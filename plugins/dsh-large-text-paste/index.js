@@ -83,8 +83,8 @@ async function preview(attachments, request) {
 			chunks.push(buffer)
 		}
 	} catch (error) {
-		// A missing attachment is a normal 404; log everything else so a broken
-		// store or a bad request is not silently reported as "not found".
+		// Any read failure answers 404; log it so a broken store or bad request
+		// is not silently hidden behind that status.
 		console.error('[dsh-large-text-paste] preview read failed', error)
 		return textResponse('not found', 404)
 	}

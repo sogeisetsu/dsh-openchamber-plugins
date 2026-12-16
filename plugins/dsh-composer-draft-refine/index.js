@@ -250,7 +250,7 @@ async function enhance(ctx, payload) {
       const folded = foldSession(eventsOf(log));
       route = folded.route;
       context = folded.lastTurn;
-      if (route === undefined && context === undefined && eventsOf(log).length === 0 && log === undefined) {
+      if (log === undefined) {
         return { ok: false, error: REASON.NOT_FOUND };
       }
     } catch (error) {
@@ -274,11 +274,9 @@ async function enhance(ctx, payload) {
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REWRITE_TIMEOUT_MS);
-  let lastFinish = 'unknown';
   try {
     for (const budget of TOKEN_BUDGETS) {
       const attempt = await runRewriteCall(llm, route, system, userText, sessionId, budget, controller.signal);
-      lastFinish = attempt.finishKind;
       const text = cleanEnhanced(attempt.text);
       if (attempt.finishKind === 'max-tokens') {
         // Truncated text must never replace the draft; only a larger
@@ -292,7 +290,6 @@ async function enhance(ctx, payload) {
       if (text === '') return { ok: false, error: REASON.EMPTY_OUTPUT };
       return { ok: true, text, model: `${route.provider}/${route.model}` };
     }
-    return { ok: false, error: lastFinish === 'max-tokens' ? REASON.TOKEN_LIMIT : REASON.EMPTY_OUTPUT };
   } catch (error) {
     if (controller.signal.aborted) return { ok: false, error: REASON.TIMEOUT };
     return { ok: false, error: REASON.PROVIDER_ERROR, detail: String(error?.message ?? error) };

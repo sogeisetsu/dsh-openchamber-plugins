@@ -156,8 +156,13 @@ window.__ModuleLoader__.load({
 				return h('span', { style: pill, title }, children);
 			}
 
+			/** One AI request state; fields not overridden keep their idle values. */
+			function aiState(state, extra) {
+				return { state, text: '', model: '', usage: null, error: null, phase: 'connecting', ...extra };
+			}
+
 			function useAiTranslation(request) {
-				const [ai, setAi] = React.useState({ state: 'idle', text: '', model: '', usage: null, error: null, phase: 'connecting' });
+				const [ai, setAi] = React.useState(() => aiState('idle'));
 				const controller = React.useRef(null);
 				React.useEffect(() => () => controller.current?.abort(), []);
 				const enabled = api.settings().aiTranslate;
@@ -165,7 +170,7 @@ window.__ModuleLoader__.load({
 					controller.current?.abort();
 					const abort = new AbortController();
 					controller.current = abort;
-					setAi({ state: 'running', text: '', model: '', usage: null, error: null, phase: 'connecting' });
+					setAi(aiState('running'));
 					const setPhase = (phase) => {
 						if (!abort.signal.aborted) setAi(prev => prev.state === 'running' ? { ...prev, phase } : prev);
 					};
@@ -181,21 +186,20 @@ window.__ModuleLoader__.load({
 								{ ...request, targetLanguage: language, aiModel: api.settings().aiModel }, abort.signal);
 						}
 						if (abort.signal.aborted) return;
-						setAi({
-							state: 'done', text: value.text, model: value.model, usage: value.usage,
-							error: null, phase: 'connecting',
+						setAi(aiState('done', {
+							text: value.text, model: value.model, usage: value.usage,
 							hadReasoning: value.hadReasoning === true,
 							effort: typeof value.effort === 'string' ? value.effort : undefined,
 							effortMode: value.effortMode === 'min' || value.effortMode === 'none' ? value.effortMode : undefined,
 							effortReason: typeof value.effortReason === 'string' ? value.effortReason : undefined,
 							effortDetail: typeof value.effortDetail === 'string' ? value.effortDetail : undefined,
-						});
+						}));
 					} catch (failure) {
 						if (abort.signal.aborted) return;
-						setAi({ state: 'failed', text: '', model: '', usage: null, error: failure, phase: 'connecting' });
+						setAi(aiState('failed', { error: failure }));
 					}
 				};
-				const reset = () => setAi({ state: 'idle', text: '', model: '', usage: null, error: null, phase: 'connecting' });
+				const reset = () => setAi(aiState('idle'));
 				return { ai, enabled, run, reset };
 			}
 

@@ -50,14 +50,6 @@ window.__ModuleLoader__.load({
 				return value;
 			}
 
-			/** Localized engine name for a fallback route; service routes stay silent. */
-			function routeLabel(route) {
-				if (route === null || typeof route !== 'object' || route.kind !== 'fallback') return null;
-				if (route.provider === 'bing') return api.t('card.viaBing');
-				if (route.provider === 'google') return api.t('card.viaGoogle');
-				return null;
-			}
-
 			/**
 			 * Which translator answered one fragment, always stated as a full
 			 * sentence so a reader never has to infer what the bare engine name

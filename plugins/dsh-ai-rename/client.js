@@ -26,7 +26,6 @@ window.__ModuleLoader__.load({
 			en: {
 				menu: "AI rename",
 				pending: "AI renaming…",
-				generating: "Generating a title…",
 				success: "Session renamed",
 				failed: "AI rename failed; the title was left unchanged.",
 				unavailable: "AI rename unavailable",
@@ -43,7 +42,6 @@ window.__ModuleLoader__.load({
 			zh: {
 				menu: "AI 重命名",
 				pending: "正在 AI 重命名…",
-				generating: "正在生成标题…",
 				success: "会话已重命名",
 				failed: "AI 重命名失败，原标题未改动。",
 				unavailable: "暂不可用",
@@ -89,6 +87,8 @@ window.__ModuleLoader__.load({
 		 */
 		const outcome = createStore({});
 		const outcomeTimers = {};
+		const SUCCESS_MARK_MS = 3000;
+		const FAILURE_MARK_MS = 8000;
 		const services = { locale: null, menus: null, translate: fallback };
 		let sequence = 0;
 		const currentRun = {};
@@ -128,7 +128,7 @@ window.__ModuleLoader__.load({
 		function setOutcome(sessionId, value, ttlMs) {
 			const next = { ...outcome.getSnapshot() };
 			if (value === null) delete next[sessionId];
-			else next[sessionId] = { ...value, at: Date.now() };
+			else next[sessionId] = { ...value };
 			outcome.set(next);
 			if (outcomeTimers[sessionId] !== undefined) {
 				clearTimeout(outcomeTimers[sessionId]);
@@ -143,6 +143,12 @@ window.__ModuleLoader__.load({
 					outcome.set(cleared);
 				}, ttlMs);
 			}
+		}
+
+		/** Mark one result as failed and notify through the menu service when present. */
+		function failOutcome(sessionId, message) {
+			setOutcome(sessionId, { state: "failure", message }, FAILURE_MARK_MS);
+			services.menus?.notify(message);
 		}
 
 		/** Graceful hint for a Host reason code. */
@@ -212,16 +218,14 @@ window.__ModuleLoader__.load({
 				if (!alive || currentRun[sessionId] !== runId) return; // a newer run owns this session
 				if (!response.ok || data.ok === false) {
 					const message = data.error ? hint(data.error) : services.translate("failed");
-					setOutcome(sessionId, { state: "failure", message }, 8000);
-					services.menus?.notify(message);
+					failOutcome(sessionId, message);
 					return;
 				}
-				setOutcome(sessionId, { state: "success", message: data.title ?? "" }, 3000);
+				setOutcome(sessionId, { state: "success", message: data.title ?? "" }, SUCCESS_MARK_MS);
 			} catch {
 				if (alive && currentRun[sessionId] === runId) {
 					const message = services.translate("failed");
-					setOutcome(sessionId, { state: "failure", message }, 8000);
-					services.menus?.notify(message);
+					failOutcome(sessionId, message);
 				}
 			} finally {
 				if (currentRun[sessionId] === runId) {
@@ -398,7 +402,11 @@ window.__ModuleLoader__.load({
 			apply(ctx) {
 				services.locale = ctx.locale ?? null;
 				services.menus = ctx.contextMenus ?? null;
-				try { ctx.locale.register(NS, DICTS); } catch { /* locale must not block activation */ }
+				try {
+					// ctx.effect owns the disposer, so disabling or upgrading the
+					// bundle drops the old dictionary before the new generation registers.
+					ctx.effect(() => ctx.locale.register(NS, DICTS), 'ai-rename: dictionaries');
+				} catch { /* locale must not block activation */ }
 				try {
 					const bound = ctx.locale.bind(NS);
 					services.translate = key => {
@@ -414,27 +422,26 @@ window.__ModuleLoader__.load({
 
 				ctx.effect(() => installStyles(), "ai-rename: mark styles");
 
+				// Both mark seats share one registration shape.
+				const registerMark = (slot, id, seat) => {
+					ctx.slots.inject(slot, () =>
+						ctx.slots.register({
+							name: slot,
+							id,
+							order: 10,
+						}, createRenameMark(seat))
+					);
+				};
+
 				// Primary seat. DSH mounts this one only while the row's own
 				// status occupies no cell, so it covers the quiet case.
-				ctx.slots.inject("sidebar.session.row.leading", () =>
-					ctx.slots.register({
-						name: "sidebar.session.row.leading",
-						id: "dsh-ai-rename.mark",
-						order: 10,
-					}, createRenameMark("leading"))
-				);
+				registerMark("sidebar.session.row.leading", "dsh-ai-rename.mark", "leading");
 
 				// Fallback seat for the case that used to hide the state: the
 				// model is streaming and the built-in rotating status dot owns the
 				// leading cell. The trailing seat keeps rendering then; CSS hides
 				// this copy whenever the leading one is mounted.
-				ctx.slots.inject("sidebar.session.row.trailing", () =>
-					ctx.slots.register({
-						name: "sidebar.session.row.trailing",
-						id: "dsh-ai-rename.mark.trailing",
-						order: 10,
-					}, createRenameMark("trailing"))
-				);
+				registerMark("sidebar.session.row.trailing", "dsh-ai-rename.mark.trailing", "trailing");
 
 				// The trailing seat is hidden while the row is hovered, which is
 				// exactly where the pointer sits after picking the menu action.
@@ -484,11 +491,14 @@ window.__ModuleLoader__.load({
 						const isPending = pending.getSnapshot()[sessionId] === true;
 						const verdict = status.getSnapshot()[sessionId];
 						const disabled = isPending || verdict?.available === false;
-						const label = isPending
-							? services.translate("pending")
-							: verdict?.available === false
-								? `${services.translate("unavailable")}: ${hint(verdict.reason)}`
-								: services.translate("menu");
+						let label;
+						if (isPending) {
+							label = services.translate("pending");
+						} else if (verdict?.available === false) {
+							label = `${services.translate("unavailable")}: ${hint(verdict.reason)}`;
+						} else {
+							label = services.translate("menu");
+						}
 						return [{
 							id: "ai-rename",
 							label,

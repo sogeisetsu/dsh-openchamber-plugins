@@ -52,14 +52,14 @@ function modalities(value) {
  * @returns one entry per model that discloses a context window or modalities.
  */
 export async function collectModelInfo(llm, signal) {
-  const aborted = () => {
-    if (signal?.aborted !== true) return false;
+  const throwIfAborted = () => {
+    if (signal?.aborted !== true) return;
     throw signal.reason instanceof Error ? signal.reason : new Error('model info aborted');
   };
   const providers = typeof llm?.listProviders === 'function' ? llm.listProviders() : [];
   const items = [];
   for (const provider of Array.isArray(providers) ? providers : []) {
-    aborted();
+    throwIfAborted();
     if (provider === null || typeof provider !== 'object' || typeof provider.id !== 'string') continue;
     let models;
     try {
@@ -67,7 +67,7 @@ export async function collectModelInfo(llm, signal) {
     } catch { continue; }
     if (!Array.isArray(models)) continue;
     for (const model of models) {
-      aborted();
+      throwIfAborted();
       if (model === null || typeof model !== 'object' || typeof model.id !== 'string') continue;
       let resolved = model;
       try {
@@ -75,7 +75,7 @@ export async function collectModelInfo(llm, signal) {
           resolved = await llm.resolveModelInfo(provider.id, model.id, signal);
         }
       } catch { resolved = model; }
-      aborted();
+      throwIfAborted();
       const contextWindow = positive(resolved?.context?.contextWindow);
       const inputModalities = modalities(resolved?.inputModalities ?? model.inputModalities);
       if (contextWindow === undefined && inputModalities === undefined) continue;

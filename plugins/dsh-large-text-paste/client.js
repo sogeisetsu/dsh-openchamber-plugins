@@ -561,10 +561,7 @@ window.__ModuleLoader__.load({
 		 */
 		async function openPreview(ref) {
 			if (ref === undefined || ref === null) return;
-			if (previewState !== null
-				&& previewState.id === ref.attachmentId
-				&& previewState.name === ref.name
-				&& previewState.status !== "unavailable") return;
+			if (previewIsCurrent(ref.attachmentId, ref.name) && previewState.status !== "unavailable") return;
 			setPreviewState({ id: ref.attachmentId, name: ref.name, bytes: ref.bytes, status: "loading" });
 			let text;
 			try {
@@ -1188,6 +1185,24 @@ window.__ModuleLoader__.load({
 				// eslint-disable-next-line react-hooks/exhaustive-deps
 			}, [phase, pending]);
 
+			const choiceButton = (value, labelKey, hintKey) => h(
+				"button",
+				{
+					type: "button",
+					className: `${STYLE_SCOPE}-option`,
+					"data-active": active === value ? "true" : "false",
+					title: t(hintKey),
+					onPointerDown: (event) => {
+						event.preventDefault();
+					},
+					onClick: () => {
+						setActiveOption(value);
+						resolveChoice(pendingRef.current);
+					}
+				},
+				t(labelKey)
+			);
+
 			return h(
 				React.Fragment,
 				null,
@@ -1206,40 +1221,8 @@ window.__ModuleLoader__.load({
 					h(
 						"div",
 						{ className: `${STYLE_SCOPE}-options` },
-						h(
-							"button",
-							{
-								type: "button",
-								className: `${STYLE_SCOPE}-option`,
-								"data-active": active === "attach" ? "true" : "false",
-								title: t("choice.attachHint"),
-								onPointerDown: (event) => {
-									event.preventDefault();
-								},
-								onClick: () => {
-									setActiveOption("attach");
-									resolveChoice(pendingRef.current);
-								}
-							},
-							t("choice.attach")
-						),
-						h(
-							"button",
-							{
-								type: "button",
-								className: `${STYLE_SCOPE}-option`,
-								"data-active": active === "inline" ? "true" : "false",
-								title: t("choice.inlineHint"),
-								onPointerDown: (event) => {
-									event.preventDefault();
-								},
-								onClick: () => {
-									setActiveOption("inline");
-									resolveChoice(pendingRef.current);
-								}
-							},
-							t("choice.inline")
-						)
+						choiceButton("attach", "choice.attach", "choice.attachHint"),
+						choiceButton("inline", "choice.inline", "choice.inlineHint")
 					)
 				)
 			);
@@ -1427,11 +1410,6 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		// Keep-unsent-attachments row with the cost disclosure
 		// ---------------------------------------------------------------------------
-		/** DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon. */
-		function InfoGlyph() {
-			return "i";
-		}
-
 		/** Grace period so a pointer crossing the gap between button and bubble does not close it. */
 		const INFO_CLOSE_DELAY_MS = 160;
 
@@ -1549,7 +1527,8 @@ window.__ModuleLoader__.load({
 							showTip();
 						}
 					},
-					h(InfoGlyph)
+					// DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon.
+					"i"
 				),
 				open && placement !== null && h(
 					"div",

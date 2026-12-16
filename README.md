@@ -17,17 +17,17 @@ Every plugin below is published on npm. Install any of them with one command
 (replace `<profile>` with your DSH profile name), then restart DSH once:
 
 ```sh
-dsh plugin --profile <profile> add dsh-ai-rename@0.2.9
-dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.13
-dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.2
-dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.6
-dsh plugin --profile <profile> add dsh-git-operations@1.5.0
+dsh plugin --profile <profile> add dsh-ai-rename@0.2.10
+dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.14
+dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.3
+dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.7
+dsh plugin --profile <profile> add dsh-git-operations@1.5.1
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.3
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.10
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.27
-dsh plugin --profile <profile> add dsh-style-switcher@1.13.3
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.11
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.28
+dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
 dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 ```
 
@@ -39,17 +39,17 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 
 | Plugin | Version | What it does |
 | --- | --- | --- |
-| [`dsh-ai-rename`](plugins/dsh-ai-rename) | 0.2.9 | AI rename in the sidebar session menu; the title comes from recent turns. |
-| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | 0.1.13 | Folds long user messages to a configurable number of lines, with an expand control. |
-| [`dsh-composer-draft-refine`](plugins/dsh-composer-draft-refine) | 0.1.2 | Sparkle button beside the composer that rewrites your draft into a clearer prompt, with undo. |
-| [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.1.6 | Eye toggle on the files page header to show or hide dotfiles. |
-| [`dsh-git-operations`](plugins/dsh-git-operations) | 1.5.0 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, plus a usage-report skill. |
+| [`dsh-ai-rename`](plugins/dsh-ai-rename) | 0.2.10 | AI rename in the sidebar session menu; the title comes from recent turns. |
+| [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | 0.1.14 | Folds long user messages to a configurable number of lines, with an expand control. |
+| [`dsh-composer-draft-refine`](plugins/dsh-composer-draft-refine) | 0.1.3 | Sparkle button beside the composer that rewrites your draft into a clearer prompt, with undo. |
+| [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.1.7 | Eye toggle on the files page header to show or hide dotfiles. |
+| [`dsh-git-operations`](plugins/dsh-git-operations) | 1.5.1 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, plus a usage-report skill. |
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.9 | Turns large pasted text into a file attachment instead of filling the composer. |
 | [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | Copy buttons on tables in assistant replies; copies one table as Markdown text or a PNG image. |
-| [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.3 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
-| [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.10 | Model picker with row stars, favorites, provider groups and search. |
-| [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.27 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
-| [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.13.3 | Visual styles panel with curated looks and bundled fonts for five text roles. |
+| [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.4 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
+| [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.11 | Model picker with row stars, favorites, provider groups and search. |
+| [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.28 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
+| [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.14.0 | Visual styles panel with curated looks and bundled fonts for five text roles. |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | 2.1.5 | `/summary` row in the slash menu that produces a hand-off-ready session summary. |
 
 ## Skills

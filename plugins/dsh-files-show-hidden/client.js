@@ -149,6 +149,9 @@ window.__ModuleLoader__.load({
 		// ---------------------------------------------------------------------------
 		// Icons (original artwork)
 		// ---------------------------------------------------------------------------
+		/** Shared outline for the open eye and its slashed variant. */
+		const EYE_OUTLINE = "M1.6 8s2.4-3.9 6.4-3.9S14.4 8 14.4 8s-2.4 3.9-6.4 3.9S1.6 8 1.6 8Z";
+
 		function iconProps() {
 			return {
 				viewBox: "0 0 16 16",
@@ -164,7 +167,7 @@ window.__ModuleLoader__.load({
 				"svg",
 				iconProps(),
 				h("path", {
-					d: "M1.6 8s2.4-3.9 6.4-3.9S14.4 8 14.4 8s-2.4 3.9-6.4 3.9S1.6 8 1.6 8Z",
+					d: EYE_OUTLINE,
 					stroke: "currentColor",
 					"stroke-width": "1.3",
 					"stroke-linejoin": "round"
@@ -178,7 +181,7 @@ window.__ModuleLoader__.load({
 				"svg",
 				iconProps(),
 				h("path", {
-					d: "M1.6 8s2.4-3.9 6.4-3.9S14.4 8 14.4 8s-2.4 3.9-6.4 3.9S1.6 8 1.6 8Z",
+					d: EYE_OUTLINE,
 					stroke: "currentColor",
 					"stroke-width": "1.3",
 					"stroke-linejoin": "round",
@@ -219,7 +222,10 @@ window.__ModuleLoader__.load({
 			const aliveRef = React.useRef(true);
 			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
 
-			React.useEffect(() => () => { aliveRef.current = false; }, []);
+			React.useEffect(() => {
+				aliveRef.current = true;
+				return () => { aliveRef.current = false; };
+			}, []);
 
 			// Re-read the saved choice when the page switches to another workspace.
 			React.useEffect(() => {

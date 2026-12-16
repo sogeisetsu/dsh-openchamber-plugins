@@ -41,8 +41,8 @@ and it stops as soon as a title is produced.
 The stream loop accepts `text-delta` (plus a third-party adapter's typed text
 chunk), drops DSH's duplicate full-text `block-end`, and rejects every reasoning
 chunk. `cleanTitle()` strips `<think>` blocks, takes the first non-empty line,
-removes wrapping punctuation and Markdown fences, and truncates to 40 Unicode
-characters.
+skipping a fence-only opening line, removes wrapping punctuation and Markdown
+fences, and truncates to 40 Unicode characters.
 
 Failures are reported by cause — `no-completed-turns`, `no-model`, `not-found`,
 `token-limit`, `provider-error`, `empty-output`, `timeout` — each with its own

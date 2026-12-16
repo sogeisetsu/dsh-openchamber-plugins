@@ -56,10 +56,7 @@ window.__ModuleLoader__.load({
 		const REFERENCE_RE = /(?:^|\s)@(?:"[^"]*"|[^\s@]*[.\\][^\s@]*|\/[^\s@]*|[^\s@]*\/)(?=\s|$)|dsh-resource:\/\//u;
 
 		/** Services captured at apply() time; the claim callbacks close over this record. */
-		const services = {
-			translate: fallbackTranslate,
-			locale: null
-		};
+		const services = { translate: fallbackTranslate };
 
 		/** Module-scope handles the trigger callbacks use; filled by apply(). */
 		const runtime = {
@@ -70,15 +67,14 @@ window.__ModuleLoader__.load({
 		// Menu row glyph
 		// ---------------------------------------------------------------------------
 		/** Row glyph from the browser's shared icon set; a Composition without the module keeps a text-only row. */
-		const icon = (() => {
-			try {
-				const primitives = require("@deepseek-ai/dsh-client-ui-primitives");
-				const glyph = primitives?.IconListPenOutlineRegular;
-				return typeof glyph === "function" ? glyph : null;
-			} catch {
-				return null;
-			}
-		})();
+		let icon = null;
+		try {
+			const primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+			const glyph = primitives?.IconListPenOutlineRegular;
+			if (typeof glyph === "function") icon = glyph;
+		} catch {
+			// Missing module: keep the row text-only.
+		}
 
 		// ---------------------------------------------------------------------------
 		// Prompt
@@ -127,15 +123,14 @@ Respond in the same language the user used most in the conversation.`;
 		 */
 		function sendSummary(sessionId, topic) {
 			const failed = (text) => ({ kind: "error", text });
+			const unavailable = () => Promise.resolve(failed(services.translate("unavailable")));
 			const ctx = runtime.ctx;
-			if (ctx === null) return Promise.resolve(failed(services.translate("unavailable")));
+			if (ctx === null) return unavailable();
 			const sessions = ctx.get("sessions");
-			if (sessions === undefined) return Promise.resolve(failed(services.translate("unavailable")));
+			if (sessions === undefined) return unavailable();
 			const binding = sessions.binding(sessionId);
 			const session = binding?.session;
-			if (session === undefined || typeof session.prompt !== "function") {
-				return Promise.resolve(failed(services.translate("unavailable")));
-			}
+			if (session === undefined || typeof session.prompt !== "function") return unavailable();
 			const text = buildPrompt(topic);
 			// The echo makes the message appear immediately, before the Host
 			// round-trip lands; without it the row still submits, just later.
@@ -271,7 +266,6 @@ Respond in the same language the user used most in the conversation.`;
 				} catch {
 					// Dictionary registration must never block activation.
 				}
-				services.locale = ctx.locale ?? null;
 				try {
 					const bound = ctx.locale.bind(NS);
 					services.translate = (key) => {

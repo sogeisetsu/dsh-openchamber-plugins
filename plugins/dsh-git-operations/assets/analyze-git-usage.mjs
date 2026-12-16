@@ -218,7 +218,6 @@ function main() {
           time: event.time,
           mode,
           units,
-          cwd: typeof args.cwd === 'string' ? args.cwd : cwd,
           workdir: typeof args.cwd === 'string' ? args.cwd : cwd,
           session: entry.session,
         })

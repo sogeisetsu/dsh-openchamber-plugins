@@ -19,16 +19,16 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.9 | 0.2.8 → **0.2.9** |
-| `dsh-collapse-long-user-messages` | 0.1.13 | 0.1.12 → **0.1.13** |
-| `dsh-composer-draft-refine` | 0.1.2 | 0.1.1 → **0.1.2** |
-| `dsh-files-show-hidden` | 0.1.6 | 0.1.5 → **0.1.6** |
-| `dsh-git-operations` | 1.5.0 | 1.4.4 → **1.5.0** |
+| `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
+| `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
+| `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
+| `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
+| `dsh-git-operations` | 1.5.1 | 1.5.0 → **1.5.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.3 | 由 `dsh-mermaid` **1.0.1** 改名 |
+| `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
 | `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
-| `dsh-selection-tools` | 0.5.27 | 0.5.26 → **0.5.27** |
+| `dsh-selection-tools` | 0.5.28 | 0.5.27 → **0.5.28** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
 
@@ -37,6 +37,21 @@
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
   文本换行；剪贴板写入在点击时通过带 Promise 值的 `ClipboardItem` 同步发起。
   Markdown 复制按钮保持不变。
+- `dsh-composer-draft-refine` 0.1.3 用直白措辞说明撤销规则。
+- `dsh-collapse-long-user-messages` 0.1.14 不再把自己定位的省略号当成正文
+  文本测量（此前每次重算都会把省略号继续向右推），并合并了翻译查找与 DOM
+  扫描记账的重复代码。
+- `dsh-ai-rename` 0.2.10 修复被围栏代码块包裹的标题：开头围栏行会被跳过，
+  而不是当成标题剥掉。语言字典注册移入 `ctx.effect`，禁用或升级时会清理；
+  结果、标记与菜单辅助函数已去重。
+- `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
+  激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 1.5.1 修复批量模式的安全逃逸：`cat-file --batch*`
+  （含 `--batch=<format>` 与 `--batch-command=<format>`）、`blame --contents`
+  以及 `ls-files -X` / `--exclude-from` / `--exclude-per-directory` 一律拒绝，
+  避免批量查询读取对象库或工作区之外的文件。外部取消即使在启动子进程前到达
+  也会统一报告 `tool call aborted`；同时合并了 PowerShell 命令构造、请求组装
+  与结果渲染的重复逻辑。
 - `dsh-git-operations` 1.5.0 为单条 `args` 调用增加 Windows 直接 argv 快速
   路径（跳过 PowerShell 包装，同时保留沙箱、超时、输出上限与单次调用凭据
   环境），收窄远端解析并把非敏感远端 URL 缓存 60 秒，新增可选的
@@ -73,8 +88,15 @@
 - `dsh-model-favorites` 2.4.11 把组名字重从 500 提到 600：没有 Medium 字面的
   字体原先会落回 400 常规字重，导致不同视觉风格下组名有的偏粗、有的不加粗。
   改成 600 后，有粗体面时用真实粗体，没有时由浏览器合成粗体。
+- `@sogeisetsu/dsh-mermaid` 1.0.4 修复预览更新与清理：代码块不再属于 Mermaid
+  时会移除旧图表；过期的异步渲染不会覆盖更新的图表或错误提示；脱离文档的
+  Markdown 预览会释放观察器与定时器；PNG 导出的临时 blob URL 会在回退图片
+  加载成功或失败后释放。共享的 SVG 尺寸计算已合并。
 - `@sogeisetsu/dsh-mermaid` 1.0.3 改了包名：无作用域的 `dsh-mermaid` 已有他人在
   npm 上发布，本仓无法用这个名字发布。现有打包安装不受影响；全新安装改用作用域名称。
+- `dsh-selection-tools` 0.5.28 修复幽灵评论的关闭与删除失败回滚：点击幽灵行
+  的 × 立即重新渲染；删除失败时不再错误地保留已被抑制的 id。并合并了请求解析、
+  超时包装、AI 结果映射与界面辅助函数的重复逻辑。
 - `dsh-selection-tools` 0.5.27 重写插件简介与用户文档，让引用评论与查词、翻译
   获得同等篇幅，并用直白说法说明评论暂存与恢复、文件预览评论、队列整队插话、
   AI 思考档位与翻译回落行为。

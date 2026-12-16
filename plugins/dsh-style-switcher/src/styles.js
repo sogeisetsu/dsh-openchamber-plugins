@@ -135,11 +135,6 @@
       // to read. Art anchored to the bottom is offset above the veil instead.
       'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
-      // The host styles code blocks with the `font:` shorthand fed by
-      // --dsw-font-markdown-code-block. If that variable does not resolve on the
-      // element the shorthand is dropped and the block inherits 16px, which reads
-      // larger than the 14px body copy. Pin the intended values explicitly; they
-      // still follow the user's --dsh-code-font-size when the host sets it.
       // Brand mark. The official whale and wordmark artwork stay in place: they
       // are the product's own mark and the mark slot is sized by the host, so
       // swapping its geometry is what broke the hero before. Each look only

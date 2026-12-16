@@ -33,12 +33,14 @@
       // hairline border, which is what happened to Open Code's dark look after
       // its canvas moved to the official #161616. Keep a visible step away from
       // the canvas even when a look declares a code fill of its own.
-      const codeBg = contrastOn(mode.codeBg || mix(bg, ink, 0.06), bg) < 1.04
+      const declaredCodeBg = mode.codeBg || mix(bg, ink, 0.06);
+      const codeBg = contrastOn(declaredCodeBg, bg) < 1.04
         ? mix(bg, ink, mode.dark ? 0.09 : 0.055)
-        : mode.codeBg || mix(bg, ink, 0.06);
-      const inlineCode = contrastOn(mode.inlineCodeBg || mix(bg, ink, 0.09), codeBg) < 1.03
+        : declaredCodeBg;
+      const declaredInlineCodeBg = mode.inlineCodeBg || mix(bg, ink, 0.09);
+      const inlineCode = contrastOn(declaredInlineCodeBg, codeBg) < 1.03
         ? mix(codeBg, ink, 0.06)
-        : mode.inlineCodeBg || mix(bg, ink, 0.09);
+        : declaredInlineCodeBg;
       const primary = mode.primaryFill || ink;
       const onPrimary = mode.onPrimary || readableOn(primary);
       // Links are their own role: several looks (Claude, Open Code) keep the

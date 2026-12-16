@@ -100,18 +100,23 @@ window.__ModuleLoader__.load({
 			translate: fallbackTranslate
 		};
 
-		/** Prefer the slot-provided translator, then fall back to the module locale. */
-		function makeTranslate(t) {
-			if (typeof t !== "function") return services.translate;
-			return (key, params) => {
+		/** Run a translator and fall back when it throws or has no entry for `key`. */
+		function translateWith(t, key, params, fallback) {
+			if (typeof t === "function") {
 				try {
 					const text = t(key, params);
 					if (typeof text === "string" && text.length > 0 && text !== key) return text;
 				} catch {
-					// fall through to the module dictionary
+					// fall through to the fallback translator
 				}
-				return services.translate(key, params);
-			};
+			}
+			return fallback(key, params);
+		}
+
+		/** Prefer the slot-provided translator, then fall back to the module locale. */
+		function makeTranslate(t) {
+			if (typeof t !== "function") return services.translate;
+			return (key, params) => translateWith(t, key, params, services.translate);
 		}
 
 		/** Stable chain election value: one marker per durable user row. */
@@ -312,7 +317,7 @@ window.__ModuleLoader__.load({
 			marker.style.display = "contents";
 			mountPoint.insertAdjacentElement("afterend", marker);
 
-			let currentSettings = getSettings();
+			let settings = getSettings();
 			let expanded = false;
 			let overflowing = false;
 			let button = null;
@@ -331,8 +336,8 @@ window.__ModuleLoader__.load({
 			const render = () => {
 				// Block content is capped inline, before the overflow measurement, so
 				// a collapsed reply reports truncation exactly like a clamped span.
-				if (cap) cap.sync(currentSettings.maxLines, currentSettings.enabled && !expanded);
-				if (currentSettings.enabled && (overflowing || expanded)) {
+				if (cap) cap.sync(settings.maxLines, settings.enabled && !expanded);
+				if (settings.enabled && (overflowing || expanded)) {
 					if (!button) {
 						button = document.createElement("button");
 						button.type = "button";
@@ -353,8 +358,8 @@ window.__ModuleLoader__.load({
 			};
 
 			const measure = () => {
-				if (!currentSettings.enabled || expanded) return;
-				if (cap) cap.sync(currentSettings.maxLines, true);
+				if (!settings.enabled || expanded) return;
+				if (cap) cap.sync(settings.maxLines, true);
 				const next = isTruncated(content);
 				if (next === overflowing) return;
 				overflowing = next;
@@ -380,13 +385,13 @@ window.__ModuleLoader__.load({
 			};
 
 			const unsubscribeSettings = subscribeSettings(() => {
-				currentSettings = getSettings();
-				if (!currentSettings.enabled) {
+				settings = getSettings();
+				if (!settings.enabled) {
 					expanded = false;
 					overflowing = false;
 				}
 				render();
-				if (currentSettings.enabled) scheduleMeasure();
+				if (settings.enabled) scheduleMeasure();
 			});
 
 			let unsubscribeLocale = () => {};
@@ -466,6 +471,9 @@ window.__ModuleLoader__.load({
 				const rects = [];
 				const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 				for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+					// The cap's own ellipsis is positioned over the last visible line and
+					// must not be measured as another text run.
+					if (node.parentElement?.closest(`.${STYLE_SCOPE}-ellipsis`)) continue;
 					if (!node.nodeValue || node.nodeValue.trim() === "") continue;
 					const range = document.createRange();
 					range.selectNodeContents(node);
@@ -537,9 +545,8 @@ window.__ModuleLoader__.load({
 			const clear = () => {
 				if (mode === null) return;
 				mode = null;
-				for (const property of ["max-height", "overflow", "position"]) {
-					element.style.removeProperty(property);
-				}
+				element.style.removeProperty("max-height");
+				element.style.removeProperty("overflow");
 				dropEllipsis();
 				delete element.dataset.dshFoldMode;
 			};
@@ -586,6 +593,31 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/**
+		 * Retire the controller tracked for `row` once its content left the DOM.
+		 * @returns true when a live controller already owns `row`.
+		 */
+		function hasLiveController(row) {
+			const previous = domRows.get(row);
+			if (!previous) return false;
+			if (previous.content.isConnected) return true;
+			previous.destroy();
+			domControllers.delete(previous);
+			domRows.delete(row);
+			return false;
+		}
+
+		function removeRowMarker(row, markerName) {
+			const existing = row.querySelector(`[data-dsh-user-fold="${markerName}"]`);
+			if (existing) existing.remove();
+		}
+
+		function trackController(row, controller) {
+			if (!controller) return;
+			domRows.set(row, controller);
+			domControllers.add(controller);
+		}
+
 		function scanDomRows() {
 			for (const controller of [...domControllers]) {
 				if (!controller.row.isConnected) {
@@ -600,15 +632,8 @@ window.__ModuleLoader__.load({
 					const stack = bubble.parentElement;
 					const row = stack?.parentElement;
 					if (!row || !row.isConnected) continue;
-					const previous = domRows.get(row);
-					if (previous) {
-						if (previous.content.isConnected) continue;
-						previous.destroy();
-						domControllers.delete(previous);
-						domRows.delete(row);
-					}
-					const existing = row.querySelector(`[data-dsh-user-fold="${STEERING_MARKER}"]`);
-					if (existing) existing.remove();
+					if (hasLiveController(row)) continue;
+					removeRowMarker(row, STEERING_MARKER);
 					const content = findText(bubble);
 					if (!content) continue;
 					// Mount directly after the bubble, inside whatever wraps it:
@@ -622,9 +647,7 @@ window.__ModuleLoader__.load({
 						content,
 						markerName: STEERING_MARKER
 					});
-					if (!controller) continue;
-					domRows.set(row, controller);
-					domControllers.add(controller);
+					trackController(row, controller);
 				}
 			} catch (error) {
 				reportDomScanFailure(STEERING_MARKER, error);
@@ -640,15 +663,8 @@ window.__ModuleLoader__.load({
 					const mountPoint = wrapper?.firstElementChild ?? wrapper;
 					const content = findReplyContent(row);
 					if (!mountPoint || !content) continue;
-					const previous = domRows.get(row);
-					if (previous) {
-						if (previous.content.isConnected) continue;
-						previous.destroy();
-						domControllers.delete(previous);
-						domRows.delete(row);
-					}
-					const existing = row.querySelector(`[data-dsh-user-fold="${REPLY_MARKER}"]`);
-					if (existing) existing.remove();
+					if (hasLiveController(row)) continue;
+					removeRowMarker(row, REPLY_MARKER);
 					const controller = createDomFold({
 						row,
 						mountPoint,
@@ -656,9 +672,7 @@ window.__ModuleLoader__.load({
 						markerName: REPLY_MARKER,
 						cap: createBodyCap(content)
 					});
-					if (!controller) continue;
-					domRows.set(row, controller);
-					domControllers.add(controller);
+					trackController(row, controller);
 				}
 			} catch (error) {
 				reportDomScanFailure(REPLY_MARKER, error);
@@ -1156,9 +1170,10 @@ window.__ModuleLoader__.load({
 			`.${STYLE_SCOPE}-tip p{margin:0;}`,
 		].join("");
 
-		function buildClampStyles(maxLines) {
+		/** Clamp, expand-reset, and clock-order rules for one marker selector. */
+		function clampRules(markerSelector, maxLines) {
 			return [
-				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) ${BUBBLE_SELECTOR} > span{`,
+				`:has(> ${markerSelector}) ${BUBBLE_SELECTOR} > span{`,
 				// DSH 0.3.0 renders the user text through the `conversation.user.text`
 				// factory, whose slot anchor sits inside the bubble with an INLINE
 				// `style="display:contents"`. A stylesheet declaration without
@@ -1171,7 +1186,7 @@ window.__ModuleLoader__.load({
 				`line-clamp:${maxLines};`,
 				"overflow:hidden;",
 				"}",
-				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
+				`:has(> ${markerSelector}[data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
 				"display:contents !important;",
 				"-webkit-line-clamp:unset;",
 				"line-clamp:unset;",
@@ -1180,25 +1195,18 @@ window.__ModuleLoader__.load({
 				// Put the control directly under the bubble and the shipped clock/copy
 				// row after it. The row only has a control while the message overflows,
 				// and `order` on the display:contents wrappers is inert otherwise.
-				`:has(> ${ANCHOR_SELECTOR} > [data-dsh-user-fold]) > [data-clock]{order:2;}`,
+				`:has(> ${markerSelector}) > [data-clock]{order:2;}`
+			].join("");
+		}
+
+		function buildClampStyles(maxLines) {
+			return (
+				clampRules(`${ANCHOR_SELECTOR} > [data-dsh-user-fold]`, maxLines) +
 				// Steering rows have no chain seat. Their marker sits directly
 				// under the bubble inside the shipped user row; the same clamp
 				// and clock placement apply.
-				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) ${BUBBLE_SELECTOR} > span{`,
-				"display:-webkit-box !important;",
-				"-webkit-box-orient:vertical;",
-				`-webkit-line-clamp:${maxLines};`,
-				`line-clamp:${maxLines};`,
-				"overflow:hidden;",
-				"}",
-				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"][data-expanded="true"]) ${BUBBLE_SELECTOR} > span{`,
-				"display:contents !important;",
-				"-webkit-line-clamp:unset;",
-				"line-clamp:unset;",
-				"overflow:visible;",
-				"}",
-				`:has(> [data-dsh-user-fold="${STEERING_MARKER}"]) > [data-clock]{order:2;}`
-			].join("");
+				clampRules(`[data-dsh-user-fold="${STEERING_MARKER}"]`, maxLines)
+			);
 		}
 
 		function buildStyles(settings) {
@@ -1221,15 +1229,7 @@ window.__ModuleLoader__.load({
 				}
 				try {
 					const bound = ctx.locale.bind(NS);
-					services.translate = (key, params) => {
-						try {
-							const text = bound(key, params);
-							if (typeof text === "string" && text.length > 0 && text !== key) return text;
-						} catch {
-							// fall through to the bundled dictionary
-						}
-						return fallbackTranslate(key, params);
-					};
+					services.translate = (key, params) => translateWith(bound, key, params, fallbackTranslate);
 				} catch {
 					services.translate = fallbackTranslate;
 				}

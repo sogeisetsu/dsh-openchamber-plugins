@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**1.5.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**1.5.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -105,7 +105,7 @@ abc123 docs: ...
 [batch: 3 commands, 0 failed]
 ```
 
-- **只允许** `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` 的只读形态，以及扩展只读集合 `for-each-ref` / `ls-tree` / `show-ref` / `describe` / `shortlog` / `name-rev` / `blame`：`tag` 仅允许列表形式（`--list`、`--points-at` 等，禁止 `-d`/`-a`/`-f`）、`stash` 仅允许 `list`/`ls`（裸 `git stash` 是写操作）、`worktree` 仅允许 `list`（`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` 全部拒绝）、`config` 必须带显式读标志（`--get`/`--get-all`/`--get-regexp`/`--list`），写/编辑标志与 `--file`/`--blob` 一律拒绝、`branch` 允许 `-vv`/`-avv`/`--all`/`--remotes`/`--list <模式>`，但禁止裸分支名与 `-D/-d/-m/-c/-C`；`check-ignore` 报告给定路径命中哪条 `.gitignore` 规则（不打开文件内容），至少需要一个路径参数，并拒绝 `--stdin`（批量模式不提供 stdin）。`symbolic-ref` 只接受恰好一个 ref，拒绝 `-d`/`--delete`；`reflog` 只允许展示形式（`show`/`list`/`exists` 或默认），拒绝 `expire`/`delete`/`drop` 与写专用选项；`cat-file` 只允许显式对象读取，拒绝 `--batch*`、`--stdin` 与 `--filters`；`shortlog` 拒绝 `--stdin`。禁止前置全局选项（`-c`、`-C`、`--git-dir`、`--exec-path` 等，含 `--opt=value` 内联形式）、`--no-index`、`--output`、`--textconv`（会执行仓库配置里的转换程序）、`remote set-url/prune/update`，`remote` 仅允许 `-v` 和 `get-url`。所有模式的输出都会在返回前统一打码 URL 中的用户名/密码（含密码里出现 `@` 的情况）。
+- **只允许** `status` / `log` / `diff` / `show` / `branch` / `remote` / `tag` / `stash` / `rev-list` / `rev-parse` / `worktree` / `config` / `ls-files` / `check-ignore` / `merge-base` 的只读形态，以及扩展只读集合 `for-each-ref` / `ls-tree` / `show-ref` / `describe` / `shortlog` / `name-rev` / `blame`：`tag` 仅允许列表形式（`--list`、`--points-at` 等，禁止 `-d`/`-a`/`-f`）、`stash` 仅允许 `list`/`ls`（裸 `git stash` 是写操作）、`worktree` 仅允许 `list`（`add`/`remove`/`move`/`prune`/`repair`/`lock`/`unlock` 全部拒绝）、`config` 必须带显式读标志（`--get`/`--get-all`/`--get-regexp`/`--list`），写/编辑标志与 `--file`/`--blob` 一律拒绝、`branch` 允许 `-vv`/`-avv`/`--all`/`--remotes`/`--list <模式>`，但禁止裸分支名与 `-D/-d/-m/-c/-C`；`check-ignore` 报告给定路径命中哪条 `.gitignore` 规则（不打开文件内容），至少需要一个路径参数，并拒绝 `--stdin`（批量模式不提供 stdin）。`symbolic-ref` 只接受恰好一个 ref，拒绝 `-d`/`--delete`；`reflog` 只允许展示形式（`show`/`list`/`exists` 或默认），拒绝 `expire`/`delete`/`drop` 与写专用选项；`cat-file` 只允许显式对象读取，拒绝 `--batch*`（含 `--batch=<format>` 与 `--batch-command=<format>`）、`--stdin` 与 `--filters`；`shortlog` 拒绝 `--stdin`。禁止前置全局选项（`-c`、`-C`、`--git-dir`、`--exec-path` 等，含 `--opt=value` 内联形式）、`--no-index`、`--output`、`--textconv`（会执行仓库配置里的转换程序）、`--contents` / `--exclude-from` / `--exclude-per-directory` / `-X`（会读取对象库或工作区之外的文件）、`remote set-url/prune/update`，`remote` 仅允许 `-v` 和 `get-url`。所有模式的输出都会在返回前统一打码 URL 中的用户名/密码（含密码里出现 `@` 的情况）。
 - 有依赖关系、需要网络或写操作的命令仍用 `args` 分次调用；优先用 Git 自带组合参数（`status -sb`、`log --stat -n 5`、`diff --stat`）直接省掉一次调用。
 - 标记解析失败时只返回原始输出加 `[batch: parse desync]`，不会伪造退出码；整批超时/取消时未执行的段标 `[not run: …]`。
 - 批量在 Windows 任意会话生效（受限或完全权限均可）；非 Windows 用 `args`。实测同机同仓 4 条只读命令：4 次独立 shell 中位 3418ms，单 shell 批量 1746ms（约 1.96×）。

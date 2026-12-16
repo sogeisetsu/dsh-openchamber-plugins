@@ -54,6 +54,18 @@ window.__ModuleLoader__.load({
 				}
 			}
 
+			/** Viewport rectangle of the current selection, or null when it cannot be measured. */
+			function selectionRect() {
+				try {
+					const selection = window.getSelection();
+					if (selection === null || selection.rangeCount === 0) return null;
+					const box = selection.getRangeAt(0).getBoundingClientRect();
+					return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+				} catch {
+					return null;
+				}
+			}
+
 			/** Force a re-render when the host language changes. */
 			function useLocaleTick() {
 				const [, bump] = React.useState(0);
@@ -80,17 +92,9 @@ window.__ModuleLoader__.load({
 				const commentAction = () => {
 					const text = readText();
 					if (typeof text !== 'string' || text.trim() === '') { dismiss(); return; }
-					let rect = null;
-					try {
-						const selection = window.getSelection();
-						if (selection !== null && selection.rangeCount > 0) {
-							const box = selection.getRangeAt(0).getBoundingClientRect();
-							rect = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
-						}
-					} catch { /* placement falls back to centre */ }
 					api.openComment({
 						key: 'new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-						quote: text.trim(), sessionId, inputActions, rect,
+						quote: text.trim(), sessionId, inputActions, rect: selectionRect(),
 					});
 					clearSelection();
 					dismiss();
@@ -99,27 +103,20 @@ window.__ModuleLoader__.load({
 					const selected = readText();
 					if (typeof selected !== 'string' || selected.trim() === '') return;
 					const value = selected.trim();
-					let rect = null;
-					try {
-						const selection = window.getSelection();
-						if (selection !== null && selection.rangeCount > 0) {
-							const box = selection.getRangeAt(0).getBoundingClientRect();
-							rect = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
-						}
-					} catch { /* placement falls back to centre */ }
-					const lookup = api.settings().offlineDict ? api.lookup(value) : null;
+					const current = api.settings();
+					const lookup = current.offlineDict ? api.lookup(value) : null;
 					api.openCard(lookup
 						? {
 							kind: 'word',
 							word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa,
 							context: selectionContext(),
 							sessionId,
-							rect,
+							rect: selectionRect(),
 						}
 						: {
 							kind: 'sentence',
-							payload: { text: value, target: api.settings().targetLanguage, sessionId },
-							rect,
+							payload: { text: value, target: current.targetLanguage, sessionId },
+							rect: selectionRect(),
 						});
 					dismiss();
 				};
@@ -180,11 +177,6 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
-				/** DSH's own help marker is a text glyph in a 16px ring; match it instead of drawing an icon. */
-				function InfoGlyph() {
-					return 'i';
-				}
-
 				/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
 				const INFO_CLOSE_DELAY_MS = 160;
 
@@ -285,7 +277,7 @@ window.__ModuleLoader__.load({
 								setPinned(true);
 								showTip();
 							},
-						}, h(InfoGlyph)),
+						}, 'i'),
 						open && placement !== null
 							? h('div', {
 								ref: tipRef, id, role: 'tooltip', className: 'sr-tip',

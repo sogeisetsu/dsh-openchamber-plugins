@@ -97,8 +97,8 @@
 
     /**
      * Build the replacement `@keyframes dshss-neon-drift` for one page load.
-     * Returns null when there is no document to rand in; the stylesheet's fixed
-     * keyframes are a complete fallback in that case.
+     * `applyNeonPath` keeps the stylesheet's fixed keyframes as a fallback when
+     * there is no document to inject into.
      */
     function neonDriftKeyframes() {
       const rand = neonRandom((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
@@ -112,12 +112,9 @@
           return [p[0], Math.max(16, Math.min(50, p[1])), Math.max(15, Math.min(50, p[2]))];
         });
       });
-      const trackTimes = tracks.map(function (points) {
-        return points.map(function (point) { return point[0]; });
-      });
       const trackAxis = function (track, axis) {
-        return tracks[track].map(function (point, index) {
-          return [trackTimes[track][index], point[axis]];
+        return tracks[track].map(function (point) {
+          return [point[0], point[axis]];
         });
       };
       const leftX = trackAxis(0, 1);

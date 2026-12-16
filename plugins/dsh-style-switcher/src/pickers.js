@@ -44,7 +44,7 @@
       const rootRef = React.useRef(null);
       const searchRef = React.useRef(null);
 
-      const options = fontOptions(props.slot, false, props.systemFonts);
+      const options = fontOptions(props.slot, props.systemFonts);
       const needle = query.trim().toLowerCase();
       const matches = function (option) {
         if (needle === '') return true;

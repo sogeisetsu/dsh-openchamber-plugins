@@ -48,24 +48,18 @@
       /** The one-time cleanup below runs once per page load. */
       let legacyFontsRestored = false;
 
-      /** Generic CSS keywords: they carry no identity, so they never count as a user edit. */
-      const GENERIC_FAMILIES = [
-        'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
-        'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji',
-        '-apple-system', 'blinkmacsystemfont',
-      ];
-
       /**
        * A family list as a comparable set. The host normalises whatever we write
        * (it re-quotes families and may reorder generic keywords), so comparing
        * raw strings would report a difference after every write and the plugin
-       * would mistake its own write for a manual edit.
+       * would mistake its own write for a manual edit. Generic CSS keywords
+       * carry no identity, so they never count as a user edit.
        */
       const familySet = function (value) {
         return String(value === undefined || value === null ? '' : value)
           .split(',')
           .map(function (part) { return part.trim().replace(/^["']|["']$/g, '').toLowerCase(); })
-          .filter(function (part) { return part !== '' && GENERIC_FAMILIES.indexOf(part) === -1; })
+          .filter(function (part) { return part !== '' && !isGenericFamily(part); })
           .sort()
           .join('|');
       };
@@ -297,6 +291,13 @@
           // Logging must never throw.
         }
       };
+      const runPhase = function (key, phase) {
+        try {
+          phase();
+        } catch (error) {
+          reportOnce(key, error);
+        }
+      };
 
       const suspend = function () {
         if (breaker.halted) return;
@@ -343,21 +344,9 @@
 
       const sync = function () {
         if (!allowSync()) return;
-        try {
-          syncAttribute();
-        } catch (error) {
-          reportOnce('attribute', error);
-        }
-        try {
-          syncLayer();
-        } catch (error) {
-          reportOnce('layer', error);
-        }
-        try {
-          syncFonts();
-        } catch (error) {
-          reportOnce('fonts', error);
-        }
+        runPhase('attribute', syncAttribute);
+        runPhase('layer', syncLayer);
+        runPhase('fonts', syncFonts);
       };
 
       // theme/change is emitted synchronously by setFontFamily and by our own
@@ -372,16 +361,8 @@
         queueMicrotask(function () {
           syncScheduled = false;
           if (breaker.halted) return;
-          try {
-            syncAttribute();
-          } catch (error) {
-            reportOnce('attribute', error);
-          }
-          try {
-            syncFonts();
-          } catch (error) {
-            reportOnce('fonts', error);
-          }
+          runPhase('attribute', syncAttribute);
+          runPhase('fonts', syncFonts);
         });
       };
 

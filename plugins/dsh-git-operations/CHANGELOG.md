@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.1 — 2026-12-16
+
+- **Closed three batch-mode escape hatches.** `cat-file` now rejects every
+  `--batch*` form, including `--batch=<format>` and `--batch-command=<format>`;
+  `blame --contents` and `ls-files -X` / `--exclude-from` /
+  `--exclude-per-directory` are rejected because they can read files outside
+  the workspace or object database. The batch-only `-X` rejection leaves
+  `chain` merge options such as `-X ours` unaffected.
+- **Outer cancellation now always reports `tool call aborted`.** When the abort
+  landed while resolving the Git executable or confining the command, the raw
+  `AbortError` could escape instead of the shared abort message.
+- Deduplicated PowerShell command builders, push-URL advice, request field
+  assembly, batch result rendering and environment construction; removed
+  unused fields in the usage analyzer. Test suite remains 112 tests, with
+  assertions covering the new rejected forms.
+
 ## 1.5.0 — 2026-12-16
 
 - **Windows `args` direct argv fast path.** A single Git command now resolves `git` and runs through `ctx.sandbox.confine` + `ctx.subprocess.spawn` when those optional services exist, skipping the fresh PowerShell process while preserving the file-policy sandbox, timeout/kill, output caps and spill files, stdin, abort handling, sandbox denial and runner-failure classification, and the per-call credential environment. `queries`/`chain` keep their one-shell marker protocol; non-Windows and profiles without the services fall back to `ctx.shell`.
