@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Serializer tests for `client.js`.
+ * Serializer and canvas-layout tests for `client.js`.
  *
  * `client.js` runs inside the DSH Web page, so it cannot be imported under
- * Node as-is. The pure serializer section between the
+ * Node as-is. The pure section between the
  * `BEGIN PURE SERIALIZER` / `END PURE SERIALIZER` markers touches no DOM
  * globals, so this script lifts that section out of the real file, evaluates
- * it, and exercises it — including the DOM walker, against plain-object fake
- * nodes that mimic the `nodeType`/`nodeName`/`childNodes`/`getAttribute`
- * surface the walker reads.
+ * it, and exercises it — including the DOM walker against plain-object fake
+ * nodes, colour parsing/compositing, and the line wrapper with a deterministic
+ * measure function.
  *
  * Zero dependencies, Node >= 22. Exit 0 on all-pass, 1 otherwise.
  */
@@ -30,9 +30,18 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns }`
 )
-const { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown } = build()
+const {
+  normalizeCellText,
+  escapeMarkdownCell,
+  cellNodeToMarkdown,
+  rowsToMarkdown,
+  parseCssColor,
+  compositeColor,
+  cssColor,
+  wrapStyledRuns
+} = build()
 
 // --- tiny harness -----------------------------------------------------------
 let passed = 0
@@ -49,6 +58,11 @@ function eq(actual, expected) {
   if (actual !== expected) {
     throw new Error(`expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
   }
+}
+function deepEq(actual, expected, label = '') {
+  const a = JSON.stringify(actual)
+  const b = JSON.stringify(expected)
+  if (a !== b) throw new Error(`${label ? label + ': ' : ''}expected ${b}, got ${a}`)
 }
 
 // --- fake DOM nodes ---------------------------------------------------------
@@ -182,6 +196,95 @@ test('full rendered table round-trips to Markdown', () => {
     rowsToMarkdown([header, body]),
     '| Item | Note |\n| --- | --- |\n| fast | see [docs](https://example.com) |'
   )
+})
+
+// --- CSS colour parsing / compositing ---------------------------------------
+test('parseCssColor reads rgb() and rgba()', () => {
+  deepEq(parseCssColor('rgb(12, 34, 56)'), { r: 12, g: 34, b: 56, a: 1 })
+  deepEq(parseCssColor('rgba(12, 34, 56, 0.5)'), { r: 12, g: 34, b: 56, a: 0.5 })
+  deepEq(parseCssColor('rgb(12 34 56 / 50%)'), { r: 12, g: 34, b: 56, a: 0.5 })
+})
+test('parseCssColor reads hex and transparent', () => {
+  deepEq(parseCssColor('#abc'), { r: 170, g: 187, b: 204, a: 1 })
+  deepEq(parseCssColor('#11223380'), { r: 17, g: 34, b: 51, a: 128 / 255 })
+  deepEq(parseCssColor('transparent'), { r: 0, g: 0, b: 0, a: 0 })
+})
+test('parseCssColor clamps channels and rejects junk', () => {
+  deepEq(parseCssColor('rgb(999, -5, 0)'), { r: 255, g: 0, b: 0, a: 1 })
+  eq(parseCssColor('not-a-colour'), null)
+  eq(parseCssColor(''), null)
+  eq(parseCssColor(null), null)
+})
+test('compositeColor layers translucent colours over an opaque base', () => {
+  deepEq(
+    compositeColor({ r: 0, g: 0, b: 0, a: 0.5 }, { r: 255, g: 255, b: 255, a: 1 }),
+    { r: 128, g: 128, b: 128, a: 1 }
+  )
+  deepEq(
+    compositeColor({ r: 10, g: 20, b: 30, a: 1 }, { r: 255, g: 255, b: 255, a: 1 }),
+    { r: 10, g: 20, b: 30, a: 1 }
+  )
+  deepEq(
+    compositeColor({ r: 10, g: 20, b: 30, a: 0 }, { r: 255, g: 255, b: 255, a: 1 }),
+    { r: 255, g: 255, b: 255, a: 1 }
+  )
+})
+test('cssColor formats opaque and translucent colours', () => {
+  eq(cssColor({ r: 1, g: 2, b: 3, a: 1 }), 'rgb(1, 2, 3)')
+  eq(cssColor({ r: 1, g: 2, b: 3, a: 0.5 }), 'rgba(1, 2, 3, 0.5)')
+  eq(cssColor(null), 'rgba(0, 0, 0, 0)')
+})
+
+// --- wrapStyledRuns (unit-width measure: one unit per character) ------------
+const measureUnit = (value) => value.length
+const lineTexts = (lines) => lines.map((line) => line.map((segment) => segment.text).join(''))
+const run = (text, font = 'f') => ({ text, font })
+
+test('wrapStyledRuns keeps a fitting line as one merged segment', () => {
+  const styleA = run('alpha beta')
+  const lines = wrapStyledRuns([styleA], 10, measureUnit)
+  eq(lines.length, 1)
+  eq(lines[0].length, 1)
+  eq(lines[0][0].text, 'alpha beta')
+  eq(lines[0][0].width, 10)
+})
+test('wrapStyledRuns wraps at spaces and drops the boundary space', () => {
+  const lines = wrapStyledRuns([run('alpha beta')], 7, measureUnit)
+  deepEq(lineTexts(lines), ['alpha', 'beta'])
+})
+test('wrapStyledRuns keeps separate styles as separate segments', () => {
+  const a = run('ab')
+  const b = run('cd')
+  const lines = wrapStyledRuns([a, b], 100, measureUnit)
+  deepEq(
+    lines[0].map((segment) => [segment.text, segment.run]),
+    [['ab', a], ['cd', b]]
+  )
+})
+test('wrapStyledRuns breaks CJK per character', () => {
+  const lines = wrapStyledRuns([run('表格复制')], 2, measureUnit)
+  deepEq(lineTexts(lines), ['表格', '复制'])
+})
+test('wrapStyledRuns wraps a Latin word after CJK characters', () => {
+  const lines = wrapStyledRuns([run('ab中文')], 3, measureUnit)
+  deepEq(lineTexts(lines), ['ab中', '文'])
+})
+test('wrapStyledRuns splits an over-wide word by character', () => {
+  const lines = wrapStyledRuns([run('abcdef')], 3, measureUnit)
+  deepEq(lineTexts(lines), ['abc', 'def'])
+})
+test('wrapStyledRuns honours explicit breaks and collapses whitespace', () => {
+  const lines = wrapStyledRuns(
+    [run('  a   b  '), { break: true }, run('c')],
+    100,
+    measureUnit
+  )
+  deepEq(lineTexts(lines), ['a b', 'c'])
+})
+test('wrapStyledRuns returns one empty line for empty runs', () => {
+  const lines = wrapStyledRuns([], 100, measureUnit)
+  eq(lines.length, 1)
+  eq(lines[0].length, 0)
 })
 
 if (failures.length > 0) {
