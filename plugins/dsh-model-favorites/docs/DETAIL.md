@@ -2,7 +2,7 @@
 
 An OpenChamber-style replacement for the DSH composer's model selector.
 
-Click the model button under the input box: a searchable picker opens with a **★ Favorites** section on top, followed by **Recent** and the provider groups. Every model row has a star — click an empty one to favorite it, a filled one to remove it. A favorite appears in Favorites **and stays in its provider group**, so the normal list position never disappears. Search, collapsible groups, the current-model check mark, inline context badges, fuzzy matching, drag reordering and the thinking controls are built in.
+Click the model button under the input box: a searchable picker opens with a **★ Favorites** section on top, followed by **Recent** and the provider groups. Every model row has a star — click an empty one to favorite it, a filled one to remove it. A favorite appears in Favorites **and stays in its provider group**, so the normal list position never disappears. Search, collapsible groups, the current-model check mark, inline context badges, literal tokenized search with word-local consonant abbreviations, drag reordering and the thinking controls are built in.
 
 ![Model picker with the Favorites shortcut and the hover details card](assets/model-picker.png)
 
@@ -18,7 +18,8 @@ The family defaults to **Source Han Sans** while DSH's text font is untouched, a
 - Clicking a star never switches models; clicking the row does. Favoriting adds the top shortcut and leaves the model in its provider group.
 - Recent keeps the last eight selections, newest first. Favorites do not repeat there; the initial model is not recorded.
 - Inline context badges (`1M`, `200K`) appear only when the Host discloses a context window.
-- Search matches tokenized name/id/provider fields, with a small fuzzy fallback for short tokens.
+- Search requires each token to appear contiguously in the model name, id or provider name. A consonant-only abbreviation may abbreviate one word (`dpsk` finds `DeepSeek`); ordinary words never match scattered letters, so `Fast` does not find `Flash Lite`.
+- A background refresh of the shared model catalog keeps the last good provider groups and current menu visible. Only a cold load with no groups replaces the body with the loading panel.
 - Every section caption is a toggle: click it to fold or unfold the group. Collapsed sections are remembered, and a search always expands them.
 - With an empty search, drag a favorite drag handle or a provider header's grip to reorder that section; `Alt+↑/↓` does the same from the keyboard.
 - At full width the model button shows the provider group next to the model name; the provider (then the thinking level, then the name) is dropped as the composer narrows, and hovering the compact icon still names the full selection.

@@ -4,7 +4,7 @@
 
 English | [简体中文](README.zh.md)
 
-OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group, followed by a **Recent** history. Search, collapsible groups, the current-model check mark, thinking, inline context badges, a context/capability card, fuzzy search, drag reordering of favorites and provider groups, and DSH-matched menu material and typography are built in.
+OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group, followed by a **Recent** history. Search, collapsible groups, the current-model check mark, thinking, inline context badges, a context/capability card, literal tokenized search with word-local abbreviations, drag reordering of favorites and provider groups, and DSH-matched menu material and typography are built in.
 
 ![Model picker with the Favorites shortcut and the hover details card](docs/assets/model-picker.png)
 
@@ -52,7 +52,7 @@ credential is touched.
 ## What it does
 
 - **Trigger** — current model name (through the label seat), its provider group, thinking-level caption, chevron; a dot replaces the chevron while a selection is pending or loading. The trigger holds DSH's 360px seat cap and stages its own collapse from the composer row's width: provider first (≤ 640px row), then the thinking level (≤ 560px), then the model name (≤ 520px), leaving a model-catalog icon button. It deliberately does **not** consume DSH's fit-based `data-model-compact` variables: those toggle on whether the trailing group fits on one line, so they can switch back off when the group wraps and make the seat show the model name again at a narrower window. The row-width stages are monotonic instead. The button's `title` and `aria-label` always carry the full current selection, so the icon still answers "which model am I on?" on hover and in the menu. Long names degrade in the same order inside the 360px cap.
-- **Menu** — DSH's menu material: `--dsw-specific-menu` with the 40px backdrop blur, prominent elevation, 4px inset and a 16px outer radius; 34px rows with a 12px hover radius and `13/20` model text. Group labels are `14/20` semibold (600) in `--dsw-alias-link` (the theme's accent text token, not a hardcoded hue; it falls back to `label-primary`), in the provider's own casing — a step larger than the rows and tinted so a heading never reads as another row. Trade-off, accepted deliberately: a theme that recolours links also recolours these headings. Drag grips and chevrons stay neutral. The real separator is structural: each label is a sticky band painted with `--dsw-alias-menu-group-header-fill` (the token DSH's own menu groups pin their headings with), so it stays visible while its rows scroll under it. Wheel scrolling is eased by the picker and travels half the raw wheel delta, so one standard 100px wheel notch moves about 1.5 of the 34px model rows instead of nearly three; a downward wheel notch that would cross the next group's top stops exactly there, so the sticky label and its first model stay visible together without a backward jump, the next notch holds at the detent, and one more scrolls into the group. Touch, keyboard and programmatic scrolling stay native. A light `--dsw-alias-border-l2` hairline separates one group from the next, and a lighter `l1` hairline separates a group label from its own rows. Search appears when the catalog has more than eight models and matches tokenized name/id/provider fields (substring first, then a short fuzzy fallback); `★ Favorites` comes first (newest favorite first), then `Recent`, then provider groups — a favorite is listed in **both** Favorites and its provider group. A provider header's drag grip reorders providers when the search is empty.
+- **Menu** — DSH's menu material: `--dsw-specific-menu` with the 40px backdrop blur, prominent elevation, 4px inset and a 16px outer radius; 34px rows with a 12px hover radius and `13/20` model text. Group labels are `14/20` semibold (600) in `--dsw-alias-link` (the theme's accent text token, not a hardcoded hue; it falls back to `label-primary`), in the provider's own casing — a step larger than the rows and tinted so a heading never reads as another row. Trade-off, accepted deliberately: a theme that recolours links also recolours these headings. Drag grips and chevrons stay neutral. The real separator is structural: each label is a sticky band painted with `--dsw-alias-menu-group-header-fill` (the token DSH's own menu groups pin their headings with), so it stays visible while its rows scroll under it. Wheel scrolling is eased by the picker and travels half the raw wheel delta, so one standard 100px wheel notch moves about 1.5 of the 34px model rows instead of nearly three; a downward wheel notch that would cross the next group's top stops exactly there, so the sticky label and its first model stay visible together without a backward jump, the next notch holds at the detent, and one more scrolls into the group. Touch, keyboard and programmatic scrolling stay native. A light `--dsw-alias-border-l2` hairline separates one group from the next, and a lighter `l1` hairline separates a group label from its own rows. Search appears when the catalog has more than eight models and matches tokenized name/id/provider fields literally; a consonant-only abbreviation may abbreviate a single word (`dpsk` finds `DeepSeek`), but ordinary words such as `Fast` never match scattered letters across `Flash Lite`; `★ Favorites` comes first (newest favorite first), then `Recent`, then provider groups — a favorite is listed in **both** Favorites and its provider group. A provider header's drag grip reorders providers when the search is empty. A background refresh of the shared model catalog keeps the last good groups and the open menu in place; only a cold load with no groups may show the loading panel.
 - **Favorites** — hover/focus reveals an empty star on unstarred rows; starred rows keep a filled star. Clicking a star never selects the model (`preventDefault` + `stopPropagation`), and the row's own click still selects. Favoriting is a shortcut, not a move: the model stays in its provider group (and can be unfavorited from either copy); the Favorites row is an additional top shortcut. A drag handle on a favorite row reorders the Favorites section, and `Alt+↑/↓` on that handle does the same from the keyboard.
 - **Recent** — the latest eight successful model selections, newest first, recorded both from this picker and from an external current-model change (the initial model is not recorded). Favorites are not repeated in Recent; stale provider/model entries are skipped; the list syncs across tabs.
 - **Inline context** — each row shows the model's context capacity (`1M`, `200K`) when the Host discloses it; unknown models simply have no badge, and the badge never takes space it does not need.
@@ -95,7 +95,7 @@ release install must use a packed tarball.
 
 | Path | Purpose |
 | --- | --- |
-| `client.js` | Picker component, Favorites/Recent/provider-order stores, fuzzy search, drag reordering, details card, style injection, seat registration. |
+| `client.js` | Picker component, Favorites/Recent/provider-order stores, literal token search with word-local abbreviations, drag reordering, details card, style injection, seat registration. |
 | `index.js` | Host half: the read-only model-capability route behind the hover card. |
 | `cordis.patch.yml` | Insert-only bundle row. |
 | `locale/en.json`, `locale/zh.json` | Localized Plugin Manager title, description and detail path. |
@@ -103,6 +103,8 @@ release install must use a packed tarball.
 | `docs/assets/model-picker.png` | Picker screenshot used by both READMEs. |
 | `README.md`, `README.zh.md` | English and Chinese project documentation. |
 | `icon.svg` | Original icon. |
+| `scripts/check-search.mjs` | Zero-dependency regression cases for literal token matching and word-local consonant abbreviations. |
+| `scripts/check-directory-state.mjs` | Zero-dependency guard: warm catalog refreshes keep retained groups visible; only a cold empty directory blocks the menu with a loader. |
 
 ## Verification status
 
@@ -131,7 +133,22 @@ exercised in a Chromium harness and installed from a packed tarball; the live
 picker still needs a visual pass. 2.4.11 raises the group-label weight from 500
 to 600 so a font without a Medium face still reads as a heading instead of
 falling back to regular 400; static checks and packed installation are verified,
-while the live picker still needs a visual pass.
+while the live picker still needs a visual pass. 2.4.12 fixes a search false
+positive and an idle-refresh state bug without changing the menu material or
+motion. Search now requires
+ordinary words to match contiguous text, so `Fast` no longer finds `Flash Lite`
+through scattered letters; consonant-only abbreviations such as `dpsk` still
+find `DeepSeek`, covered by 18 cases in `scripts/check-search.mjs`. The idle
+flash was a real render-branch bug captured by a local timing probe: about 1.18
+seconds after opening, DSH refreshed its shared model catalog and reported
+`loading` while retaining all 52 models, but the picker replaced the usable list
+with a loading panel and shrank from 480px to 207px before recovering roughly
+111ms later. The picker now shows the blocking loader only when there are zero
+groups; retained rows and the trigger chevron stay in place during warm
+refreshes. `scripts/check-directory-state.mjs` runs 12 state cases and rejects
+the old unconditional branch; a browser harness flipping the real directory
+store to warm `loading` keeps a constant 480px menu with 25 rows and no node
+replacement.
 
 ## Provenance
 
