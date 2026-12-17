@@ -166,8 +166,10 @@ window.__ModuleLoader__.load({
     }
 
     // -------------------------------------------------------------------------
-    // Search: every token must match a model field; a short token gets a
-    // subsequence fallback so "dpsk" can find "DeepSeek".
+    // Search: every token must match a model field by substring. Consonant-only
+    // abbreviations may also match one word's consonant skeleton ("dpsk" ->
+    // "DeepSeek"). A real word such as "fast" gets no scattered-letter fallback,
+    // so it must not match "Flash Lite" just because f-a-s-t appear in order.
     // -------------------------------------------------------------------------
     function tokenizeQuery(query) {
       return String(query ?? '')
@@ -176,21 +178,17 @@ window.__ModuleLoader__.load({
         .filter(Boolean);
     }
 
-    function isSubsequence(needle, haystack) {
-      if (needle.length < 3 || needle.length > haystack.length) return false;
-      let at = 0;
-      for (const character of haystack) {
-        if (character === needle[at]) {
-          at += 1;
-          if (at === needle.length) return true;
-        }
-      }
-      return false;
+    function matchesAbbreviation(word, token) {
+      const letters = word.replace(/[aeiou]/g, '');
+      return letters.length >= token.length && letters.startsWith(token);
     }
 
     function matchesSearchToken(field, token) {
       if (field.includes(token)) return true;
-      return token.length >= 3 && isSubsequence(token, field);
+      // Typed abbreviations are consonant clusters; ordinary words (which contain
+      // a vowel) only ever take the substring path above.
+      if (token.length < 3 || /[aeiou]/.test(token)) return false;
+      return field.split(/[^\p{L}\p{N}]+/u).some(word => matchesAbbreviation(word, token));
     }
 
     function matchesModelQuery(entry, query) {
