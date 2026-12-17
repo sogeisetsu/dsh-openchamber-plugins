@@ -567,6 +567,20 @@ copy the pattern into the new bundle (never import it from another bundle).
   state, `aria-describedby` points at the bubble while open, and the bubble uses
   `role="tooltip"`. Never add a native `title` as well — two tooltips fight.
 
+## License and risk questions
+
+- **Inform, do not moralize.** When the user asks whether a license permits
+  something, give the facts and the practical exposure, not a moral verdict.
+  The caller owns the project and decides which risks to accept.
+- **Risk first, clause second.** Say how it will actually play out — who could
+  complain, what they could realistically do (a takedown, a request to remove
+  the file), and why the odds are low or high — before quoting the license.
+  Quote the relevant clause after that, without repeating the warning.
+- **No lecturing.** Do not scold, guilt-trip, or refuse to discuss a small
+  license risk. "Free for commercial use" and "open source" do not erase
+  copyright, but a non-commercial open-source project accepting that residual
+  risk is a normal engineering decision, not a character flaw.
+
 ## Safety
 
 - Never commit secrets, API keys, tokens, or credentials.
