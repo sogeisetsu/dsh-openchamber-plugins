@@ -662,6 +662,18 @@ window.__ModuleLoader__.load({
       getSnapshot() { return EMPTY_STATE; }
     };
 
+    // DSH keeps its last good provider groups while refreshing the shared model
+    // catalog. Only a cold load with nothing to show may replace the list; a
+    // background refresh must leave the usable rows on screen.
+    function blocksCatalogWithLoadingState(stateStatus, groupCount, error) {
+      return error === null && groupCount === 0
+        && (stateStatus === 'loading' || stateStatus === 'idle');
+    }
+
+    function showsColdCatalogLoader(stateStatus, groupCount) {
+      return stateStatus === 'loading' && groupCount === 0;
+    }
+
     function directoryOf(sessionId) {
       if (sessionId === undefined || sessionId === null) return null;
       try {
@@ -2813,7 +2825,7 @@ window.__ModuleLoader__.load({
                 .replace('{name}', failure.name ?? failure.id)
                 .replace('{message}', failure.message ?? '')),
               h('button', { type: 'button', className: 'mfp-retry', onClick: requestLoad }, translate('retry')))));
-        if (error === null && (state.status === 'loading' || (state.status === 'idle' && groups.length === 0))) {
+        if (blocksCatalogWithLoadingState(state.status, groups.length, error)) {
           return h('div', { className: 'mfp-body' },
             warnings,
             h('div', { className: 'mfp-status', role: 'status', 'aria-live': 'polite' },
@@ -3066,7 +3078,7 @@ window.__ModuleLoader__.load({
         effortLabel === undefined
           ? null
           : h('span', { key: 'effort', className: 'mfp-trigger-effort' }, effortLabel),
-        busy || state.status === 'loading'
+        busy || showsColdCatalogLoader(state.status, groups.length)
           ? h('span', { key: 'busy', className: 'mfp-dot' })
           : h('span', { key: 'chevron', className: 'mfp-trigger-chevron' }, h(ChevronIcon, { open }))
       ];
