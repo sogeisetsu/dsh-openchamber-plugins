@@ -26,7 +26,7 @@ dsh plugin --profile <profile> add dsh-git-operations@1.5.1
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.11
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.12
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.28
 dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
 dsh plugin --profile <profile> add dsh-summary-command@2.1.5
@@ -47,7 +47,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.9 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
 | [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | 助手回复里表格的复制按钮；把这一张表格复制为 Markdown 文本或 PNG 图片。 |
 | [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.4 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
-| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.11 | 模型选择器：行内星标、收藏、分组与搜索。 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.12 | 模型选择器：行内星标、收藏、分组与搜索。 |
 | [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.28 | 对话与 Markdown 预览划词：引用评论、单词卡、分段与 AI 翻译。 |
 | [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 1.14.0 | 视觉样式面板：精调外观与五种文本角色的内置字体。 |
 | [`dsh-summary-command`](../plugins/dsh-summary-command) | 2.1.5 | 斜杠菜单里的 `/summary` 行，生成可交接的会话总结。 |

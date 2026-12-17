@@ -30,7 +30,7 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
-| `dsh-model-favorites` | 2.4.11 | 2.4.10 → **2.4.11** |
+| `dsh-model-favorites` | 2.4.12 | 2.4.11 → **2.4.12** |
 | `dsh-selection-tools` | 0.5.28 | 0.5.27 → **0.5.28** |
 | `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
 | `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
@@ -108,6 +108,15 @@ Not in any `v*` tag yet.
   fonts without a Medium face previously fell back to regular 400, so group
   headings looked lighter under some visual styles than others. The 600 request
   uses a real bold face or browser-synthesized bold where none exists.
+- `dsh-model-favorites` 2.4.12 fixes an idle-period flash during background
+  model-catalog refreshes. DSH keeps its last good provider groups while the
+  shared directory reports `loading`, but the picker replaced that usable list
+  with a blocking loading panel and shrank before restoring it roughly 111ms
+  later. Only a cold load with zero groups shows the loader now; retained rows
+  and the trigger chevron stay in place during warm refreshes. Search also now
+  requires ordinary words to match contiguous text, so `Fast` no longer finds
+  `Flash Lite` through scattered letters; consonant-only abbreviations such as
+  `dpsk` still find `DeepSeek`. Menu material and motion are unchanged.
 - `@sogeisetsu/dsh-mermaid` 1.0.4 fixes preview updates and cleanup: a code
   block that stops being Mermaid now drops its old diagram, stale asynchronous
   renders can no longer replace a newer diagram or notice, detached Markdown

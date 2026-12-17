@@ -25,7 +25,7 @@ dsh plugin --profile <profile> add dsh-git-operations@1.5.1
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.11
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.12
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.28
 dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
 dsh plugin --profile <profile> add dsh-summary-command@2.1.5
@@ -47,7 +47,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.9 | Turns large pasted text into a file attachment instead of filling the composer. |
 | [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | Copy buttons on tables in assistant replies; copies one table as Markdown text or a PNG image. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.4 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
-| [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.11 | Model picker with row stars, favorites, provider groups and search. |
+| [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.12 | Model picker with row stars, favorites, provider groups and search. |
 | [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.28 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
 | [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.14.0 | Visual styles panel with curated looks and bundled fonts for five text roles. |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | 2.1.5 | `/summary` row in the slash menu that produces a hand-off-ready session summary. |
