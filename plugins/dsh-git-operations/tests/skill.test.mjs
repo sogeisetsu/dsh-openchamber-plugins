@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import zlib from 'node:zlib'
-import { apply, inject, name, CANDIDATE, ASSETS_DIR, SKILL_NAME } from '../skill.js'
+import { apply, inject, name, CANDIDATE, ASSETS_DIR, SKILL_NAME } from '../git-usage-report-skill.js'
 
 let failed = 0
 let passed = 0
