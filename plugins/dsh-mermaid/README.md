@@ -13,7 +13,7 @@ the bundle directory and plugin row id stay `dsh-mermaid`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.5
 ```
 
 Or install the release tarball from

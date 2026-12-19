@@ -1,6 +1,6 @@
 {
   "name": "@sogeisetsu/dsh-mermaid",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Renders Mermaid fences as diagrams in the DSH conversation and in the right sidebar Markdown preview.",
   "type": "module",
   "main": "index.js",

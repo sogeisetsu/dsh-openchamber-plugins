@@ -18,18 +18,18 @@
 DSH profile 名），装完重启一次 DSH：
 
 ```sh
-dsh plugin --profile <profile> add dsh-ai-rename@0.2.10
-dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.14
-dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.3
-dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.7
-dsh plugin --profile <profile> add dsh-git-operations@2.2.4
-dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.4
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.12
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.28
-dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
-dsh plugin --profile <profile> add dsh-summary-command@2.1.5
+dsh plugin --profile <profile> add dsh-ai-rename@0.2.11
+dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.15
+dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.4
+dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.8
+dsh plugin --profile <profile> add dsh-git-operations@2.2.5
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.10
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.4
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.5
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.13
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.29
+dsh plugin --profile <profile> add dsh-style-switcher@1.14.1
+dsh plugin --profile <profile> add dsh-summary-command@2.1.6
 ```
 
 更喜欢 Release tarball？每次 GitHub Release 都带每个插件一个可直接安装的 tarball，
@@ -39,18 +39,18 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 
 | 插件 | 版本 | 功能 |
 | --- | --- | --- |
-| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 0.2.10 | 侧栏会话菜单的 AI 重命名；标题取自最近轮次。 |
-| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 0.1.14 | 把超长用户消息折叠为可配置的行数，带展开控件。 |
-| [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 0.1.3 | 输入框旁的星星按钮：把草稿改写成更清晰的请求，可一键撤销。 |
-| [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.1.7 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
-| [`dsh-git-operations`](../plugins/dsh-git-operations) | 2.2.4 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告和 Windows 受限工作区写入修复技能。 |
-| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.9 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
-| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.1.3 | 助手回复里表格的复制按钮；把这一张表格复制为 Markdown 文本或 PNG 图片。 |
-| [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.4 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
-| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.12 | 模型选择器：行内星标、收藏、分组与搜索。 |
-| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.28 | 对话与 Markdown 预览划词：引用评论、单词卡、分段与 AI 翻译。 |
-| [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 1.14.0 | 视觉样式面板：精调外观与五种文本角色的内置字体。 |
-| [`dsh-summary-command`](../plugins/dsh-summary-command) | 2.1.5 | 斜杠菜单里的 `/summary` 行，生成可交接的会话总结。 |
+| [`dsh-ai-rename`](../plugins/dsh-ai-rename) | 0.2.11 | 侧栏会话菜单的 AI 重命名；标题取自最近轮次。 |
+| [`dsh-collapse-long-user-messages`](../plugins/dsh-collapse-long-user-messages) | 0.1.15 | 把超长用户消息折叠为可配置的行数，带展开控件。 |
+| [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 0.1.4 | 输入框旁的星星按钮：把草稿改写成更清晰的请求，可一键撤销。 |
+| [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.1.8 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
+| [`dsh-git-operations`](../plugins/dsh-git-operations) | 2.2.5 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告和 Windows 受限工作区写入修复技能。 |
+| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.10 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
+| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.1.4 | 助手回复里表格的复制按钮；把这一张表格复制为 Markdown 文本或 PNG 图片。 |
+| [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.5 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
+| [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.13 | 模型选择器：行内星标、收藏、分组与搜索。 |
+| [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.29 | 对话与 Markdown 预览划词：引用评论、单词卡、分段与 AI 翻译。 |
+| [`dsh-style-switcher`](../plugins/dsh-style-switcher) | 1.14.1 | 视觉样式面板：精调外观与五种文本角色的内置字体。 |
+| [`dsh-summary-command`](../plugins/dsh-summary-command) | 2.1.6 | 斜杠菜单里的 `/summary` 行，生成可交接的会话总结。 |
 
 ## 技能
 

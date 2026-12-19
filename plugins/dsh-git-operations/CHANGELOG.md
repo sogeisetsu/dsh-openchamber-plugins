@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.5 — 2026-12-19
+
+- **License footer in READMEs.** README.md and README.zh.md now end with a
+  short MIT license link to the repository `LICENSE`. Patch version bump
+  alongside the same license-footer update across all repository plugins; no
+  runtime behavior changed.
+
 ## 2.2.4 — 2026-12-19
 
 - **README rewritten for clarity and shorter reading.** Merged the repeated

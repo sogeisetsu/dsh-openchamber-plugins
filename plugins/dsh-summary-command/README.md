@@ -72,7 +72,7 @@ The coupling is recorded here because the repository rules require it.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-summary-command@2.1.5
+dsh plugin --profile <profile> add dsh-summary-command@2.1.6
 ```
 
 Or install the release tarball from
