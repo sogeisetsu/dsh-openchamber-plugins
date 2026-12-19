@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.2.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.2.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
@@ -223,7 +223,7 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 |---|---|
 | 技能正文 | `assets/git-usage-report.md` |
 | 分析脚本 | `assets/analyze-git-usage.mjs`（无第三方依赖，zstd 需要 Node 22.15+） |
-| 提供者 | `skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
+| 提供者 | `git-usage-report-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
 
 - **只读**：脚本只打开 `~/.dsh/sessions`，不写入、不删除。报告会包含工作区路径，对外分享前请先删减。
 - **独立插件行**：关掉 `git-usage-report` 不影响 `git` 工具；没有 skills 服务的 profile 仍能使用工具。

@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.2.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.2.1** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
@@ -223,7 +223,7 @@ The report covers call volume, the `args` / `queries` / `chain` split, command m
 |---|---|
 | Skill body | `assets/git-usage-report.md` |
 | Analysis script | `assets/analyze-git-usage.mjs` (no dependencies, Node 22.15+ for zstd) |
-| Provider | `skill.js` — registers through `ctx.skills.registerProvider()` |
+| Provider | `git-usage-report-skill.js` — registers through `ctx.skills.registerProvider()` |
 
 - **Read-only.** The script opens `~/.dsh/sessions` and never writes to or deletes it. It prints workspace paths, so trim them before sharing a report.
 - **Separate row.** Disabling `git-usage-report` leaves the `git` tool working; a profile without the skills service still gets the tool.

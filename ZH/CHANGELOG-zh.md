@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.2.0 | 2.1.2 → **2.2.0** |
+| `dsh-git-operations` | 2.2.1 | 2.1.2 → **2.2.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -46,6 +46,9 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.2.1 把 `git-usage-report` 的组件名从
+  `dsh-git-operations/skill` 改为 `dsh-git-operations/git-usage-report-skill`
+  （保留 `./skill` 兼容导出），并精简插件详情简介、结尾指向 README。
 - `dsh-git-operations` 2.2.0 新增随包技能 `windows-workspace-write-repair`
   （独立插件行，宽泛元数据覆盖任何 Windows `workspace-write` 写入被拒场景）
   以及插件配置 `workspaceLabelRepair`（默认 `detect`、可选 `auto` 预检修复、
