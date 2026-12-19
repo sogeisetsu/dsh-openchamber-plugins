@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.0.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -206,7 +206,7 @@ Installing this package also adds a second plugin row that provides one skill, `
 node "<base directory>/analyze-git-usage.mjs" --hours 24
 ```
 
-The report covers call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by their real message, round-trip latency, and batching adoption — for example how many `add → commit` sequences ran as one chain versus two separate calls.
+The report covers call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by their real message, round-trip latency, batching adoption (`add → commit` as one chain versus two calls, and chains ending in `push`), and output compaction (explicit `compact: true` / `compact: false` / omitted counts, plus results carrying the `[output compacted` spill marker).
 
 | Item | Where |
 |---|---|
