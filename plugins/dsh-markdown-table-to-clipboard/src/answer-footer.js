@@ -74,7 +74,15 @@
 					h(
 						"div",
 						{ className: "dsh-mtc-duration-title" },
-						h("span", null, translate("durationPanel.title")),
+						h(
+							"span",
+							{ className: "dsh-mtc-duration-title-label" },
+							h("span", {
+								"aria-hidden": true,
+								dangerouslySetInnerHTML: { __html: ICON_TIME }
+							}),
+							translate("durationPanel.title")
+						),
 						h("span", { className: "dsh-mtc-duration-title-value" }, totalText)
 					),
 					h("div", { className: "dsh-mtc-duration-rule", "aria-hidden": true }),
@@ -111,7 +119,15 @@
 							"data-dsh-mtc-duration": "",
 							onClick: () => setOpen((value) => !value)
 						},
-						totalText
+						h("span", {
+							"aria-hidden": true,
+							dangerouslySetInnerHTML: { __html: ICON_TIME }
+						}),
+						h(
+							"span",
+							{ className: "dsh-mtc-duration-label" },
+							`${translate("duration.label")} ${totalText}`
+						)
 					)
 				),
 				panel === null ? null : createPortal ? createPortal(panel, document.body) : panel
