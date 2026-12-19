@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git 操作",
-    "description": "新增 Git 操作工具：只有工作区写权限时也能完成 clone、fetch、pull、push 和本地 Git，不必为网络操作提权。Windows 上单条命令走直接 argv 快速路径，支持批量只读、失败即停的写命令链（末尾可接一条单独带凭据执行的 push）、默认开启的 status/log/diff/show 输出压缩（单次调用可用 compact: false 关闭，完整输出写入 spill 文件）、远端 URL 缓存与可选代理回退；凭据只用于单次调用，输出自动打码，不改文件权限，工作区外仍拒绝。workspaceLabelRepair 可在 Windows 上检测并可选修复工作区写入缺失的低完整性标签。随包附带 git-usage-report 技能和 windows-workspace-write-repair 技能（后者适用于任何 Windows workspace-write 工具）。详细说明见下方。",
+    "description": "新增 Git 操作工具：在受限工作区（workspace-write）内免提权运行 Git，支持批量只读、失败即停的写命令链、输出压缩和 Windows 工作区标签修复检测，并附带 git-usage-report 与 windows-workspace-write-repair 技能。详细见 README。",
     "detail": "README.zh.md"
   }
 }

@@ -1,18 +1,19 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.2.0",
-  "description": "Adds a git tool that runs clone, fetch, pull, push and local Git under workspace-write with no repeated escalation, using a Windows direct-argv fast path for single commands, batched read-only checks, fail-fast write chains, cached remote URL resolution and optional proxy fallback. Bundles a git-usage-report skill that reads session archives to report how the tool is actually used.",
+  "version": "2.2.1",
+  "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, and Windows workspace-label repair detection, with bundled git-usage-report and windows-workspace-write-repair skills.",
   "type": "module",
   "exports": {
     ".": "./index.js",
-    "./skill": "./skill.js",
+    "./git-usage-report-skill": "./git-usage-report-skill.js",
+    "./skill": "./git-usage-report-skill.js",
     "./workspace-repair-skill": "./workspace-repair-skill.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "skill.js",
+    "git-usage-report-skill.js",
     "workspace-repair-skill.js",
     "cordis.patch.yml",
     "locale/*.json",

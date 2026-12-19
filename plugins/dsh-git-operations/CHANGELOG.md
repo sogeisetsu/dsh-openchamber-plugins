@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.1 — 2026-12-19
+
+- **Clearer component names and plugin detail copy.** The `git-usage-report`
+  provider moved from `skill.js` / `dsh-git-operations/skill` to
+  `git-usage-report-skill.js` / `dsh-git-operations/git-usage-report-skill`, so
+  its component name says which skill it provides instead of reading like a
+  generic owner of all skills. The old `./skill` export remains as a
+  backwards-compatible alias. The plugin detail descriptions in
+  `locale/en.json` and `locale/zh.json` are shortened and now end by pointing
+  to the README.
+
 ## 2.2.0 — 2026-12-19
 
 - **New bundled Skill: `windows-workspace-write-repair`** (third plugin row,
