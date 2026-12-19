@@ -2,9 +2,9 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.1.2** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.2.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
-This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
+This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Three call modes
 
@@ -31,7 +31,7 @@ In a `workspace-write` session the agent can already edit files and run local Gi
 2. **The credential helper never runs.** Git for Windows invokes helpers through MSYS2 `sh.exe`, which the sandbox denies a signal pipe (`couldn't create signal pipe`). Git then reports `could not read Username`, which reads like "not signed in" but is not.
 3. **Failures are easy to misread.** A path already inside the workspace can fail with `Permission denied`; `403 denied to <user>` looks like a login problem; a push can exit 0 even when the local tracking ref was not updated; a flaky network connection just fails.
 
-So before this plugin, clone / fetch / pull / push effectively require full access. The plugin keeps the **same** file sandbox and fixes (1) and (2) with the OpenSSL TLS backend and a credential supplied by the Host for that one call. It fixes (3) by classifying failures, annotating partial success, and retrying only safe read-only commands. It never edits file permissions and never moves local writes into the Host process.
+So before this plugin, clone / fetch / pull / push effectively require full access. The plugin keeps the **same** file sandbox and fixes (1) and (2) with the OpenSSL TLS backend and a credential supplied by the Host for that one call. It fixes (3) by classifying failures, annotating partial success, and retrying only safe read-only commands. By default it never edits file permissions and never moves local writes into the Host process; the explicit opt-in `workspaceLabelRepair: "auto"` (or the bundled repair skill after approval) is the limited exception for repairing missing Windows workspace write labels.
 
 ## Before and after installing
 
@@ -161,6 +161,16 @@ Compaction is on by default. It shrinks the model-facing output of `status` / `l
 - Credentials are not cached: every network command still performs the per-call Host `git credential fill` described below. The URL cache stores no credential header.
 - Optional proxy fallback: set plugin config `fallbackProxy` or environment `DSH_GIT_FALLBACK_PROXY` to a proxy URL. After a transient `fetch` / `ls-remote` failure, the one automatic retry prepends `-c http.proxy=<value>`; an explicit proxy already present in `args` is never overridden. `push` and `clone` are still never automatically retried.
 
+### Windows workspace write-label repair
+
+On Windows `workspace-write`, existing workspace files may predate the sandbox Low mandatory integrity label and fail with `unable to unlink old ...: Invalid argument` or write `Permission denied`. Plugin config `workspaceLabelRepair` controls the git tool's response:
+
+- `"detect"` (default): emit a `[hint: ...]` pointing at the bundled `windows-workspace-write-repair` skill and this config. It never changes permissions.
+- `"auto"`: before a worktree-mutating Git command (`switch`, `merge`, `checkout`, `restore`, `rebase`, `pull`, …) or any `chain`, inspect the repository's tracked and non-ignored untracked paths once per workspace/repository and repair missing Low labels with the shared engine; continue the Git command afterward and append a `[note: ...]` with the repaired count.
+- `"off"`: disable both the hint and automatic repair.
+
+The shared `assets/repair-workspace-labels.mjs` engine is also usable directly by the bundled skill. It only acts on Windows, only inside the given workspace root, skips symlinks, never deletes files or edits file contents, and verifies every label it sets.
+
 ## Authentication
 
 - The Host (medium integrity) runs `git credential fill` for the target HTTPS host, outside any repository, with a **temporary copy** of your global Git config so GCM cannot write provider settings into the real `~/.gitconfig`.
@@ -176,7 +186,7 @@ Only in a confined Windows session does the tool append explanations:
 
 | Symptom | What it means | Appended explanation |
 |---|---|---|
-| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`, with the two remedies above. The plugin only detects and explains; it never edits permissions. |
+| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`, with the two remedies above. By default the plugin only detects and explains; `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels. |
 | `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
 | `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
 | `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix such as `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`, or `HTTPS_PROXY` |
@@ -195,6 +205,7 @@ Only in a confined Windows session does the tool append explanations:
 - `queries` and `chain` default to 4 commands and can be configured to 1–8 through plugin config `batchMax` / `chainMax`; invalid values fall back to 4. They work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
 - `chain` accepts only local write commands (including safe `branch -d`/`--delete`) plus at most one final `push`; the push counts toward `chainMax`. Other network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
 - Compaction is on by default (`compactOutput` defaults to `true`); disable it globally with plugin config `compactOutput: false` or per `args`/`queries` call with `compact: false`. It only affects the four read-only commands above and never replaces the host's truncation spill mechanism.
+- `workspaceLabelRepair` defaults to `"detect"`; `"auto"` opts into permission-label repair, and `"off"` disables the hint and repair.
 - The direct argv fast path applies to `args` and a trailing `push` in `chain` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and the local part of `chain` always use the shell executor.
 - Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 
@@ -218,6 +229,18 @@ The report covers call volume, the `args` / `queries` / `chain` split, command m
 - **Separate row.** Disabling `git-usage-report` leaves the `git` tool working; a profile without the skills service still gets the tool.
 - **Format dependency.** Parsing relies on the current `session.v4.jsonl.zstd` layout. If DSH changes it, the script reports zero calls instead of guessing.
 
+## Bundled skill: `windows-workspace-write-repair`
+
+The package also bundles a general Windows repair skill, independent from the git tool. It applies when any command in a Windows `workspace-write` session — git, shell, build tools, package managers, editors — cannot write or replace an existing workspace file and reports `Access is denied`, `Permission denied`, or `unable to unlink old ...: Invalid argument`.
+
+It diagnoses missing Low mandatory integrity labels with a read-only dry run of `assets/repair-workspace-labels.mjs`, then applies the repair only after one explicit full-access approval: grant the current user's full-control entry only where needed and set `(OI)(CI)L` on missing directories / `L` on missing files, verifying each change. The skill is its own plugin row (`windows-workspace-write-repair`) and its description covers non-Git symptoms too, so it remains discoverable even when the git tool is not being used.
+
+| Item | Where |
+|---|---|
+| Skill body | `assets/windows-workspace-write-repair.md` |
+| Repair script | `assets/repair-workspace-labels.mjs` (no dependencies; Windows only) |
+| Provider | `workspace-repair-skill.js` — registers through `ctx.skills.registerProvider()` |
+
 ## Install / uninstall
 
-Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory. It declares DSH `>=0.3.0-rc.1` (`engines.dsh`) — the supported version line. That floor is **not** enforced at install time on DSH 0.3.0-rc.1: a probe declaring `>=9.9.9` installed and loaded anyway, so read it as a compatibility statement rather than a block. The bundle inserts two rows (`git-tool` and `git-usage-report`); each can be disabled independently. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
+Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory. It declares DSH `>=0.3.0-rc.1` (`engines.dsh`) — the supported version line. That floor is **not** enforced at install time on DSH 0.3.0-rc.1: a probe declaring `>=9.9.9` installed and loaded anyway, so read it as a compatibility statement rather than a block. The bundle inserts three rows (`git-tool`, `git-usage-report`, and `windows-workspace-write-repair`); each can be disabled independently. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.2.0 — 2026-12-19
+
+- **New bundled Skill: `windows-workspace-write-repair`** (third plugin row,
+  independent from the git tool and usage-report skill). Its metadata describes
+  the broad Windows `workspace-write` failure class — `Access is denied`,
+  `Permission denied`, `unable to unlink old ...: Invalid argument`, and
+  replace failures from git, shell, build tools, package managers, or editors —
+  so it remains discoverable even when the git tool is not in use. The body and
+  the shared `assets/repair-workspace-labels.mjs` script diagnose with a
+  read-only dry run and repair only after one explicit full-access approval:
+  grant the current user full control where needed, set `(OI)(CI)L` on
+  directories / `L` on files, verify each change, never delete/change contents,
+  skip symlinks, and stay inside the workspace root.
+- **Plugin-level detection and opt-in repair:** new config
+  `workspaceLabelRepair: "detect" | "auto" | "off"` (default `"detect"`).
+  `detect` recognizes the missing-label Git failures on Windows
+  `workspace-write` and appends a hint referencing the bundled skill/config.
+  `auto` runs the shared repair engine before worktree-mutating Git commands
+  (and any `chain`), once per workspace/repository, then continues the command
+  and reports the repaired count. `off` disables both. Detection never changes
+  permissions. Tool tests: 150 → 154; new workspace-repair tests: 7.
+
 ## 2.1.2 — 2026-12-19
 
 - **Review fixes for compaction and chain trailing push.**
