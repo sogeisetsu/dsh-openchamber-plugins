@@ -36,9 +36,12 @@ image.
   that cannot be fetched falls back to its alt text.
 - The duration opens a stat dialog modeled on the turn-usage panel: total,
   model time, first-token wait, generation time, tool time, and (when every
-  timing is recorded) the remaining other time. Values use the same locale
-  units and whole-second flooring as the header; stopped, interrupted, and
-  failed turns hide the duration the same way the header does.
+  timing is recorded) the remaining other time. Rows without recorded timing
+  are omitted; whole-second values are allocated from the total's floored
+  seconds so the top-level rows add up to the shown total and first-token wait
+  + generation equal model time. Values use the same locale units and
+  whole-second flooring as the header; stopped, interrupted, and failed turns
+  hide the duration the same way the header does.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`

@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, resolveExportScale, answerFactsFor }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, resolveExportScale, answerFactsFor }`
 )
 const {
   normalizeCellText,
@@ -44,6 +44,7 @@ const {
   isCopyableTableScope,
   elapsedBetween,
   formatAnswerDuration,
+  formatDurationBreakdown,
   resolveExportScale,
   answerFactsFor
 } = build()
@@ -334,6 +335,84 @@ test('formatAnswerDuration matches the shipped Chat turn format', () => {
   eq(formatAnswerDuration(125000, { hourUnit: '小时', minuteUnit: '分', secondUnit: '秒' }), '2分5秒')
   eq(formatAnswerDuration(-1), '')
   eq(formatAnswerDuration(undefined), '')
+})
+const durationUnits = { hourUnit: 'h ', minuteUnit: 'm ', secondUnit: 's' }
+test('duration breakdown hides unrecorded rows and keeps top-level rows additive', () => {
+  const breakdown = {
+    totalMs: 890_400,
+    modelMs: 694_300,
+    modelRecorded: 1,
+    assistantSteps: 1,
+    ttftMs: 0,
+    ttftRecorded: 0,
+    decodeMs: 0,
+    decodeRecorded: 0,
+    toolMs: 177_200,
+    toolRecorded: 1,
+    toolCalls: 1,
+    complete: true
+  }
+  const rows = formatDurationBreakdown(breakdown, durationUnits)
+  eq(rows.map((row) => row.key).join(','), 'model,tools,other')
+  eq(rows.reduce((sum, row) => sum + row.seconds, 0), 890)
+  eq(rows.find((row) => row.key === 'model').text, '11m 34s')
+  eq(rows.find((row) => row.key === 'tools').text, '2m 57s')
+  eq(rows.find((row) => row.key === 'other').seconds, 19)
+  eq(rows.find((row) => row.key === 'other').text, '19s')
+})
+test('duration breakdown splits model time into token wait and generation without losing a second', () => {
+  const breakdown = {
+    totalMs: 12_400,
+    modelMs: 7_200,
+    modelRecorded: 1,
+    assistantSteps: 1,
+    ttftMs: 1_600,
+    ttftRecorded: 1,
+    decodeMs: 5_600,
+    decodeRecorded: 1,
+    toolMs: 2_500,
+    toolRecorded: 1,
+    toolCalls: 1,
+    complete: true
+  }
+  const rows = formatDurationBreakdown(breakdown, durationUnits)
+  eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,tools,other')
+  const get = (key) => rows.find((row) => row.key === key)
+  eq(get('model').seconds, get('ttft').seconds + get('decode').seconds)
+  eq(get('model').seconds + get('tools').seconds + get('other').seconds, 12)
+  eq(get('ttft').sub, true)
+  eq(get('decode').sub, true)
+})
+test('duration breakdown hides partial or unavailable timing rows', () => {
+  const partialTokens = {
+    totalMs: 3_000,
+    modelMs: 2_000,
+    modelRecorded: 2,
+    assistantSteps: 2,
+    ttftMs: 500,
+    ttftRecorded: 1,
+    decodeMs: 1_500,
+    decodeRecorded: 1,
+    toolMs: 0,
+    toolRecorded: 0,
+    toolCalls: 0,
+    complete: true
+  }
+  const partialRows = formatDurationBreakdown(partialTokens, durationUnits)
+  eq(partialRows.map((row) => row.key).join(','), 'model,tools,other')
+  const incomplete = {
+    totalMs: 5_000,
+    modelMs: 2_000,
+    modelRecorded: 1,
+    assistantSteps: 1,
+    toolMs: 1_000,
+    toolRecorded: 1,
+    toolCalls: 2,
+    complete: false
+  }
+  const incompleteRows = formatDurationBreakdown(incomplete, durationUnits)
+  eq(incompleteRows.map((row) => row.key).join(','), 'model,tools')
+  eq(incompleteRows.every((row) => row.text !== '未记录' && row.text !== 'Not recorded'), true)
 })
 test('resolveExportScale caps long sides below the canvas limit', () => {
   eq(resolveExportScale(800, 600), 2)

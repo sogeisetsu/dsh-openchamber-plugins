@@ -109,9 +109,14 @@ the clipboard.
   with the total time, model time (sum of `step/start` → assistant message),
   first-token wait (`step/start` → first token), generation time (first token
   → assistant message), tool time (`tool/call` → `tool/result`), and the
-  remaining other time when all timings for the turn are recorded. Each row
-  uses the same locale units and flooring as the header; unavailable readings
-  show "Not recorded" / "未记录".
+  remaining other time when all timings for the turn are recorded. Rows whose
+  timing was not recorded (and partial first-token data) are omitted instead
+  of showing "Not recorded" / "未记录"; when only model time is available its
+  sub-rows are hidden too. Displayed whole seconds are allocated from the
+  total's floored seconds (largest fractional remainders first), so the
+  top-level rows add up to the shown total and first-token wait + generation
+  equal model time. Each row uses the same locale units and flooring as the
+  header.
 - **Copy answer as image**: the picture button in the footer copies the
   closing assistant answer (headings, paragraphs, lists, code blocks, tables,
   math, images and inline SVG), not reasoning content, tool calls, or the
@@ -227,7 +232,7 @@ facts). Breaking the cell escaping flips 3 cases red — keep it that way.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.1
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.2
 ```
 
 Or install the release tarball from

@@ -91,8 +91,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.ttft": "First token wait",
 				"durationPanel.decode": "Generation time",
 				"durationPanel.tools": "Tool time",
-				"durationPanel.other": "Other",
-				"durationPanel.unavailable": "Not recorded"
+				"durationPanel.other": "Other"
 			},
 			zh: {
 				copyTable: "点击复制这张表格",
@@ -114,8 +113,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.ttft": "首 token 等待",
 				"durationPanel.decode": "生成用时",
 				"durationPanel.tools": "工具用时",
-				"durationPanel.other": "其他",
-				"durationPanel.unavailable": "未记录"
+				"durationPanel.other": "其他"
 			}
 		};
 
@@ -127,4 +125,3 @@ window.__ModuleLoader__.load({
 			locale: null,
 			translate: fallbackTranslate
 		};
-
