@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.2.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.2.2** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
@@ -189,7 +189,7 @@ Only in a confined Windows session does the tool append explanations:
 | `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`, with the two remedies above. By default the plugin only detects and explains; `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels. |
 | `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
 | `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
-| `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix such as `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`, or `HTTPS_PROXY` |
+| `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix using your own proxy, e.g. `["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]`, or `HTTPS_PROXY` |
 | Non-HTTPS remote | The Host cannot inject a credential | A concrete `git remote set-url --push origin https://…` command |
 
 `ls-remote` and `fetch` are retried once automatically after a transient network failure; a successful retry is marked with `[note: …自动重试一次并成功]`. With `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` set, that retry uses the configured proxy and the note says so. `push` is not retried and says it can be retried. A push that reaches the remote but fails to update `refs/remotes/*` keeps Git's exit code 0 but gets the `[partial success: …]` line last, so 0 cannot hide the error.

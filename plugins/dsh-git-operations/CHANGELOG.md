@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.2 — 2026-12-19
+
+- **No hardcoded proxy in hints or docs.** Removed the machine-specific
+  `DEFAULT_PROXY = http://127.0.0.1:7897` constant; `buildNetworkHint()` now
+  uses a placeholder and a generic example (`http://proxy.example:8080`) and no
+  longer assumes a localhost port or `github.com:443`. The READMEs use the same
+  generic placeholder. Automatic proxy retry still only uses an explicitly
+  configured `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY`.
+
 ## 2.2.1 — 2026-12-19
 
 - **Clearer component names and plugin detail copy.** The `git-usage-report`

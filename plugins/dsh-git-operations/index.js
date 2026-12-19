@@ -1387,8 +1387,6 @@ const TRANSIENT_NETWORK = [
   /Failed to connect[^\r\n]*\bport\s+443\b/i,
 ]
 
-export const DEFAULT_PROXY = 'http://127.0.0.1:7897'
-
 /** Return the concrete denial line, or undefined for an SSH publickey denial. */
 export function sandboxDeniedPath(text) {
   const match = PATH_PERMISSION_DENIED.exec(String(text ?? ''))
@@ -1424,7 +1422,7 @@ export function buildLocalTransportHint(localPaths = []) {
 }
 
 export function buildNetworkHint() {
-  return `[hint: 网络连接失败（本机直连 github.com:443 时通时断）。可在 args 前面加 "-c", "http.proxy=${DEFAULT_PROXY}" 再试一次，例如 ["-c", "http.proxy=${DEFAULT_PROXY}", "fetch", "origin"]；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]`
+  return '[hint: 网络连接失败（直连远端时可能时通时断）。可在 args 前面加 "-c", "http.proxy=<你的代理地址>" 再试一次，例如 ["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]'
 }
 
 /** Normalize an optional proxy value; empty or non-string means disabled. */
