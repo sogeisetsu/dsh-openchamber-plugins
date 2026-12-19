@@ -28,9 +28,9 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.0 | 0.4.0 → **0.5.0** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
-| `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
+| `dsh-markdown-table-to-clipboard` | 0.5.1 | 0.5.0 → **0.5.1** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
+| `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
 | `dsh-style-switcher` | 1.14.1 | 1.14.0 → **1.14.1** |
 | `dsh-summary-command` | 2.1.6 | 2.1.5 → **2.1.6** |
@@ -81,6 +81,18 @@ Not in any `v*` tag yet.
   tool behaviour; the bundled usage analyzer now imports the compaction marker
   from its module, and a blocked/missing `reg` during Windows proxy discovery
   reads as "no system proxy" instead of failing the Git call.
+- `dsh-model-favorites` 2.4.14 splits the 3,275-line hand-written `client.js`
+  into 21 ordered slices under `src/` and generates the single runtime bundle
+  with `scripts/build-client.mjs` (PARTS assertion and `--check`), with no
+  behaviour change.
+- `dsh-markdown-table-to-clipboard` 0.5.1 splits its 2,137-line `client.js`
+  into 10 ordered slices under `src/` and generates the bundle with
+  `scripts/build-client.mjs` (`--check` included); the pure serializer markers
+  stay in `src/serializer.js`.
+- `@sogeisetsu/dsh-mermaid` 1.0.6 splits `src/client-body.js` (1,387 lines)
+  into 12 ordered slices under `src/`; `build.mjs` now concatenates `PARTS`,
+  refuses unregistered source files, and supports `--check`; the vendored
+  Mermaid distribution and runtime body are unchanged.
 - `dsh-git-operations` 2.3.0 stops gating network/permission/partial-push hints
   to confined Windows sessions, resolves a proxy lazily from config, environment
   variables, or the Windows system proxy for accurate copyable hints and

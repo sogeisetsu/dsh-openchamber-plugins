@@ -25,9 +25,9 @@
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.0 | 0.4.0 → **0.5.0** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
-| `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
+| `dsh-markdown-table-to-clipboard` | 0.5.1 | 0.5.0 → **0.5.1** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
+| `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
 | `dsh-style-switcher` | 1.14.1 | 1.14.0 → **1.14.1** |
 | `dsh-summary-command` | 2.1.6 | 2.1.5 → **2.1.6** |
@@ -70,6 +70,15 @@
   下 17 个按职责划分的模块，工具行为不变；随包用量分析脚本改为从对应模块导入
   压缩标记；Windows 代理探测中 `reg` 无法启动时按「无系统代理」处理，不再导致
   Git 调用失败。
+- `dsh-model-favorites` 2.4.14 把 3,275 行手写的 `client.js` 拆成 `src/`
+  下 21 个有序片段，由 `scripts/build-client.mjs` 生成单个运行时 bundle
+  （带 PARTS 校验与 `--check`），行为不变。
+- `dsh-markdown-table-to-clipboard` 0.5.1 把 2,137 行的 `client.js` 拆成
+  `src/` 下 10 个有序片段，由带 `--check` 的 `scripts/build-client.mjs`
+  生成；纯序列化标记保留在 `src/serializer.js`。
+- `@sogeisetsu/dsh-mermaid` 1.0.6 把 1,387 行的 `src/client-body.js` 拆成
+  `src/` 下 12 个有序片段；`build.mjs` 改为按 `PARTS` 拼接、拒绝未登记的
+  源码文件并支持 `--check`；随包的 Mermaid 发行版与运行时主体不变。
 - `dsh-git-operations` 2.3.0 不再只在受限 Windows 会话追加网络/权限/部分成功
   提示；按需从配置、环境变量或 Windows 系统代理解析代理地址，用于准确可复制的
   网络提示和任意权限模式下的 `ls-remote`/`fetch` 重试；找不到代理时把占位地址
