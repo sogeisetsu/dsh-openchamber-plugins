@@ -1612,11 +1612,14 @@ export function buildFailureHints(result, context = {}) {
  * deterministically before it reaches the model. The original output is kept
  * in a spill file (URL userinfo redacted) and its path is appended to the
  * result, so no information is lost — only moved out of the context window.
- * Default is off; raw git passes through unchanged.
+ * Compaction is on by default (`compactOutput` defaults to true) and a
+ * per-call `compact: boolean` overrides it; when disabled raw git passes
+ * through unchanged.
  * -------------------------------------------------------------------------- */
 
 export const COMPACT_STATUS_MAX_LINES = 20
 export const COMPACT_LOG_MAX_COMMITS = 10
+export const COMPACT_LOG_EXTENDED_MAX_LINES = 60
 export const COMPACT_DIFF_MAX_LINES = 60
 export const COMPACT_DIFF_PREVIEW_LINES = 15
 export const COMPACT_DIFF_SUMMARY_MAX_FILES = 20
@@ -1714,9 +1717,48 @@ function parseMediumLog(stdout) {
   return commits.map((commit) => `${commit.hash} ${commit.subject}`)
 }
 
-function compactLogOutput(stdout) {
+const LOG_EXTENDED_FLAGS = new Set([
+  '--stat', '--numstat', '--shortstat', '--name-only', '--name-status', '--raw',
+  '--summary', '--patch', '-p', '-u', '--unified', '--cc', '--dirstat',
+  '--compact-summary',
+])
+
+function logRequestsExtendedOutput(args) {
+  if (!Array.isArray(args)) return false
+  return args.some((arg) => {
+    if (typeof arg !== 'string') return false
+    if (LOG_EXTENDED_FLAGS.has(arg)) return true
+    if (arg.startsWith('--stat=') || arg.startsWith('--unified=')
+      || arg.startsWith('--dirstat=') || arg.startsWith('--compact-summary=')
+      || /^-U\d+$/.test(arg) || /^-u\d+$/.test(arg)) return true
+    return /^-[A-Za-z]*p[A-Za-z]*$/.test(arg)
+  })
+}
+
+function logOutputHasExtendedSections(lines) {
+  return lines.some((line) => (
+    /^\s+\S.*\|\s+(?:\d+\s+[+-]+|Bin\b)/.test(line)
+    || /^\d+\t\d+\t/.test(line)
+    || /^\s+\d+ files? changed(?:,|$)/.test(line)
+    || line.startsWith('diff --git ')
+    || line.startsWith('diff --cc ')
+  ))
+}
+
+function compactLogOutput(stdout, args = []) {
   const lines = splitOutputLines(stdout)
   if (lines.length === 0) return { text: stdout, changed: false }
+  // `--stat`/`--numstat`/`--name-only`/`-p` logs carry more than commit
+  // headers; collapsing them to one line per commit would drop the stat or
+  // patch the caller asked for. Keep the output and only cap very long logs.
+  if (logRequestsExtendedOutput(args) || logOutputHasExtendedSections(lines)) {
+    if (lines.length <= COMPACT_LOG_EXTENDED_MAX_LINES) return { text: stdout, changed: false }
+    const kept = lines.slice(0, COMPACT_LOG_EXTENDED_MAX_LINES)
+    return {
+      text: [...kept, appendedLineMarker(lines.length - kept.length)].join('\n'),
+      changed: true,
+    }
+  }
   const parsed = parseMediumLog(stdout)
   if (parsed !== undefined) {
     const kept = parsed.slice(0, COMPACT_LOG_MAX_COMMITS)
@@ -1829,11 +1871,11 @@ function compactShowOutput(stdout) {
 }
 
 /** Compact one read-only command's stdout; returns the input untouched otherwise. */
-export function compactGitStdout(command, stdout) {
+export function compactGitStdout(command, stdout, args = []) {
   if (typeof stdout !== 'string' || stdout.trim() === '') return { text: stdout, changed: false }
   switch (command) {
     case 'status': return compactStatusOutput(stdout)
-    case 'log': return compactLogOutput(stdout)
+    case 'log': return compactLogOutput(stdout, args)
     case 'diff': return compactDiffOutput(stdout)
     case 'show': return compactShowOutput(stdout)
     default: return { text: stdout, changed: false }
@@ -1872,7 +1914,7 @@ export function compactResultForCommand(args, result) {
   if (command === undefined) return result
   const stdout = result.stdout?.text
   if (typeof stdout !== 'string' || stdout === '') return result
-  const compacted = compactGitStdout(command, stdout)
+  const compacted = compactGitStdout(command, stdout, args)
   if (!compacted.changed) return result
   let spillPath
   try {

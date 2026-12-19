@@ -8,6 +8,7 @@ import {
   COMPACT_DIFF_MAX_LINES,
   COMPACT_DIFF_PREVIEW_LINES,
   COMPACT_LOG_MAX_COMMITS,
+  COMPACT_LOG_EXTENDED_MAX_LINES,
   COMPACT_STATUS_MAX_LINES,
   buildAuthConfig,
   buildChainCommand,
@@ -1647,6 +1648,51 @@ test('compactGitStdout caps already-one-line log output', () => {
   const out = result.text.split('\n')
   assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
   assert.match(out.at(-1), /省略 2 行/)
+})
+
+test('compactGitStdout keeps log --stat output instead of collapsing it to subjects', () => {
+  const raw = [
+    `commit ${'a'.repeat(40)}`,
+    'Author: Tester <t@example.com>',
+    'Date:   Mon Dec 1 00:00:00 2025 +0000',
+    '',
+    '    add feature',
+    '',
+    ' README.md | 2 +-',
+    ' 1 file changed, 1 insertion(+), 1 deletion(-)',
+  ].join('\n')
+  assert.deepEqual(compactGitStdout('log', raw), { text: raw, changed: false })
+  assert.deepEqual(compactGitStdout('log', raw, ['log', '--stat', '-1']), { text: raw, changed: false })
+  const result = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  assert.equal(compactResultForCommand(['log', '--stat', '-1'], result), result)
+})
+
+test('compactGitStdout keeps patch and stat lines when capping a long log', () => {
+  const lines = [
+    `commit ${'b'.repeat(40)}`,
+    'Author: Tester <t@example.com>',
+    'Date:   Mon Dec 1 00:00:00 2025 +0000',
+    '',
+    '    stat commit',
+    '',
+  ]
+  for (let i = 0; i < COMPACT_LOG_EXTENDED_MAX_LINES + 15; i += 1) lines.push(` file-${i}.js | 1 +`)
+  const raw = lines.join('\n')
+  const result = compactGitStdout('log', raw)
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_LOG_EXTENDED_MAX_LINES + 1)
+  assert.equal(out[0], `commit ${'b'.repeat(40)}`)
+  assert.match(result.text, /file-5\.js \| 1 \+/)
+  assert.match(out.at(-1), /省略 \d+ 行/)
+})
+
+test('compactGitStdout treats --name-only as extended log output', () => {
+  const raw = verboseLog(1)
+  assert.deepEqual(
+    compactGitStdout('log', raw, ['log', '--name-only', '-1']),
+    { text: raw, changed: false },
+  )
 })
 
 test('compactGitStdout leaves a small diff unchanged', () => {
