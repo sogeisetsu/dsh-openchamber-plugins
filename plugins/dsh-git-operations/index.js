@@ -172,22 +172,33 @@ export function isAllowedBatchQuery(args) {
   if (hasDeniedOption(args)) return false
   if (command === 'branch') {
     // Read-only listing flags. Positional args are allowed only as a pattern
-    // after --list; mutating flags (-D/-d/-m/-M/-c/-C/--set-upstream-to) are
-    // not in this set, so they can never pass.
+    // after a listing flag; mutating flags (-D/-d/-m/-M/-c/-C/--set-upstream-to)
+    // are not in this set, so they can never pass.
     const BRANCH_READ_FLAGS = new Set([
       '--show-current', '--list', '-l', '-a', '--all', '-r', '--remotes',
       '-v', '-vv', '-avv', '-rvv',
       '--verbose', '--no-color', '--sort', '--format', '--merged', '--no-merged',
       '--contains', '--points-at', '--abbrev',
     ])
+    // Commit/object filters take their value as `--flag=<value>` or as the
+    // following token. Both forms put `git branch` into listing mode, so bare
+    // patterns after them can never be read as a branch to create.
+    const BRANCH_FILTER_FLAGS = new Set([
+      '--merged', '--no-merged', '--contains', '--points-at',
+    ])
+    const BRANCH_LIST_PREFIXES = [
+      '--list=', '--merged=', '--no-merged=', '--contains=', '--points-at=',
+    ]
     let sawList = false
     for (const item of args.slice(1)) {
       if (item.startsWith('-')) {
+        const isListPrefix = BRANCH_LIST_PREFIXES.some((prefix) => item.startsWith(prefix))
         if (!BRANCH_READ_FLAGS.has(item)
           && !item.startsWith('--sort=')
           && !item.startsWith('--format=')
-          && !item.startsWith('--list=')) return false
-        if (item === '--list' || item === '-l' || item.startsWith('--list=')) sawList = true
+          && !isListPrefix) return false
+        if (item === '--list' || item === '-l' || isListPrefix
+          || BRANCH_FILTER_FLAGS.has(item)) sawList = true
       } else if (!sawList) {
         return false // a bare name would be a mutation target
       }

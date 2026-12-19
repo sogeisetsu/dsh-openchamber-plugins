@@ -662,6 +662,13 @@ if (process.platform === 'win32') {
     assert.equal(isAllowedBatchQuery(['branch', '--all']), true)
     assert.equal(isAllowedBatchQuery(['branch', '--list', '--all', '*e21730dd*']), true)
     assert.equal(isAllowedBatchQuery(['branch', '--remotes', '--list', 'feature/*']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--merged', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--no-merged', 'main']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--contains', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--points-at', 'HEAD']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '-a', '--no-merged', 'main']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--no-merged=main', 'feature/*']), true)
+    assert.equal(isAllowedBatchQuery(['branch', '--merged', 'HEAD', '--list', 'feature/*']), true)
   })
 
   test('isAllowedBatchQuery rejects config writes and file escapes', () => {
@@ -697,7 +704,10 @@ if (process.platform === 'win32') {
       ['check-ignore', '--no-index', 'x'], ['check-ignore', '-v'],
       ['check-ignore', '--', '-weird-name'], ['check-ignore', 'x', '--output=y'],
       ['branch', '--all', 'x'], ['branch', '--remotes', 'x'],
+      ['branch', '--show-current', 'x'],
       ['branch', '--delete', 'x'], ['branch', '--all', '--move', 'a', 'b'],
+      ['branch', '--merged', 'HEAD', '-D', 'x'], ['branch', '--no-merged', 'main', '--delete', 'x'],
+      ['branch', '--merged=HEAD', '--set-upstream-to=origin/main'],
     ]) {
       assert.equal(isAllowedBatchQuery(q), false, q.join(' '))
     }
