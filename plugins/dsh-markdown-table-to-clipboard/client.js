@@ -1,3 +1,4 @@
+// GENERATED FILE — do not edit. Built from src/ by `node scripts/build-client.mjs`.
 /**
  * dsh-markdown-table-to-clipboard — copy one rendered Markdown table.
  *

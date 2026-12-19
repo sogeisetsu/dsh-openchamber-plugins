@@ -187,14 +187,38 @@ inserted.
 Zero-dependency, run from the repository root:
 
 ```sh
+node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs --check
 node --check plugins/dsh-markdown-table-to-clipboard/client.js
 node --check plugins/dsh-markdown-table-to-clipboard/index.js
 node plugins/dsh-markdown-table-to-clipboard/scripts/test-serializer.mjs
 node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 ```
 
-`test-serializer.mjs` lifts the pure section out of `client.js` (between the
-`BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
+`client.js` is generated from ordered slices under `src/` by
+`scripts/build-client.mjs` (the Host serves one script and the Module Loader
+cannot resolve relative imports). The builder refuses to run when `src/` and
+its `PARTS` list disagree; `--check` exits 1 when `client.js` is stale. Rebuild
+after editing `src/`:
+
+```sh
+node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs
+```
+
+| Slice | Responsibility |
+| --- | --- |
+| `00-boot.js` | loader wrapper, constants, dictionaries |
+| `serializer.js` | pure serializer, colour/wrapping helpers, duration/export facts |
+| `hide-feedback.js` | hide-feedback preference store and attribute sync |
+| `table-read.js` | rendered-table/cell reads and computed-style helpers |
+| `table-png.js` | table layout, canvas painting, PNG clipboard copy |
+| `answer-export.js` | whole-answer DOM clone, style/font/image inlining, PNG render |
+| `table-toolbar.js` | table buttons, decoration, scanning and clicks |
+| `answer-footer.js` | answer duration breakdown and actions component |
+| `settings.js` | General-settings feedback row |
+| `plugin.js` | DOM observer and module registration |
+
+`test-serializer.mjs` lifts the pure section out of the generated `client.js`
+(between the `BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
 the styled line wrapper, the table-scope predicate, and the answer footer
 helpers (header-exact duration formatting, export scale, snapshot timing
@@ -203,7 +227,7 @@ facts). Breaking the cell escaping flips 3 cases red — keep it that way.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.1
 ```
 
 Or install the release tarball from
