@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.2.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.2.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
@@ -189,7 +189,7 @@ abc123 docs: ...
 | `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写` 与上述两种处置；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可补缺失标签 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
-| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 可复制的前缀，如 `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
+| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 填入你自己的代理后可复制，如 `["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
 
 `ls-remote` 和 `fetch` 遇瞬时网络失败自动重试一次，重试成功会显示 `[note: …自动重试一次并成功]`；设置了 `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` 时，这次重试会使用配置的代理，并在提示里说明。`push` 不自动重试，但会注明可重试。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 自身的退出码仍是 0，工具会把 `[partial success: …]` 放在最后一行，不让 0 掩盖错误。
