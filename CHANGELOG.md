@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.1.0 | 1.5.1 → **2.1.0** |
+| `dsh-git-operations` | 2.1.1 | 1.5.1 → **2.1.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -51,6 +51,10 @@ Not in any `v*` tag yet.
   upgrading cleans it up, and outcome/mark/menu helpers are deduplicated.
 - `dsh-files-show-hidden` 0.1.7 re-arms its alive ref when React replays the
   effect (StrictMode) and shares the eye outline between its two icons.
+- `dsh-git-operations` 2.1.1 fixes compaction collapsing extended `git log`
+  output (`--stat`, `--numstat`, `--name-only`, `-p`, …) into one-line commit
+  subjects: extended output is now kept as-is up to 60 lines and only
+  line-capped beyond that, while ordinary medium `log` still compacts.
 - `dsh-git-operations` 2.1.0 refreshes the bundled `git-usage-report` skill
   and analysis script for the new tool behavior: it documents and reports the
   optional trailing `chain` push, per-call `compact` usage and default-on

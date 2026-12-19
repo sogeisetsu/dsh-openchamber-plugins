@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.1 — 2026-12-19
+
+- **Fixed: `git log` with `--stat` / `--numstat` / `--name-only` / `-p`
+  and other extended output is no longer collapsed to one-line commits.**
+  Compaction used to detect the default/medium commit shape and discard every
+  stat, numstat, name-only, and patch line (leaving only `<short-hash>
+  <subject>` plus the spill path). Extended log output is now detected from
+  both the command flags and the output sections: it is passed through
+  unchanged up to 60 lines and only line-capped beyond that, while ordinary
+  medium-format `log` still compacts to one line per commit. Tool suite:
+  137 → 140 tests.
+
 ## 2.1.0 — 2026-12-19
 
 - **Bundled `git-usage-report` skill refreshed for the 1.6–2.0 tool changes.**

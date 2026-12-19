@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.1.0 | 1.5.1 → **2.1.0** |
+| `dsh-git-operations` | 2.1.1 | 1.5.1 → **2.1.1** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -46,6 +46,10 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.1.1 修复压缩把扩展的 `git log` 输出（`--stat`、
+  `--numstat`、`--name-only`、`-p` 等）折叠成一行一条 commit 标题的问题：
+  扩展输出现在 60 行以内保持原样，超过才按行截断；普通 medium `log` 仍
+  压缩为每提交一行。
 - `dsh-git-operations` 2.1.0 为新工具行为刷新随包 `git-usage-report` 技能与
   分析脚本：在说明与报告中覆盖可选的 `chain` 末尾 `push`、单次 `compact`
   使用情况与默认开启的输出压缩，并新增「末尾带 push 的链」采用行和

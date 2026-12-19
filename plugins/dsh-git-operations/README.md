@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.1.1** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -149,7 +149,7 @@ Compaction is on by default. It shrinks the model-facing output of `status` / `l
 - Per-call control: pass `compact: false` to get raw output for one `args` or `queries` call; pass `compact: true` to force compaction when the profile config is off; omit it to use plugin config `compactOutput` (default `true`; set `compactOutput: false` in the profile to restore raw-by-default). `chain` ignores `compact`.
 
 - `status`: at most 20 lines, with a count summary (`staged`/`unstaged`/`untracked`/`unmerged`) on the omitted line.
-- `log`: default/medium output becomes one line per commit (`<short-hash> <subject>`), capped at 10 commits; already one-line output is capped at 10 lines.
+- `log`: default/medium output becomes one line per commit (`<short-hash> <subject>`), capped at 10 commits; already one-line output is capped at 10 lines. Output with stat, patch, or name-only sections (`--stat`, `--numstat`, `--name-only`, `-p`, …) is kept instead of collapsed: it is unchanged up to 60 lines and capped beyond that.
 - `diff` / `show`: output over 60 lines is replaced by a per-file summary (`path | +A -D`) and the first 15 lines of the original diff as preview; `show` keeps at most 20 header lines before the diff.
 - The uncompacted stdout/stderr is written to a temp spill file (URL userinfo redacted) and the result ends with `[output compacted: stdout (full output: <path>)]`; compacted text also carries `[... 省略 N 行]` markers.
 - Compaction never applies to stderr or to commands outside that read-only set; errors, network commands, and write commands are unchanged. If writing the spill fails, the raw output is returned instead.
