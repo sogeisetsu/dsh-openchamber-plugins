@@ -55,27 +55,11 @@
 				secondUnit: translate("duration.secondUnit")
 			};
 			const totalText = formatAnswerDuration(totalMs, units);
-			const unavailable = translate("durationPanel.unavailable");
-			const info = breakdown || {};
-			const modelText = info.modelRecorded > 0 ? formatAnswerDuration(info.modelMs, units) : unavailable;
-			const ttftText = info.ttftRecorded > 0 ? formatAnswerDuration(info.ttftMs, units) : unavailable;
-			const decodeText = info.decodeRecorded > 0 ? formatAnswerDuration(info.decodeMs, units) : unavailable;
-			const toolsText = info.toolCalls > 0
-				? info.toolRecorded > 0
-					? formatAnswerDuration(info.toolMs, units)
-					: unavailable
-				: formatAnswerDuration(0, units);
-			const otherMs = info.complete && typeof info.totalMs === "number"
-				? Math.max(0, info.totalMs - (info.modelMs || 0) - (info.toolMs || 0))
-				: null;
-			const otherText = otherMs === null ? unavailable : formatAnswerDuration(otherMs, units);
-			const rows = [
-				[translate("durationPanel.model"), modelText, false],
-				[translate("durationPanel.ttft"), ttftText, true],
-				[translate("durationPanel.decode"), decodeText, true],
-				[translate("durationPanel.tools"), toolsText, false],
-				[translate("durationPanel.other"), otherText, false]
-			];
+			const rows = formatDurationBreakdown(breakdown, units).map((row) => [
+				translate(`durationPanel.${row.key}`),
+				row.text,
+				row.sub
+			]);
 			const panel = open
 				? h(
 					"div",
@@ -220,4 +204,3 @@
 					: h(AnswerDuration, { durationMs, breakdown, translate })
 			);
 		}
-

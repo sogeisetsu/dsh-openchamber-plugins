@@ -28,7 +28,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.1 | 0.5.0 → **0.5.1** |
+| `dsh-markdown-table-to-clipboard` | 0.5.2 | 0.5.1 → **0.5.2** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
 | `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -89,6 +89,12 @@ Not in any `v*` tag yet.
   into 10 ordered slices under `src/` and generates the bundle with
   `scripts/build-client.mjs` (`--check` included); the pure serializer markers
   stay in `src/serializer.js`.
+- `dsh-markdown-table-to-clipboard` 0.5.2 fixes the answer-duration breakdown:
+  unrecorded or partial timing rows are omitted instead of showing
+  "Not recorded" / "未记录", and whole-second display values are allocated
+  from the total's floored seconds (largest fractional remainders first) so
+  the top-level rows add up to the total and first-token wait + generation
+  equal model time.
 - `@sogeisetsu/dsh-mermaid` 1.0.6 splits `src/client-body.js` (1,387 lines)
   into 12 ordered slices under `src/`; `build.mjs` now concatenates `PARTS`,
   refuses unregistered source files, and supports `--check`; the vendored

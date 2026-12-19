@@ -92,8 +92,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.ttft": "First token wait",
 				"durationPanel.decode": "Generation time",
 				"durationPanel.tools": "Tool time",
-				"durationPanel.other": "Other",
-				"durationPanel.unavailable": "Not recorded"
+				"durationPanel.other": "Other"
 			},
 			zh: {
 				copyTable: "点击复制这张表格",
@@ -115,8 +114,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.ttft": "首 token 等待",
 				"durationPanel.decode": "生成用时",
 				"durationPanel.tools": "工具用时",
-				"durationPanel.other": "其他",
-				"durationPanel.unavailable": "未记录"
+				"durationPanel.other": "其他"
 			}
 		};
 
@@ -128,7 +126,6 @@ window.__ModuleLoader__.load({
 			locale: null,
 			translate: fallbackTranslate
 		};
-
 		/* BEGIN PURE SERIALIZER */
 		// Everything in this section operates on plain strings/nodes and never
 		// touches `document` or `window`, so `scripts/test-serializer.mjs` can
@@ -440,6 +437,77 @@ window.__ModuleLoader__.load({
 			if (total >= 60) text += `${minutes}${minuteUnit}`;
 			text += `${seconds}${secondUnit}`;
 			return text;
+		}
+
+		/**
+		 * Allocate whole displayed seconds so they sum to `totalSeconds`.
+		 * Each part starts at its floored exact share; remaining seconds go to
+		 * the largest fractional remainders (stable order on ties).
+		 */
+		function allocateDisplayedSeconds(parts, totalSeconds) {
+			const seconds = Math.max(0, Math.floor(totalSeconds));
+			const weights = parts.map((ms) => (
+				typeof ms === "number" && Number.isFinite(ms) ? Math.max(0, ms) : 0
+			));
+			const sum = weights.reduce((total, value) => total + value, 0);
+			if (sum <= 0) return parts.map((_, index) => (index === 0 ? seconds : 0));
+			const exact = weights.map((value) => (value / sum) * seconds);
+			const out = exact.map((value) => Math.floor(value));
+			const left = seconds - out.reduce((total, value) => total + value, 0);
+			const order = exact
+				.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+				.sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+			for (let i = 0; i < left; i += 1) out[order[i % order.length].index] += 1;
+			return out;
+		}
+
+		/**
+		 * Build the display rows for one completed turn's timing breakdown.
+		 * Unrecorded readings are omitted instead of shown as "not recorded";
+		 * whole-second display values are allocated so the top-level rows add
+		 * up to the total and first-token wait + generation equal model time.
+		 */
+		function formatDurationBreakdown(breakdown, units) {
+			const info = breakdown && typeof breakdown === "object" ? breakdown : {};
+			const hasTotal = typeof info.totalMs === "number" && Number.isFinite(info.totalMs);
+			const totalSeconds = hasTotal ? Math.max(1, Math.floor(Math.max(0, info.totalMs) / 1000)) : 0;
+			const modelAvailable = typeof info.modelRecorded === "number" && info.modelRecorded > 0;
+			const toolAvailable = typeof info.toolCalls === "number"
+				&& (info.toolCalls === 0 || (typeof info.toolRecorded === "number" && info.toolRecorded > 0));
+			const otherAvailable = info.complete === true && hasTotal;
+			const modelMs = typeof info.modelMs === "number" && Number.isFinite(info.modelMs) ? info.modelMs : 0;
+			const toolMs = typeof info.toolMs === "number" && Number.isFinite(info.toolMs) ? info.toolMs : 0;
+			const otherMs = otherAvailable ? Math.max(0, info.totalMs - modelMs - toolMs) : 0;
+			const topMs = [
+				modelAvailable ? modelMs : 0,
+				toolAvailable ? toolMs : 0,
+				otherAvailable ? otherMs : 0
+			];
+			const topSeconds = otherAvailable && totalSeconds > 0
+				? allocateDisplayedSeconds(topMs, totalSeconds)
+				: [
+					modelAvailable ? Math.floor(modelMs / 1000) : 0,
+					toolAvailable ? Math.floor(toolMs / 1000) : 0,
+					otherAvailable ? Math.floor(otherMs / 1000) : 0
+				];
+			const rows = [];
+			const addRow = (key, seconds, sub = false) => {
+				rows.push({ key, seconds, text: formatAnswerDuration(seconds * 1000, units), sub });
+			};
+			if (modelAvailable) addRow("model", topSeconds[0]);
+			const steps = typeof info.modelRecorded === "number" ? info.modelRecorded : 0;
+			const subAvailable = modelAvailable && steps > 0
+				&& info.ttftRecorded === steps && info.decodeRecorded === steps;
+			if (subAvailable) {
+				const ttftMs = typeof info.ttftMs === "number" && Number.isFinite(info.ttftMs) ? info.ttftMs : 0;
+				const decodeMs = typeof info.decodeMs === "number" && Number.isFinite(info.decodeMs) ? info.decodeMs : 0;
+				const subSeconds = allocateDisplayedSeconds([ttftMs, decodeMs], topSeconds[0]);
+				addRow("ttft", subSeconds[0], true);
+				addRow("decode", subSeconds[1], true);
+			}
+			if (toolAvailable) addRow("tools", topSeconds[1]);
+			if (otherAvailable) addRow("other", topSeconds[2]);
+			return rows;
 		}
 
 		/** Scale an export canvas below OpenChamber's 16384px squash limit. */
@@ -1796,27 +1864,11 @@ window.__ModuleLoader__.load({
 				secondUnit: translate("duration.secondUnit")
 			};
 			const totalText = formatAnswerDuration(totalMs, units);
-			const unavailable = translate("durationPanel.unavailable");
-			const info = breakdown || {};
-			const modelText = info.modelRecorded > 0 ? formatAnswerDuration(info.modelMs, units) : unavailable;
-			const ttftText = info.ttftRecorded > 0 ? formatAnswerDuration(info.ttftMs, units) : unavailable;
-			const decodeText = info.decodeRecorded > 0 ? formatAnswerDuration(info.decodeMs, units) : unavailable;
-			const toolsText = info.toolCalls > 0
-				? info.toolRecorded > 0
-					? formatAnswerDuration(info.toolMs, units)
-					: unavailable
-				: formatAnswerDuration(0, units);
-			const otherMs = info.complete && typeof info.totalMs === "number"
-				? Math.max(0, info.totalMs - (info.modelMs || 0) - (info.toolMs || 0))
-				: null;
-			const otherText = otherMs === null ? unavailable : formatAnswerDuration(otherMs, units);
-			const rows = [
-				[translate("durationPanel.model"), modelText, false],
-				[translate("durationPanel.ttft"), ttftText, true],
-				[translate("durationPanel.decode"), decodeText, true],
-				[translate("durationPanel.tools"), toolsText, false],
-				[translate("durationPanel.other"), otherText, false]
-			];
+			const rows = formatDurationBreakdown(breakdown, units).map((row) => [
+				translate(`durationPanel.${row.key}`),
+				row.text,
+				row.sub
+			]);
 			const panel = open
 				? h(
 					"div",
@@ -1961,7 +2013,6 @@ window.__ModuleLoader__.load({
 					: h(AnswerDuration, { durationMs, breakdown, translate })
 			);
 		}
-
 		/** General-settings row controlling the like/dislike button visibility. */
 		function FeedbackSettingsRow() {
 			const [hidden, setHidden] = React.useState(readHideFeedbackPreference);
