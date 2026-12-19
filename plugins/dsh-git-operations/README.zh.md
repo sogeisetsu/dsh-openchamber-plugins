@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.1.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.1.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -149,7 +149,7 @@ abc123 docs: ...
 - 单次控制：给某次 `args` 或 `queries` 调用传 `compact: false` 可返回原始输出；profile 配置关闭时传 `compact: true` 可强制压缩；省略时使用插件配置 `compactOutput`（默认 `true`；在 profile 里设 `compactOutput: false` 可恢复默认原始输出）。`chain` 忽略 `compact`。
 
 - `status`：最多 20 行；超长时截断，并在省略行附计数摘要（`staged`/`unstaged`/`untracked`/`unmerged`）。
-- `log`：默认/medium 格式变为每提交一行（`<短哈希> <主题>`），最多 10 个提交；已是一行一条的输出最多保留 10 行。
+- `log`：默认/medium 格式变为每提交一行（`<短哈希> <主题>`），最多 10 个提交；已是一行一条的输出最多保留 10 行。带 stat、patch 或 name-only 段的输出（`--stat`、`--numstat`、`--name-only`、`-p` 等）不会被压成纯标题：60 行以内保持原样，超过 60 行才按行截断。
 - `diff` / `show`：超过 60 行的输出会替换为按文件摘要（`path | +A -D`）加原文前 15 行预览；`show` 的 diff 之前最多保留 20 行头部。
 - 未压缩的 stdout/stderr（URL userinfo 已打码）会写入临时 spill 文件，结果末尾附 `[output compacted: stdout (full output: <path>)]`；压缩后的文本也带 `[... 省略 N 行]` 标记。
 - stderr 和上述只读集合之外的命令不会压缩；错误、网络命令和写命令保持原样。spill 写入失败时回退到原始输出。
