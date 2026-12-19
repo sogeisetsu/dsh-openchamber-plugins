@@ -140,3 +140,7 @@ restart DSH once after installing.
 
 Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
 `dsh-markdown-table-to-clipboard`.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

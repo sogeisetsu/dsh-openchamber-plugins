@@ -174,3 +174,7 @@ Disable or remove the bundle in **Settings → Plugins**. The style element, the
 General row, and the slot entry disappear, and every message returns to its
 original height. The `localStorage` preference key remains but is inert; clear
 site data if you also want to remove it.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

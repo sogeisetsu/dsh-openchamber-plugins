@@ -32,3 +32,7 @@ distribution.
 
 Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
 `@sogeisetsu/dsh-mermaid`.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

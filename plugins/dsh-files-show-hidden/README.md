@@ -90,3 +90,7 @@ node --check plugins/dsh-files-show-hidden/index.js
 Disable or remove the bundle in **Settings → Plugins**. The entry disappears and
 the files page returns to its unmodified state; no preference is written by the
 plugin, so nothing needs cleanup.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).
