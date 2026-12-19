@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **1.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.0.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -65,6 +65,7 @@ Ask the agent to use Git. Arguments are everything after `git`:
 | `cwd` | Working directory; defaults to the session workspace, must be inside it while the sandbox is confined |
 | `timeoutMs` | Command timeout; the shell executor applies its default and cap |
 | `stdin` | Text written to Git's stdin, then closed; not allowed with `queries` |
+| `compact` | Optional boolean for `args` / `queries`: `true` compacts `status`/`log`/`diff`/`show` output (full text goes to a spill file), `false` returns raw output, omitted uses plugin config `compactOutput` (default `true`); ignored for `chain` |
 
 Every command is still governed by the current file policy: `args` either runs directly through the sandboxed subprocess seam or goes through the shell executor; `queries` and the local part of `chain` go through the shell executor, and a trailing `push` in `chain` follows the same per-command path as `args`. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
 
@@ -143,7 +144,9 @@ Later links that never ran are labeled explicitly:
 
 ### Optional output compaction
 
-Set plugin config `compactOutput: true` (default off) to shrink the model-facing output of `status` / `log` / `diff` / `show` in `args` and `queries`:
+Compaction is on by default. It shrinks the model-facing output of `status` / `log` / `diff` / `show` in `args` and `queries`, and writes the uncompacted stdout/stderr to a temp spill file:
+
+- Per-call control: pass `compact: false` to get raw output for one `args` or `queries` call; pass `compact: true` to force compaction when the profile config is off; omit it to use plugin config `compactOutput` (default `true`; set `compactOutput: false` in the profile to restore raw-by-default). `chain` ignores `compact`.
 
 - `status`: at most 20 lines, with a count summary (`staged`/`unstaged`/`untracked`/`unmerged`) on the omitted line.
 - `log`: default/medium output becomes one line per commit (`<short-hash> <subject>`), capped at 10 commits; already one-line output is capped at 10 lines.
@@ -191,7 +194,7 @@ Only in a confined Windows session does the tool append explanations:
 - `push` / `pull` without an explicit remote use the current branch's upstream name; the Host resolves it before running.
 - `queries` and `chain` default to 4 commands and can be configured to 1–8 through plugin config `batchMax` / `chainMax`; invalid values fall back to 4. They work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
 - `chain` accepts only local write commands (including safe `branch -d`/`--delete`) plus at most one final `push`; the push counts toward `chainMax`. Other network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
-- `compactOutput` defaults to off; when enabled it only affects the four read-only commands above and never replaces the host's truncation spill mechanism.
+- Compaction is on by default (`compactOutput` defaults to `true`); disable it globally with plugin config `compactOutput: false` or per `args`/`queries` call with `compact: false`. It only affects the four read-only commands above and never replaces the host's truncation spill mechanism.
 - The direct argv fast path applies only to `args` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and `chain` always use the shell executor.
 - Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 

@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**1.6.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.0.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -65,6 +65,7 @@ Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会�
 | `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内 |
 | `timeoutMs` | 命令超时；shell executor 会应用默认值和上限 |
 | `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用 |
+| `compact` | `args` / `queries` 的可选布尔参数：`true` 压缩 `status`/`log`/`diff`/`show` 输出（完整原文写入 spill 文件），`false` 返回原始输出，省略时使用插件配置 `compactOutput`（默认 `true`）；`chain` 忽略该参数 |
 
 每条命令仍受当前文件策略约束：`args` 要么直接经过沙箱 subprocess 服务，要么经过 shell executor；`queries` 与 `chain` 的本地段经过 shell executor，`chain` 末尾的 `push` 与 `args` 走同一套单命令路径。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
 
@@ -143,7 +144,9 @@ abc123 docs: ...
 
 ### 可选的输出压缩
 
-在插件配置里设置 `compactOutput: true`（默认关闭），可压缩 `args` 与 `queries` 中 `status` / `log` / `diff` / `show` 面向模型的输出：
+压缩默认开启。它会压缩 `args` 与 `queries` 中 `status` / `log` / `diff` / `show` 面向模型的输出，并把未压缩的 stdout/stderr 写入临时 spill 文件：
+
+- 单次控制：给某次 `args` 或 `queries` 调用传 `compact: false` 可返回原始输出；profile 配置关闭时传 `compact: true` 可强制压缩；省略时使用插件配置 `compactOutput`（默认 `true`；在 profile 里设 `compactOutput: false` 可恢复默认原始输出）。`chain` 忽略 `compact`。
 
 - `status`：最多 20 行；超长时截断，并在省略行附计数摘要（`staged`/`unstaged`/`untracked`/`unmerged`）。
 - `log`：默认/medium 格式变为每提交一行（`<短哈希> <主题>`），最多 10 个提交；已是一行一条的输出最多保留 10 行。
@@ -191,7 +194,7 @@ abc123 docs: ...
 - 不带显式远端的 `push` / `pull` 依赖当前分支的上游远端名；Host 会先解析该名字。
 - `queries` 与 `chain` 默认最多 4 条命令，可通过插件配置 `batchMax` / `chainMax` 设为 1–8；无效值回退到 4。它们在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
 - `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`），外加至多一条末尾 `push`；`push` 也占用 `chainMax` 名额。其他网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
-- `compactOutput` 默认关闭；启用后只影响上面四条只读命令，不替代宿主已有的截断 spill 机制。
+- 压缩默认开启（`compactOutput` 默认 `true`）；可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args`/`queries` 调用传 `compact: false`。它只影响上面四条只读命令，不替代宿主已有的截断 spill 机制。
 - 直接 argv 快速路径只适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args`；否则使用 `ctx.shell`。`queries` 与 `chain` 始终走 shell executor。
 - 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 
