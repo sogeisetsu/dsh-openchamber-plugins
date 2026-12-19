@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.3.0 — 2026-12-19
+
+- **Network and permission hints outside confined Windows.** `buildFailureHints`
+  no longer suppresses every hint when the session is not a confined Windows
+  sandbox: network/proxy, 403 permission, authentication, and partial-push
+  hints now appear in full access and on every platform. Only sandbox path,
+  credential-helper, and local-transport hints remain gated to confined
+  Windows sessions.
+- **Accurate proxy hints, with a labeled example fallback.** Network failures
+  now resolve a proxy lazily from `fallbackProxy`, `DSH_GIT_FALLBACK_PROXY`,
+  `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`, or the enabled Windows per-user
+  WinINet proxy. A detected proxy is embedded in the copyable hint (proxy
+  credentials are never exposed); when none is known the hint clearly labels
+  `http://proxy.example:8080` as an example. Hints include both `push` and
+  `fetch` examples.
+- **Read-only network retries in every permission mode.** `ls-remote` and
+  `fetch` transient failures retry once regardless of sandbox mode and use the
+  configured or detected proxy when available; `push` and `clone` remain
+  non-retrying and report the proxy-aware hint instead.
+
 ## 2.2.6 — 2026-12-19
 
 - **`git branch` listing filters accepted in read-only batches.** `queries`

@@ -48,6 +48,7 @@ import {
   looksLikeRemote,
   parseCredentialFill,
   parseHttpsUrl,
+  parseWindowsProxyServer,
   pickHttpsUrl,
   quotePosix,
   quotePowerShell,
@@ -408,12 +409,31 @@ test('isTransientNetworkFailure matches the four known signatures', () => {
   assert.equal(isTransientNetworkFailure('fatal: not a git repository'), false)
 })
 
-test('buildNetworkHint shows a generic -c prefix without a hardcoded proxy or token', () => {
+test('buildNetworkHint labels the placeholder as an example when no proxy is known', () => {
   const hint = buildNetworkHint()
   assert.match(hint, /"-c", "http\.proxy=<你的代理地址>"/)
   assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "fetch", "origin"\]/)
+  assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "push", "origin", "main"\]/)
+  assert.match(hint, /只是示例地址/)
   assert.doesNotMatch(hint, /127\.0\.0\.1|github\.com/)
   assert.doesNotMatch(hint, /Authorization|password|token/i)
+})
+test('buildNetworkHint embeds an accurate proxy but never leaks proxy credentials', () => {
+  const accurate = buildNetworkHint('http://127.0.0.1:7897')
+  assert.match(accurate, /"http\.proxy=http:\/\/127\.0\.0\.1:7897"/)
+  assert.match(accurate, /"push", "origin", "main"/)
+  assert.doesNotMatch(accurate, /proxy\.example:8080/)
+  const secret = buildNetworkHint('http://user:secret@127.0.0.1:7897')
+  assert.doesNotMatch(secret, /secret|user:/)
+  assert.match(secret, /包含凭据/)
+  assert.match(secret, /proxy\.example:8080/)
+})
+test('parseWindowsProxyServer normalizes single and per-protocol values', () => {
+  assert.equal(parseWindowsProxyServer('127.0.0.1:7897'), 'http://127.0.0.1:7897')
+  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080;https=127.0.0.1:8443'), 'http://127.0.0.1:8443')
+  assert.equal(parseWindowsProxyServer('https://proxy.example:9443'), 'https://proxy.example:9443')
+  assert.equal(parseWindowsProxyServer(''), undefined)
+  assert.equal(parseWindowsProxyServer(undefined), undefined)
 })
 
 // --- C. path written inside the workspace but blocked by the sandbox ---
@@ -477,14 +497,21 @@ test('buildFailureHints prints a concrete set-url command for an SSH remote', ()
   assert.match(hints, /git remote set-url --push origin https:\/\/github\.com\/owner\/repo\.git/)
 })
 
-// --- F. only read-only network commands retry, and only in the sandbox ---
-test('isConfinedMode gates every new hint to confined Windows sessions', () => {
+// --- F. read-only network commands retry everywhere; only sandbox hints stay confined ---
+test('network hints appear outside confined Windows while sandbox hints stay confined', () => {
   assert.equal(isConfinedMode('workspace-write', 'win32'), true)
   assert.equal(isConfinedMode('danger-full-access', 'win32'), false)
   assert.equal(isConfinedMode('workspace-write', 'linux'), false)
-  assert.equal(buildFailureHints({
+  assert.match(buildFailureHints({
     stdout: { text: '' }, stderr: { text: 'Could not connect to server' }, exitCode: 128,
-  }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), '')
+  }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), /网络连接失败/)
+  assert.equal(buildFailureHints({
+    stdout: { text: '' }, stderr: { text: deniedText }, exitCode: 128,
+  }, { mode: 'workspace-write', platform: 'linux', command: 'status' }), '')
+  const fullAccess403 = buildFailureHints({
+    stdout: { text: '' }, stderr: { text: forbiddenText }, exitCode: 128,
+  }, { mode: 'danger-full-access', platform: 'win32', command: 'push' })
+  assert.match(fullAccess403, /denied to alice/)
 })
 
 function fakeSandboxContext(results, mode = 'workspace-write', config = {}) {
@@ -565,11 +592,39 @@ await testAsync('apply does not retry push; it says the command can be retried',
   assert.match(text, /http\.proxy=/)
 })
 
-await testAsync('apply leaves full access unchanged: no retry and no sandbox hints', async () => {
+await testAsync('apply retries read-only network commands under full access', async () => {
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()], 'danger-full-access')
   const text = await tool.execute({ args: ['ls-remote'] }, {})
-  assert.equal(state.executions, 1)
-  assert.doesNotMatch(text, /http\.proxy=|自动重试/)
+  assert.equal(state.executions, 2)
+  assert.match(text, /自动重试一次并成功/)
+})
+
+await testAsync('apply shows network hints under full access when the retry still fails', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkFailure(), networkSuccess()],
+    'danger-full-access',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['fetch', 'origin'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /网络连接失败/)
+  assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
+  assert.doesNotMatch(text, /目标路径对沙箱不可写/)
+})
+
+await testAsync('apply retries fetch through the configured proxy under full access', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkSuccess()],
+    'danger-full-access',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['fetch', 'origin', 'main'] }, {})
+  assert.equal(state.executions, 2)
+  assert.ok(
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'fetch' 'origin' 'main'"),
+    state.commands[1],
+  )
+  assert.match(text, /通过配置的 fallback 代理自动重试一次并成功/)
 })
 
 // --- P0: local transport failure is not a credential failure ---

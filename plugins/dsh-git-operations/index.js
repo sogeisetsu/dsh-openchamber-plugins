@@ -1432,8 +1432,91 @@ export function buildLocalTransportHint(localPaths = []) {
   return `[hint: ${target} 是本地路径，不是 HTTPS 远端；Git for Windows 的本地/file 传输会通过 sh.exe 启动上传/接收子进程，而沙箱不允许 sh.exe 创建 signal pipe，因此传输失败。这与凭据无关，也不表示需要重新登录。请改用 HTTPS 远端，例如 ["ls-remote","https://github.com/owner/repo.git"]；必须用本地路径时请在 danger-full-access 会话执行。]`
 }
 
-export function buildNetworkHint() {
-  return '[hint: 网络连接失败（直连远端时可能时通时断）。可在 args 前面加 "-c", "http.proxy=<你的代理地址>" 再试一次，例如 ["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]'
+const WINDOWS_INTERNET_SETTINGS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
+
+function normalizeProxyUrl(raw) {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (trimmed === '') return undefined
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`
+}
+
+/**
+ * Parse the Windows `ProxyServer` registry value into one proxy URL.
+ * Per-protocol lists (`http=host:port;https=host:port`) prefer HTTPS.
+ */
+export function parseWindowsProxyServer(server) {
+  if (typeof server !== 'string') return undefined
+  const text = server.trim()
+  if (text === '') return undefined
+  if (text.includes('=')) {
+    const entries = new Map()
+    for (const part of text.split(';')) {
+      const index = part.indexOf('=')
+      if (index <= 0) continue
+      entries.set(part.slice(0, index).trim().toLowerCase(), part.slice(index + 1).trim())
+    }
+    const raw = entries.get('https') || entries.get('http')
+    return normalizeProxyUrl(raw)
+  }
+  return normalizeProxyUrl(text)
+}
+
+function queryWindowsRegistryValue(name) {
+  return new Promise((resolve) => {
+    execFile('reg', ['query', WINDOWS_INTERNET_SETTINGS_KEY, '/v', name], {
+      timeout: 1500,
+      windowsHide: true,
+      encoding: 'utf8',
+    }, (error, stdout) => {
+      if (error) {
+        resolve(undefined)
+        return
+      }
+      const match = new RegExp(`^\\s*${name}\\s+REG_[A-Z_]+\\s+(.+?)\\s*$`, 'mi').exec(String(stdout ?? ''))
+      resolve(match === null ? undefined : match[1].trim())
+    })
+  })
+}
+
+/**
+ * Resolve a proxy URL lazily, in preference order: environment variables, then
+ * the Windows per-user WinINet proxy when enabled. Never writes Git config.
+ */
+export async function detectSystemProxy() {
+  for (const key of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy']) {
+    const value = process.env[key]
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  }
+  if (process.platform !== 'win32') return undefined
+  const enabled = await queryWindowsRegistryValue('ProxyEnable')
+  if (enabled === undefined || !/^(?:0x)?1$/i.test(enabled.trim())) return undefined
+  return parseWindowsProxyServer(await queryWindowsRegistryValue('ProxyServer'))
+}
+
+/** Build a network-failure hint with an accurate proxy URL or a labeled example. */
+export function buildNetworkHint(proxy) {
+  const normalized = normalizeFallbackProxy(proxy)
+  let example = 'http://proxy.example:8080'
+  let note = '下面 http://proxy.example:8080 只是示例地址（不是你的真实代理）；请先查看环境变量 HTTPS_PROXY/HTTP_PROXY 或系统代理设置，换成准确地址后再试'
+  if (normalized !== undefined) {
+    let credentials = /\/\/[^/@\s]+@/.test(normalized)
+    if (!credentials) {
+      try {
+        const parsed = new URL(normalized.includes('://') ? normalized : `http://${normalized}`)
+        credentials = parsed.username !== '' || parsed.password !== ''
+      } catch {
+        // keep the raw value; URL validation only decides whether to expose it
+      }
+    }
+    if (credentials) {
+      note = '已检测到本机代理，但地址包含凭据，这里不显示完整地址；请从本机代理设置取得完整地址后再试'
+    } else {
+      example = normalized
+      note = '已检测到本机可用代理，可直接使用下面的地址'
+    }
+  }
+  return `[hint: 网络连接失败（直连远端时可能时通时断）。可在 args 前面加 "-c", "http.proxy=<你的代理地址>" 再试一次，例如 ["-c", "http.proxy=${example}", "push", "origin", "main"] 或 ["-c", "http.proxy=${example}", "fetch", "origin"]；${note}；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]`
 }
 
 /** Normalize an optional proxy value; empty or non-string means disabled. */
@@ -1679,9 +1762,9 @@ export async function runDirectGit(options) {
 export function buildFailureHints(result, context = {}) {
   const {
     mode, assist, command, retried = false, credentialHintAdded = false, platform,
-    localPath = false, localPaths = [], proxyRetried = false,
+    localPath = false, localPaths = [], proxyRetried = false, proxy, proxySource = 'configured',
   } = context
-  if (!isConfinedMode(mode, platform)) return ''
+  const confined = isConfinedMode(mode, platform)
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
   const stderr = typeof result.stderr?.text === 'string' ? result.stderr.text : ''
   const text = `${stdout}\n${stderr}`
@@ -1689,36 +1772,39 @@ export function buildFailureHints(result, context = {}) {
   const localTransportFailed = localPath && LOCAL_TRANSPORT_FAILURE.test(text)
   const lines = []
 
-  if (localTransportFailed) lines.push(buildLocalTransportHint(localPaths))
+  if (confined && localTransportFailed) lines.push(buildLocalTransportHint(localPaths))
 
-  const sandboxHint = buildSandboxPathHint(text, denied)
-  if (sandboxHint !== undefined) lines.push(sandboxHint)
+  if (confined) {
+    const sandboxHint = buildSandboxPathHint(text, denied)
+    if (sandboxHint !== undefined) lines.push(sandboxHint)
+  }
 
   const noPermissionHint = buildNoPermissionHint(text)
   if (noPermissionHint !== undefined) lines.push(noPermissionHint)
 
   const networkFailed = isTransientNetworkFailure(text)
   if (networkFailed) {
-    lines.push(buildNetworkHint())
+    lines.push(buildNetworkHint(proxy))
     if (command === 'push') lines.push('[hint: push 未自动重试；确认是瞬时网络失败后可原样重试本命令。]')
   }
 
   // buildCredentialHint already supplied the concrete set-url command when it
   // matched a helper failure; do not print the same advice twice.
-  if (assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
+  if (confined && assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
     lines.push(`[hint: 远端不是 HTTPS，Host 无法注入凭据；SSH 请用 agent/key，或改用 HTTPS push URL：${pushUrlAdvice(assist)}。]`)
   }
 
-  if (!localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
+  if (confined && !localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
       && (AUTH_FAILURE.test(text) || HELPER_FAILURE.test(text))) {
     lines.push('[hint: 认证失败：沙箱内 Git 的 credential helper 无法启动（sh.exe 不能创建 signal pipe）；请先在完整权限会话里对目标主机保存凭据，并确认 token 有效。若是 403，则是权限不足而非认证失败。]')
   }
 
   if (retried) {
     if (proxyRetried) {
+      const via = proxySource === 'configured' ? '通过配置的 fallback 代理' : '通过检测到的代理'
       lines.push(networkFailed
-        ? '[note: 已因瞬时网络失败通过配置的 fallback 代理自动重试一次，仍然失败。]'
-        : '[note: 首次调用遇到瞬时网络失败，已通过配置的 fallback 代理自动重试一次并成功。]')
+        ? `[note: 已因瞬时网络失败${via}自动重试一次，仍然失败。]`
+        : `[note: 首次调用遇到瞬时网络失败，已${via}自动重试一次并成功。]`)
     } else {
       lines.push(networkFailed
         ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
@@ -2185,6 +2271,16 @@ export function apply(ctx, config = {}) {
   const labelRepairCache = new Map()
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
+  let systemProxyResolved = false
+  let systemProxy
+  const resolveNetworkProxy = async () => {
+    if (fallbackProxy !== undefined) return { proxy: fallbackProxy, source: 'configured' }
+    if (!systemProxyResolved) {
+      systemProxyResolved = true
+      systemProxy = await detectSystemProxy()
+    }
+    return systemProxy === undefined ? undefined : { proxy: systemProxy, source: 'system' }
+  }
 
   ctx.systemPrompt.section({
     name: PROMPT_SECTION,
@@ -2530,6 +2626,10 @@ export function apply(ctx, config = {}) {
             const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
               localPath: pushLocalPaths.length > 0,
             })
+            const pushText = `${pushResult.stdout?.text ?? ''}\n${pushResult.stderr?.text ?? ''}`
+            const pushProxyInfo = isTransientNetworkFailure(pushText)
+              ? await resolveNetworkProxy()
+              : undefined
             const pushHints = buildFailureHints(pushResult, {
               mode,
               assist: pushAssist,
@@ -2538,6 +2638,7 @@ export function apply(ctx, config = {}) {
               localPath: pushLocalPaths.length > 0,
               localPaths: pushLocalPaths,
               credentialHintAdded: pushWithCredential !== pushBase,
+              proxy: pushProxyInfo?.proxy,
             })
             blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
             if (pushResult.exitCode !== 0) failedCount += 1
@@ -2571,7 +2672,8 @@ export function apply(ctx, config = {}) {
       }
       let retried = false
       let proxyRetried = false
-      const retryable = isConfinedMode(mode) && (command === 'fetch' || command === 'ls-remote')
+      let proxyInfo
+      const retryable = command === 'fetch' || command === 'ls-remote'
       if (retryable && !(signal && signal.aborted)) {
         const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
         const stderr = typeof result.stderr?.text === 'string' ? result.stderr.text : ''
@@ -2584,7 +2686,8 @@ export function apply(ctx, config = {}) {
         if (failed && !result.sandbox?.denied
           && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
           retried = true
-          const proxyArgs = buildProxyRetryArgs(args.args, fallbackProxy)
+          proxyInfo = await resolveNetworkProxy()
+          const proxyArgs = buildProxyRetryArgs(args.args, proxyInfo?.proxy)
           if (proxyArgs !== undefined) {
             proxyRetried = true
             result = await runOnce(buildArgsRequest(proxyArgs), proxyArgs)
@@ -2597,8 +2700,14 @@ export function apply(ctx, config = {}) {
       const renderResult = compact ? compactResultForCommand(args.args, result) : result
       const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
+      let hintProxyInfo = proxyInfo
+      if (hintProxyInfo === undefined) {
+        const finalText = `${result.stdout?.text ?? ''}\n${result.stderr?.text ?? ''}`
+        if (isTransientNetworkFailure(finalText)) hintProxyInfo = await resolveNetworkProxy()
+      }
       return finalizeToolText(withCredential + buildFailureHints(result, {
-        mode, assist, command, retried, proxyRetried, credentialHintAdded: withCredential !== base,
+        mode, assist, command, retried, proxyRetried, proxySource: proxyInfo?.source,
+        proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
       }) + workspaceLabelHint + labelRepairNote)
     },

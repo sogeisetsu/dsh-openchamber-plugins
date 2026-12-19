@@ -8,7 +8,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. By default it does not change permissions; only the explicit opt-in label repair or the bundled skill after approval does.
 
-Current version: **2.2.6** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start
@@ -51,7 +51,7 @@ The plugin keeps the **same workspace sandbox**. For HTTPS it uses the OpenSSL T
 - For `push`, the Host resolves the **push** URL and skips leading global options (`-c`, `-C`, `--no-pager`, `--git-dir=…`) when locating the command, so `-c http.proxy=… push …` is still recognized.
 - Credentials are visible to the sandboxed Git process and its children for that call; only use the tool in workspaces you trust. The plugin keeps no credential cache. SSH remotes do not use this path, and extra sources (`GIT_ASKPASS`, environment-variable tokens) are intentionally not implemented.
 - Resolved remote URLs are cached in memory for 60 seconds per repository/remote/direction, with any embedded userinfo stripped and an entry cap; the cache stores URLs, not credentials. For `fetch` / `push` / `pull`, only the first positional remote is read (option values such as `--depth 1` are skipped); a refspec like `HEAD:main` is never probed as a remote name.
-- Optional proxy fallback: set `fallbackProxy` in plugin config or `DSH_GIT_FALLBACK_PROXY` in the environment. On a transient failure, `ls-remote` and `fetch` retry once automatically and prepend `-c http.proxy=<value>` unless `args` already contains a proxy; a successful retry is noted. `push` and `clone` are never retried automatically, and `push` says it can be retried. A push that reaches the remote but fails to update `refs/remotes/*` keeps exit code 0 but gets `[partial success: …]` as its last line.
+- Optional proxy discovery: `fallbackProxy` (plugin config), `DSH_GIT_FALLBACK_PROXY`, the usual `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` variables, and on Windows the per-user WinINet proxy (when enabled) are resolved lazily on a network failure; nothing is written to Git config. On a transient failure, `ls-remote` and `fetch` retry once automatically in any permission mode and prepend `-c http.proxy=<value>` when a proxy is found unless `args` already contains one; a successful retry is noted. `push` and `clone` are never retried automatically, and `push` says it can be retried. The network hint embeds the detected proxy when it is known (credentials redacted) and otherwise labels its placeholder/example address as an example. A push that reaches the remote but fails to update `refs/remotes/*` keeps exit code 0 but gets `[partial success: …]` as its last line.
 
 ## Output compaction
 
@@ -76,14 +76,14 @@ The shared `assets/repair-workspace-labels.mjs` engine is also usable directly b
 
 ## Failure messages you may see
 
-Only in a confined Windows session does the tool append explanations:
+The tool appends network, permission, and partial-push explanations in every permission mode; sandbox-specific explanations (sandbox path denials, credential-helper failures, and local-transport limits) are limited to confined Windows sessions:
 
 | Symptom | What it means | Appended explanation |
 |---|---|---|
 | `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`; by default the plugin detects and explains, while `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels |
 | `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
 | `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
-| `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix using your own proxy, e.g. `["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]`, or `HTTPS_PROXY` |
+| `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix with the detected proxy when available (credentials hidden), otherwise a labeled example such as `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`; `ls-remote` / `fetch` retry once automatically |
 | Non-HTTPS remote | The Host cannot inject a credential | A concrete `git remote set-url --push origin https://…` command |
 
 ## Limits and safety
@@ -95,7 +95,7 @@ Only in a confined Windows session does the tool append explanations:
 - `chain` accepts only local write commands — `add`, `commit`, `switch`, `checkout`, `merge`, `mv`, `rm`, `apply`, `restore`, `tag` (create only), `stash push`/`pop`/`apply`, and `branch -d`/`--delete` — plus at most one final `push` (which counts toward `chainMax`). Signing/deleting tags, `branch -D`/`--force`, interactive editors, `commit --no-verify`, global options, other network commands, and out-of-workspace paths are rejected. **Git has no transaction:** steps that succeeded before a failure are kept; inspect the index/worktree yourself after a failed chain.
 - `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. Limits default to 4 and can be set to 1–8 through `batchMax` / `chainMax`; invalid values fall back to 4. Under full access, `chain` paths are validated against the cwd repository instead of the session workspace.
 - On Windows, the direct argv fast path applies to `args` and a trailing `chain` `push` when the optional `sandbox` and `subprocess` services are available; otherwise `ctx.shell` is used. `queries` and the local part of `chain` always use the shell executor. Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
-- Failure-message hints and network retries are gated to confined Windows sessions; `queries` / `chain` batching works in any Windows session.
+- Network, 403, authentication and partial-push hints appear in every permission mode; sandbox-only hints stay gated to confined Windows sessions. `ls-remote` / `fetch` network retries work in every permission mode; `push` and `clone` are not retried automatically. `queries` / `chain` batching works in any Windows session.
 
 ## Bundled skill: `git-usage-report`
 
