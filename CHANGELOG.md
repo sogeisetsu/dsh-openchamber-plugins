@@ -28,7 +28,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.4.0 | 0.3.0 → **0.4.0** |
+| `dsh-markdown-table-to-clipboard` | 0.5.0 | 0.4.0 → **0.5.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
 | `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -53,6 +53,13 @@ Not in any `v*` tag yet.
   fixes "Copy answer as image", which failed after a moment because the SVG
   raster was loaded from a blob URL that tainted the export canvas in the
   Desktop custom-scheme origin; it now loads from a base64 data URL.
+- `dsh-markdown-table-to-clipboard` 0.5.0 splits the bundle into three
+  components with their own display titles, descriptions, and icons
+  (`markdown-table-to-clipboard`, `answer-footer`, `hide-message-feedback`).
+  The answer duration now matches the shipped Chat turn header to the second
+  (floored whole seconds, locale units, one-second minimum, hidden for
+  stopped/failed turns) and opens a clickable breakdown with model, first
+  token, generation, tool, and other time.
 - `dsh-markdown-table-to-clipboard` 0.1.3 adds a second toolbar button that
   copies the table as a PNG image. The image is painted on a 2x canvas from
   the rendered cells using the active theme's effective background, fonts,
