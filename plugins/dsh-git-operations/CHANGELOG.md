@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.1 — 2026-12-19
+
+- **Modular source layout.** `index.js` (2,715 lines) is now a thin entry that
+  keeps the plugin metadata and the public export surface; the implementation
+  lives in 17 focused modules under `lib/` (argument/option policy, batch and
+  chain validation, shell command construction, credentials/URLs, failure
+  hints/proxy discovery, workspace-label repair, direct argv execution,
+  compaction/rendering, and the tool flow). The bundled usage analyzer imports
+  the compaction marker from its module instead of the plugin entry. `files`
+  ships `lib/`; tool behaviour is unchanged.
+- **Proxy lookup no longer fails the call when `reg` cannot spawn.** Windows
+  proxy detection is best-effort: a blocked or missing `reg` now reads as
+  "no system proxy" instead of rejecting the Git execution on a network
+  failure.
+
 ## 2.3.0 — 2026-12-19
 
 - **Network and permission hints outside confined Windows.** `buildFailureHints`

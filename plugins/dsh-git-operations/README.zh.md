@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
 
-当前版本：**2.3.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.3.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -96,6 +96,25 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。批量上限默认 4，可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到 4。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 - 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效；`push` 与 `clone` 不会自动重试。`queries` / `chain` 批处理在任意 Windows 会话可用。
+
+## 源码布局
+
+`index.js` 只是很薄的 Host 入口：插件元数据、`apply` 与公共导出面。实现按职责拆在 `lib/` 下：
+
+| 模块 | 职责 |
+| --- | --- |
+| `lib/tool.js` | 工具注册、提示词与执行流程 |
+| `lib/validate.js`、`lib/config.js` | 参数校验、上限与模式判断 |
+| `lib/args.js`、`lib/batch.js`、`lib/chain.js` | 选项语法、只读批处理与失败即停链策略 |
+| `lib/shell.js` | 路径检查、引号转义、shell 命令构造与 Git 环境 |
+| `lib/urls.js`、`lib/credentials.js` | URL 辅助、Host 凭据查找与单次鉴权配置 |
+| `lib/hints.js`、`lib/proxy.js` | 失败说明与尽力而为的代理探测 |
+| `lib/labels.js` | Windows 工作区写入标签检测与修复 |
+| `lib/direct.js` | Windows 直接 argv 快速路径 |
+| `lib/compaction.js`、`lib/render.js`、`lib/batch-output.js` | 输出压缩、渲染/脱敏与标记解析输出 |
+| `lib/errors.js` | 中止与包装后的失败错误 |
+
+各模块只导入 Node 内置模块、同级模块以及 `assets/` 里的随包修复引擎；不导入插件入口，也不导入外部 `@deepseek-ai/*` 包。
 
 ## 随包提供的技能：`git-usage-report`
 

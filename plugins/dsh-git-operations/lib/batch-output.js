@@ -1,0 +1,167 @@
+/**
+ * Marker-protocol parsing and per-command rendering for batch and chain runs.
+ */
+
+import { compactResultForCommand } from './compaction.js'
+import { buildFailureHints } from './hints.js'
+import { renderGitResult } from './render.js'
+
+function markerRegex(nonce, pattern) {
+  return new RegExp(`^${nonce.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}_${pattern}$`)
+}
+
+/**
+ * Split the two captured streams back into per-query data. Pure: it reads
+ * only the shell result and the nonce, and returns plain arrays. Rendering,
+ * hints, and redaction belong to the callers.
+ */
+export function parseSegments(result, count, nonce) {
+  const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
+  const stderr = typeof result.stderr?.text === 'string' ? result.stderr.text : ''
+  const out = Array.from({ length: count }, () => [])
+  const err = Array.from({ length: count }, () => [])
+  const codes = Array.from({ length: count }, () => undefined)
+  const started = Array.from({ length: count }, () => false)
+  let desync = false
+
+  const startO = markerRegex(nonce, 'S_(\\d+)_O')
+  const startE = markerRegex(nonce, 'S_(\\d+)_E')
+  const dataMark = markerRegex(nonce, '([OE])_(\\d+)_(.*)')
+  const exitMark = markerRegex(nonce, 'X_(\\d+)_(-?\\d+)')
+  const inRange = (index) => index >= 0 && index < count
+
+  const consume = (line, stream) => {
+    let match = (stream === 'o' ? startO : startE).exec(line)
+    if (match !== null) {
+      const index = Number(match[1])
+      if (inRange(index)) started[index] = true
+      else desync = true
+      return
+    }
+    match = dataMark.exec(line)
+    if (match !== null) {
+      const index = Number(match[2])
+      if (inRange(index)) (match[1] === 'O' ? out[index] : err[index]).push(match[3])
+      else desync = true
+      return
+    }
+    if (stream === 'o') {
+      match = exitMark.exec(line)
+      if (match !== null) {
+        const index = Number(match[1])
+        if (inRange(index)) codes[index] = Number(match[2])
+        else desync = true
+        return
+      }
+    }
+    desync = true
+  }
+
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
+    if (line !== '') consume(line, 'o')
+  }
+  for (const raw of stderr.split(/\r?\n/)) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
+    if (line !== '') consume(line, 'e')
+  }
+
+  const unsupported = stderr.split(/\r?\n/).some((line) => line.trim() === `${nonce}_UNSUPPORTED`)
+  const missingExit = codes.some((code, index) => started[index] && code === undefined)
+  return {
+    out, err, codes, started, desync: desync || missingExit, unsupported,
+  }
+}
+
+/**
+ * Rendering policies for the two forms that share the marker protocol. They
+ * differ only in wording and in the trailing footnote, so the parsing core
+ * stays shared while each caller's language stays declarative.
+ */
+export const BATCH_MODES = {
+  batch: {
+    prefix: 'batch',
+    notRun: '整批超时、取消或沙箱拒绝',
+    footnote: () => undefined,
+  },
+  chain: {
+    prefix: 'chain',
+    notRun: '前一条命令失败，fail-fast 已停止，本条未执行',
+    footnote: (failedCount) => (failedCount > 0
+      ? '[chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]'
+      : undefined),
+  },
+}
+
+/**
+ * Turn one shell result back into per-command text for `queries` or `chain`.
+ * The caller is responsible for redacting the final string before returning
+ * it to the model; this function renders unfiltered text.
+ */
+export function renderBatchBlocks(result, queries, nonce, options = {}) {
+  const {
+    mode, platform = process.platform, kind = 'batch', compact = false,
+    startIndex = 0, total = queries.length,
+  } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const { prefix } = flavor
+  const segments = parseSegments(result, queries.length, nonce)
+  const { out, err, codes, started } = segments
+
+  if (segments.unsupported) return { unsupported: true }
+
+  const base = renderGitResult(result)
+  if (segments.desync) return { desync: true, base }
+
+  const failed = []
+  let notRunCount = 0
+  const blocks = []
+  queries.forEach((args, index) => {
+    const label = `[${startIndex + index + 1}/${total}] git ${args.join(' ')}`
+    if (!started[index]) {
+      notRunCount += 1
+      blocks.push(`${label}\n[not run: ${flavor.notRun}]`)
+      return
+    }
+    const output = {
+      stdout: { text: out[index].join('\n') },
+      stderr: { text: err[index].join('\n') },
+      exitCode: codes[index],
+    }
+    const renderOutput = compact && result.stdout?.truncated !== true && result.stderr?.truncated !== true
+      ? compactResultForCommand(args, output)
+      : output
+    const rendered = renderGitResult(renderOutput)
+    const hints = buildFailureHints({ ...output, sandbox: result.sandbox, timedOut: result.timedOut }, {
+      mode, platform, command: args[0], retried: false, credentialHintAdded: false,
+    })
+    if (output.exitCode !== 0) failed.push(index)
+    blocks.push(`${label} (exit ${output.exitCode})\n${rendered}${hints}`)
+  })
+
+  const notes = []
+  if (result.timedOut) notes.push(`[${prefix}: timed out after ${result.timeoutMs}ms; 未执行的段已标 not run]`)
+  if (result.aborted) notes.push(`[${prefix}: aborted; 未执行的段已标 not run]`)
+  if (result.sandbox?.denied) notes.push(`[${prefix}: 沙箱拒绝文件访问]`)
+  if (result.sandbox?.runnerFailed) notes.push(`[${prefix}: sandbox runner failed]`)
+  if (result.stdout?.truncated || result.stderr?.truncated) {
+    const spills = [result.stdout?.spillPath, result.stderr?.spillPath].filter((value) => typeof value === 'string')
+    notes.push(`[${prefix}: output truncated${spills.length > 0 ? `; 完整输出: ${spills.join(', ')}` : ''}; spill 可能覆盖多段]`)
+  }
+  return { prefix, flavor, blocks, failed, notRunCount, notes }
+}
+
+export function parseBatchResult(result, queries, nonce, options = {}) {
+  const { kind = 'batch' } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const parts = renderBatchBlocks(result, queries, nonce, options)
+  if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
+  if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+  const notes = [...parts.notes]
+  const footnote = flavor.footnote(parts.failed.length)
+  if (footnote !== undefined) notes.push(footnote)
+  const counts = `${queries.length} commands, ${parts.failed.length} failed`
+    + (parts.notRunCount > 0 ? `, ${parts.notRunCount} not run` : '')
+  return `${parts.blocks.join('\n')}\n[${parts.prefix}: ${counts}]`
+    + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
+}
