@@ -1035,10 +1035,10 @@ window.__ModuleLoader__.load({
 		async function imageElementToDataUrl(src) {
 			const image = new Image();
 			image.decoding = "async";
-			image.src = src;
 			await new Promise((resolve, reject) => {
 				image.onload = () => resolve();
 				image.onerror = () => reject(new Error("image load failed"));
+				image.src = src;
 			});
 			const canvas = document.createElement("canvas");
 			canvas.width = image.naturalWidth;
