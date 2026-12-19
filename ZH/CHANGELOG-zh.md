@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
 | `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.3.0 | 2.2.6 → **2.3.0** |
+| `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
 | `dsh-markdown-table-to-clipboard` | 0.5.0 | 0.4.0 → **0.5.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
@@ -66,6 +66,10 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.3.1 把 2,715 行的 `index.js` 拆成薄入口和 `lib/`
+  下 17 个按职责划分的模块，工具行为不变；随包用量分析脚本改为从对应模块导入
+  压缩标记；Windows 代理探测中 `reg` 无法启动时按「无系统代理」处理，不再导致
+  Git 调用失败。
 - `dsh-git-operations` 2.3.0 不再只在受限 Windows 会话追加网络/权限/部分成功
   提示；按需从配置、环境变量或 Windows 系统代理解析代理地址，用于准确可复制的
   网络提示和任意权限模式下的 `ls-remote`/`fetch` 重试；找不到代理时把占位地址

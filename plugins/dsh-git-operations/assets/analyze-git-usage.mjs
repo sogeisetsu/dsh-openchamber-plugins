@@ -16,7 +16,7 @@ import path from 'node:path'
 import os from 'node:os'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { COMPACTED_OUTPUT_MARKER } from '../index.js'
+import { COMPACTED_OUTPUT_MARKER } from '../lib/compaction.js'
 
 // zstd decoding arrived in Node 22.15; fail with a clear message instead of a
 // stack trace when an older runtime is picked up from PATH.

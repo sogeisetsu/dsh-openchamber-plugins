@@ -1,0 +1,522 @@
+/**
+ * Tool registration and execution flow for the git tool.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { statSync } from 'node:fs'
+import {
+  buildBatchCommand,
+  buildChainCommand,
+  buildCommand,
+  buildGitEnv,
+  isInside,
+} from './shell.js'
+import { localPathTargets, splitGlobalOptions } from './args.js'
+import { isAllowedChainCommand, isAllowedChainPushCommand } from './chain.js'
+import { credentialConfig } from './credentials.js'
+import {
+  isConfinedMode,
+  resolveBatchLimits,
+  resolveWorkdir,
+  resolveWorkspaceLabelRepair,
+} from './config.js'
+import { validateArgs } from './validate.js'
+import {
+  WORKTREE_MUTATING_COMMANDS,
+  buildWorkspaceLabelHint,
+  ensureWorkspaceLabels,
+  isWorkspaceLabelFailure,
+} from './labels.js'
+import {
+  buildCredentialHint,
+  buildFailureHints,
+  isTransientNetworkFailure,
+} from './hints.js'
+import {
+  buildProxyRetryArgs,
+  detectSystemProxy,
+  normalizeFallbackProxy,
+} from './proxy.js'
+import { directRuntimeFor, runDirectGit } from './direct.js'
+import { BATCH_MODES, parseBatchResult, renderBatchBlocks } from './batch-output.js'
+import { compactResultForCommand } from './compaction.js'
+import { finalizeToolText, renderGitResult } from './render.js'
+import { abortError, wrapFailure } from './errors.js'
+import { createRemoteUrlCache } from './urls.js'
+
+const TOOL_NAME = 'git'
+const PROMPT_SECTION = 'tool:git'
+
+function checkWorkdir(workdir, policy) {
+  if (workdir === undefined) return
+  if (policy !== undefined && policy.mode !== 'danger-full-access' && !isInside(policy.workspaceRoot, workdir)) {
+    throw new Error(
+      `invalid cwd: ${workdir} is outside the session workspace (${policy.workspaceRoot}) under ${policy.mode}; `
+      + 'open that folder as the session workspace or switch this session to full access',
+    )
+  }
+  let stat
+  try {
+    stat = statSync(workdir)
+  } catch (error) {
+    if (error && error.code === 'ENOENT') throw new Error(`invalid cwd: ${workdir} does not exist`)
+    throw new Error(`invalid cwd: ${workdir} cannot be inspected (${error instanceof Error ? error.message : String(error)})`)
+  }
+  if (!stat.isDirectory()) throw new Error(`invalid cwd: ${workdir} is not a directory`)
+}
+
+/**
+ * Register the `git` tool and its short routing prompt. Disposal follows the
+ * plugin fiber: both registrations are effect-owned by the Cordis context.
+ */
+export function apply(ctx, config = {}) {
+  const sandboxPolicy = ctx.get('sandboxPolicy')
+  const remoteUrlCache = createRemoteUrlCache()
+  const limits = resolveBatchLimits(config)
+  const compactDefault = typeof config?.compactOutput === 'boolean' ? config.compactOutput : true
+  const workspaceLabelRepair = resolveWorkspaceLabelRepair(config)
+  const labelRepairCache = new Map()
+  const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
+    ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
+  let systemProxyResolved = false
+  let systemProxy
+  const resolveNetworkProxy = async () => {
+    if (fallbackProxy !== undefined) return { proxy: fallbackProxy, source: 'configured' }
+    if (!systemProxyResolved) {
+      systemProxyResolved = true
+      systemProxy = await detectSystemProxy()
+    }
+    return systemProxy === undefined ? undefined : { proxy: systemProxy, source: 'system' }
+  }
+
+  ctx.systemPrompt.section({
+    name: PROMPT_SECTION,
+    order: 1011,
+    text: 'Use the `git` tool for Git commands; it runs Git under the current file policy. '
+      + `When several independent read-only inspections are needed on Windows in one step, pass them as \`queries\` `
+      + `(at most ${limits.batchMax}; status/log/diff/show/branch/remote/tag/stash-list/reflog-show/rev-list/rev-parse/`
+      + 'worktree-list/config-get/ls-files/ls-tree/for-each-ref/show-ref/symbolic-ref-read/cat-file/describe/'
+      + 'shortlog/name-rev/blame/check-ignore/merge-base only) '
+      + 'so they share one shell process and finish faster. '
+      + 'Before issuing several local Git calls in one step, combine all independent read-only checks into one `queries` call; '
+      + '`status -sb` already reports the branch. '
+      + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
+      + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
+      + 'so a failed step stops the rest. A final `push` link is allowed and runs only after every local step succeeds; '
+      + 'keep other network commands in `args` one at a time. '
+      + 'Read-only status/log/diff/show output is compacted by default with full output in a spill file; '
+      + 'pass `compact: false` when you need raw output. '
+      + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
+      + 'to remove a call entirely.',
+  })
+
+  ctx.tools.register({
+    name: TOOL_NAME,
+    description: 'Run Git commands in the session workspace. Use this tool instead of pwsh or bash for Git: '
+      + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
+      + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
+      + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
+      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
+      + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
+      + 'because global/system config writes are outside the sandbox. '
+      + 'status/log/diff/show output in args and queries is compacted by default (full output goes to a spill file); '
+      + 'pass compact: false for raw output.',
+    parameters: {
+      type: 'object',
+      properties: {
+        args: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Git arguments after the executable, for example ["status","--short"] '
+            + 'or ["clone","--depth","1","https://example.com/repo.git","checkout"]. '
+            + 'Mutually exclusive with queries.',
+        },
+        queries: {
+          type: 'array',
+          items: { type: 'array', items: { type: 'string' } },
+          description: `Up to ${limits.batchMax} independent read-only Git commands to run in one shell call on Windows, `
+            + 'for example [["status","--short"],["log","--oneline","-3"]]. '
+            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, reflog show/list/exists, rev-list, '
+            + 'rev-parse, worktree list, config --get/--list, ls-files, ls-tree, for-each-ref, show-ref, '
+            + 'symbolic-ref (read form), cat-file (explicit objects, no --batch), describe, shortlog, name-rev, '
+            + 'blame, check-ignore <path>, merge-base. '
+            + '`branch --list --all <pattern>` and `branch --remotes` are listing forms. '
+            + 'No leading global options, stdin, network commands, or write commands; tag creation/deletion '
+            + 'and bare branch names are rejected. Results are returned per command with exit codes. '
+            + 'Mutually exclusive with args.',
+        },
+        chain: {
+          type: 'array',
+          items: { type: 'array', items: { type: 'string' } },
+          description: `Up to ${limits.chainMax} dependent Git commands in one shell call on Windows, `
+            + 'for example [["add","README.md"],["commit","-m","update"]]. '
+            + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
+            + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
+            + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
+            + 'switch -c/-C create a branch and are accepted. '
+            + 'A single final `push` link is allowed: it runs as a separate credentialed Git invocation only after every local link succeeds. '
+            + 'No network commands besides the final push, no global config options, no interactive editors; file-option values '
+            + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
+            + '(inside the cwd repo under full access). '
+            + 'Git has no transaction rollback: changes from earlier successful steps remain. '
+            + 'Mutually exclusive with args and queries.',
+        },
+        cwd: {
+          type: 'string',
+          description: 'Working directory for the command. Defaults to the session workspace; '
+            + 'a relative path resolves against it.',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Timeout in milliseconds. The shell executor applies its configured default and cap; '
+            + 'use a larger value for long clones.',
+        },
+        stdin: {
+          type: 'string',
+          description: 'Text to write to Git\'s stdin, then close it.',
+        },
+        compact: {
+          type: 'boolean',
+          description: 'For args and queries, compact status/log/diff/show output and write the full text '
+            + 'to a spill file. Omit to use the plugin config compactOutput (default true); '
+            + 'false forces raw output, true forces compaction. Ignored for chain.',
+        },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: value }],
+    },
+    async execute(args, exec) {
+      validateArgs(args, limits)
+      const compact = args.compact === undefined ? compactDefault : args.compact
+      const signal = exec.signal
+      if (signal && signal.aborted) throw abortError()
+
+      const sessionCwd = exec.agent === undefined
+        ? undefined
+        : await ctx.workingDirectory.ensure(exec.agent, signal)
+      const workdir = resolveWorkdir(args.cwd, sessionCwd)
+      const policy = sandboxPolicy === undefined
+        ? undefined
+        : sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+      checkWorkdir(workdir, policy)
+
+      const mode = policy === undefined ? undefined : policy.mode
+      // Confinement is decided once, here, from both the policy and the shell's
+      // own mode, so the credential helper never has to reach into ctx.shell.
+      const confined = isConfinedMode(mode) && ctx.shell.sandboxMode !== undefined
+      const batched = Array.isArray(args.queries)
+      const chained = Array.isArray(args.chain)
+      const chainHasPush = chained && args.chain.at(-1)?.[0] === 'push'
+      const localChain = chainHasPush ? args.chain.slice(0, -1) : (chained ? args.chain : undefined)
+      const pushArgs = chainHasPush ? args.chain.at(-1) : undefined
+      // Batch modes work in ANY Windows session: the speed win comes from
+      // sharing one shell process, not from confinement, and no credential is
+      // involved. (Non-Windows is rejected earlier in validateArgs.)
+      // In a confined session, chain paths are fenced to the session
+      // workspace; under full access the cwd may sit outside the workspace,
+      // so paths are validated against the cwd repo itself instead.
+      const chainRoot = confined ? policy?.workspaceRoot : undefined
+      if (chained) {
+        args.chain.forEach((link, index) => {
+          const isTrailingPush = index === args.chain.length - 1 && link[0] === 'push'
+          const ok = isTrailingPush
+            ? isAllowedChainPushCommand(link, workdir, chainRoot)
+            : isAllowedChainCommand(link, workdir, chainRoot)
+          if (!ok) {
+            throw new Error(`invalid chain command: ${link.join(' ')}`)
+          }
+        })
+      }
+      const nonce = batched || chained ? randomUUID() : undefined
+      const assist = batched || chained
+        ? { config: [], skipped: undefined }
+        : await credentialConfig(args.args, workdir, confined, remoteUrlCache)
+      const command = batched || chained ? undefined : splitGlobalOptions(args.args).command
+      const localPaths = batched || chained ? [] : localPathTargets(args.args)
+      const env = batched || chained
+        ? { ...buildGitEnv(process.platform, assist.config), GIT_PAGER: 'cat', NO_COLOR: '1' }
+        : buildGitEnv(process.platform, assist.config)
+      const directEnv = { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...env }
+      // Only `args` uses the direct argv fast path; batch and chain keep their
+      // one-shell-process protocol, and non-Windows sessions fall back to the
+      // shell executor unchanged.
+      const directRuntime = batched || chained || policy === undefined
+        ? undefined
+        : directRuntimeFor(ctx, mode)
+      const requestBase = {
+        env,
+        ...(workdir !== undefined ? { workdir } : {}),
+        ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+        ...(args.stdin !== undefined ? { stdin: args.stdin } : {}),
+        ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+      }
+      const buildArgsRequest = (argv) => ({
+        command: buildCommand(process.platform, argv),
+        ...requestBase,
+      })
+      let request
+      if (chained) {
+        request = {
+          command: buildChainCommand(process.platform, localChain, nonce, limits.chainMax),
+          ...requestBase,
+        }
+      } else if (batched) {
+        request = {
+          command: buildBatchCommand(process.platform, args.queries, nonce, limits.batchMax),
+          ...requestBase,
+        }
+      } else {
+        request = buildArgsRequest(args.args)
+      }
+
+      let labelRepairNote = ''
+      if (workspaceLabelRepair === 'auto' && process.platform === 'win32'
+        && mode === 'workspace-write' && typeof policy?.workspaceRoot === 'string') {
+        const needsPreflight = chained || (command !== undefined && WORKTREE_MUTATING_COMMANDS.has(command))
+        if (needsPreflight) {
+          try {
+            const prepared = await ensureWorkspaceLabels(workdir, policy.workspaceRoot, labelRepairCache)
+            if (prepared !== undefined && prepared.repaired > 0) {
+              labelRepairNote = `\n[note: 已自动修复工作区文件沙箱写入标签 ${prepared.repaired} 项，继续执行 Git 命令。]`
+            } else if (prepared !== undefined && prepared.failed > 0) {
+              labelRepairNote = `\n[note: 自动修复工作区文件沙箱写入标签时有 ${prepared.failed} 项失败；若命令因此失败，请运行 windows-workspace-write-repair 技能。]`
+            }
+          } catch {}
+        }
+      }
+
+      const runOnce = async (attemptRequest = request, attemptArgs = args.args) => {
+        let spec
+        try {
+          spec = ctx.shell.resolve(attemptRequest)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (directRuntime !== undefined) {
+          try {
+            return await runDirectGit({
+              runtime: directRuntime,
+              spec,
+              gitArgs: attemptArgs,
+              workdir: spec.workdir,
+              env: directEnv,
+              policy,
+              signal,
+              stdin: args.stdin,
+            })
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            throw wrapFailure(error)
+          }
+        }
+        let handle
+        try {
+          handle = await ctx.shell.execute(spec)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        let value
+        try {
+          value = await handle.result()
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (value.aborted) throw abortError()
+        return value
+      }
+
+      const runPushStep = async (argv) => {
+        const pushAssist = await credentialConfig(argv, workdir, confined, remoteUrlCache)
+        const pushEnv = {
+          ...buildGitEnv(process.platform, pushAssist.config),
+          GIT_PAGER: 'cat',
+          NO_COLOR: '1',
+        }
+        const pushRequest = {
+          command: buildCommand(process.platform, argv),
+          env: pushEnv,
+          ...(workdir !== undefined ? { workdir } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+        }
+        let pushSpec
+        try {
+          pushSpec = ctx.shell.resolve(pushRequest)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        const pushDirectRuntime = policy === undefined ? undefined : directRuntimeFor(ctx, mode)
+        if (pushDirectRuntime !== undefined) {
+          try {
+            const pushResult = await runDirectGit({
+              runtime: pushDirectRuntime,
+              spec: pushSpec,
+              gitArgs: argv,
+              workdir: pushSpec.workdir,
+              env: { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...pushEnv },
+              policy,
+              signal,
+              stdin: undefined,
+            })
+            return { result: pushResult, assist: pushAssist }
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            throw wrapFailure(error)
+          }
+        }
+        let pushHandle
+        try {
+          pushHandle = await ctx.shell.execute(pushSpec)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        let pushValue
+        try {
+          pushValue = await pushHandle.result()
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (pushValue.aborted) throw abortError()
+        return { result: pushValue, assist: pushAssist }
+      }
+
+      const finishChainWithPush = async (localResult) => {
+        const total = args.chain.length
+        const flavor = BATCH_MODES.chain
+        const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
+        const parts = renderBatchBlocks(localResult, localChain, nonce, {
+          mode, platform: process.platform, kind: 'chain', compact: false,
+          startIndex: 0, total,
+        })
+        if (parts.unsupported) {
+          return `[${flavor.prefix}: requires PowerShell 7; use args]\n${pushLabel}\n[not run: ${flavor.notRun}]`
+        }
+        if (parts.desync) {
+          return `${parts.base}\n[${flavor.prefix}: parse desync]\n${pushLabel}\n[not run: ${flavor.notRun}]`
+        }
+        const blocks = [...parts.blocks]
+        const notes = [...parts.notes]
+        let failedCount = parts.failed.length
+        let notRunCount = parts.notRunCount
+        const localSucceeded = failedCount === 0
+          && notRunCount === 0
+          && localResult.exitCode === 0
+          && localResult.timedOut !== true
+          && localResult.aborted !== true
+          && localResult.sandbox?.denied !== true
+          && localResult.sandbox?.runnerFailed !== true
+        if (!localSucceeded) {
+          notRunCount += 1
+          blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
+        } else {
+          let pushResult
+          let pushAssist
+          let pushLaunchError
+          try {
+            ({ result: pushResult, assist: pushAssist } = await runPushStep(pushArgs))
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            pushLaunchError = error instanceof Error ? error.message : String(error)
+          }
+          if (pushLaunchError !== undefined) {
+            blocks.push(`${pushLabel}\n[push failed to run: ${pushLaunchError}]`)
+            failedCount += 1
+          } else {
+            const pushLocalPaths = localPathTargets(pushArgs)
+            const pushBase = renderGitResult(pushResult)
+            const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
+              localPath: pushLocalPaths.length > 0,
+            })
+            const pushText = `${pushResult.stdout?.text ?? ''}\n${pushResult.stderr?.text ?? ''}`
+            const pushProxyInfo = isTransientNetworkFailure(pushText)
+              ? await resolveNetworkProxy()
+              : undefined
+            const pushHints = buildFailureHints(pushResult, {
+              mode,
+              assist: pushAssist,
+              command: 'push',
+              platform: process.platform,
+              localPath: pushLocalPaths.length > 0,
+              localPaths: pushLocalPaths,
+              credentialHintAdded: pushWithCredential !== pushBase,
+              proxy: pushProxyInfo?.proxy,
+            })
+            blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
+            if (pushResult.exitCode !== 0) failedCount += 1
+          }
+        }
+        const footnote = flavor.footnote(failedCount)
+        if (footnote !== undefined) notes.push(footnote)
+        const counts = `${total} commands, ${failedCount} failed`
+          + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
+        return `${blocks.join('\n')}\n[${flavor.prefix}: ${counts}]`
+          + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
+      }
+
+      let result = await runOnce()
+      const workspaceLabelHint = workspaceLabelRepair !== 'off'
+        && isWorkspaceLabelFailure(result, { mode, platform: process.platform })
+        ? buildWorkspaceLabelHint({ auto: workspaceLabelRepair === 'auto' })
+        : ''
+      if (chained) {
+        const text = chainHasPush
+          ? await finishChainWithPush(result)
+          : parseBatchResult(result, args.chain, nonce, {
+            mode, platform: process.platform, kind: 'chain', compact: false,
+          })
+        return finalizeToolText(text + workspaceLabelHint + labelRepairNote)
+      }
+      if (batched) {
+        return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
+          mode, platform: process.platform, compact,
+        }) + labelRepairNote)
+      }
+      let retried = false
+      let proxyRetried = false
+      let proxyInfo
+      const retryable = command === 'fetch' || command === 'ls-remote'
+      if (retryable && !(signal && signal.aborted)) {
+        const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
+        const stderr = typeof result.stderr?.text === 'string' ? result.stderr.text : ''
+        // A hard timeoutMs kill leaves exitCode null and no curl-28 text, so
+        // `timedOut` alone must count as both the failure and its transient
+        // cause; otherwise the classic flaky-network timeout would never retry.
+        const timedOut = result.timedOut === true
+        const failed = timedOut
+          || (typeof result.exitCode === 'number' && result.exitCode !== 0)
+        if (failed && !result.sandbox?.denied
+          && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
+          retried = true
+          proxyInfo = await resolveNetworkProxy()
+          const proxyArgs = buildProxyRetryArgs(args.args, proxyInfo?.proxy)
+          if (proxyArgs !== undefined) {
+            proxyRetried = true
+            result = await runOnce(buildArgsRequest(proxyArgs), proxyArgs)
+          } else {
+            result = await runOnce()
+          }
+        }
+      }
+
+      const renderResult = compact ? compactResultForCommand(args.args, result) : result
+      const base = renderGitResult(renderResult)
+      const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
+      let hintProxyInfo = proxyInfo
+      if (hintProxyInfo === undefined) {
+        const finalText = `${result.stdout?.text ?? ''}\n${result.stderr?.text ?? ''}`
+        if (isTransientNetworkFailure(finalText)) hintProxyInfo = await resolveNetworkProxy()
+      }
+      return finalizeToolText(withCredential + buildFailureHints(result, {
+        mode, assist, command, retried, proxyRetried, proxySource: proxyInfo?.source,
+        proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
+        localPath: localPaths.length > 0, localPaths,
+      }) + workspaceLabelHint + labelRepairNote)
+    },
+  })
+}

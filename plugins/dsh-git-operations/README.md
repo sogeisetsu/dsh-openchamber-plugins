@@ -8,7 +8,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. By default it does not change permissions; only the explicit opt-in label repair or the bundled skill after approval does.
 
-Current version: **2.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.3.1** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start
@@ -96,6 +96,28 @@ The tool appends network, permission, and partial-push explanations in every per
 - `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. Limits default to 4 and can be set to 1–8 through `batchMax` / `chainMax`; invalid values fall back to 4. Under full access, `chain` paths are validated against the cwd repository instead of the session workspace.
 - On Windows, the direct argv fast path applies to `args` and a trailing `chain` `push` when the optional `sandbox` and `subprocess` services are available; otherwise `ctx.shell` is used. `queries` and the local part of `chain` always use the shell executor. Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 - Network, 403, authentication and partial-push hints appear in every permission mode; sandbox-only hints stay gated to confined Windows sessions. `ls-remote` / `fetch` network retries work in every permission mode; `push` and `clone` are not retried automatically. `queries` / `chain` batching works in any Windows session.
+
+## Source layout
+
+`index.js` is a thin Host entry: plugin metadata, `apply`, and the public
+export surface. The implementation lives in focused modules under `lib/`:
+
+| Module | Responsibility |
+| --- | --- |
+| `lib/tool.js` | tool registration, prompt, and execution flow |
+| `lib/validate.js`, `lib/config.js` | argument validation, limits, mode predicates |
+| `lib/args.js`, `lib/batch.js`, `lib/chain.js` | option grammar, read-only batch and fail-fast chain policies |
+| `lib/shell.js` | path checks, quoting, shell command builders, Git environment |
+| `lib/urls.js`, `lib/credentials.js` | URL helpers, Host credential lookup, scoped auth config |
+| `lib/hints.js`, `lib/proxy.js` | failure explanations and best-effort proxy discovery |
+| `lib/labels.js` | Windows workspace write-label detection and repair |
+| `lib/direct.js` | Windows direct argv fast path |
+| `lib/compaction.js`, `lib/render.js`, `lib/batch-output.js` | output compaction, rendering/redaction, marker output |
+| `lib/errors.js` | abort and wrapped-failure errors |
+
+Modules import only Node built-ins, sibling modules, and the bundled repair
+engine in `assets/`; none import the plugin entry or external `@deepseek-ai/*`
+packages.
 
 ## Bundled skill: `git-usage-report`
 
