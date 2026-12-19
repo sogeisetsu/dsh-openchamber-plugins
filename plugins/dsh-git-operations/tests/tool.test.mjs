@@ -24,6 +24,7 @@ import {
   buildNoPermissionHint,
   buildProxyRetryArgs,
   buildSandboxPathHint,
+  buildWorkspaceLabelHint,
   createRemoteUrlCache,
   DEFAULT_PROXY,
   DIRECT_GRACE_MS,
@@ -34,6 +35,7 @@ import {
   isAllowedBatchQuery,
   isAllowedChainCommand,
   isAllowedChainPushCommand,
+  isWorkspaceLabelFailure,
   isPartialPushFailure,
   classifySandboxRunnerFailure,
   compactGitStdout,
@@ -54,6 +56,7 @@ import {
   remoteUrlCommand,
   renderGitResult,
   resolveBatchLimits,
+  resolveWorkspaceLabelRepair,
   resolveWorkdir,
   runDirectGit,
   sanitizeCachedRemoteUrl,
@@ -2216,7 +2219,7 @@ if (process.platform === 'win32') {
     assert.match(text, /\[2\/2\] git push\n\[not run:/)
   })
 
-  await testAsync('apply runs a chain trailing push through the direct argv path when available', async () => {
+await testAsync('apply runs a chain trailing push through the direct argv path when available', async () => {
     const state = { executions: 0, commands: [], requests: [], confined: [], spawns: [], tool: undefined }
     let tool
     apply({
@@ -2288,7 +2291,62 @@ if (process.platform === 'win32') {
     assert.match(text, /\[chain: 2 commands, 0 failed\]/)
     assert.equal(state.spawns[0].env.GIT_TERMINAL_PROMPT, '0')
     assert.equal(state.spawns[0].env.NO_COLOR, '1')
-    assert.equal(state.spawns[0].env.GIT_PAGER, 'cat')
+  assert.equal(state.spawns[0].env.GIT_PAGER, 'cat')
+})
+}
+
+test('resolveWorkspaceLabelRepair defaults to detect and normalizes values', () => {
+  assert.equal(resolveWorkspaceLabelRepair(), 'detect')
+  assert.equal(resolveWorkspaceLabelRepair({}), 'detect')
+  assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'auto' }), 'auto')
+  assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'off' }), 'off')
+  assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'detect' }), 'detect')
+  assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'nope' }), 'detect')
+})
+
+test('isWorkspaceLabelFailure recognizes label denials only in confined Windows workspace-write', () => {
+  const unlink = {
+    stdout: { text: '' },
+    stderr: { text: "error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+  }
+  assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'win32' }), true)
+  assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'linux' }), false)
+  assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'danger-full-access', platform: 'win32' }), false)
+  assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'read-only', platform: 'win32' }), false)
+  assert.equal(isWorkspaceLabelFailure({
+    stdout: { text: '' }, stderr: { text: 'fatal: Authentication failed for https://example.com\n' },
+  }, { mode: 'workspace-write', platform: 'win32' }), false)
+  assert.equal(isWorkspaceLabelFailure({
+    stdout: { text: '' },
+    stderr: { text: "error: unable to create file 'a.txt': Permission denied\n" },
+  }, { mode: 'workspace-write', platform: 'win32' }), true)
+  assert.equal(isWorkspaceLabelFailure({
+    stdout: { text: "N_E_0_error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+    stderr: { text: '' },
+  }, { mode: 'workspace-write', platform: 'win32' }), true)
+})
+
+test('buildWorkspaceLabelHint points at the repair skill and config', () => {
+  assert.match(buildWorkspaceLabelHint(), /windows-workspace-write-repair/)
+  assert.match(buildWorkspaceLabelHint(), /workspaceLabelRepair/)
+  assert.match(buildWorkspaceLabelHint({ auto: true }), /windows-workspace-write-repair/)
+})
+
+if (process.platform === 'win32') {
+  await testAsync('apply appends the workspace label hint in detect mode and stays silent when off', async () => {
+    const failure = {
+      stdout: { text: '' },
+      stderr: { text: "error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+      exitCode: 1,
+    }
+    const detect = fakeSandboxContext([failure], 'workspace-write', { workspaceLabelRepair: 'detect' })
+    const detectText = await detect.tool.execute({ args: ['switch', 'main'] }, {})
+    assert.match(detectText, /windows-workspace-write-repair/)
+    assert.match(detectText, /workspaceLabelRepair/)
+    assert.match(detectText, /unable to unlink old/)
+    const off = fakeSandboxContext([failure], 'workspace-write', { workspaceLabelRepair: 'off' })
+    const offText = await off.tool.execute({ args: ['switch', 'main'] }, {})
+    assert.doesNotMatch(offText, /windows-workspace-write-repair/)
   })
 }
 

@@ -2,9 +2,9 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.1.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.2.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
-本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
+本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 三种调用方式
 
@@ -31,7 +31,7 @@ Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会�
 2. **凭据 helper 根本跑不起来。** Git for Windows 通过 MSYS2 `sh.exe` 调用 helper，沙箱拒绝给这个进程创建 signal pipe（`couldn't create signal pipe`）。Git 随后报 `could not read Username`，看起来像“没登录”，其实不是。
 3. **失败原因容易误判。** 路径明明在工作区内却报 `Permission denied`；`403 denied to <user>` 像登录失败；push 在更新本地跟踪引用失败时仍返回 0；网络抖动只会直接失败。
 
-所以安装前，clone / fetch / pull / push 实际上都需要完全权限。本插件保留**同一个文件沙箱**，用 OpenSSL 后端和 Host 为这一次调用提供的凭据解决问题 1 和 2；通过分类失败原因、标注部分成功、只对安全的只读命令重试，解决问题 3。它不修改文件权限，也不把本地写操作搬到 Host 进程。
+所以安装前，clone / fetch / pull / push 实际上都需要完全权限。本插件保留**同一个文件沙箱**，用 OpenSSL 后端和 Host 为这一次调用提供的凭据解决问题 1 和 2；通过分类失败原因、标注部分成功、只对安全的只读命令重试，解决问题 3。默认情况它不修改文件权限，也不把本地写操作搬到 Host 进程；显式开启 `workspaceLabelRepair: "auto"`（或经批准的随包修复技能）是修复 Windows 工作区写入标签缺失的有限例外。
 
 ## 安装前 / 安装后
 
@@ -161,6 +161,16 @@ abc123 docs: ...
 - 不缓存凭据：每条网络命令仍按下面描述逐次执行 Host `git credential fill`；URL 缓存不保存凭据头。
 - 可选代理回退：在插件配置里设置 `fallbackProxy`，或设置环境变量 `DSH_GIT_FALLBACK_PROXY`。`fetch` / `ls-remote` 瞬时失败后的一次自动重试会在参数前加 `-c http.proxy=<值>`；`args` 里已经显式给的代理不会被覆盖。`push` 与 `clone` 仍不自动重试。
 
+### Windows 工作区写入标签修复
+
+在 Windows 的 `workspace-write` 模式下，工作区已有文件可能缺少沙箱需要的低完整性标签，导致替换失败并报 `unable to unlink old ...: Invalid argument` 或写入 `Permission denied`。插件配置 `workspaceLabelRepair` 控制 `git` 工具的应对方式：
+
+- `"detect"`（默认）：输出 `[hint: ...]`，提示使用随包的 `windows-workspace-write-repair` 技能或修改此配置；不会修改权限。
+- `"auto"`：在执行会修改工作区的 Git 命令（`switch`、`merge`、`checkout`、`restore`、`rebase`、`pull` 等）或任意 `chain` 之前，按工作区/仓库首次检查仓库的已跟踪文件及未忽略的未跟踪文件，用同一修复引擎补上缺失的 Low 标签；随后继续执行 Git 命令并追加 `[note: ...]` 说明修复数量。
+- `"off"`：同时关闭提示和自动修复。
+
+共享的 `assets/repair-workspace-labels.mjs` 引擎也可由随包技能直接使用。它仅在 Windows 生效，只处理给定工作区根目录内的路径，跳过符号链接，不删除文件、不改文件内容，并对每个设置的标签做校验。
+
 ## 认证机制
 
 - Host（中完整性）在仓库外对目标 HTTPS 主机执行 `git credential fill`，并使用全局 Git 配置的**临时副本**，这样 GCM 不会把 provider 设置写进真实的 `~/.gitconfig`。
@@ -176,7 +186,7 @@ abc123 docs: ...
 
 | 现象 | 含义 | 追加内容 |
 |---|---|---|
-| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写` 与上述两种处置；插件只检测并说明，绝不改权限 |
+| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写` 与上述两种处置；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可补缺失标签 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
 | `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 可复制的前缀，如 `["-c", "http.proxy=http://127.0.0.1:7897", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
@@ -195,6 +205,7 @@ abc123 docs: ...
 - `queries` 与 `chain` 默认最多 4 条命令，可通过插件配置 `batchMax` / `chainMax` 设为 1–8；无效值回退到 4。它们在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
 - `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`），外加至多一条末尾 `push`；`push` 也占用 `chainMax` 名额。其他网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
 - 压缩默认开启（`compactOutput` 默认 `true`）；可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args`/`queries` 调用传 `compact: false`。它只影响上面四条只读命令，不替代宿主已有的截断 spill 机制。
+- `workspaceLabelRepair` 默认 `"detect"`；设为 `"auto"` 才启用自动权限标签修复，`"off"` 关闭提示和修复。
 - 直接 argv 快速路径适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args` 以及 `chain` 末尾的 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。
 - 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 
@@ -218,6 +229,18 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 - **独立插件行**：关掉 `git-usage-report` 不影响 `git` 工具；没有 skills 服务的 profile 仍能使用工具。
 - **依赖档案格式**：解析基于当前的 `session.v4.jsonl.zstd` 结构。DSH 若改格式，脚本会报 0 次调用而不是猜测。
 
+## 随包提供的技能：`windows-workspace-write-repair`
+
+本包还附带一个通用的 Windows 修复技能，独立于 `git` 工具。它适用于 Windows `workspace-write` 会话中的任何命令——git、shell、构建工具、包管理器、编辑器——在写入或替换已有工作区文件时报告 `Access is denied`、`Permission denied` 或 `unable to unlink old ...: Invalid argument` 的场景。
+
+它先用 `assets/repair-workspace-labels.mjs` 的只读 dry-run 诊断缺失的 Low 完整性标签，然后仅在用户明确批准一次完全权限后执行修复：只对需要的项补当前用户的完全控制权限，并对缺失的目录设置 `(OI)(CI)L`、对文件设置 `L`，逐项校验。该技能是独立的插件行（`windows-workspace-write-repair`），描述覆盖非 Git 场景的症状，因此即使没有使用 `git` 工具也容易被发现。
+
+| 项 | 位置 |
+|---|---|
+| 技能正文 | `assets/windows-workspace-write-repair.md` |
+| 修复脚本 | `assets/repair-workspace-labels.mjs`（无第三方依赖，仅 Windows） |
+| 提供者 | `workspace-repair-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
+
 ## 安装 / 卸载
 
-通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录。bundle 会插入两行（`git-tool` 与 `git-usage-report`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
+通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。

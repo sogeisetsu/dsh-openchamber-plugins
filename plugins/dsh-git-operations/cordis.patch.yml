@@ -5,3 +5,6 @@
     - id: git-usage-report
       name: dsh-git-operations/skill
       config: {}
+    - id: windows-workspace-write-repair
+      name: dsh-git-operations/workspace-repair-skill
+      config: {}

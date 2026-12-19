@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git operations",
-    "description": "Adds a git operations tool so clone, fetch, pull, push and local Git work with only workspace-write permission, without escalating. On Windows single commands use a direct-argv fast path; read-only checks and fail-fast write chains are batched (a chain may end with one push, executed separately with credentials), status/log/diff/show output is compacted by default with a per-call compact: false opt-out and the full text written to a spill file, remote URL lookups are cached with optional proxy fallback, credentials stay scoped to one call, output is redacted, and paths outside the workspace stay refused. Bundles a git-usage-report skill for measuring how the tool is actually used. Details below.",
+    "description": "Adds a git operations tool so clone, fetch, pull, push and local Git work with only workspace-write permission, without escalating. On Windows single commands use a direct-argv fast path; read-only checks and fail-fast write chains are batched (a chain may end with one push, executed separately with credentials), status/log/diff/show output is compacted by default with a per-call compact: false opt-out and the full text written to a spill file, remote URL lookups are cached with optional proxy fallback, credentials stay scoped to one call, output is redacted, and paths outside the workspace stay refused. workspaceLabelRepair detects or optionally repairs missing workspace write labels on Windows. Bundles git-usage-report and windows-workspace-write-repair skills (the latter applies to any Windows workspace-write tool). Details below.",
     "detail": "README.md"
   }
 }
