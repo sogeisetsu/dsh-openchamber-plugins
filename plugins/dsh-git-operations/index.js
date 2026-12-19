@@ -11,7 +11,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -414,12 +414,58 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
  * own sandboxed Git invocation with Host-provided credentials after every
  * local link has succeeded, so credentials never reach the local commands.
  */
-export function isAllowedChainPushCommand(args) {
+/** Positional arguments of `git push`: option values (`-o`, `--push-option`) are skipped. */
+function chainPushPositionals(rest) {
+  const positional = []
+  let afterSeparator = false
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index]
+    if (!afterSeparator && token === '--') {
+      afterSeparator = true
+      continue
+    }
+    if (!afterSeparator && token.startsWith('-')) {
+      if (token === '-o' || token === '--push-option') index += 1
+      continue
+    }
+    positional.push(token)
+  }
+  return positional
+}
+
+/** True when a push repository token names a local path rather than a URL/remote name. */
+function isLocalPushTarget(token) {
+  const text = String(token ?? '').trim()
+  if (text === '' || text.startsWith('-') || text.startsWith('+')) return false
+  if (looksLikeRemote(text)) return false
+  if (/^[a-zA-Z]:/.test(text)) return true
+  if (text.includes(':') && !text.startsWith('.')) return false
+  return text.includes('/') || text.includes('\\') || text === '.' || text === '..' || text.startsWith('.')
+}
+
+export function isAllowedChainPushCommand(args, workdir, workspaceRoot) {
   if (!Array.isArray(args) || args.length === 0) return false
   if (args.some((item) => typeof item !== 'string' || item.includes('\0'))) return false
   if (args[0] !== 'push') return false
-  return !args.some((item) => BATCH_DENIED_OPTIONS.has(item)
-    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix)))
+  if (args.some((item) => BATCH_DENIED_OPTIONS.has(item)
+    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix))
+    || /^--(?:receive-pack|exec|repo)(?:=|$)/.test(item))) return false
+  const positionals = chainPushPositionals(args.slice(1))
+  if (positionals.length > 0 && /^file:/i.test(positionals[0])) return false
+  // The workdir/root pair is supplied by execute(); validateArgs() checks the
+  // option surface only because it has no workdir yet.
+  if (workdir === undefined && workspaceRoot === undefined) return true
+  const root = workspaceRoot ?? workdir ?? process.cwd()
+  const validatePath = (value) => {
+    // Drive-relative Windows paths (`C:..\x`) depend on the per-drive cwd;
+    // reject them instead of resolving to an ambiguous location.
+    if (/^[a-zA-Z]:(?![\\/])/.test(value)) return false
+    const target = isAbsolute(value) ? resolve(value) : resolve(workdir ?? process.cwd(), value)
+    return isInside(root, target)
+  }
+  if (positionals.length === 0) return true
+  const repository = positionals[0]
+  return !isLocalPushTarget(repository) || validatePath(repository)
 }
 
 /**
@@ -612,7 +658,9 @@ function renderBatchBlocks(result, queries, nonce, options = {}) {
       stderr: { text: err[index].join('\n') },
       exitCode: codes[index],
     }
-    const renderOutput = compact ? compactResultForCommand(args, output) : output
+    const renderOutput = compact && result.stdout?.truncated !== true && result.stderr?.truncated !== true
+      ? compactResultForCommand(args, output)
+      : output
     const rendered = renderGitResult(renderOutput)
     const hints = buildFailureHints({ ...output, sandbox: result.sandbox, timedOut: result.timedOut }, {
       mode, platform, command: args[0], retried: false, credentialHintAdded: false,
@@ -1624,6 +1672,7 @@ export const COMPACT_DIFF_MAX_LINES = 60
 export const COMPACT_DIFF_PREVIEW_LINES = 15
 export const COMPACT_DIFF_SUMMARY_MAX_FILES = 20
 export const COMPACT_SHOW_HEADER_LINES = 20
+export const COMPACTED_OUTPUT_MARKER = '[output compacted: stdout (full output:'
 
 function splitOutputLines(text) {
   const normalized = String(text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
@@ -1787,22 +1836,33 @@ function parseUnifiedDiffSections(lines) {
         adds: 0,
         dels: 0,
         binary: false,
+        inHunk: false,
       }
       sections.push(current)
       continue
     }
     if (current === undefined) continue
-    if (line.startsWith('+++ ')) {
-      const target = line.slice(4).trim()
-      if (target !== '/dev/null' && target.startsWith('b/')) current.path = target.slice(2)
-    } else if (line.startsWith('--- ')) {
-      const source = line.slice(4).trim()
-      if (source !== '/dev/null' && source.startsWith('a/') && current.sourcePath === undefined) {
-        current.sourcePath = source.slice(2)
+    if (line.startsWith('@@')) {
+      current.inHunk = true
+      continue
+    }
+    if (!current.inHunk) {
+      if (line.startsWith('+++ ')) {
+        const target = line.slice(4).trim()
+        if (target !== '/dev/null' && target.startsWith('b/')) current.path = target.slice(2)
+      } else if (line.startsWith('--- ')) {
+        const source = line.slice(4).trim()
+        if (source !== '/dev/null' && source.startsWith('a/') && current.sourcePath === undefined) {
+          current.sourcePath = source.slice(2)
+        }
+      } else if (line.startsWith('Binary files ') && line.endsWith(' differ')) {
+        current.binary = true
       }
-    } else if (line.startsWith('+')) current.adds += 1
+      // Other extended-header lines (index, mode, rename) are not content.
+      continue
+    }
+    if (line.startsWith('+')) current.adds += 1
     else if (line.startsWith('-')) current.dels += 1
-    else if (line.startsWith('Binary files ') && line.endsWith(' differ')) current.binary = true
   }
   return sections.map((section) => ({
     path: section.path ?? section.sourcePath ?? section.fallbackPath ?? '(unknown file)',
@@ -1894,12 +1954,36 @@ function resultSpillText(result) {
   return parts.join('\n')
 }
 
-/** Write the uncompacted output to a temp spill file, with URL userinfo redacted. */
+const COMPACT_SPILL_PREFIX = 'dsh-git-compact-'
+const COMPACT_SPILL_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const COMPACT_SPILL_PRUNE_INTERVAL_MS = 60 * 60 * 1000
+let compactSpillPrunedAt = 0
+
+/** Best-effort cleanup of spill files from earlier sessions (throttled to 1/hour). */
+function pruneCompactSpills(now = Date.now()) {
+  if (now - compactSpillPrunedAt < COMPACT_SPILL_PRUNE_INTERVAL_MS) return
+  compactSpillPrunedAt = now
+  try {
+    for (const entry of readdirSync(tmpdir(), { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.startsWith(COMPACT_SPILL_PREFIX)
+        || !entry.name.endsWith('.txt')) continue
+      const file = join(tmpdir(), entry.name)
+      try {
+        if (now - statSync(file).mtimeMs > COMPACT_SPILL_MAX_AGE_MS) rmSync(file, { force: true })
+      } catch {}
+    }
+  } catch {}
+}
+
+/**
+ * Write the uncompacted output to a private temp spill file, with URL userinfo
+ * redacted. The random name + `wx` flag avoid following a pre-created path,
+ * and mode 0600 keeps the raw Git output readable by the current user only.
+ */
 export function writeCompactSpill(text) {
-  const dir = join(tmpdir(), 'dsh-git-operations-compact')
-  mkdirSync(dir, { recursive: true })
-  const file = join(dir, `git-output-${Date.now()}-${randomUUID()}.txt`)
-  writeFileSync(file, redactRemoteUrls(text), 'utf8')
+  pruneCompactSpills()
+  const file = join(tmpdir(), `${COMPACT_SPILL_PREFIX}${randomUUID()}.txt`)
+  writeFileSync(file, redactRemoteUrls(text), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
   return file
 }
 
@@ -1908,17 +1992,21 @@ export function writeCompactSpill(text) {
  * original output is written to a spill file and its path travels on the
  * returned result as `compactSpillPath`, which `renderGitResult` prints.
  */
-export function compactResultForCommand(args, result) {
+export function compactResultForCommand(args, result, options = {}) {
   if (!Array.isArray(args) || result === null || typeof result !== 'object') return result
+  // The host already truncated stdout and spilled the full text; compacting
+  // the truncated remainder would create a second, misleading "full output".
+  if (result.stdout?.truncated === true) return result
   const { command } = splitGlobalOptions(args)
   if (command === undefined) return result
   const stdout = result.stdout?.text
   if (typeof stdout !== 'string' || stdout === '') return result
   const compacted = compactGitStdout(command, stdout, args)
   if (!compacted.changed) return result
+  const writeSpill = typeof options.writeSpill === 'function' ? options.writeSpill : writeCompactSpill
   let spillPath
   try {
-    spillPath = writeCompactSpill(resultSpillText(result))
+    spillPath = writeSpill(resultSpillText(result))
   } catch {
     // Compaction is an optimization; a spill-write failure must not fail Git.
     return result
@@ -1957,7 +2045,7 @@ export function renderGitResult(result) {
   }
   if (truncated.length > 0) parts.push(`[output truncated: ${truncated.join(', ')}]`)
   if (typeof result.compactSpillPath === 'string' && result.compactSpillPath !== '') {
-    parts.push(`[output compacted: stdout (full output: ${result.compactSpillPath})]`)
+    parts.push(`${COMPACTED_OUTPUT_MARKER} ${result.compactSpillPath})]`)
   }
   if (typeof result.exitCode === 'number' && result.exitCode !== 0) parts.push(`[exit code: ${result.exitCode}]`)
   return parts.length > 0 ? parts.join('\n') : '(no output)'
@@ -2149,7 +2237,7 @@ export function apply(ctx, config = {}) {
         args.chain.forEach((link, index) => {
           const isTrailingPush = index === args.chain.length - 1 && link[0] === 'push'
           const ok = isTrailingPush
-            ? isAllowedChainPushCommand(link)
+            ? isAllowedChainPushCommand(link, workdir, chainRoot)
             : isAllowedChainCommand(link, workdir, chainRoot)
           if (!ok) {
             throw new Error(`invalid chain command: ${link.join(' ')}`)
@@ -2298,17 +2386,21 @@ export function apply(ctx, config = {}) {
       const finishChainWithPush = async (localResult) => {
         const total = args.chain.length
         const flavor = BATCH_MODES.chain
+        const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
         const parts = renderBatchBlocks(localResult, localChain, nonce, {
           mode, platform: process.platform, kind: 'chain', compact: false,
           startIndex: 0, total,
         })
-        if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
-        if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+        if (parts.unsupported) {
+          return `[${flavor.prefix}: requires PowerShell 7; use args]\n${pushLabel}\n[not run: ${flavor.notRun}]`
+        }
+        if (parts.desync) {
+          return `${parts.base}\n[${flavor.prefix}: parse desync]\n${pushLabel}\n[not run: ${flavor.notRun}]`
+        }
         const blocks = [...parts.blocks]
         const notes = [...parts.notes]
         let failedCount = parts.failed.length
         let notRunCount = parts.notRunCount
-        const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
         const localSucceeded = failedCount === 0
           && notRunCount === 0
           && localResult.exitCode === 0
@@ -2320,23 +2412,37 @@ export function apply(ctx, config = {}) {
           notRunCount += 1
           blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
         } else {
-          const { result: pushResult, assist: pushAssist } = await runPushStep(pushArgs)
-          const pushLocalPaths = localPathTargets(pushArgs)
-          const pushBase = renderGitResult(pushResult)
-          const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
-            localPath: pushLocalPaths.length > 0,
-          })
-          const pushHints = buildFailureHints(pushResult, {
-            mode,
-            assist: pushAssist,
-            command: 'push',
-            platform: process.platform,
-            localPath: pushLocalPaths.length > 0,
-            localPaths: pushLocalPaths,
-            credentialHintAdded: pushWithCredential !== pushBase,
-          })
-          blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
-          if (pushResult.exitCode !== 0) failedCount += 1
+          let pushResult
+          let pushAssist
+          let pushLaunchError
+          try {
+            ({ result: pushResult, assist: pushAssist } = await runPushStep(pushArgs))
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            pushLaunchError = error instanceof Error ? error.message : String(error)
+          }
+          if (pushLaunchError !== undefined) {
+            blocks.push(`${pushLabel}\n[push failed to run: ${pushLaunchError}]`)
+            failedCount += 1
+          } else {
+            const pushLocalPaths = localPathTargets(pushArgs)
+            const pushBase = renderGitResult(pushResult)
+            const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
+              localPath: pushLocalPaths.length > 0,
+            })
+            const pushHints = buildFailureHints(pushResult, {
+              mode,
+              assist: pushAssist,
+              command: 'push',
+              platform: process.platform,
+              localPath: pushLocalPaths.length > 0,
+              localPaths: pushLocalPaths,
+              credentialHintAdded: pushWithCredential !== pushBase,
+            })
+            blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
+            if (pushResult.exitCode !== 0) failedCount += 1
+          }
         }
         const footnote = flavor.footnote(failedCount)
         if (footnote !== undefined) notes.push(footnote)
