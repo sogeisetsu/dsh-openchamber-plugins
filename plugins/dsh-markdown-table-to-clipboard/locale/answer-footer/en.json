@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Answer footer actions",
+    "description": "Adds the answer duration and the copy-answer-as-image button to the Chat footer. The duration opens a breakdown with total, model, first-token, generation, tool, and other time; the picture button copies the closing answer as a PNG image."
+  }
+}
