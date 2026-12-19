@@ -61,7 +61,7 @@ front matter 和表格中使用以下状态：
 | [`simplify-skill.md`](simplify-skill.md) | 移植 OMO Slim 的 simplify 技能：行为等价地简化代码，DSH 用户级 SKILL.md。 | `done` | 否 | 已交付（[`skills/simplify/`](../skills/simplify)） |
 | [`catch-up-skill.md`](catch-up-skill.md) | 移植 OpenChamber 的 `/catch-up`：查 git 状态 + 会话历史，快速说清「项目现在到哪了」。 | `done` | 否 | 已交付（[`skills/catch-up/`](../skills/catch-up)） |
 | [`in-conversation-find.md`](in-conversation-find.md) | Ctrl+F 搜索当前会话并跳转到命中消息，复刻 OpenChamber 的会话内搜索。 | `backlog` | 否 | 否 |
-| [`table-copy-button.md`](table-copy-button.md) | 对话与侧边栏 Markdown 预览表格复制；回答页脚显示用时并支持整条回答复制为图片。 | `done` | 否 | 已交付（[`plugins/dsh-markdown-table-to-clipboard/`](../plugins/dsh-markdown-table-to-clipboard/)，0.3.0 打包安装） |
+| [`table-copy-button.md`](table-copy-button.md) | 对话与侧边栏 Markdown 预览表格复制；回答页脚显示用时、整条回答复制为图片，以及隐藏点赞/点踩的设置。 | `done` | 否 | 已交付（[`plugins/dsh-markdown-table-to-clipboard/`](../plugins/dsh-markdown-table-to-clipboard/)，0.4.0 打包安装） |
 | [`handoff-review-shuttle.md`](handoff-review-shuttle.md) | 交接评审：已按用户改法交付用户级技能 `skills/handoff-review/`（子智能体多轮辩驳）；原自动往返插件方案保留为历史对照，未实现。 | `done` | 否 | 已交付（技能） |
 | [`init-command.md`](init-command.md) | 实现 OpenCode 的 `/init`：扫描仓库并创建/更新项目 AGENTS.md（已交付为用户级技能 `skills/init/`）。 | `done` | 否 | 已交付 |
 | [`ai-rename-session.md`](ai-rename-session.md) | 会话侧栏菜单「AI 重命名」：最近 3 轮 + 随机 2 条更早轮次生成标题，已交付 `plugins/dsh-ai-rename/`。 | `done` | 否 | 已交付（打包安装） |

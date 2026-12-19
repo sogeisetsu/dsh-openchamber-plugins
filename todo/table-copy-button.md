@@ -104,6 +104,13 @@ Excel 里时是干净的表格。
 - 不包含 reasoning、工具调用、表格工具条与代码块按钮；宽内容加宽画布，
   取不到的图片回退为 alt 文本。
 
+## 隐藏点赞/点踩按钮（2026-12-19 扩展）
+
+- 新增第二个组件行 `hide-message-feedback`；客户端半在「设置 → 通用」注册
+  **回答的点赞与点踩** 一行，勾选「隐藏点赞和点踩按钮」后通过根元素属性与
+  CSS 隐藏回答页脚里带 `aria-pressed` 的反馈槽位项，默认不隐藏；偏好存在
+  `localStorage` 的 `dsh.markdown-table-to-clipboard.hide-feedback.v1`。
+
 ## 实现记录
 
 - 2026-11-15 —— 创建。
@@ -126,3 +133,6 @@ Excel 里时是干净的表格。
 - 2026-12-19 —— 0.3.0 增加回答页脚组件：OpenChamber 格式的回答用时与
   「复制回答为图片」按钮；补了用时/缩放/快照事实纯函数测试，更新文档与
   中英文 CHANGELOG。
+- 2026-12-19 —— 0.4.0 修复回答图片复制失败（SVG 栅格由 blob URL 改为
+  base64 data URL，避免污染 Canvas）；新增 `hide-message-feedback` 组件与
+  隐藏点赞/点踩按钮的常规设置；文档与中英文 CHANGELOG 同步。

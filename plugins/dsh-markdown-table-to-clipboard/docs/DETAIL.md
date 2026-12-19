@@ -33,6 +33,11 @@ image.
   the page's effective background, computed styles and live column width; used
   fonts and images are embedded, wide content widens the image, and any image
   that cannot be fetched falls back to its alt text.
+- **Settings → General → Message feedback buttons** offers **Hide like and
+  dislike buttons**, which hides the like/dislike controls in assistant
+  footers. The preference lives in this browser profile's `localStorage`
+  (`dsh.markdown-table-to-clipboard.hide-feedback.v1`), applies immediately,
+  and is off by default.
 
 ## Serializer rules
 
@@ -80,6 +85,10 @@ image.
   `turn/end` times, falling back to the snapshot's turn timings. A DSH upgrade
   that removes the slot leaves the table buttons working without footer
   actions.
+- The bundle declares a second component row, `hide-message-feedback`, which
+  registers the `settings.general.item` row in the browser half. Its Host
+  module is a no-op stub like the first component; disabling that row removes
+  the component entry but the client half still owns the preference.
 
 ## License
 

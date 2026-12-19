@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Markdown table copy button",
-    "description": "Adds copy buttons at the top-right of Markdown tables in assistant replies and the right-sidebar Markdown file preview: copy only that table as Markdown text, or as a PNG image. Also shows each answer's duration in the Chat footer and adds a button that copies the whole answer as a PNG image, including its tables, code, math, and images.",
+    "description": "Adds copy buttons at the top-right of Markdown tables in assistant replies and the right-sidebar Markdown file preview: copy only that table as Markdown text, or as a PNG image. Also shows each answer's duration in the Chat footer, adds a button that copies the whole answer as a PNG image (including tables, code, math, and images), and provides a General setting to hide like and dislike buttons.",
     "detail": "docs/DETAIL.md"
   }
 }
