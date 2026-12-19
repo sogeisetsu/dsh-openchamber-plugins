@@ -1,8 +1,14 @@
 # Git 操作
 
-新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
+**安装这个插件后：**
 
-当前版本：**2.2.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
+- **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。
+- **部分 Git 操作更省时间、也省 Token。** 批量只读检查（`queries`）共用一次 shell 进程；有依赖的本地写命令可以放进一个失败即停的 `chain`（末尾可接一条 `push`）；`status` / `log` / `diff` / `show` 输出默认压缩，完整原文写入 spill 文件，减少上下文占用。Windows 上的单条命令在可用时直接走 argv 快速路径。
+- **Windows 工作区写入标记问题也一并处理。** Git 替换已有工作区文件时报 `Permission denied` 或 `unable to unlink old ...: Invalid argument`，通常是缺少 Windows 沙箱需要的完整性标签或写入权限。插件会识别并说明原因，并附带 `windows-workspace-write-repair` 技能；显式开启 `workspaceLabelRepair: "auto"` 后，会在会修改工作区的 Git 命令前自动修复缺失标签。
+
+它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；也不会擅自修改权限——只有显式开启的标签修复，或按随包技能走完审批后才会修复。
+
+当前版本：**2.2.3**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
