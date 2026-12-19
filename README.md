@@ -65,7 +65,7 @@ install it; no restart needed.
 | [`install-review`](skills/install-review) | Read-only pre-install review of a skill, DSH plugin, npm package, tarball or GitHub repo, ending in `PASS` / `WARN` / `BLOCK`. | `skill-vetter` (track A) merged with a DSH-built plugin review (track B) |
 | [`init`](skills/init) | Scans a repository and creates or improves its project-root `AGENTS.md` from verified commands, architecture and conventions; leaves global instructions untouched. | OpenCode `/init` behaviour, DSH-native |
 | [`catch-up`](skills/catch-up) | Orients you in the current project after time away: git state, recent work, optional session history, then a one-screen answer with one substantive next step. Read-only. | OpenChamber `/catch-up`, DSH-adapted |
-| [`verification-planning`](skills/verification-planning) | Designs a project-specific evidence path before a non-trivial change and reports what the evidence established, limited, or refuted. | OMO Slim `verification-planning`, DSH-adapted |
+| [`verification-planning`](skills/verification-planning) | Designs a project-specific evidence path when existing checks cannot decide a change, and reports what the evidence established, limited, or refuted. | OMO Slim `verification-planning`, DSH-adapted |
 | [`simplify`](skills/simplify) | Behavior-preserving code cleanup: five principles, one change at a time, project conventions, and reproducible verification. | OMO Slim `simplify`, DSH-adapted |
 | [`deepwork`](skills/deepwork) | Runs large, high-risk work in passes with lanes, an independent review gate, and a step-back, mapped to DSH Goal / Plan / Todo / Subagent. | OMO Slim `deepwork` principles, DSH-adapted |
 | [`dsh-surface-check`](skills/dsh-surface-check) | Determines whether the session is Desktop, browser Web, or CLI/headless before advising UI actions, so desktop users are not told to press F5. | Self-written, DSH-native |
@@ -117,7 +117,7 @@ skills/
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
   catch-up/             # post-absence project orientation (read-only)
-  verification-planning/ # design the evidence path before a non-trivial change
+  verification-planning/ # design evidence path when existing checks cannot decide
   simplify/             # behavior-preserving code cleanup
   deepwork/             # multi-pass workflow for large, high-risk work
   dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
