@@ -1,7 +1,7 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
   "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, an answer footer with exact turn duration (clickable for model/tool breakdown) and whole-answer PNG copy, and a General setting to hide like and dislike buttons.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -23,6 +23,8 @@
     "answer-footer.js",
     "hide-message-feedback.js",
     "client.js",
+    "src",
+    "scripts/*.mjs",
     "cordis.patch.yml",
     "README.md",
     "docs/DETAIL.md",
