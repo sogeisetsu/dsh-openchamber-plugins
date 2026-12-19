@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.0.0 — 2026-12-19
+
+- **Breaking (model-facing schema): optional `compact` parameter, compaction on
+  by default.** The `git` tool schema now accepts `compact: boolean` (validated
+  by `validateArgs`; non-booleans rejected). For `args` and `queries`:
+  - `compact: true` forces compaction for that call;
+  - `compact: false` returns raw output for that call;
+  - omitted uses plugin config `compactOutput`, whose default is now `true`
+    (set `compactOutput: false` in the profile to restore the old
+    raw-by-default behavior).
+  `chain` ignores `compact`. The system prompt and tool description now tell
+  the model that compaction is on by default and that `compact: false` opts
+  out. This follows the frozen-schema policy (schema additions are breaking),
+  hence the major bump.
+- Tool suite: 133 → 137 tests, covering default-on compaction, the profile
+  default, `compact: false` / `compact: true` overrides for `args` and
+  `queries`, non-boolean rejection, and schema exposure.
+
 ## 1.6.0 — 2026-12-19
 
 - **Optional output compaction.** New plugin config `compactOutput: true`

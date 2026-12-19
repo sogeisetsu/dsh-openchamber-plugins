@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git 操作",
-    "description": "新增 Git 操作工具：只有工作区写权限时也能完成 clone、fetch、pull、push 和本地 Git，不必为网络操作提权。Windows 上单条命令走直接 argv 快速路径，支持批量只读、失败即停的写命令链（末尾可接一条单独带凭据执行的 push）、可选的 status/log/diff/show 输出压缩（完整输出写入 spill 文件）、远端 URL 缓存与可选代理回退；凭据只用于单次调用，输出自动打码，不改文件权限，工作区外仍拒绝。随包附带 git-usage-report 技能，用于统计该工具的实际调用情况。详细说明见下方。",
+    "description": "新增 Git 操作工具：只有工作区写权限时也能完成 clone、fetch、pull、push 和本地 Git，不必为网络操作提权。Windows 上单条命令走直接 argv 快速路径，支持批量只读、失败即停的写命令链（末尾可接一条单独带凭据执行的 push）、默认开启的 status/log/diff/show 输出压缩（单次调用可用 compact: false 关闭，完整输出写入 spill 文件）、远端 URL 缓存与可选代理回退；凭据只用于单次调用，输出自动打码，不改文件权限，工作区外仍拒绝。随包附带 git-usage-report 技能，用于统计该工具的实际调用情况。详细说明见下方。",
     "detail": "README.zh.md"
   }
 }

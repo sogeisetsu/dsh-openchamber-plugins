@@ -231,6 +231,8 @@ test('renderGitResult reports denials, timeouts, and truncation', () => {
 
 test('validateArgs accepts a minimal valid call', () => {
   validateArgs({ args: ['status'] })
+  validateArgs({ args: ['status'], compact: true })
+  validateArgs({ args: ['status'], compact: false })
 })
 
 test('validateArgs rejects malformed arguments', () => {
@@ -238,6 +240,8 @@ test('validateArgs rejects malformed arguments', () => {
   assert.throws(() => validateArgs({ args: ['a\0b'] }), /NUL/)
   assert.throws(() => validateArgs({ args: [], cwd: 1 }), /cwd must be a string/)
   assert.throws(() => validateArgs({ args: [], timeoutMs: 0 }), /timeoutMs/)
+  assert.throws(() => validateArgs({ args: ['status'], compact: 'yes' }), /compact must be a boolean/)
+  assert.throws(() => validateArgs({ args: ['status'], compact: 1 }), /compact must be a boolean/)
   assert.throws(() => validateArgs(null), /expected an object/)
 })
 
@@ -1752,11 +1756,11 @@ test('parseBatchResult compacts per-query output only when asked', () => {
   rmSync(spillPath, { force: true })
 })
 
-await testAsync('apply compacts args output when compactOutput is configured', async () => {
+await testAsync('apply compacts args output by default', async () => {
   const raw = verboseLog(12)
   const { tool } = fakeSandboxContext([
     { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
-  ], 'workspace-write', { compactOutput: true })
+  ])
   const text = await tool.execute({ args: ['log', '-5'] }, {})
   assert.match(text, /subject 12/)
   assert.doesNotMatch(text, /Author: Tester/)
@@ -1767,14 +1771,94 @@ await testAsync('apply compacts args output when compactOutput is configured', a
   rmSync(spillPath, { force: true })
 })
 
-await testAsync('apply leaves args output raw when compactOutput is off', async () => {
+await testAsync('apply leaves args output raw when compactOutput is false', async () => {
+  const raw = verboseLog(1)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ], 'workspace-write', { compactOutput: false })
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /Author: Tester/)
+  assert.doesNotMatch(text, /output compacted/)
+})
+
+await testAsync('apply compact false overrides the default-on compaction', async () => {
   const raw = verboseLog(1)
   const { tool } = fakeSandboxContext([
     { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
   ])
-  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  const text = await tool.execute({ args: ['log', '-5'], compact: false }, {})
   assert.match(text, /Author: Tester/)
   assert.doesNotMatch(text, /output compacted/)
+})
+
+await testAsync('apply compact true overrides profile compactOutput false', async () => {
+  const raw = verboseLog(1)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ], 'workspace-write', { compactOutput: false })
+  const text = await tool.execute({ args: ['log', '-5'], compact: true }, {})
+  assert.match(text, /aaaaaa1 subject 1/)
+  assert.doesNotMatch(text, /Author: Tester/)
+  const spillPath = spillPathOf(text)
+  assert.ok(spillPath)
+  assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+  rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply passes compact through to queries and lets a call override the default', async () => {
+  const raw = verboseLog(1)
+  let tool
+  let nonce = ''
+  apply({
+    get: (key) => (key === 'sandboxPolicy'
+      ? { resolve: () => ({ mode: 'workspace-write', workspaceRoot: process.cwd() }) }
+      : undefined),
+    systemPrompt: { section() {} },
+    tools: { register(value) { tool = value } },
+    workingDirectory: { ensure: async () => process.cwd() },
+    shell: {
+      sandboxMode: 'workspace-write',
+      resolve: (request) => {
+        nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(request.command)?.[1] ?? ''
+        return {
+          ...request,
+          timeoutMs: 120000,
+          workdir: process.cwd(),
+          stdoutMaxBytes: 64000,
+          onExpiry: 'kill',
+        }
+      },
+      execute: async () => ({
+        result: async () => ({
+          stdout: {
+            text: [
+              `${nonce}_S_0_O`,
+              ...raw.split('\n').map((line) => `${nonce}_O_0_${line}`),
+              `${nonce}_X_0_0`,
+            ].join('\n'),
+          },
+          stderr: { text: `${nonce}_S_0_E` },
+          exitCode: 0,
+        }),
+      }),
+    },
+  })
+  const compacted = await tool.execute({ queries: [['log', '-5']] }, {})
+  assert.match(compacted, /aaaaaa1 subject 1/)
+  assert.doesNotMatch(compacted, /Author: Tester/)
+  const spillPath = spillPathOf(compacted)
+  assert.ok(spillPath)
+  rmSync(spillPath, { force: true })
+  const rawText = await tool.execute({ queries: [['log', '-5']], compact: false }, {})
+  assert.match(rawText, /Author: Tester/)
+  assert.doesNotMatch(rawText, /output compacted/)
+})
+
+await testAsync('tool schema exposes the optional compact boolean', async () => {
+  const { tool } = fakeDirectContext()
+  assert.equal(tool.parameters.properties.compact.type, 'boolean')
+  assert.match(tool.parameters.properties.compact.description, /compactOutput/)
+  assert.match(tool.description, /compacted by default/)
 })
 
 // --- L. chain with an optional trailing push --------------------------------
