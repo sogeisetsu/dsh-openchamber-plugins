@@ -10,9 +10,9 @@ fails.
 
 Every finalized assistant answer also gets a small footer component: the
 answer's duration (formatted exactly like the shipped Chat turn header, e.g.
-`2m 5s` / `2分5秒`) appears with the usage/clock facts, clicking it opens a
-timing breakdown, and a picture button copies the closing answer as a PNG
-image.
+`2m 5s` / `2分5秒`) appears beside the usage facts as a clock-icon pill labeled
+"Duration" / "用时", clicking it opens a timing breakdown, and a picture button
+copies the closing answer as a PNG image.
 
 ## Usage
 

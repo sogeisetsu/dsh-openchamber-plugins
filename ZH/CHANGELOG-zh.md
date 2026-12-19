@@ -25,7 +25,7 @@
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.2 | 0.5.1 → **0.5.2** |
+| `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
 | `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -79,6 +79,9 @@
 - `dsh-markdown-table-to-clipboard` 0.5.2 修复回答用时明细：未记录或不完整的
   计时行改为直接隐藏，不再显示「未记录」；整数秒按小数余数从大到小从总用时的
   取整秒中分配，使顶层各行相加等于总用时，首 token 等待 + 生成用时等于模型用时。
+- `dsh-markdown-table-to-clipboard` 0.5.3 让回答用时胶囊像「用量」一样显示
+  时钟图标与「用时」/「Duration」标签，再接时长数值；明细弹窗标题也使用同一
+  时钟图标。
 - `@sogeisetsu/dsh-mermaid` 1.0.6 把 1,387 行的 `src/client-body.js` 拆成
   `src/` 下 12 个有序片段；`build.mjs` 改为按 `PARTS` 拼接、拒绝未登记的
   源码文件并支持 `--check`；随包的 Mermaid 发行版与运行时主体不变。
