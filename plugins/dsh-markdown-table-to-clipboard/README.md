@@ -12,6 +12,11 @@ assistant reply and in the right-sidebar Markdown file preview:
 Each button turns into a check mark for 2 seconds on success, or a cross when
 the clipboard write fails.
 
+The plugin also adds a footer component to every finalized assistant answer:
+the answer's duration (formatted like OpenChamber: `1.2s`, `2m 5s`) sits
+beside the usage and clock facts, and a picture button copies the closing
+answer as a PNG image.
+
 This is the DSH port of the table tool of the backlog idea in
 [`todo/table-copy-button.md`](../../todo/table-copy-button.md); the reference
 behaviour is OpenChamber's `MarkdownTable` controls.
@@ -75,9 +80,35 @@ two actions on both surfaces: Markdown goes rendered rows → Markdown text →
 Clipboard API with a temporary-textarea `execCommand` fallback; image goes
 computed layout → 2x canvas → PNG blob → Clipboard API image write.
 
+The answer footer component registers through the shipped
+`conversation.chat.assistant-actions` list slot (the same seat as message
+feedback). It receives the durable `messageId` and the session's `useChat`
+selector, finds the closing assistant node's DOM key, and reads the turn's
+start/end timestamps from the Chat snapshot. Copying the answer clones that
+node, inlines computed styles, embeds the used `@font-face` fonts and images
+as data URLs, removes plugin toolbars and reasoning rows, and rasterizes the
+clone through an SVG `foreignObject` onto a canvas before writing the PNG to
+the clipboard.
+
+### Answer duration and image copy
+
+- **Duration**: shown only for completed turns with a renderable answer,
+  formatted like OpenChamber (`1.2s` under a minute, then `2m 5s`). The hint
+  reads "Answer time" / "回答用时".
+- **Copy answer as image**: the picture button in the footer copies the
+  closing assistant answer (headings, paragraphs, lists, code blocks, tables,
+  math, images and inline SVG), not reasoning content, tool calls, or the
+  plugin's own toolbars. The export uses the page's effective background, the
+  live column width, and a 2x PNG canvas (scaled down near the 16384 px
+  limit). Wide tables and code widen the image instead of being clipped;
+  images that cannot be fetched fall back to their alt text.
+- The button shows the same 2-second check mark / failure cross as the table
+  buttons. It needs the closing answer's Chat seat to be mounted; a missing
+  seat or unavailable `ClipboardItem` shows the failure cross.
+
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
-are, verified against the shipped `0.3.0-rc.1` sources:
+are verified against the shipped `0.3.0-rc.4` sources:
 
 - Scope: the nearest `[data-chat-flow-kind]` ancestor must be
   `assistant-step` (ChatNodeSeat). User messages render plain text (no
@@ -111,7 +142,9 @@ inserted.
 
 - DSH `>= 0.3.0-rc.1` with the shipped Chat view (see `engines.dsh`).
 - No Host routes, no settings, no storage. The Host half is an empty stub so
-  the package enters the Client boot graph.
+  the package enters the Client boot graph. The footer actions use the Chat
+  `conversation.chat.assistant-actions` slot; a DSH version without that slot
+  still gets the table buttons.
 
 ## Development checks
 
@@ -127,13 +160,14 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 `test-serializer.mjs` lifts the pure section out of `client.js` (between the
 `BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
-the styled line wrapper, and the table-scope predicate. Breaking the cell
-escaping flips 3 cases red — keep it that way.
+the styled line wrapper, the table-scope predicate, and the answer footer
+helpers (duration, export scale, snapshot facts). Breaking the cell escaping
+flips 3 cases red — keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.2.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.3.0
 ```
 
 Or install the release tarball from

@@ -24,7 +24,7 @@ dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.4
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.8
 dsh plugin --profile <profile> add dsh-git-operations@2.2.5
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.10
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.2.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.3.0
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.5
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.13
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.29
@@ -45,7 +45,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.6
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.1.8 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
 | [`dsh-git-operations`](../plugins/dsh-git-operations) | 2.2.5 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），附带用量报告和 Windows 受限工作区写入修复技能。 |
 | [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.10 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
-| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.2.0 | 助手回复和侧边栏 Markdown 预览里表格的复制按钮；把这一张表格复制为 Markdown 文本或 PNG 图片。 |
+| [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.3.0 | 助手回复和侧边栏 Markdown 预览里表格的复制按钮，以及对话页脚的回答用时与整条回答复制为图片。 |
 | [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.0.5 | 把 Mermaid 代码块渲染成图表，支持缩放与导出 SVG / PNG。 |
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.13 | 模型选择器：行内星标、收藏、分组与搜索。 |
 | [`dsh-selection-tools`](../plugins/dsh-selection-tools) | 0.5.29 | 对话与 Markdown 预览划词：引用评论、单词卡、分段与 AI 翻译。 |
@@ -104,7 +104,7 @@ plugins/
   dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
   dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
-  dsh-markdown-table-to-clipboard/ # Markdown table copy button for assistant replies and sidebar preview (client half, host stub)
+  dsh-markdown-table-to-clipboard/ # table copy for chat/preview + answer duration & image footer (client half, host stub)
   dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

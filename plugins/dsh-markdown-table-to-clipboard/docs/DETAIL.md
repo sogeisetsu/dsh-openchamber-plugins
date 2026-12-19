@@ -8,6 +8,11 @@ beside it copies the table as a PNG image instead. Each button briefly turns
 into a check mark on success (2 seconds) or a cross when the clipboard write
 fails.
 
+Every finalized assistant answer also gets a small footer component: the
+answer's duration (formatted like OpenChamber: `1.2s`, `2m 5s`) appears with
+the usage/clock facts, and a picture button copies the closing answer as a PNG
+image.
+
 ## Usage
 
 - Hover a table in an assistant reply or in the right-sidebar Markdown file
@@ -22,6 +27,12 @@ fails.
 - Tables in reasoning content, tool results, spreadsheet/PDF/Office previews,
   and product UI (settings, plugin lists) get no button. User messages render
   as plain text and cannot contain tables.
+- The answer footer's picture button copies the rendered closing answer
+  (headings, paragraphs, lists, code, tables, math, images and inline SVG).
+  Reasoning rows, tool calls and plugin toolbars are excluded. The image uses
+  the page's effective background, computed styles and live column width; used
+  fonts and images are embedded, wide content widens the image, and any image
+  that cannot be fetched falls back to its alt text.
 
 ## Serializer rules
 
@@ -64,6 +75,11 @@ fails.
   (oversized-table preview popup): this plugin decorates assistant replies
   and the right-sidebar Markdown preview, and copies Markdown text or a PNG
   image to the clipboard, with no file download or preview surface.
+- The answer footer uses the Chat `conversation.chat.assistant-actions` slot
+  and `useChat` snapshot; the duration comes from the turn's `turn/start` and
+  `turn/end` times, falling back to the snapshot's turn timings. A DSH upgrade
+  that removes the slot leaves the table buttons working without footer
+  actions.
 
 ## License
 

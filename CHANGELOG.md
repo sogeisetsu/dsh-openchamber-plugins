@@ -28,7 +28,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.2.0 | 0.1.4 → **0.2.0** |
+| `dsh-markdown-table-to-clipboard` | 0.3.0 | 0.2.0 → **0.3.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
 | `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -41,6 +41,12 @@ Not in any `v*` tag yet.
   the right-sidebar file preview: the same two toolbar buttons copy the table
   as Markdown text or a PNG image there, using the preview's rendered layout
   and effective background. Assistant-reply tables are unchanged.
+- `dsh-markdown-table-to-clipboard` 0.3.0 adds an answer footer action through
+  the Chat `conversation.chat.assistant-actions` slot: every completed answer
+  shows its duration in OpenChamber's format and gains a picture button that
+  copies the whole closing answer as a PNG image (computed styles, embedded
+  fonts/images, tables, code and math included; reasoning, tool calls and
+  plugin toolbars excluded).
 - `dsh-markdown-table-to-clipboard` 0.1.3 adds a second toolbar button that
   copies the table as a PNG image. The image is painted on a 2x canvas from
   the rendered cells using the active theme's effective background, fonts,
