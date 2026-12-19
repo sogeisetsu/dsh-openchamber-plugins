@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync, rmSync } from 'node:fs'
 import {
   apply,
   BATCH_LIMIT_MAX,
   BATCH_MAX,
   CHAIN_MAX,
+  COMPACT_DIFF_MAX_LINES,
+  COMPACT_DIFF_PREVIEW_LINES,
+  COMPACT_LOG_MAX_COMMITS,
+  COMPACT_STATUS_MAX_LINES,
   buildAuthConfig,
   buildChainCommand,
   buildBasicAuthHeader,
@@ -27,8 +32,11 @@ import {
   isInside,
   isAllowedBatchQuery,
   isAllowedChainCommand,
+  isAllowedChainPushCommand,
   isPartialPushFailure,
   classifySandboxRunnerFailure,
+  compactGitStdout,
+  compactResultForCommand,
   finalizeToolText,
   matchesSandboxDenial,
   parseSegments,
@@ -1033,7 +1041,7 @@ if (process.platform === 'win32') {
     assert.throws(() => validateArgs({ chain, args: ['status'] }), /exactly one/)
     assert.throws(() => validateArgs({ chain, queries: [['status']] }), /exactly one/)
     assert.throws(() => validateArgs({ chain: new Array(5).fill(['add', 'x']) }), /1 to 4/)
-    assert.throws(() => validateArgs({ chain: [['push']] }), /not a local write command/)
+    assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
     assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
   })
 
@@ -1568,6 +1576,375 @@ await testAsync('apply enforces configured batchMax in the tool schema path', as
   )
   assert.equal(executions, 0)
 })
+
+// --- K. optional output compaction ------------------------------------------
+
+function verboseLog(count) {
+  const blocks = []
+  for (let i = count; i >= 1; i -= 1) {
+    blocks.push(
+      `commit ${String(i).padStart(7, 'a')} (HEAD -> main)`,
+      'Author: Tester <t@example.com>',
+      'Date:   Mon Dec 1 00:00:00 2025 +0000',
+      '',
+      `    subject ${i}`,
+      '',
+    )
+  }
+  return blocks.join('\n').replace(/\n$/, '')
+}
+
+function spillPathOf(text) {
+  return /full output: ([^)\]]+)\)\]/.exec(text)?.[1]
+}
+
+test('compactGitStdout leaves short status output unchanged', () => {
+  const small = '## main\n M a.js\n?? b.js'
+  assert.deepEqual(compactGitStdout('status', small), { text: small, changed: false })
+})
+
+test('compactGitStdout caps long status output and records counts', () => {
+  const lines = ['## main']
+  for (let i = 0; i < 30; i += 1) {
+    lines.push(i % 3 === 0 ? `M  staged-${i}.js` : i % 3 === 1 ? ` M mod-${i}.js` : `?? new-${i}.js`)
+  }
+  const result = compactGitStdout('status', lines.join('\n'))
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_STATUS_MAX_LINES + 1)
+  assert.match(out.at(-1), /省略 11 行/)
+  assert.match(out.at(-1), /共 31 行/)
+  assert.match(out.at(-1), /staged 10, unstaged 10, untracked 10/)
+})
+
+test('compactGitStdout summarises long default-format status output', () => {
+  const lines = ['On branch main', 'Changes not staged for commit:', '']
+  for (let i = 0; i < 30; i += 1) lines.push(`\tmodified:   file-${i}.js`)
+  const result = compactGitStdout('status', lines.join('\n'))
+  assert.equal(result.changed, true)
+  assert.match(result.text, /unstaged 30/)
+})
+
+test('compactGitStdout turns verbose log into one line per commit and caps commits', () => {
+  const raw = verboseLog(12)
+  const result = compactGitStdout('log', raw)
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
+  assert.equal(out[0], 'aaaaa12 subject 12')
+  assert.equal(out[COMPACT_LOG_MAX_COMMITS - 1], 'aaaaaa3 subject 3')
+  assert.match(out.at(-1), /省略 2 个提交/)
+})
+
+test('compactGitStdout caps already-one-line log output', () => {
+  const raw = Array.from({ length: 12 }, (_, i) => `${String(i).padStart(7, 'b')} subject ${i}`).join('\n')
+  const result = compactGitStdout('log', raw)
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
+  assert.match(out.at(-1), /省略 2 行/)
+})
+
+test('compactGitStdout leaves a small diff unchanged', () => {
+  const raw = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new'
+  assert.deepEqual(compactGitStdout('diff', raw), { text: raw, changed: false })
+})
+
+test('compactGitStdout summarizes and previews a large diff', () => {
+  const lines = [
+    'diff --git a/src/a.js b/src/a.js',
+    'index 111..222 100644',
+    '--- a/src/a.js',
+    '+++ b/src/a.js',
+    '@@ -1,3 +1,80 @@',
+  ]
+  for (let i = 0; i < COMPACT_DIFF_MAX_LINES; i += 1) lines.push(`+line ${i}`)
+  const raw = lines.join('\n')
+  const result = compactGitStdout('diff', raw)
+  assert.equal(result.changed, true)
+  assert.match(result.text, /^diff summary:\nsrc\/a\.js \| \+60 -0\n/)
+  assert.match(
+    result.text,
+    new RegExp(`diff preview \\(first ${COMPACT_DIFF_PREVIEW_LINES} of ${lines.length} lines\\):`),
+  )
+  assert.match(result.text, /省略 \d+ 行/)
+  assert.ok(result.text.length < raw.length)
+})
+
+test('compactGitStdout compacts show headers and diff payloads', () => {
+  const lines = [
+    `commit ${'c'.repeat(40)}`,
+    'Author: Tester <t@example.com>',
+    'Date:   Mon Dec 1 00:00:00 2025 +0000',
+    '',
+    '    big commit',
+    '',
+    'diff --git a/x.txt b/x.txt',
+    '--- a/x.txt',
+    '+++ b/x.txt',
+    '@@ -1 +1,70 @@',
+  ]
+  for (let i = 0; i < COMPACT_DIFF_MAX_LINES; i += 1) lines.push(`+row ${i}`)
+  const result = compactGitStdout('show', lines.join('\n'))
+  assert.equal(result.changed, true)
+  assert.match(result.text, /big commit/)
+  assert.match(result.text, /diff summary:/)
+  assert.match(result.text, /x\.txt \| \+60 -0/)
+})
+
+test('compactGitStdout ignores commands outside the compaction set', () => {
+  const raw = 'x'.repeat(200)
+  assert.deepEqual(compactGitStdout('statusx', raw), { text: raw, changed: false })
+  assert.deepEqual(compactGitStdout('push', raw), { text: raw, changed: false })
+  assert.deepEqual(compactGitStdout('status', ''), { text: '', changed: false })
+})
+
+test('compactResultForCommand spills the original output with URLs redacted', () => {
+  const raw = `commit ${'d'.repeat(40)}\nAuthor: T <t@e>\nDate:   now\n\n    subject https://u:secret@example.com/x`
+  const original = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  const compacted = compactResultForCommand(['log', '-5'], original)
+  assert.notEqual(compacted, original)
+  assert.equal(compacted.stdout.text, 'ddddddd subject https://u:secret@example.com/x')
+  assert.equal(typeof compacted.compactSpillPath, 'string')
+  try {
+    const spill = readFileSync(compacted.compactSpillPath, 'utf8')
+    assert.match(spill, /commit ddddd/)
+    assert.match(spill, /https:\/\/\*\*\*@example\.com\/x/)
+    assert.doesNotMatch(spill, /u:secret/)
+  } finally {
+    rmSync(compacted.compactSpillPath, { force: true })
+  }
+  const rendered = renderGitResult(compacted)
+  assert.match(rendered, /\[output compacted: stdout \(full output: /)
+})
+
+test('compactResultForCommand honours global options before the subcommand', () => {
+  const raw = verboseLog(11)
+  const result = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  const compacted = compactResultForCommand(['-c', 'color.ui=false', 'log', '-5'], result)
+  assert.notEqual(compacted, result)
+  assert.match(compacted.stdout.text, /省略 1 个提交/)
+  rmSync(compacted.compactSpillPath, { force: true })
+  const untouched = compactResultForCommand(['-c', 'color.ui=false', 'push'], result)
+  assert.equal(untouched, result)
+})
+
+test('parseBatchResult compacts per-query output only when asked', () => {
+  const nonce = 'N'
+  const logLines = verboseLog(1).split('\n')
+  const stdout = {
+    text: [
+      `${nonce}_S_0_O`,
+      ...logLines.map((line) => `${nonce}_O_0_${line}`),
+      `${nonce}_X_0_0`,
+    ].join('\n'),
+  }
+  const result = { stdout, stderr: { text: `${nonce}_S_0_E` }, exitCode: 0 }
+  const rawText = parseBatchResult(result, [['log', '-5']], nonce, { platform: 'win32' })
+  assert.match(rawText, /Author: Tester/)
+  const compacted = parseBatchResult(result, [['log', '-5']], nonce, { platform: 'win32', compact: true })
+  assert.match(compacted, /\[1\/1\] git log -5 \(exit 0\)/)
+  assert.match(compacted, /aaaaaa1 subject 1/)
+  assert.doesNotMatch(compacted, /Author: Tester/)
+  const spillPath = spillPathOf(compacted)
+  assert.ok(spillPath)
+  assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+  rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply compacts args output when compactOutput is configured', async () => {
+  const raw = verboseLog(12)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ], 'workspace-write', { compactOutput: true })
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /subject 12/)
+  assert.doesNotMatch(text, /Author: Tester/)
+  assert.match(text, /\[output compacted: stdout \(full output: /)
+  const spillPath = spillPathOf(text)
+  assert.ok(spillPath)
+  assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+  rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply leaves args output raw when compactOutput is off', async () => {
+  const raw = verboseLog(1)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ])
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /Author: Tester/)
+  assert.doesNotMatch(text, /output compacted/)
+})
+
+// --- L. chain with an optional trailing push --------------------------------
+
+test('isAllowedChainPushCommand accepts only a push with safe options', () => {
+  assert.equal(isAllowedChainPushCommand(['push']), true)
+  assert.equal(isAllowedChainPushCommand(['push', 'origin', 'main']), true)
+  assert.equal(isAllowedChainPushCommand(['push', '-u', 'origin', 'HEAD:main']), true)
+  for (const link of [
+    [], ['fetch'], ['push', '--output=x'], ['push', '-c', 'x=y'],
+    ['push', 'a\0b'], ['push', '--git-dir=C:\\other'],
+  ]) {
+    assert.equal(isAllowedChainPushCommand(link), false, link.join(' '))
+  }
+})
+
+if (process.platform === 'win32') {
+  test('validateArgs allows one trailing push and rejects misplaced push links', () => {
+    validateArgs({ chain: [['add', 'a.txt'], ['push']] })
+    validateArgs({ chain: [['commit', '-m', 'x'], ['push', 'origin', 'main']] })
+    assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
+    assert.throws(() => validateArgs({ chain: [['push'], ['add', 'x']] }), /only a final push/)
+    assert.throws(
+      () => validateArgs({ chain: [['add', 'x'], ['push'], ['commit', '-m', 'x']] }),
+      /only a final push/,
+    )
+    assert.throws(
+      () => validateArgs({ chain: [['add', 'x'], ['push', '--output=x']] }),
+      /chain push command is not allowed/,
+    )
+  })
+
+  function chainLocalResult(command, codes) {
+    const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(command)?.[1] ?? ''
+    const out = []
+    const err = []
+    codes.forEach((code, index) => {
+      out.push(`${nonce}_S_${index}_O`, `${nonce}_O_${index}_local ${index}`, `${nonce}_X_${index}_${code}`)
+      err.push(`${nonce}_S_${index}_E`)
+    })
+    return {
+      stdout: { text: out.join('\n') },
+      stderr: { text: err.join('\n') },
+      exitCode: codes.at(-1),
+    }
+  }
+
+  function fakeChainPushContext(options = {}) {
+    const mode = options.mode ?? 'workspace-write'
+    const localCodes = options.localCodes ?? [0]
+    const pushResult = options.pushResult ?? {
+      stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
+      stderr: { text: '' },
+      exitCode: 0,
+    }
+    const state = { executions: 0, commands: [], requests: [], tool: undefined }
+    apply({
+      get: (key) => (key === 'sandboxPolicy'
+        ? { resolve: () => ({ mode, workspaceRoot: process.cwd() }) }
+        : undefined),
+      systemPrompt: { section() {} },
+      tools: { register(tool) { state.tool = tool } },
+      workingDirectory: { ensure: async () => process.cwd() },
+      shell: {
+        sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+        resolve: (request) => {
+          state.commands.push(request.command)
+          state.requests.push(request)
+          return {
+            ...request,
+            timeoutMs: request.timeoutMs ?? 120000,
+            workdir: request.workdir ?? process.cwd(),
+            stdoutMaxBytes: request.stdoutMaxBytes ?? 64000,
+            onExpiry: 'kill',
+          }
+        },
+        execute: async (spec) => ({
+          result: async () => {
+            state.executions += 1
+            if (state.executions === 1) return chainLocalResult(spec.command, localCodes)
+            return pushResult
+          },
+        }),
+      },
+    })
+    return { tool: state.tool, state }
+  }
+
+  await testAsync('apply runs a chain local links then a separate credentialed push', async () => {
+    const { tool, state } = fakeChainPushContext({ localCodes: [0, 0] })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.equal(state.commands.length, 2)
+    assert.match(state.commands[0], /'add' 'README\.md'/)
+    assert.match(state.commands[0], /'commit' '-m' 'msg'/)
+    assert.doesNotMatch(state.commands[0], /'push'/)
+    assert.match(state.commands[1], /'push' 'origin' 'main'/)
+    assert.match(text, /\[1\/3\] git add README\.md \(exit 0\)/)
+    assert.match(text, /\[2\/3\] git commit -m msg \(exit 0\)/)
+    assert.match(text, /\[3\/3\] git push origin main \(exit 0\)/)
+    assert.match(text, /\[chain: 3 commands, 0 failed\]/)
+    assert.doesNotMatch(text, /not run/)
+    // The local chain shell never receives a credential header.
+    assert.equal(state.requests[0].env.GIT_CONFIG_COUNT, '2')
+    assert.equal(
+      Object.values(state.requests[0].env).some((value) => String(value).includes('Authorization')),
+      false,
+    )
+  })
+
+  await testAsync('apply does not run a trailing push when a local link fails', async () => {
+    const { tool, state } = fakeChainPushContext({ localCodes: [0, 1] })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.equal(state.executions, 1)
+    assert.equal(state.commands.length, 1)
+    assert.doesNotMatch(state.commands[0], /'push'/)
+    assert.match(text, /\[2\/3\] git commit -m msg \(exit 1\)/)
+    assert.match(text, /\[3\/3\] git push\n\[not run: 前一条命令失败，fail-fast 已停止，本条未执行\]/)
+    assert.match(text, /\[chain: 3 commands, 1 failed, 1 not run\]/)
+    assert.match(text, /失败点之前的命令已生效/)
+  })
+
+  await testAsync('apply reports a failed trailing push inside the chain result', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      pushResult: {
+        stdout: { text: '' },
+        stderr: { text: 'fatal: failed to push some refs\n' },
+        exitCode: 128,
+      },
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.match(text, /\[2\/2\] git push \(exit 128\)/)
+    assert.match(text, /failed to push some refs/)
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /失败点之前的命令已生效/)
+  })
+
+  await testAsync('apply reports a partial push success on a chain trailing push', async () => {
+    const { tool } = fakeChainPushContext({
+      localCodes: [0],
+      pushResult: {
+        stdout: { text: '' },
+        stderr: { text: 'error: update_ref failed for ref refs/remotes/origin/main: cannot lock ref\n' },
+        exitCode: 0,
+      },
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+    assert.match(text, /\[partial success: 远端已更新/)
+  })
+
+  await testAsync('apply rejects a non-final push link before executing anything', async () => {
+    const { tool, state } = fakeChainPushContext()
+    await assert.rejects(
+      () => tool.execute({ chain: [['push'], ['commit', '-m', 'x']] }, {}),
+      /only a final push/,
+    )
+    assert.equal(state.executions, 0)
+  })
+}
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exitCode = 1

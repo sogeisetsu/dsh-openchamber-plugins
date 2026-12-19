@@ -11,7 +11,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -409,6 +409,20 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
 }
 
 /**
+ * Validate the optional final `push` link of a chain. `push` is the only
+ * network command a chain accepts, and only as its last link; it runs as its
+ * own sandboxed Git invocation with Host-provided credentials after every
+ * local link has succeeded, so credentials never reach the local commands.
+ */
+export function isAllowedChainPushCommand(args) {
+  if (!Array.isArray(args) || args.length === 0) return false
+  if (args.some((item) => typeof item !== 'string' || item.includes('\0'))) return false
+  if (args[0] !== 'push') return false
+  return !args.some((item) => BATCH_DENIED_OPTIONS.has(item)
+    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix)))
+}
+
+/**
  * Extract the path-like value of an inline option (`--file=…`, `-F…`, `-t…`).
  * Returns undefined when the option carries no filesystem value.
  */
@@ -568,23 +582,26 @@ const BATCH_MODES = {
  * The caller is responsible for redacting the final string before returning
  * it to the model; this function renders unfiltered text.
  */
-export function parseBatchResult(result, queries, nonce, options = {}) {
-  const { mode, platform = process.platform, kind = 'batch' } = options
+function renderBatchBlocks(result, queries, nonce, options = {}) {
+  const {
+    mode, platform = process.platform, kind = 'batch', compact = false,
+    startIndex = 0, total = queries.length,
+  } = options
   const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
   const { prefix } = flavor
   const segments = parseSegments(result, queries.length, nonce)
   const { out, err, codes, started } = segments
 
-  if (segments.unsupported) return `[${prefix}: requires PowerShell 7; use args]`
+  if (segments.unsupported) return { unsupported: true }
 
   const base = renderGitResult(result)
-  if (segments.desync) return `${base}\n[${prefix}: parse desync]`
+  if (segments.desync) return { desync: true, base }
 
   const failed = []
   let notRunCount = 0
   const blocks = []
   queries.forEach((args, index) => {
-    const label = `[${index + 1}/${queries.length}] git ${args.join(' ')}`
+    const label = `[${startIndex + index + 1}/${total}] git ${args.join(' ')}`
     if (!started[index]) {
       notRunCount += 1
       blocks.push(`${label}\n[not run: ${flavor.notRun}]`)
@@ -595,7 +612,8 @@ export function parseBatchResult(result, queries, nonce, options = {}) {
       stderr: { text: err[index].join('\n') },
       exitCode: codes[index],
     }
-    const rendered = renderGitResult(output)
+    const renderOutput = compact ? compactResultForCommand(args, output) : output
+    const rendered = renderGitResult(renderOutput)
     const hints = buildFailureHints({ ...output, sandbox: result.sandbox, timedOut: result.timedOut }, {
       mode, platform, command: args[0], retried: false, credentialHintAdded: false,
     })
@@ -612,11 +630,21 @@ export function parseBatchResult(result, queries, nonce, options = {}) {
     const spills = [result.stdout?.spillPath, result.stderr?.spillPath].filter((value) => typeof value === 'string')
     notes.push(`[${prefix}: output truncated${spills.length > 0 ? `; 完整输出: ${spills.join(', ')}` : ''}; spill 可能覆盖多段]`)
   }
-  const footnote = flavor.footnote(failed.length)
+  return { prefix, flavor, blocks, failed, notRunCount, notes }
+}
+
+export function parseBatchResult(result, queries, nonce, options = {}) {
+  const { kind = 'batch' } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const parts = renderBatchBlocks(result, queries, nonce, options)
+  if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
+  if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+  const notes = [...parts.notes]
+  const footnote = flavor.footnote(parts.failed.length)
   if (footnote !== undefined) notes.push(footnote)
-  const counts = `${queries.length} commands, ${failed.length} failed`
-    + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
-  return `${blocks.join('\n')}\n[${prefix}: ${counts}]`
+  const counts = `${queries.length} commands, ${parts.failed.length} failed`
+    + (parts.notRunCount > 0 ? `, ${parts.notRunCount} not run` : '')
+  return `${parts.blocks.join('\n')}\n[${parts.prefix}: ${counts}]`
     + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
 }
 
@@ -1115,17 +1143,26 @@ export function validateArgs(value, limits = {}) {
     if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
       throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays`)
     }
-    for (const link of value.chain) {
+    value.chain.forEach((link, index) => {
       if (!Array.isArray(link) || link.length === 0 || !link.every((item) => typeof item === 'string')) {
         throw new Error('invalid arguments: each chain link must be a non-empty array of strings')
       }
       if (link.some((item) => item.includes('\0'))) {
         throw new Error('invalid arguments: args must not contain NUL bytes')
       }
+      if (link[0] === 'push') {
+        if (index !== value.chain.length - 1 || value.chain.length === 1) {
+          throw new Error(`invalid arguments: only a final push may end a chain after a local write command: ${link.join(' ')}`)
+        }
+        if (!isAllowedChainPushCommand(link)) {
+          throw new Error(`invalid arguments: chain push command is not allowed: ${link.join(' ')}`)
+        }
+        return
+      }
       if (!CHAIN_COMMANDS.has(link[0])) {
         throw new Error(`invalid arguments: chain command is not a local write command: ${link.join(' ')}`)
       }
-    }
+    })
     if (process.platform !== 'win32') {
       throw new Error('invalid arguments: chain is only supported on Windows')
     }
@@ -1564,6 +1601,289 @@ export function buildFailureHints(result, context = {}) {
   return lines.length === 0 ? '' : `\n${lines.join('\n')}`
 }
 
+/* -------------------------------------------------------------------------- *
+ * Optional output compaction (config `compactOutput: true`).
+ *
+ * The model-facing text of `status` / `log` / `diff` / `show` is filtered
+ * deterministically before it reaches the model. The original output is kept
+ * in a spill file (URL userinfo redacted) and its path is appended to the
+ * result, so no information is lost — only moved out of the context window.
+ * Default is off; raw git passes through unchanged.
+ * -------------------------------------------------------------------------- */
+
+export const COMPACT_STATUS_MAX_LINES = 20
+export const COMPACT_LOG_MAX_COMMITS = 10
+export const COMPACT_DIFF_MAX_LINES = 60
+export const COMPACT_DIFF_PREVIEW_LINES = 15
+export const COMPACT_DIFF_SUMMARY_MAX_FILES = 20
+export const COMPACT_SHOW_HEADER_LINES = 20
+
+function splitOutputLines(text) {
+  const normalized = String(text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const trimmed = normalized.replace(/\n+$/, '')
+  if (trimmed === '') return []
+  return trimmed.split('\n')
+}
+
+function appendedLineMarker(omitted) {
+  return `[... 省略 ${omitted} 行]`
+}
+
+function statusCountsFromLines(lines) {
+  const short = { staged: 0, unstaged: 0, untracked: 0, unmerged: 0 }
+  const long = { staged: 0, unstaged: 0, untracked: 0, unmerged: 0 }
+  const conflicts = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
+  let shortEntries = 0
+  let section
+  for (const line of lines) {
+    if (line.startsWith('##')) continue
+    const match = /^([ MADRCU?!]{2}) /.exec(line)
+    if (match) {
+      shortEntries += 1
+      const code = match[1]
+      if (code === '??') short.untracked += 1
+      else if (code === '!!') continue
+      else if (conflicts.has(code)) short.unmerged += 1
+      else {
+        if (code[0] !== ' ') short.staged += 1
+        if (code[1] !== ' ') short.unstaged += 1
+      }
+    }
+    if (line.startsWith('Changes to be committed:')) section = 'staged'
+    else if (line.startsWith('Changes not staged for commit:')) section = 'unstaged'
+    else if (line.startsWith('Untracked files:')) section = 'untracked'
+    else if (line.startsWith('Unmerged paths:')) section = 'unmerged'
+    else if (section !== undefined && line.startsWith('\t')) long[section] += 1
+  }
+  return shortEntries > 0 ? short : long
+}
+
+function formatStatusCounts(counts) {
+  const parts = []
+  if (counts.staged > 0) parts.push(`staged ${counts.staged}`)
+  if (counts.unstaged > 0) parts.push(`unstaged ${counts.unstaged}`)
+  if (counts.untracked > 0) parts.push(`untracked ${counts.untracked}`)
+  if (counts.unmerged > 0) parts.push(`unmerged ${counts.unmerged}`)
+  return parts.join(', ')
+}
+
+function compactStatusOutput(stdout) {
+  const lines = splitOutputLines(stdout)
+  if (lines.length <= COMPACT_STATUS_MAX_LINES) return { text: stdout, changed: false }
+  const kept = lines.slice(0, COMPACT_STATUS_MAX_LINES)
+  const omitted = lines.length - kept.length
+  const counts = formatStatusCounts(statusCountsFromLines(lines))
+  const detail = counts === '' ? `共 ${lines.length} 行` : `共 ${lines.length} 行；${counts}`
+  return {
+    text: [...kept, `[... 省略 ${omitted} 行（${detail}）]`].join('\n'),
+    changed: true,
+  }
+}
+
+function parseMediumLog(stdout) {
+  const commits = []
+  let current
+  let sawAuthor = false
+  for (const line of splitOutputLines(stdout)) {
+    const header = /^commit ([0-9a-f]{7,})\b/.exec(line)
+    if (header) {
+      if (current !== undefined) {
+        if (current.subject === undefined) return undefined
+        commits.push(current)
+      }
+      current = { hash: header[1].slice(0, 7), subject: undefined }
+      continue
+    }
+    if (line.startsWith('Author: ')) {
+      sawAuthor = true
+      continue
+    }
+    if (current === undefined) {
+      if (line.trim() !== '') return undefined
+      continue
+    }
+    if (line.startsWith('Date: ')) continue
+    if (current.subject === undefined && /^ {4}\S/.test(line)) current.subject = line.trim()
+  }
+  if (current === undefined || current.subject === undefined || !sawAuthor) return undefined
+  commits.push(current)
+  return commits.map((commit) => `${commit.hash} ${commit.subject}`)
+}
+
+function compactLogOutput(stdout) {
+  const lines = splitOutputLines(stdout)
+  if (lines.length === 0) return { text: stdout, changed: false }
+  const parsed = parseMediumLog(stdout)
+  if (parsed !== undefined) {
+    const kept = parsed.slice(0, COMPACT_LOG_MAX_COMMITS)
+    const omitted = parsed.length - kept.length
+    const text = [...kept, ...(omitted > 0 ? [`[... 省略 ${omitted} 个提交]`] : [])].join('\n')
+    return { text, changed: text !== lines.join('\n') }
+  }
+  if (lines.length <= COMPACT_LOG_MAX_COMMITS) return { text: stdout, changed: false }
+  const kept = lines.slice(0, COMPACT_LOG_MAX_COMMITS)
+  return {
+    text: [...kept, appendedLineMarker(lines.length - kept.length)].join('\n'),
+    changed: true,
+  }
+}
+
+function parseUnifiedDiffSections(lines) {
+  const sections = []
+  let current
+  for (const line of lines) {
+    if (line.startsWith('diff --git ')) {
+      const match = /^diff --git a\/(.+) b\/(.+)$/.exec(line)
+      current = {
+        path: undefined,
+        sourcePath: undefined,
+        fallbackPath: match === null ? undefined : match[2],
+        adds: 0,
+        dels: 0,
+        binary: false,
+      }
+      sections.push(current)
+      continue
+    }
+    if (current === undefined) continue
+    if (line.startsWith('+++ ')) {
+      const target = line.slice(4).trim()
+      if (target !== '/dev/null' && target.startsWith('b/')) current.path = target.slice(2)
+    } else if (line.startsWith('--- ')) {
+      const source = line.slice(4).trim()
+      if (source !== '/dev/null' && source.startsWith('a/') && current.sourcePath === undefined) {
+        current.sourcePath = source.slice(2)
+      }
+    } else if (line.startsWith('+')) current.adds += 1
+    else if (line.startsWith('-')) current.dels += 1
+    else if (line.startsWith('Binary files ') && line.endsWith(' differ')) current.binary = true
+  }
+  return sections.map((section) => ({
+    path: section.path ?? section.sourcePath ?? section.fallbackPath ?? '(unknown file)',
+    adds: section.adds,
+    dels: section.dels,
+    binary: section.binary,
+  }))
+}
+
+function compactDiffOutput(stdout) {
+  const lines = splitOutputLines(stdout)
+  if (lines.length <= COMPACT_DIFF_MAX_LINES) return { text: stdout, changed: false }
+  const hasSections = lines.some((line) => line.startsWith('diff --git '))
+  if (!hasSections) {
+    const kept = lines.slice(0, COMPACT_DIFF_MAX_LINES)
+    return {
+      text: [...kept, appendedLineMarker(lines.length - kept.length)].join('\n'),
+      changed: true,
+    }
+  }
+  const sections = parseUnifiedDiffSections(lines)
+  const summary = sections.slice(0, COMPACT_DIFF_SUMMARY_MAX_FILES).map((section) => (
+    section.binary
+      ? `${section.path} | binary`
+      : `${section.path} | +${section.adds} -${section.dels}`
+  ))
+  if (sections.length > COMPACT_DIFF_SUMMARY_MAX_FILES) {
+    summary.push(`[... 省略 ${sections.length - COMPACT_DIFF_SUMMARY_MAX_FILES} 个文件]`)
+  }
+  const preview = lines.slice(0, COMPACT_DIFF_PREVIEW_LINES)
+  const text = [
+    'diff summary:',
+    ...summary,
+    `diff preview (first ${preview.length} of ${lines.length} lines):`,
+    ...preview,
+    appendedLineMarker(lines.length - preview.length),
+  ].join('\n')
+  return { text, changed: true }
+}
+
+function compactShowOutput(stdout) {
+  const lines = splitOutputLines(stdout)
+  if (lines.length <= COMPACT_DIFF_MAX_LINES) return { text: stdout, changed: false }
+  const diffIndex = lines.findIndex((line) => line.startsWith('diff --git '))
+  if (diffIndex === -1) {
+    const kept = lines.slice(0, COMPACT_DIFF_MAX_LINES)
+    return {
+      text: [...kept, appendedLineMarker(lines.length - kept.length)].join('\n'),
+      changed: true,
+    }
+  }
+  const header = lines.slice(0, diffIndex)
+  let changed = false
+  let headerOut = header
+  if (header.length > COMPACT_SHOW_HEADER_LINES) {
+    headerOut = [
+      ...header.slice(0, COMPACT_SHOW_HEADER_LINES),
+      appendedLineMarker(header.length - COMPACT_SHOW_HEADER_LINES),
+    ]
+    changed = true
+  }
+  const diff = compactDiffOutput(lines.slice(diffIndex).join('\n'))
+  if (diff.changed) changed = true
+  const text = [...headerOut, ...splitOutputLines(diff.text)].join('\n')
+  return { text, changed }
+}
+
+/** Compact one read-only command's stdout; returns the input untouched otherwise. */
+export function compactGitStdout(command, stdout) {
+  if (typeof stdout !== 'string' || stdout.trim() === '') return { text: stdout, changed: false }
+  switch (command) {
+    case 'status': return compactStatusOutput(stdout)
+    case 'log': return compactLogOutput(stdout)
+    case 'diff': return compactDiffOutput(stdout)
+    case 'show': return compactShowOutput(stdout)
+    default: return { text: stdout, changed: false }
+  }
+}
+
+function resultSpillText(result) {
+  const stdout = typeof result?.stdout?.text === 'string' ? result.stdout.text : ''
+  const stderr = typeof result?.stderr?.text === 'string' ? result.stderr.text : ''
+  const parts = []
+  if (stdout.trim() !== '') parts.push(stdout.replace(/[\r\n]+$/, ''))
+  if (stderr.trim() !== '') {
+    if (parts.length > 0) parts.push('[stderr]')
+    parts.push(stderr.replace(/[\r\n]+$/, ''))
+  }
+  return parts.join('\n')
+}
+
+/** Write the uncompacted output to a temp spill file, with URL userinfo redacted. */
+export function writeCompactSpill(text) {
+  const dir = join(tmpdir(), 'dsh-git-operations-compact')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, `git-output-${Date.now()}-${randomUUID()}.txt`)
+  writeFileSync(file, redactRemoteUrls(text), 'utf8')
+  return file
+}
+
+/**
+ * Compact one rendered command result when `compactOutput` is enabled. The
+ * original output is written to a spill file and its path travels on the
+ * returned result as `compactSpillPath`, which `renderGitResult` prints.
+ */
+export function compactResultForCommand(args, result) {
+  if (!Array.isArray(args) || result === null || typeof result !== 'object') return result
+  const { command } = splitGlobalOptions(args)
+  if (command === undefined) return result
+  const stdout = result.stdout?.text
+  if (typeof stdout !== 'string' || stdout === '') return result
+  const compacted = compactGitStdout(command, stdout)
+  if (!compacted.changed) return result
+  let spillPath
+  try {
+    spillPath = writeCompactSpill(resultSpillText(result))
+  } catch {
+    // Compaction is an optimization; a spill-write failure must not fail Git.
+    return result
+  }
+  return {
+    ...result,
+    stdout: { ...result.stdout, text: compacted.text },
+    compactSpillPath: spillPath,
+  }
+}
+
 /** Render a shell result as model-facing text with the shared exit marker. */
 export function renderGitResult(result) {
   const parts = []
@@ -1590,6 +1910,9 @@ export function renderGitResult(result) {
     truncated.push(result.stderr.spillPath ? `stderr (full output: ${result.stderr.spillPath})` : 'stderr')
   }
   if (truncated.length > 0) parts.push(`[output truncated: ${truncated.join(', ')}]`)
+  if (typeof result.compactSpillPath === 'string' && result.compactSpillPath !== '') {
+    parts.push(`[output compacted: stdout (full output: ${result.compactSpillPath})]`)
+  }
   if (typeof result.exitCode === 'number' && result.exitCode !== 0) parts.push(`[exit code: ${result.exitCode}]`)
   return parts.length > 0 ? parts.join('\n') : '(no output)'
 }
@@ -1642,6 +1965,7 @@ export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
   const remoteUrlCache = createRemoteUrlCache()
   const limits = resolveBatchLimits(config)
+  const compactOutput = config?.compactOutput === true
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
@@ -1658,7 +1982,8 @@ export function apply(ctx, config = {}) {
       + '`status -sb` already reports the branch. '
       + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
       + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
-      + 'so a failed step stops the rest. Keep network commands in `args` one at a time. '
+      + 'so a failed step stops the rest. A final `push` link is allowed and runs only after every local step succeeds; '
+      + 'keep other network commands in `args` one at a time. '
       + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
       + 'to remove a call entirely.',
   })
@@ -1669,7 +1994,7 @@ export function apply(ctx, config = {}) {
       + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
       + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
       + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
-      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes. '
+      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
       + 'because global/system config writes are outside the sandbox.',
     parameters: {
@@ -1699,13 +2024,14 @@ export function apply(ctx, config = {}) {
         chain: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: `Up to ${limits.chainMax} dependent local Git commands in one shell call on Windows, `
+          description: `Up to ${limits.chainMax} dependent Git commands in one shell call on Windows, `
             + 'for example [["add","README.md"],["commit","-m","update"]]. '
             + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
             + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
             + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
             + 'switch -c/-C create a branch and are accepted. '
-            + 'No network commands, no global config options, no interactive editors; file-option values '
+            + 'A single final `push` link is allowed: it runs as a separate credentialed Git invocation only after every local link succeeds. '
+            + 'No network commands besides the final push, no global config options, no interactive editors; file-option values '
             + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
             + '(inside the cwd repo under full access). '
             + 'Git has no transaction rollback: changes from earlier successful steps remain. '
@@ -1752,6 +2078,9 @@ export function apply(ctx, config = {}) {
       const confined = isConfinedMode(mode) && ctx.shell.sandboxMode !== undefined
       const batched = Array.isArray(args.queries)
       const chained = Array.isArray(args.chain)
+      const chainHasPush = chained && args.chain.at(-1)?.[0] === 'push'
+      const localChain = chainHasPush ? args.chain.slice(0, -1) : (chained ? args.chain : undefined)
+      const pushArgs = chainHasPush ? args.chain.at(-1) : undefined
       // Batch modes work in ANY Windows session: the speed win comes from
       // sharing one shell process, not from confinement, and no credential is
       // involved. (Non-Windows is rejected earlier in validateArgs.)
@@ -1760,11 +2089,15 @@ export function apply(ctx, config = {}) {
       // so paths are validated against the cwd repo itself instead.
       const chainRoot = confined ? policy?.workspaceRoot : undefined
       if (chained) {
-        for (const link of args.chain) {
-          if (!isAllowedChainCommand(link, workdir, chainRoot)) {
+        args.chain.forEach((link, index) => {
+          const isTrailingPush = index === args.chain.length - 1 && link[0] === 'push'
+          const ok = isTrailingPush
+            ? isAllowedChainPushCommand(link)
+            : isAllowedChainCommand(link, workdir, chainRoot)
+          if (!ok) {
             throw new Error(`invalid chain command: ${link.join(' ')}`)
           }
-        }
+        })
       }
       const nonce = batched || chained ? randomUUID() : undefined
       const assist = batched || chained
@@ -1796,7 +2129,7 @@ export function apply(ctx, config = {}) {
       let request
       if (chained) {
         request = {
-          command: buildChainCommand(process.platform, args.chain, nonce, limits.chainMax),
+          command: buildChainCommand(process.platform, localChain, nonce, limits.chainMax),
           ...requestBase,
         }
       } else if (batched) {
@@ -1849,15 +2182,123 @@ export function apply(ctx, config = {}) {
         return value
       }
 
+      const runPushStep = async (argv) => {
+        const pushAssist = await credentialConfig(argv, workdir, confined, remoteUrlCache)
+        const pushEnv = {
+          ...buildGitEnv(process.platform, pushAssist.config),
+          GIT_PAGER: 'cat',
+          NO_COLOR: '1',
+        }
+        const pushRequest = {
+          command: buildCommand(process.platform, argv),
+          env: pushEnv,
+          ...(workdir !== undefined ? { workdir } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+        }
+        let pushSpec
+        try {
+          pushSpec = ctx.shell.resolve(pushRequest)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        const pushDirectRuntime = policy === undefined ? undefined : directRuntimeFor(ctx, mode)
+        if (pushDirectRuntime !== undefined) {
+          try {
+            const pushResult = await runDirectGit({
+              runtime: pushDirectRuntime,
+              spec: pushSpec,
+              gitArgs: argv,
+              workdir: pushSpec.workdir,
+              env: { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...pushEnv },
+              policy,
+              signal,
+              stdin: undefined,
+            })
+            return { result: pushResult, assist: pushAssist }
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            throw wrapFailure(error)
+          }
+        }
+        let pushHandle
+        try {
+          pushHandle = await ctx.shell.execute(pushSpec)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        let pushValue
+        try {
+          pushValue = await pushHandle.result()
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (pushValue.aborted) throw abortError()
+        return { result: pushValue, assist: pushAssist }
+      }
+
+      const finishChainWithPush = async (localResult) => {
+        const total = args.chain.length
+        const flavor = BATCH_MODES.chain
+        const parts = renderBatchBlocks(localResult, localChain, nonce, {
+          mode, platform: process.platform, kind: 'chain', compact: compactOutput,
+          startIndex: 0, total,
+        })
+        if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
+        if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+        const blocks = [...parts.blocks]
+        const notes = [...parts.notes]
+        let failedCount = parts.failed.length
+        let notRunCount = parts.notRunCount
+        const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
+        const localSucceeded = failedCount === 0
+          && notRunCount === 0
+          && localResult.exitCode === 0
+          && localResult.timedOut !== true
+          && localResult.aborted !== true
+          && localResult.sandbox?.denied !== true
+          && localResult.sandbox?.runnerFailed !== true
+        if (!localSucceeded) {
+          notRunCount += 1
+          blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
+        } else {
+          const { result: pushResult, assist: pushAssist } = await runPushStep(pushArgs)
+          const pushLocalPaths = localPathTargets(pushArgs)
+          const pushBase = renderGitResult(pushResult)
+          const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
+            localPath: pushLocalPaths.length > 0,
+          })
+          const pushHints = buildFailureHints(pushResult, {
+            mode,
+            assist: pushAssist,
+            command: 'push',
+            platform: process.platform,
+            localPath: pushLocalPaths.length > 0,
+            localPaths: pushLocalPaths,
+            credentialHintAdded: pushWithCredential !== pushBase,
+          })
+          blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
+          if (pushResult.exitCode !== 0) failedCount += 1
+        }
+        const footnote = flavor.footnote(failedCount)
+        if (footnote !== undefined) notes.push(footnote)
+        const counts = `${total} commands, ${failedCount} failed`
+          + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
+        return `${blocks.join('\n')}\n[${flavor.prefix}: ${counts}]`
+          + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
+      }
+
       let result = await runOnce()
       if (chained) {
+        if (chainHasPush) return finalizeToolText(await finishChainWithPush(result))
         return finalizeToolText(parseBatchResult(result, args.chain, nonce, {
-          mode, platform: process.platform, kind: 'chain',
+          mode, platform: process.platform, kind: 'chain', compact: compactOutput,
         }))
       }
       if (batched) {
         return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
-          mode, platform: process.platform,
+          mode, platform: process.platform, compact: compactOutput,
         }))
       }
       let retried = false
@@ -1885,7 +2326,8 @@ export function apply(ctx, config = {}) {
         }
       }
 
-      const base = renderGitResult(result)
+      const renderResult = compactOutput ? compactResultForCommand(args.args, result) : result
+      const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       return finalizeToolText(withCredential + buildFailureHints(result, {
         mode, assist, command, retried, proxyRetried, credentialHintAdded: withCredential !== base,

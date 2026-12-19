@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.6.0 — 2026-12-19
+
+- **Optional output compaction.** New plugin config `compactOutput: true`
+  (default off, tool schema unchanged) compacts the model-facing output of
+  read-only Git commands in `args` and `queries`:
+  - `status` keeps at most 20 lines and appends a staged/unstaged/untracked/
+    unmerged count summary to the omission line.
+  - `log` collapses default/medium output to one line per commit
+    (`<short-hash> <subject>`) and caps the result at 10 commits (or 10 lines
+    for already one-line output).
+  - `diff` / `show` outputs over 60 lines are replaced by a per-file
+    `path | +A -D` summary plus the first 15 lines of the original diff as a
+    preview; `show` keeps at most 20 header lines.
+  - The uncompacted stdout/stderr is written (URL userinfo redacted) to a
+    temp spill file named by `[output compacted: stdout (full output: …)]`;
+    a spill-write failure falls back to the raw output. stderr and all other
+    commands are untouched.
+- **A `chain` may end with one `push`.** The local links still run in one
+  fail-fast PowerShell without credentials; only after every local link exits
+  0 does the trailing `push` run as its own sandboxed Git invocation with the
+  normal Host credential injection, remote resolution, timeout and
+  partial-success reporting. A local failure marks `push` as `not run` and
+  never executes it; `push` is rejected in any other chain position or as the
+  only link, and still counts toward `chainMax`. No other network command is
+  allowed in a chain.
+- Tool prompt, tool description, README.md, and README.zh.md document both
+  changes. Tool suite: 112 → 133 tests.
+
 ## 1.5.1 — 2026-12-16
 
 - **Closed three batch-mode escape hatches.** `cat-file` now rejects every

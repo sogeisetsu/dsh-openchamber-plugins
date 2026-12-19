@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**1.5.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**1.6.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -12,11 +12,11 @@
 |---|---|---|
 | `args` | 一条 Git 命令；Windows 上可用时直接通过沙箱 subprocess 服务执行 `git` | 默认方式：clone、fetch、pull、push、add、commit、log 等 |
 | `queries` | 最多 `batchMax`（默认 4，可配置 1–8）条互相独立的只读命令，放在**同一次** shell 进程里 | 一次问好几个"现在是什么状态"。Windows 会话（任意权限模式） |
-| `chain` | 最多 `chainMax`（默认 4，可配置 1–8）条有依赖的本地写命令，**第一条失败就停** | `add` → `commit`、`switch` → `merge`。Windows 会话（任意权限模式） |
+| `chain` | 最多 `chainMax`（默认 4，可配置 1–8）条有依赖的本地写命令，**第一条失败就停**；末尾可选一条 `push`，仅当本地步骤全部成功后才执行 | `add` → `commit`、`switch` → `merge`，或末尾接一条 `push`。Windows 会话（任意权限模式） |
 
-`queries` 在本机同仓库实测：4 条命令一次跑完 1746 ms，分成 4 次调用 3418 ms（约 1.96×）；`chain` 省掉的是同样的多次 shell 启动。两种批量模式都不接受网络命令，凭据不会跨命令共享。
+`queries` 在本机同仓库实测：4 条命令一次跑完 1746 ms，分成 4 次调用 3418 ms（约 1.96×）；`chain` 省掉的是同样的多次 shell 启动。除 `chain` 末尾的一条 `push` 外，两种批量模式都不接受网络命令；该 `push` 单独运行，凭据只作用于这一次调用，不会跨命令共享，也不会传给本地链的 shell。
 
-Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会走直接 argv 快速路径：解析 `git` 路径后，在同一个文件策略沙箱、超时、输出上限和拒绝分类下直接启动，不再为每条命令新起 PowerShell 进程。可选服务缺失或非 Windows 平台会原样回退到挂载的 shell executor。`queries` 与 `chain` 保留单 shell 进程的标记协议。
+Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会走直接 argv 快速路径：解析 `git` 路径后，在同一个文件策略沙箱、超时、输出上限和拒绝分类下直接启动，不再为每条命令新起 PowerShell 进程。可选服务缺失或非 Windows 平台会原样回退到挂载的 shell executor。`queries` 与 `chain` 的本地段保留单 shell 进程的标记协议；`chain` 末尾的 `push` 单独运行，可以走直接路径。
 
 ## 它解决什么问题
 
@@ -61,12 +61,12 @@ Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会�
 |---|---|
 | `args` | 一条 Git 命令，字符串数组，原样传给 Git，例如 `["status", "--short"]`；Windows 上可用时走直接 argv |
 | `queries` | 最多 `batchMax`（默认 4）条互相独立的只读命令，每条是字符串数组；与 `args`、`chain` 互斥，Windows 任意权限模式可用 |
-| `chain` | 最多 `chainMax`（默认 4）条**有依赖的本地写命令**，按顺序执行、**第一条失败即停止**；与 `args`、`queries` 互斥，Windows 任意权限模式可用 |
+| `chain` | 最多 `chainMax`（默认 4）条**有依赖的本地写命令**，末尾可选至多一条 `push`，按顺序执行、**第一条失败即停止**；与 `args`、`queries` 互斥，Windows 任意权限模式可用 |
 | `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内 |
 | `timeoutMs` | 命令超时；shell executor 会应用默认值和上限 |
 | `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用 |
 
-每条命令仍受当前文件策略约束：`args` 要么直接经过沙箱 subprocess 服务，要么经过 shell executor；`queries` 与 `chain` 经过 shell executor。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
+每条命令仍受当前文件策略约束：`args` 要么直接经过沙箱 subprocess 服务，要么经过 shell executor；`queries` 与 `chain` 的本地段经过 shell executor，`chain` 末尾的 `push` 与 `args` 走同一套单命令路径。`pwsh` 或终端里的 Git 不受影响；那里可以用 `git -c http.sslBackend=openssl …`，或一次性设置全局 `http.sslBackend=openssl`。
 
 ### 直接 argv 执行（Windows）
 
@@ -77,7 +77,7 @@ Windows 上，当宿主提供 `sandbox` 与 `subprocess` 服务时，`args` 会�
 - 沙箱 runner 失败与文件访问拒绝使用包装返回的 confinement 事实分类，与 shell 路径一致。
 - 每次调用的环境（包括 Host 注入的 `GIT_CONFIG_*` 凭据头）保持不变。可选服务不可用或非 Windows 宿主时，工具回退到 `ctx.shell`，行为不变。
 
-`queries` 与 `chain` 仍共享一个 shell 进程，不走直接路径。
+`queries` 与 `chain` 的本地段仍共享一个 shell 进程，不走直接路径；`chain` 末尾的 `push` 单独执行，可以走直接路径。
 
 ### 批量只读查询（Windows）
 
@@ -112,13 +112,14 @@ abc123 docs: ...
 
 ### 失败即停的命令链（Windows）
 
-有依赖的本地写操作可以在**一次 shell 调用**里顺序执行，任一条失败就停止，后一条绝不执行：
+有依赖的本地写操作可以在**一次 shell 调用**里顺序执行，任一条失败就停止，后一条绝不执行。末尾可以追加一条 `push`：本地命令仍在一个 shell 里先跑完，只有每条本地命令退出码都是 0 时，才用一个单独的沙箱 Git 进程执行 `push`，该进程才携带 Host 注入的凭据。
 
 ```json
 {
   "chain": [
     ["add", "README.md"],
-    ["commit", "-m", "update"]
+    ["commit", "-m", "update"],
+    ["push", "origin", "main"]
   ]
 }
 ```
@@ -126,18 +127,29 @@ abc123 docs: ...
 返回同样逐段标号，未执行的段会明确标出：
 
 ```text
-[1/2] git add README.md (exit 0)
-[2/2] git commit -m update
+[1/3] git add README.md (exit 0)
+[2/3] git commit -m update (exit 1)
+[3/3] git push origin main
 [not run: 前一条命令失败，fail-fast 已停止，本条未执行]
-[chain: 2 commands, 1 failed]
+[chain: 3 commands, 1 failed, 1 not run]
 [chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
 ```
 
 - **只允许**本地写命令：`add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`，以及 `tag`（仅创建，拒 `-d`/`-s`）、`stash push`/`pop`/`apply`（裸 `stash` 等同 push，拒 `clear`/`drop`/`--patch`）和 `branch -d`/`--delete`（仅安全本地删除，拒绝 `-D`/`--force`、重命名和复制形态，并且必须给出分支名）。文件选项的值（`-F`/`--file`/`-t`/`--template`，内联或分离形态）一律按工作区内的路径校验。`switch -c <分支名>` / `switch -C <分支名>` 是新建分支，已放行；但 `-c`/`-C` 作为全局配置选项仍被禁止。
-- **禁止**网络命令（`push`/`fetch`/`pull`/`clone` 等）进入链——凭据只注入给单次 Git 调用，链里无法归属；网络命令继续用 `args` 一次一条。
+- 允许**末尾唯一一条 `push`**：它单独校验，单独在沙箱进程里执行并走正常的 HTTPS/凭据处理，结果标为 `[N/N] git push …`；前面的任一条本地命令失败时，`push` 标为 `not run` 且绝不执行。凭据不会传给本地链所在的 shell。链不能只有一条 `push`。其他网络命令（`fetch`/`pull`/`clone` 等）仍禁止进入链；那些继续用 `args` 一次一条。
 - 禁止前置全局选项（`-c`/`-C`/`--git-dir`/`--work-tree` 等）、交互式编辑器（`commit -e`）、`commit --no-verify`、`apply --index`/`--3way`，以及会解析到工作区外的路径参数。
 - **Git 没有事务**：链中已成功的步骤不会回滚。失败时要自行检查暂存区和工作区状态。
 - 标记解析失败时只返回原始输出加 `[chain: parse desync]`，不伪造退出码；未执行的段不会被补上 exit code。
+
+### 可选的输出压缩
+
+在插件配置里设置 `compactOutput: true`（默认关闭），可压缩 `args` 与 `queries` 中 `status` / `log` / `diff` / `show` 面向模型的输出：
+
+- `status`：最多 20 行；超长时截断，并在省略行附计数摘要（`staged`/`unstaged`/`untracked`/`unmerged`）。
+- `log`：默认/medium 格式变为每提交一行（`<短哈希> <主题>`），最多 10 个提交；已是一行一条的输出最多保留 10 行。
+- `diff` / `show`：超过 60 行的输出会替换为按文件摘要（`path | +A -D`）加原文前 15 行预览；`show` 的 diff 之前最多保留 20 行头部。
+- 未压缩的 stdout/stderr（URL userinfo 已打码）会写入临时 spill 文件，结果末尾附 `[output compacted: stdout (full output: <path>)]`；压缩后的文本也带 `[... 省略 N 行]` 标记。
+- stderr 和上述只读集合之外的命令不会压缩；错误、网络命令和写命令保持原样。spill 写入失败时回退到原始输出。
 
 ### 网络远端解析、URL 缓存与代理回退
 
@@ -178,7 +190,8 @@ abc123 docs: ...
 - Windows 沙箱下不能用本地路径或 `file://` 远端：Git for Windows 的这类传输依赖 `sh.exe`，沙箱里起不来。请改用 HTTPS 远端；工具现在会明确说明，而不是把它归咎于凭据。
 - 不带显式远端的 `push` / `pull` 依赖当前分支的上游远端名；Host 会先解析该名字。
 - `queries` 与 `chain` 默认最多 4 条命令，可通过插件配置 `batchMax` / `chainMax` 设为 1–8；无效值回退到 4。它们在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
-- `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`）；网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
+- `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`），外加至多一条末尾 `push`；`push` 也占用 `chainMax` 名额。其他网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
+- `compactOutput` 默认关闭；启用后只影响上面四条只读命令，不替代宿主已有的截断 spill 机制。
 - 直接 argv 快速路径只适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args`；否则使用 `ctx.shell`。`queries` 与 `chain` 始终走 shell executor。
 - 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 
