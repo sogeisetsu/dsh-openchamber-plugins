@@ -44,6 +44,13 @@ window.__ModuleLoader__.load({
 	factory(require) {
 		const React = require("react");
 		const h = React.createElement;
+		let createPortal = null;
+		try {
+			const reactDom = require("react-dom");
+			if (reactDom && typeof reactDom.createPortal === "function") createPortal = reactDom.createPortal;
+		} catch {
+			// a composition without react-dom keeps the panel inline
+		}
 		const NS = "markdownTableToClipboard";
 		const PLUGIN = "dsh-markdown-table-to-clipboard";
 		const BTN_CLASS = "dsh-mtc-btn";
@@ -75,7 +82,17 @@ window.__ModuleLoader__.load({
 				"settings.hideFeedbackTitle": "Message feedback buttons",
 				"settings.hideFeedbackDesc": "Hide the like and dislike buttons under assistant answers. Turn this off to show them again.",
 				"settings.hideFeedbackLabel": "Hide like and dislike buttons",
-				"settings.hideFeedbackAria": "Hide like and dislike buttons"
+				"settings.hideFeedbackAria": "Hide like and dislike buttons",
+				"duration.hourUnit": "h ",
+				"duration.minuteUnit": "m ",
+				"duration.secondUnit": "s",
+				"durationPanel.title": "Time for this turn",
+				"durationPanel.model": "Model time",
+				"durationPanel.ttft": "First token wait",
+				"durationPanel.decode": "Generation time",
+				"durationPanel.tools": "Tool time",
+				"durationPanel.other": "Other",
+				"durationPanel.unavailable": "Not recorded"
 			},
 			zh: {
 				copyTable: "点击复制这张表格",
@@ -88,7 +105,17 @@ window.__ModuleLoader__.load({
 				"settings.hideFeedbackTitle": "回答的点赞与点踩",
 				"settings.hideFeedbackDesc": "隐藏助手回答下方的点赞和点踩按钮；关闭此项后恢复显示。",
 				"settings.hideFeedbackLabel": "隐藏点赞和点踩按钮",
-				"settings.hideFeedbackAria": "隐藏点赞和点踩按钮"
+				"settings.hideFeedbackAria": "隐藏点赞和点踩按钮",
+				"duration.hourUnit": "小时",
+				"duration.minuteUnit": "分",
+				"duration.secondUnit": "秒",
+				"durationPanel.title": "本轮用时",
+				"durationPanel.model": "模型用时",
+				"durationPanel.ttft": "首 token 等待",
+				"durationPanel.decode": "生成用时",
+				"durationPanel.tools": "工具用时",
+				"durationPanel.other": "其他",
+				"durationPanel.unavailable": "未记录"
 			}
 		};
 
@@ -393,14 +420,25 @@ window.__ModuleLoader__.load({
 			return end - start;
 		}
 
-		/** Format a completed answer's duration the way OpenChamber's footer does. */
-		function formatAnswerDuration(durationMs) {
+		/**
+		 * Format an elapsed duration exactly as the shipped Chat turn header does:
+		 * whole seconds floored, hours/minutes only when nonzero, units supplied by
+		 * the active locale. Missing units fall back to the English labels.
+		 */
+		function formatAnswerDuration(durationMs, units) {
 			if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return "";
-			if (durationMs < 60000) return `${(durationMs / 1000).toFixed(1)}s`;
-			const totalSeconds = Math.round(durationMs / 1000);
-			const minutes = Math.floor(totalSeconds / 60);
-			const seconds = totalSeconds % 60;
-			return `${minutes}m ${seconds}s`;
+			const hourUnit = units && typeof units.hourUnit === "string" ? units.hourUnit : "h ";
+			const minuteUnit = units && typeof units.minuteUnit === "string" ? units.minuteUnit : "m ";
+			const secondUnit = units && typeof units.secondUnit === "string" ? units.secondUnit : "s";
+			const total = Math.max(0, Math.floor(durationMs / 1000));
+			const hours = Math.floor(total / 3600);
+			const minutes = Math.floor(total / 60) % 60;
+			const seconds = total % 60;
+			let text = "";
+			if (hours > 0) text += `${hours}${hourUnit}`;
+			if (total >= 60) text += `${minutes}${minuteUnit}`;
+			text += `${seconds}${secondUnit}`;
+			return text;
 		}
 
 		/** Scale an export canvas below OpenChamber's 16384px squash limit. */
@@ -416,43 +454,146 @@ window.__ModuleLoader__.load({
 		 * snapshot. The result is cached per snapshot because every mounted
 		 * footer selector asks for it on each snapshot publication.
 		 */
+		function createTurnBreakdown() {
+			return {
+				startTime: null,
+				endTime: null,
+				durationMs: null,
+				stoppedOrFailed: false,
+				assistantSteps: 0,
+				modelMs: 0,
+				modelRecorded: 0,
+				ttftMs: 0,
+				ttftRecorded: 0,
+				decodeMs: 0,
+				decodeRecorded: 0,
+				toolMs: 0,
+				toolRecorded: 0,
+				toolCalls: 0
+			};
+		}
+
 		const answerFactsCache = new WeakMap();
 		function answerFactsFor(snapshot, messageId) {
 			if (!snapshot || !snapshot.nodes || typeof snapshot.nodes.values !== "function") return null;
 			let cache = answerFactsCache.get(snapshot);
 			if (cache === undefined) {
-				cache = new Map();
+				const byMessage = new Map();
+				const byTurn = new Map();
+				const recordFor = (turnNumber) => {
+					let record = byTurn.get(turnNumber);
+					if (record === undefined) {
+						record = createTurnBreakdown();
+						byTurn.set(turnNumber, record);
+					}
+					return record;
+				};
 				for (const node of snapshot.nodes.values()) {
 					if (!node || typeof node !== "object") continue;
 					const location = node.location;
 					const turn = location && (location.kind === "turn" || location.kind === "step")
 						? location.turn
 						: undefined;
+					const turnNumber = turn && typeof turn.turn === "number"
+						? turn.turn
+						: node.kind === "turn-tail" && node.data && typeof node.data.turn === "number"
+							? node.data.turn
+							: undefined;
+					if (turnNumber !== undefined) {
+						const record = recordFor(turnNumber);
+						if (turn && turn.start && typeof turn.start.time === "number" && turn.end && typeof turn.end.time === "number") {
+							record.startTime = turn.start.time;
+							record.endTime = turn.end.time;
+						}
+						if (turn && turn.end && turn.end.data && turn.end.data.reason) {
+							const reason = turn.end.data.reason.kind;
+							record.stoppedOrFailed = reason === "aborted" || reason === "interrupted" || reason === "error";
+						}
+						if (node.kind === "assistant-step" && node.data) {
+							record.assistantSteps += 1;
+							const finalNode = node.data.finalNode;
+							const timing = finalNode && finalNode.timing;
+							if (timing && typeof timing === "object") {
+								if (typeof timing.stepStartTime === "number" && typeof timing.completedTime === "number") {
+									record.modelMs += Math.max(0, timing.completedTime - timing.stepStartTime);
+									record.modelRecorded += 1;
+								}
+								if (typeof timing.stepStartTime === "number" && typeof timing.firstTokenTime === "number") {
+									record.ttftMs += Math.max(0, timing.firstTokenTime - timing.stepStartTime);
+									record.ttftRecorded += 1;
+								}
+								if (typeof timing.firstTokenTime === "number" && typeof timing.completedTime === "number") {
+									record.decodeMs += Math.max(0, timing.completedTime - timing.firstTokenTime);
+									record.decodeRecorded += 1;
+								}
+							}
+						} else if (node.kind === "tool-call" && node.data && node.data.root) {
+							const root = node.data.root;
+							if (root.kind === "tool-result") {
+								record.toolCalls += 1;
+								if (typeof root.callTime === "number" && typeof root.time === "number") {
+									record.toolMs += Math.max(0, root.time - root.callTime);
+									record.toolRecorded += 1;
+								}
+							}
+						}
+					}
 					if (node.kind === "turn-tail" && node.data && node.data.closing) {
 						const closing = node.data.closing;
 						const id = closing.finalNode ? closing.finalNode.messageId : undefined;
 						if (id !== undefined) {
-							let start = turn && turn.start ? turn.start.time : undefined;
-							let end = turn && turn.end ? turn.end.time : undefined;
-							if (typeof start !== "number" || typeof end !== "number") {
-								const timings = snapshot.legacy && snapshot.legacy.turnTimings;
-								const timing = timings && typeof timings.get === "function" ? timings.get(node.data.turn) : undefined;
-								if (timing) {
-									start = timing.startTime;
-									end = timing.endTime;
-								}
-							}
-							const existing = cache.get(id) || {};
-							cache.set(id, { ...existing, durationMs: elapsedBetween(start, end) });
+							const existing = byMessage.get(id) || {};
+							byMessage.set(id, { ...existing, turnNumber });
 						}
 					} else if (node.kind === "assistant-step" && node.data && node.data.finalNode) {
 						const id = node.data.finalNode.messageId;
 						if (id !== undefined) {
-							const existing = cache.get(id) || {};
-							cache.set(id, { ...existing, answerKey: node.key });
+							const existing = byMessage.get(id) || {};
+							byMessage.set(id, { ...existing, answerKey: node.key });
 						}
 					}
 				}
+				for (const [id, facts] of byMessage) {
+					const record = facts.turnNumber !== undefined ? byTurn.get(facts.turnNumber) : undefined;
+					if (record === undefined) {
+						byMessage.set(id, { ...facts });
+						continue;
+					}
+					let start = record.startTime;
+					let end = record.endTime;
+					if (typeof start !== "number" || typeof end !== "number") {
+						const timings = snapshot.legacy && snapshot.legacy.turnTimings;
+						const timing = timings && typeof timings.get === "function"
+							? timings.get(facts.turnNumber)
+							: undefined;
+						if (timing) {
+							start = timing.startTime;
+							end = timing.endTime;
+						}
+					}
+					const durationMs = record.stoppedOrFailed ? null : elapsedBetween(start, end);
+					byMessage.set(id, {
+						...facts,
+						durationMs,
+						breakdown: {
+							totalMs: durationMs,
+							modelMs: record.modelMs,
+							modelRecorded: record.modelRecorded,
+							assistantSteps: record.assistantSteps,
+							ttftMs: record.ttftMs,
+							ttftRecorded: record.ttftRecorded,
+							decodeMs: record.decodeMs,
+							decodeRecorded: record.decodeRecorded,
+							toolMs: record.toolMs,
+							toolRecorded: record.toolRecorded,
+							toolCalls: record.toolCalls,
+							complete: record.assistantSteps > 0
+								&& record.modelRecorded === record.assistantSteps
+								&& record.toolRecorded === record.toolCalls
+						}
+					});
+				}
+				cache = byMessage;
 				answerFactsCache.set(snapshot, cache);
 			}
 			return cache.get(messageId) || null;
@@ -1450,7 +1591,23 @@ window.__ModuleLoader__.load({
 			`.dsh-mtc-answer-btn[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.dsh-mtc-answer-btn[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
 			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6}`,
-			`.dsh-mtc-answer-duration{order:2;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}`,
+			`.dsh-mtc-duration-anchor{display:inline-flex;min-width:0;order:2}`,
+			`.dsh-mtc-duration-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);font-variant-numeric:tabular-nums;line-height:calc(24px + var(--dsh-content-font-delta,0px));white-space:nowrap;cursor:pointer}`,
+			`.dsh-mtc-duration-trigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}`,
+			`@media (hover:hover){.dsh-mtc-duration-trigger:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}}`,
+			`.dsh-mtc-duration-trigger:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}`,
+			`.dsh-mtc-duration-panel{position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(240px,calc(100vw - 24px));max-width:min(380px,calc(100vw - 24px));padding:14px 16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:calc(anchor(top) + 8px);left:anchor(left);right:12px;position-try-fallbacks:--dsh-mtc-stat-window,--dsh-mtc-stat-opposite,--dsh-mtc-stat-tall,--dsh-mtc-stat-viewport;align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0}`,
+			`.dsh-mtc-duration-title{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;color:var(--dsw-alias-label-primary);font-weight:500}`,
+			`.dsh-mtc-duration-title-value{font-variant-numeric:tabular-nums}`,
+			`.dsh-mtc-duration-rule{margin-bottom:10px;border-top:0.5px solid var(--dsw-alias-border-l2)}`,
+			`.dsh-mtc-duration-details{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;color:var(--dsw-alias-label-tertiary)}`,
+			`.dsh-mtc-duration-details dt,.dsh-mtc-duration-details dd{min-width:0;margin:0}`,
+			`.dsh-mtc-duration-details dd{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right}`,
+			`.dsh-mtc-duration-details .dsh-mtc-duration-sub{padding-left:10px}`,
+			`@position-try --dsh-mtc-stat-window{position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:calc(anchor(top) + 8px);left:12px;right:12px;margin:0;align-self:safe end;justify-self:safe end}`,
+			`@position-try --dsh-mtc-stat-opposite{top:calc(anchor(bottom) + 8px);bottom:12px;align-self:start}`,
+			`@position-try --dsh-mtc-stat-tall{position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:12px;left:anchor(left);right:12px;margin:0;align-self:safe start;justify-self:start}`,
+			`@position-try --dsh-mtc-stat-viewport{position-area:none;inset:max(12px,var(--dsh-frame-overlay-top,12px)) 12px 12px;margin:0;align-self:safe start;justify-self:safe end}`,
 			`[data-clock="end"] > span:last-child{order:3}`,
 			`.dsh-mtc-settings-row{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2);flex-wrap:wrap}`,
 			`.dsh-mtc-settings-text{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:12px}`,
@@ -1585,18 +1742,146 @@ window.__ModuleLoader__.load({
 		 * Footer occupant for one finalized assistant message: the answer
 		 * duration and a button that copies the closing answer as a PNG image.
 		 */
+		/** Clickable answer duration with a usage-panel-style timing breakdown. */
+		function AnswerDuration({ durationMs, breakdown, translate }) {
+			const [open, setOpen] = React.useState(false);
+			const rootRef = React.useRef(null);
+			const panelRef = React.useRef(null);
+			const triggerRef = React.useRef(null);
+			const idPart = String(React.useId()).replace(/[^\w-]/g, "");
+			const anchorName = `--dsh-mtc-duration-${idPart}`;
+			React.useEffect(() => {
+				if (!open) return undefined;
+				const close = () => setOpen(false);
+				const onPointerDown = (event) => {
+					const target = event.target;
+					if (rootRef.current && target instanceof Node && rootRef.current.contains(target)) return;
+					if (panelRef.current && target instanceof Node && panelRef.current.contains(target)) return;
+					setOpen(false);
+				};
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					setOpen(false);
+					const trigger = triggerRef.current;
+					if (trigger && typeof trigger.focus === "function") {
+						try {
+							trigger.focus();
+						} catch {
+							// focus restoration is best-effort
+						}
+					}
+				};
+				const onScroll = (event) => {
+					const target = event.target;
+					if (panelRef.current && target instanceof Node && panelRef.current.contains(target)) return;
+					setOpen(false);
+				};
+				document.addEventListener("pointerdown", onPointerDown, true);
+				document.addEventListener("keydown", onKeyDown, true);
+				window.addEventListener("scroll", onScroll, true);
+				window.addEventListener("resize", close);
+				return () => {
+					document.removeEventListener("pointerdown", onPointerDown, true);
+					document.removeEventListener("keydown", onKeyDown, true);
+					window.removeEventListener("scroll", onScroll, true);
+					window.removeEventListener("resize", close);
+				};
+			}, [open]);
+
+			const totalMs = Math.max(1000, durationMs);
+			const units = {
+				hourUnit: translate("duration.hourUnit"),
+				minuteUnit: translate("duration.minuteUnit"),
+				secondUnit: translate("duration.secondUnit")
+			};
+			const totalText = formatAnswerDuration(totalMs, units);
+			const unavailable = translate("durationPanel.unavailable");
+			const info = breakdown || {};
+			const modelText = info.modelRecorded > 0 ? formatAnswerDuration(info.modelMs, units) : unavailable;
+			const ttftText = info.ttftRecorded > 0 ? formatAnswerDuration(info.ttftMs, units) : unavailable;
+			const decodeText = info.decodeRecorded > 0 ? formatAnswerDuration(info.decodeMs, units) : unavailable;
+			const toolsText = info.toolCalls > 0
+				? info.toolRecorded > 0
+					? formatAnswerDuration(info.toolMs, units)
+					: unavailable
+				: formatAnswerDuration(0, units);
+			const otherMs = info.complete && typeof info.totalMs === "number"
+				? Math.max(0, info.totalMs - (info.modelMs || 0) - (info.toolMs || 0))
+				: null;
+			const otherText = otherMs === null ? unavailable : formatAnswerDuration(otherMs, units);
+			const rows = [
+				[translate("durationPanel.model"), modelText, false],
+				[translate("durationPanel.ttft"), ttftText, true],
+				[translate("durationPanel.decode"), decodeText, true],
+				[translate("durationPanel.tools"), toolsText, false],
+				[translate("durationPanel.other"), otherText, false]
+			];
+			const panel = open
+				? h(
+					"div",
+					{
+						ref: panelRef,
+						className: "dsh-mtc-duration-panel",
+						role: "dialog",
+						"aria-label": translate("durationPanel.title"),
+						"data-dsh-mtc-duration-panel": "",
+						style: { positionAnchor: anchorName }
+					},
+					h(
+						"div",
+						{ className: "dsh-mtc-duration-title" },
+						h("span", null, translate("durationPanel.title")),
+						h("span", { className: "dsh-mtc-duration-title-value" }, totalText)
+					),
+					h("div", { className: "dsh-mtc-duration-rule", "aria-hidden": true }),
+					h(
+						"dl",
+						{ className: "dsh-mtc-duration-details" },
+						rows.flatMap(([label, value, sub], index) => [
+							h(
+								"dt",
+								{ key: `dt-${index}`, className: sub ? "dsh-mtc-duration-sub" : undefined },
+								label
+							),
+							h("dd", { key: `dd-${index}` }, value)
+						])
+					)
+				)
+				: null;
+			return h(
+				React.Fragment,
+				null,
+				h(
+					"span",
+					{ ref: rootRef, className: "dsh-mtc-duration-anchor", style: { anchorName } },
+					h(
+						"button",
+						{
+							ref: triggerRef,
+							type: "button",
+							className: "dsh-mtc-duration-trigger",
+							"aria-haspopup": "dialog",
+							"aria-expanded": open,
+							"aria-label": `${translate("answerTime")}: ${totalText}`,
+							title: translate("answerTime"),
+							"data-dsh-mtc-duration": "",
+							onClick: () => setOpen((value) => !value)
+						},
+						totalText
+					)
+				),
+				panel === null ? null : createPortal ? createPortal(panel, document.body) : panel
+			);
+		}
+
 		function AnswerActions(props) {
 			const messageId = props.messageId;
 			const useChat = props.useChat;
 			const translate = typeof props.t === "function" ? props.t : services.translate;
-			const answerKey = useChat((snapshot) => {
-				const facts = answerFactsFor(snapshot, messageId);
-				return facts !== null && typeof facts.answerKey === "string" ? facts.answerKey : null;
-			});
-			const durationMs = useChat((snapshot) => {
-				const facts = answerFactsFor(snapshot, messageId);
-				return facts !== null && typeof facts.durationMs === "number" ? facts.durationMs : null;
-			});
+			const facts = useChat((snapshot) => answerFactsFor(snapshot, messageId));
+			const answerKey = facts !== null && typeof facts.answerKey === "string" ? facts.answerKey : null;
+			const durationMs = facts !== null && typeof facts.durationMs === "number" ? facts.durationMs : null;
+			const breakdown = facts !== null && facts.breakdown ? facts.breakdown : null;
 			const [state, setState] = React.useState("idle");
 			const timerRef = React.useRef(null);
 			const aliveRef = React.useRef(true);
@@ -1658,7 +1943,6 @@ window.__ModuleLoader__.load({
 			const labelKey = state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
 			const label = translate(labelKey);
 			const icon = state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
-			const durationText = durationMs === null ? "" : formatAnswerDuration(durationMs);
 			return h(
 				React.Fragment,
 				null,
@@ -1671,17 +1955,9 @@ window.__ModuleLoader__.load({
 					onClick: copy,
 					dangerouslySetInnerHTML: { __html: icon }
 				}),
-				durationText === ""
+				durationMs === null
 					? null
-					: h(
-						"span",
-						{
-							className: "dsh-mtc-answer-duration",
-							title: `${translate("answerTime")}: ${durationText}`,
-							"data-dsh-mtc-duration": ""
-						},
-						durationText
-					)
+					: h(AnswerDuration, { durationMs, breakdown, translate })
 			);
 		}
 

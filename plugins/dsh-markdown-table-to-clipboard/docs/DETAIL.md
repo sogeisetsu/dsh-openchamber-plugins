@@ -9,8 +9,9 @@ into a check mark on success (2 seconds) or a cross when the clipboard write
 fails.
 
 Every finalized assistant answer also gets a small footer component: the
-answer's duration (formatted like OpenChamber: `1.2s`, `2m 5s`) appears with
-the usage/clock facts, and a picture button copies the closing answer as a PNG
+answer's duration (formatted exactly like the shipped Chat turn header, e.g.
+`2m 5s` / `2分5秒`) appears with the usage/clock facts, clicking it opens a
+timing breakdown, and a picture button copies the closing answer as a PNG
 image.
 
 ## Usage
@@ -33,6 +34,11 @@ image.
   the page's effective background, computed styles and live column width; used
   fonts and images are embedded, wide content widens the image, and any image
   that cannot be fetched falls back to its alt text.
+- The duration opens a stat dialog modeled on the turn-usage panel: total,
+  model time, first-token wait, generation time, tool time, and (when every
+  timing is recorded) the remaining other time. Values use the same locale
+  units and whole-second flooring as the header; stopped, interrupted, and
+  failed turns hide the duration the same way the header does.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
@@ -89,6 +95,11 @@ image.
   registers the `settings.general.item` row in the browser half. Its Host
   module is a no-op stub like the first component; disabling that row removes
   the component entry but the client half still owns the preference.
+- The bundle declares three component rows in total:
+  `markdown-table-to-clipboard` (table copy), `answer-footer` (duration,
+  breakdown, and answer image), and `hide-message-feedback` (feedback
+  visibility setting). Each subpath row exports its own locale display metadata
+  and icon so the Plugins page shows a title and description for every row.
 
 ## License
 

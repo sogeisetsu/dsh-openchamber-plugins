@@ -12,13 +12,18 @@ assistant reply and in the right-sidebar Markdown file preview:
 Each button turns into a check mark for 2 seconds on success, or a cross when
 the clipboard write fails.
 
-The plugin also adds a footer component to every finalized assistant answer:
-the answer's duration (formatted like OpenChamber: `1.2s`, `2m 5s`) sits
-beside the usage and clock facts, and a picture button copies the closing
-answer as a PNG image.
+The bundle ships three components, each with its own display title, description
+and icon:
 
-A second component, `hide-message-feedback`, adds a General setting that hides
-the like and dislike buttons under assistant answers.
+- `markdown-table-to-clipboard` (the package root) owns the table copy buttons
+  in assistant replies and the sidebar Markdown preview.
+- `answer-footer` adds the answer footer to every finalized assistant answer:
+  the turn's duration in the Chat header's exact format (full seconds, for
+  example `2m 5s` / `2分5秒`) beside the usage and clock facts, clickable to
+  open a timing breakdown, plus a picture button that copies the closing
+  answer as a PNG image.
+- `hide-message-feedback` adds a General setting that hides the like and
+  dislike buttons under assistant answers.
 
 This is the DSH port of the table tool of the backlog idea in
 [`todo/table-copy-button.md`](../../todo/table-copy-button.md); the reference
@@ -95,9 +100,18 @@ the clipboard.
 
 ### Answer duration and image copy
 
-- **Duration**: shown only for completed turns with a renderable answer,
-  formatted like OpenChamber (`1.2s` under a minute, then `2m 5s`). The hint
-  reads "Answer time" / "回答用时".
+- **Duration**: shown only for completed turns with a renderable answer and
+  formatted exactly like the shipped Chat turn header: whole seconds floored,
+  locale units (`2m 5s` / `2分5秒`, with hours only when nonzero), the same
+  minimum of one second, and hidden the same way for stopped, interrupted, or
+  failed turns. The hint reads "Answer time" / "回答用时".
+- **Timing breakdown**: clicking the duration opens a usage-panel-style dialog
+  with the total time, model time (sum of `step/start` → assistant message),
+  first-token wait (`step/start` → first token), generation time (first token
+  → assistant message), tool time (`tool/call` → `tool/result`), and the
+  remaining other time when all timings for the turn are recorded. Each row
+  uses the same locale units and flooring as the header; unavailable readings
+  show "Not recorded" / "未记录".
 - **Copy answer as image**: the picture button in the footer copies the
   closing assistant answer (headings, paragraphs, lists, code blocks, tables,
   math, images and inline SVG), not reasoning content, tool calls, or the
@@ -114,14 +128,14 @@ the clipboard.
 
 ### Hide like and dislike buttons
 
-The bundle's second component (`hide-message-feedback`) exposes a row in
+The `hide-message-feedback` component exposes a row in
 **Settings → General → Message feedback buttons**. Ticking **Hide like and
 dislike buttons** hides the thumbs-up and thumbs-down controls in assistant
 footers; turning it off restores them. The preference is stored in this
 browser profile's `localStorage`
 (`dsh.markdown-table-to-clipboard.hide-feedback.v1`) and applies immediately to
-already-rendered and future answers. Both components' browser halves ship in
-the package's `client.js`; their Host halves are no-op rows.
+already-rendered and future answers. All three components' browser halves ship
+in the package's `client.js`; their Host halves are no-op rows.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
@@ -165,6 +179,8 @@ inserted.
   DSH version without that slot still gets the table buttons. The
   hide-feedback component uses the `settings.general.item` slot; a DSH version
   without it keeps the table and footer features.
+- Each subcomponent row exports its own `locale/*.json` display metadata and
+  icon, so the Plugins page shows a title and description for every row.
 
 ## Development checks
 
@@ -181,13 +197,13 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 `BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
 the styled line wrapper, the table-scope predicate, and the answer footer
-helpers (duration, export scale, snapshot facts). Breaking the cell escaping
-flips 3 cases red — keep it that way.
+helpers (header-exact duration formatting, export scale, snapshot timing
+facts). Breaking the cell escaping flips 3 cases red — keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.4.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.0
 ```
 
 Or install the release tarball from

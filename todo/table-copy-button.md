@@ -111,6 +111,15 @@ Excel 里时是干净的表格。
   CSS 隐藏回答页脚里带 `aria-pressed` 的反馈槽位项，默认不隐藏；偏好存在
   `localStorage` 的 `dsh.markdown-table-to-clipboard.hide-feedback.v1`。
 
+## 组件化与用时明细（2026-12-19 扩展）
+
+- 插件包拆成三个组件行：`markdown-table-to-clipboard`（表格复制）、
+  `answer-footer`（用时、明细与回答图片）、`hide-message-feedback`
+  （隐藏反馈设置）；每个子路径组件都有自己的 `locale` 标题/简介和图标。
+- 回答用时改用官方 Chat 轮次头部的格式与取整规则（向下取整、语言单位、
+  最小 1 秒、停止/失败轮次隐藏）；点击用时打开统计对话框，显示总用时、
+  模型用时、首 token 等待、生成用时、工具用时与其他时间。
+
 ## 实现记录
 
 - 2026-11-15 —— 创建。
@@ -136,3 +145,5 @@ Excel 里时是干净的表格。
 - 2026-12-19 —— 0.4.0 修复回答图片复制失败（SVG 栅格由 blob URL 改为
   base64 data URL，避免污染 Canvas）；新增 `hide-message-feedback` 组件与
   隐藏点赞/点踩按钮的常规设置；文档与中英文 CHANGELOG 同步。
+- 2026-12-19 —— 0.5.0 拆分为三个带简介和图标的组件；用时格式与官方头部
+  对齐并支持点击查看用时明细；文档与中英文 CHANGELOG 同步。

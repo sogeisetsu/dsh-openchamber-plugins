@@ -1,8 +1,11 @@
-# Insert this bundle's two rows. Both are Client-only features whose Host
-# halves are no-op stubs: the first enters the Web boot graph, and the second
-# exposes the like/dislike visibility toggle as its own component entry.
+# Insert this bundle's three rows. All are Client-only features whose Host
+# halves are no-op stubs: the first enters the Web boot graph and owns the
+# table copy buttons, the second owns the answer footer actions, and the third
+# owns the like/dislike visibility toggle. Each row has its own display meta.
 - insert:
     - id: markdown-table-to-clipboard
       name: 'dsh-markdown-table-to-clipboard'
+    - id: answer-footer
+      name: 'dsh-markdown-table-to-clipboard/answer-footer'
     - id: hide-message-feedback
       name: 'dsh-markdown-table-to-clipboard/hide-message-feedback'

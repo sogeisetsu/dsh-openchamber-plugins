@@ -324,13 +324,14 @@ test('elapsedBetween reads a valid turn span and rejects invalid spans', () => {
   eq(elapsedBetween(undefined, 1000), null)
   eq(elapsedBetween(1000, NaN), null)
 })
-test('formatAnswerDuration matches OpenChamber formatting', () => {
-  eq(formatAnswerDuration(0), '0.0s')
-  eq(formatAnswerDuration(1234), '1.2s')
-  eq(formatAnswerDuration(43210), '43.2s')
+test('formatAnswerDuration matches the shipped Chat turn format', () => {
+  eq(formatAnswerDuration(0), '0s')
+  eq(formatAnswerDuration(1234), '1s')
+  eq(formatAnswerDuration(43210), '43s')
   eq(formatAnswerDuration(60000), '1m 0s')
   eq(formatAnswerDuration(125000), '2m 5s')
-  eq(formatAnswerDuration(3_600_000), '60m 0s')
+  eq(formatAnswerDuration(3_600_000), '1h 0m 0s')
+  eq(formatAnswerDuration(125000, { hourUnit: '小时', minuteUnit: '分', secondUnit: '秒' }), '2分5秒')
   eq(formatAnswerDuration(-1), '')
   eq(formatAnswerDuration(undefined), '')
 })
@@ -382,6 +383,77 @@ test('answerFactsFor falls back to legacy turn timings', () => {
   }
   const facts = answerFactsFor(snapshot, 'm2')
   eq(facts.durationMs, 3500)
+})
+test('answerFactsFor derives model, token and tool timing shares for the turn', () => {
+  const turn = { turn: 7, start: { time: 1000 }, end: { time: 7000 } }
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'assistant-step',
+          key: 'answer-key',
+          data: {
+            finalNode: {
+              messageId: 'm9',
+              timing: { stepStartTime: 1000, firstTokenTime: 1500, completedTime: 3000 }
+            }
+          },
+          location: { kind: 'turn', turn }
+        },
+        {
+          kind: 'tool-call',
+          key: 'tool-key',
+          data: { root: { kind: 'tool-result', callTime: 3100, time: 4100 } },
+          location: { kind: 'turn', turn }
+        },
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm9' } } },
+          location: { kind: 'turn', turn }
+        }
+      ]
+    },
+    legacy: { turnTimings: new Map() }
+  }
+  const facts = answerFactsFor(snapshot, 'm9')
+  eq(facts.durationMs, 6000)
+  eq(facts.breakdown.totalMs, 6000)
+  eq(facts.breakdown.modelMs, 2000)
+  eq(facts.breakdown.ttftMs, 500)
+  eq(facts.breakdown.decodeMs, 1500)
+  eq(facts.breakdown.toolMs, 1000)
+  eq(facts.breakdown.toolCalls, 1)
+  eq(facts.breakdown.complete, true)
+})
+test('answerFactsFor hides the duration for stopped or failed turns like the shipped header', () => {
+  const turn = {
+    turn: 8,
+    start: { time: 1000 },
+    end: { time: 3500, data: { reason: { kind: 'aborted' } } }
+  }
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'assistant-step',
+          key: 'answer-key',
+          data: { finalNode: { messageId: 'm10' } },
+          location: { kind: 'turn', turn }
+        },
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 8, closing: { finalNode: { messageId: 'm10' } } },
+          location: { kind: 'turn', turn }
+        }
+      ]
+    },
+    legacy: { turnTimings: new Map() }
+  }
+  const facts = answerFactsFor(snapshot, 'm10')
+  eq(facts.durationMs, null)
+  eq(facts.breakdown.totalMs, null)
 })
 
 if (failures.length > 0) {

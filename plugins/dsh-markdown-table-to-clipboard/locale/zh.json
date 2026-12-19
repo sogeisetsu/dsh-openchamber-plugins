@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Markdown 表格复制按钮",
-    "description": "给助手回复和侧边栏 Markdown 文件预览里的 Markdown 表格右上角加复制按钮：只把这张表格复制为 Markdown 文本或 PNG 图片。还会在对话页脚显示每条回答的用时，提供一个按钮把整条回答复制为 PNG 图片（包含表格、代码、公式和图片），并提供一个常规设置来隐藏点赞和点踩按钮。",
+    "description": "给助手回复和侧边栏 Markdown 文件预览里的 Markdown 表格右上角加复制按钮：只把这张表格复制为 Markdown 文本或 PNG 图片。回答页脚组件按官方 Chat 头部相同的格式显示本轮用时，点击可查看模型、首 token、生成、工具和其他时间的明细，并提供把整条回答复制为 PNG 图片的按钮；第三个组件在常规设置里提供隐藏点赞和点踩按钮的开关。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

@@ -25,7 +25,7 @@
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.4.0 | 0.3.0 → **0.4.0** |
+| `dsh-markdown-table-to-clipboard` | 0.5.0 | 0.4.0 → **0.5.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
 | `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -43,10 +43,15 @@
   图片的按钮（包含计算样式、内嵌字体/图片、表格、代码与公式；不含
   reasoning、工具调用和插件工具条）。
 - `dsh-markdown-table-to-clipboard` 0.4.0 新增 `hide-message-feedback`
-  组件与「设置 → 通用」里隐藏回答点赞/点踩按钮的开关（默认关闭，保存在
+ 组件与「设置 → 通用」里隐藏回答点赞/点踩按钮的开关（默认关闭，保存在
   `localStorage`）。同时修复「复制回答为图片」按钮一点就失败的问题：原先
   SVG 栅格通过 blob URL 加载，在桌面端自定义协议来源下会污染导出 Canvas，
   现在改为 base64 data URL。
+- `dsh-markdown-table-to-clipboard` 0.5.0 把插件拆成三个有各自标题、简介和
+  图标的组件（`markdown-table-to-clipboard`、`answer-footer`、
+  `hide-message-feedback`）。回答用时改为与官方 Chat 轮次头部逐秒一致
+  （向下取整秒数、语言单位、最小 1 秒、停止/失败轮次隐藏），并可点击查看
+  模型、首 token、生成、工具和其他时间的明细。
 - `dsh-markdown-table-to-clipboard` 0.1.3 在工具条上增加第二个按钮，把表格
   复制为 PNG 图片。图片在 2 倍 Canvas 上按渲染后的单元格绘制，使用当前主题
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和
