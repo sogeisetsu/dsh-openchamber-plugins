@@ -26,7 +26,6 @@ import {
   buildSandboxPathHint,
   buildWorkspaceLabelHint,
   createRemoteUrlCache,
-  DEFAULT_PROXY,
   DIRECT_GRACE_MS,
   firstNetworkRemote,
   hasProxyConfig,
@@ -301,7 +300,7 @@ test('remoteUrlCommand asks for push URLs when pushing', () => {
 
 test('splitGlobalOptions skips global option prefixes before the command', () => {
   assert.deepEqual(
-    splitGlobalOptions(['-c', 'http.proxy=http://127.0.0.1:7897', 'push', '--dry-run', 'https://github.com/a/b.git']),
+    splitGlobalOptions(['-c', 'http.proxy=http://proxy.example:8080', 'push', '--dry-run', 'https://github.com/a/b.git']),
     { command: 'push', rest: ['--dry-run', 'https://github.com/a/b.git'] },
   )
   assert.deepEqual(splitGlobalOptions(['-C', 'C:\\work', 'fetch', 'origin']),
@@ -409,11 +408,11 @@ test('isTransientNetworkFailure matches the four known signatures', () => {
   assert.equal(isTransientNetworkFailure('fatal: not a git repository'), false)
 })
 
-test('buildNetworkHint shows the -c prefix without leaking a token', () => {
-  assert.equal(DEFAULT_PROXY, 'http://127.0.0.1:7897')
+test('buildNetworkHint shows a generic -c prefix without a hardcoded proxy or token', () => {
   const hint = buildNetworkHint()
-  assert.match(hint, /"-c", "http\.proxy=http:\/\/127\.0\.0\.1:7897"/)
-  assert.match(hint, /\["-c", "http\.proxy=http:\/\/127\.0\.0\.1:7897", "fetch", "origin"\]/)
+  assert.match(hint, /"-c", "http\.proxy=<你的代理地址>"/)
+  assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "fetch", "origin"\]/)
+  assert.doesNotMatch(hint, /127\.0\.0\.1|github\.com/)
   assert.doesNotMatch(hint, /Authorization|password|token/i)
 })
 
@@ -1410,12 +1409,12 @@ test('cached remote urls never retain embedded credentials', () => {
 })
 
 test('proxy fallback helpers respect an explicit proxy', () => {
-  assert.equal(hasProxyConfig(['-c', 'http.proxy=http://127.0.0.1:7897', 'fetch']), true)
+  assert.equal(hasProxyConfig(['-c', 'http.proxy=http://proxy.example:8080', 'fetch']), true)
   assert.equal(hasProxyConfig(['-c', 'http.https://github.com.proxy=http://p', 'push']), true)
   assert.equal(hasProxyConfig(['fetch', 'origin']), false)
   assert.deepEqual(
-    buildProxyRetryArgs(['fetch', 'origin'], ' http://127.0.0.1:7897 '),
-    ['-c', 'http.proxy=http://127.0.0.1:7897', 'fetch', 'origin'],
+    buildProxyRetryArgs(['fetch', 'origin'], ' http://proxy.example:8080 '),
+    ['-c', 'http.proxy=http://proxy.example:8080', 'fetch', 'origin'],
   )
   assert.equal(buildProxyRetryArgs(['-c', 'http.proxy=http://user', 'fetch'], 'http://fallback'), undefined)
   assert.equal(buildProxyRetryArgs(['fetch'], ''), undefined)
@@ -1426,14 +1425,14 @@ await testAsync('apply retries a transient fetch failure through the configured 
   const { tool, state } = fakeSandboxContext(
     [networkFailure(), networkSuccess()],
     'workspace-write',
-    { fallbackProxy: 'http://127.0.0.1:7897' },
+    { fallbackProxy: 'http://proxy.example:8080' },
   )
   const text = await tool.execute({ args: ['fetch', 'origin', 'main'] }, {})
   assert.equal(state.executions, 2)
   assert.equal(state.commands.length, 2)
   assert.ok(state.commands[0].includes("'fetch' 'origin' 'main'"), state.commands[0])
   assert.ok(
-    state.commands[1].includes("'-c' 'http.proxy=http://127.0.0.1:7897' 'fetch' 'origin' 'main'"),
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'fetch' 'origin' 'main'"),
     state.commands[1],
   )
   assert.match(text, /通过配置的 fallback 代理自动重试一次并成功/)
@@ -1443,7 +1442,7 @@ await testAsync('apply keeps an explicit proxy on retry and never overrides it',
   const { tool, state } = fakeSandboxContext(
     [networkFailure(), networkSuccess()],
     'workspace-write',
-    { fallbackProxy: 'http://127.0.0.1:7897' },
+    { fallbackProxy: 'http://proxy.example:8080' },
   )
   const text = await tool.execute({ args: ['-c', 'http.proxy=http://user-proxy:8080', 'fetch', 'origin'] }, {})
   assert.equal(state.executions, 2)
