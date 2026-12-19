@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.3 — 2026-12-19
+
+- **README opens with the installed effects.** The top of both READMEs now
+  states directly: Git works inside the current `workspace-write` permission
+  without repeated escalation prompts; batching, chains, compaction and the
+  Windows direct-argv path save time and context Tokens; Windows workspace
+  write-label failures (`Permission denied` / `unable to unlink old ...:
+  Invalid argument`) are explained and handled via the bundled repair skill or
+  opt-in `workspaceLabelRepair: "auto"`. No runtime behavior changed.
+
 ## 2.2.2 — 2026-12-19
 
 - **No hardcoded proxy in hints or docs.** Removed the machine-specific

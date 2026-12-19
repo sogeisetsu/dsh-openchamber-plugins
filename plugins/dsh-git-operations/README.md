@@ -1,8 +1,14 @@
 # Git operations
 
-Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
+**After installing this plugin:**
 
-Current version: **2.2.2** (see [CHANGELOG.md](CHANGELOG.md)).
+- **Use Git inside the current workspace permission.** The agent can run clone / fetch / pull / push and local Git in a `workspace-write` session instead of switching the session to full access — no repeated escalation prompts just to use Git.
+- **Save time and tokens on some Git work.** Batched read-only checks (`queries`) share one shell process, dependent local writes can fail fast in one `chain` (with an optional trailing `push`), and `status` / `log` / `diff` / `show` output is compacted by default with the full text written to a spill file; compaction also reduces context Token use. On Windows, single commands use a direct argv fast path when available.
+- **Get Windows workspace write-label issues handled too.** If Git fails to replace an existing workspace file with `Permission denied` or `unable to unlink old ...: Invalid argument`, the cause is often a missing Windows sandbox integrity label or write grant. The plugin recognizes and explains it and bundles the `windows-workspace-write-repair` skill; with the explicit opt-in `workspaceLabelRepair: "auto"`, it repairs missing labels before worktree-mutating Git commands.
+
+It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. It does not change permissions on its own; only the explicit opt-in label repair or the skill after approval does.
+
+Current version: **2.2.3** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
