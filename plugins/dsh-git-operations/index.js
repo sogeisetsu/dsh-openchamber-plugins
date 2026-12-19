@@ -1179,6 +1179,9 @@ export function validateArgs(value, limits = {}) {
     && (typeof value.timeoutMs !== 'number' || !Number.isFinite(value.timeoutMs) || value.timeoutMs <= 0)) {
     throw new Error('invalid arguments: timeoutMs must be a positive number')
   }
+  if (value.compact !== undefined && typeof value.compact !== 'boolean') {
+    throw new Error('invalid arguments: compact must be a boolean')
+  }
 }
 
 /** Resolve a model-provided cwd against the session workspace. */
@@ -1602,7 +1605,8 @@ export function buildFailureHints(result, context = {}) {
 }
 
 /* -------------------------------------------------------------------------- *
- * Optional output compaction (config `compactOutput: true`).
+ * Optional output compaction (config `compactOutput`, default true; per-call
+ * `compact: boolean` overrides it).
  *
  * The model-facing text of `status` / `log` / `diff` / `show` is filtered
  * deterministically before it reaches the model. The original output is kept
@@ -1965,7 +1969,7 @@ export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
   const remoteUrlCache = createRemoteUrlCache()
   const limits = resolveBatchLimits(config)
-  const compactOutput = config?.compactOutput === true
+  const compactDefault = typeof config?.compactOutput === 'boolean' ? config.compactOutput : true
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
@@ -1984,6 +1988,8 @@ export function apply(ctx, config = {}) {
       + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
       + 'so a failed step stops the rest. A final `push` link is allowed and runs only after every local step succeeds; '
       + 'keep other network commands in `args` one at a time. '
+      + 'Read-only status/log/diff/show output is compacted by default with full output in a spill file; '
+      + 'pass `compact: false` when you need raw output. '
       + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
       + 'to remove a call entirely.',
   })
@@ -1996,7 +2002,9 @@ export function apply(ctx, config = {}) {
       + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
       + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
-      + 'because global/system config writes are outside the sandbox.',
+      + 'because global/system config writes are outside the sandbox. '
+      + 'status/log/diff/show output in args and queries is compacted by default (full output goes to a spill file); '
+      + 'pass compact: false for raw output.',
     parameters: {
       type: 'object',
       properties: {
@@ -2051,6 +2059,12 @@ export function apply(ctx, config = {}) {
           type: 'string',
           description: 'Text to write to Git\'s stdin, then close it.',
         },
+        compact: {
+          type: 'boolean',
+          description: 'For args and queries, compact status/log/diff/show output and write the full text '
+            + 'to a spill file. Omit to use the plugin config compactOutput (default true); '
+            + 'false forces raw output, true forces compaction. Ignored for chain.',
+        },
       },
       additionalProperties: false,
     },
@@ -2060,6 +2074,7 @@ export function apply(ctx, config = {}) {
     },
     async execute(args, exec) {
       validateArgs(args, limits)
+      const compact = args.compact === undefined ? compactDefault : args.compact
       const signal = exec.signal
       if (signal && signal.aborted) throw abortError()
 
@@ -2242,7 +2257,7 @@ export function apply(ctx, config = {}) {
         const total = args.chain.length
         const flavor = BATCH_MODES.chain
         const parts = renderBatchBlocks(localResult, localChain, nonce, {
-          mode, platform: process.platform, kind: 'chain', compact: compactOutput,
+          mode, platform: process.platform, kind: 'chain', compact: false,
           startIndex: 0, total,
         })
         if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
@@ -2293,12 +2308,12 @@ export function apply(ctx, config = {}) {
       if (chained) {
         if (chainHasPush) return finalizeToolText(await finishChainWithPush(result))
         return finalizeToolText(parseBatchResult(result, args.chain, nonce, {
-          mode, platform: process.platform, kind: 'chain', compact: compactOutput,
+          mode, platform: process.platform, kind: 'chain', compact: false,
         }))
       }
       if (batched) {
         return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
-          mode, platform: process.platform, compact: compactOutput,
+          mode, platform: process.platform, compact,
         }))
       }
       let retried = false
@@ -2326,7 +2341,7 @@ export function apply(ctx, config = {}) {
         }
       }
 
-      const renderResult = compactOutput ? compactResultForCommand(args.args, result) : result
+      const renderResult = compact ? compactResultForCommand(args.args, result) : result
       const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       return finalizeToolText(withCredential + buildFailureHints(result, {
