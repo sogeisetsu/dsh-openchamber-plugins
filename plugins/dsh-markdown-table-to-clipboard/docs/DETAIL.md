@@ -51,7 +51,8 @@ fails.
 
 - DSH `>= 0.3.0-rc.1` with the shipped Chat view. The plugin is Client-only
   and additive: a DOM observer inserts its own `<caption>` into rendered
-  assistant tables and never moves or rewrites shipped nodes.
+  tables in assistant replies and the sidebar Markdown preview and never
+  moves or rewrites shipped nodes.
 - There is no public table slot in the shipped Chat contracts, so the plugin
   relies on the assistant row seam (`data-chat-flow-kind="assistant-step"`,
   excluding reasoning seats) and the sidebar Markdown preview body wrapper

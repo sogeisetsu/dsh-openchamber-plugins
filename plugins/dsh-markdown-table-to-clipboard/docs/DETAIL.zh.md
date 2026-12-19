@@ -36,7 +36,8 @@
 ## 要求与说明
 
 - DSH `>= 0.3.0-rc.1`，自带 Chat 视图。插件只有 Client 半，是叠加式的：
-  DOM 观察器只往助手表格里插入自己的 `<caption>`，不搬动、不改写任何官方节点。
+  DOM 观察器只往助手回复和侧边栏 Markdown 预览的表格里插入自己的
+  `<caption>`，不搬动、不改写任何官方节点。
 - 官方 Chat 契约里没有表格级 slot，所以插件依赖助手行缝隙
   （`data-chat-flow-kind="assistant-step"`，排除 reasoning 座位）和侧边栏
   Markdown 预览的正文包装（`[data-document-markdown]`），记录在仓库 README
