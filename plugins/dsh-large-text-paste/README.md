@@ -255,3 +255,7 @@ preview route, and the General row disappear; the only stored value is the
 browser-local preference key above, which becomes inert and can be deleted
 manually. Already stored attachments stay in the DSH attachment store, as with
 any other attachment.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

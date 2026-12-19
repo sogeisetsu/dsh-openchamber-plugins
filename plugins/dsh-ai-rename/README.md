@@ -160,3 +160,7 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
 | `icon.svg` | Original bundle artwork. |
 | `docs/DETAIL.md` | Detail-page copy. |
 | `docs/DETAIL.zh.md` | Chinese detail-page copy. |
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

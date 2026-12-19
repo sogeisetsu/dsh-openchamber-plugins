@@ -265,3 +265,7 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
   `quote`，与「页面未重载」的判断一致。
 
 要完成剩余验收，需要在重载后的 DSH 页面里手动/通过可用浏览器控制逐条操作。
+
+## 许可证
+
+MIT — 见仓库 [LICENSE](../../LICENSE)。

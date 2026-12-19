@@ -132,3 +132,7 @@ It diagnoses missing Low mandatory integrity labels with a read-only dry run of 
 ## Install / uninstall
 
 Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `>=0.3.0-rc.1` as the compatibility baseline through `engines.dsh` (DSH 0.3.0-rc.1 does not enforce that field at install time). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

@@ -121,3 +121,7 @@ key the Client uses.
 
 Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
 `dsh-composer-draft-refine`.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

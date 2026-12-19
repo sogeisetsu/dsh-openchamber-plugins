@@ -132,3 +132,7 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ## 安装 / 卸载
 
 通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过 `engines.dsh` 声明 `DSH >=0.3.0-rc.1` 为兼容基线（DSH 0.3.0-rc.1 安装时不会强制检查该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
+
+## 许可证
+
+MIT — 见仓库 [LICENSE](../../LICENSE)。

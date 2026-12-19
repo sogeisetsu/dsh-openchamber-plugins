@@ -154,3 +154,7 @@ replacement.
 
 The interaction model is inspired by OpenChamber's model picker (MIT). No
 OpenChamber code was copied.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

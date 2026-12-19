@@ -83,3 +83,7 @@ downloaded `.tgz` path to the same command. Restart DSH once after installing.
 
 Disable or remove the bundle in **Settings → Plugins**; the `/summary` row
 leaves the menu with it.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

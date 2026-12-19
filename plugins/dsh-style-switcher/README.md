@@ -379,3 +379,7 @@ restart DSH once after installing.
 Disable or remove the bundle in **Settings → Plugins**. The token override
 layer, `<style>` element, and `data-dsh-style` attribute are cleaned up
 immediately and the interface returns to the default DSH appearance.
+
+## License
+
+MIT — see the repository [LICENSE](../../LICENSE).

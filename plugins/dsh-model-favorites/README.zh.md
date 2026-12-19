@@ -93,3 +93,7 @@ pnpm pack          # 在本目录执行
 ## 来源
 
 交互设计参考 OpenChamber 的模型选择器（MIT）；没有复制其代码。
+
+## 许可证
+
+MIT — 见仓库 [LICENSE](../../LICENSE)。
