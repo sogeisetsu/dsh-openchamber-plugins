@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.1.2 — 2026-12-19
+
+- **Review fixes for compaction and chain trailing push.**
+  - `compactResultForCommand` no longer compacts stdout the host already
+    truncated (`stdout.truncated`), avoiding a second misleading "full output"
+    spill built from truncated text; batch compaction is skipped when the
+    batch result is truncated.
+  - The unified-diff summary parser now tracks hunk state, so `---`/`+++`
+    content lines inside a hunk are counted as removed/added lines instead of
+    overwriting the file path and counts.
+  - Chain trailing `push` now rejects `--receive-pack`/`--exec`/`--repo`,
+    `file://` remotes, and local path targets outside the workspace (or cwd
+    repo under full access), including Windows drive-relative forms such as
+    `C:..\outside`. `-o`/`--push-option` values and later refspecs (including
+    `file:main`) are no longer misclassified as path targets; `file:` is
+    rejected only in the repository position. The new path tests are gated to
+    Windows so the suite stays green on POSIX.
+  - A trailing `push` that fails to start no longer drops the local chain's
+    result: its error is reported in the push block and counted as failed;
+    local marker desync and PowerShell-7 fallback explicitly mark the push
+    `not run`.
+  - Compact spill files are written directly into the temp directory with a
+    random name, `wx` create flag, and mode 0600 (no fixed shared directory),
+    and files older than 24 hours are pruned at most once per hour.
+  - `git-usage-report`: rejected calls no longer inflate `chainTrailingPush`
+    or compaction counts; the spill marker is shared from `index.js`; the
+    analyzer is importable (`runAnalyzer`) and has a fixture test; its CLI
+    entry guard compares real paths so symlink/junction invocations still
+    print the report; the skill test imports the analyzer only when zstd is
+    available. Tool suite: 140 → 150 tests; skill suite: 6 → 7 tests.
+  - README Limits wording no longer claims chain always uses the shell
+    executor; chain push validation is documented.
+
 ## 2.1.1 — 2026-12-19
 
 - **Fixed: `git log` with `--stat` / `--numstat` / `--name-only` / `-p`

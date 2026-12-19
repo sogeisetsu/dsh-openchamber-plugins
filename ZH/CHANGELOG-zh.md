@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.1.1 | 1.5.1 → **2.1.1** |
+| `dsh-git-operations` | 2.1.2 | 1.5.1 → **2.1.2** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -46,6 +46,11 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.1.2 落地独立评审修复：宿主已截断 stdout 时跳过压缩；
+  diff hunk 内的 `---`/`+++` 行按内容正确计数；对 `chain` 末尾 `push` 的目标
+  路径与危险选项做围栏；push 启动失败时保留本地链输出；spill 改为随机名、
+  0600 权限的临时文件并清理 24 小时前的文件；被校验拒绝的调用不再计入
+  usage-report 应采用量，并补了分析脚本 fixture 测试。
 - `dsh-git-operations` 2.1.1 修复压缩把扩展的 `git log` 输出（`--stat`、
   `--numstat`、`--name-only`、`-p` 等）折叠成一行一条 commit 标题的问题：
   扩展输出现在 60 行以内保持原样，超过才按行截断；普通 medium `log` 仍

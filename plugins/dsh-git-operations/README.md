@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **2.1.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.1.2** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -137,7 +137,7 @@ Later links that never ran are labeled explicitly:
 ```
 
 - Only local write commands are allowed: `add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`, plus `tag` (creation only — `-d`/`-s` rejected), `stash push`/`pop`/`apply` (bare `stash` is push; `clear`/`drop`/`--patch` rejected) and `branch -d`/`--delete` (safe local deletion only; `-D`/`--force`, rename and copy forms rejected, and a branch name is required). `switch -c <name>` / `switch -C <name>` create a branch and are accepted; `-c`/`-C` as a global config option is still rejected. File-option values (`-F`/`--file`/`-t`/`--template`, inline or separate) are validated as workspace-contained paths.
-- One final `push` link is allowed. It is validated separately, runs in its own sandboxed process with the normal HTTPS/credential handling, and is reported as `[N/N] git push …`; if any local link fails, `push` is marked `not run` and never executed. The credential is never passed to the local chain shell. A chain cannot consist of `push` alone. Other network commands (`fetch`/`pull`/`clone`, …) are still forbidden in a chain; use `args` for those, one call at a time.
+- One final `push` link is allowed. It is validated separately, runs in its own sandboxed process with the normal HTTPS/credential handling, and is reported as `[N/N] git push …`; if any local link fails, `push` is marked `not run` and never executed. The credential is never passed to the local chain shell. A chain cannot consist of `push` alone. The push link also rejects `--receive-pack`/`--exec`/`--repo`, `file://` remotes, and local path targets outside the workspace (or the cwd repository under full access). Other network commands (`fetch`/`pull`/`clone`, …) are still forbidden in a chain; use `args` for those, one call at a time.
 - Leading global options (`-c`, `-C`, `--git-dir`, …), interactive editors (`commit -e`), `commit --no-verify`, `apply --index`/`--3way`, and path arguments resolving outside the workspace are rejected.
 - **Git has no transaction**: steps that succeeded before the failure are kept. Inspect the index/worktree yourself after a failed chain.
 - A marker desync returns the raw output plus `[chain: parse desync]`; no exit code is invented, and unrun links never get one.
@@ -195,7 +195,7 @@ Only in a confined Windows session does the tool append explanations:
 - `queries` and `chain` default to 4 commands and can be configured to 1–8 through plugin config `batchMax` / `chainMax`; invalid values fall back to 4. They work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
 - `chain` accepts only local write commands (including safe `branch -d`/`--delete`) plus at most one final `push`; the push counts toward `chainMax`. Other network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
 - Compaction is on by default (`compactOutput` defaults to `true`); disable it globally with plugin config `compactOutput: false` or per `args`/`queries` call with `compact: false`. It only affects the four read-only commands above and never replaces the host's truncation spill mechanism.
-- The direct argv fast path applies only to `args` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and `chain` always use the shell executor.
+- The direct argv fast path applies to `args` and a trailing `push` in `chain` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and the local part of `chain` always use the shell executor.
 - Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 
 ## Bundled skill: `git-usage-report`
