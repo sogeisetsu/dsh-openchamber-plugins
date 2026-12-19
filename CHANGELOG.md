@@ -98,7 +98,8 @@ Not in any `v*` tag yet.
 - `dsh-markdown-table-to-clipboard` 0.5.3 gives the answer-duration pill a clock
   icon and a visible "用时" / "Duration" label before the value, matching the
   turn-usage pill's icon-and-label layout; its breakdown dialog title uses the
-  same clock icon.
+  same clock icon. Narrow footers hide only the label so the time stays
+  readable, and the hint and accessible name use the same label as the pill.
 - `@sogeisetsu/dsh-mermaid` 1.0.6 splits `src/client-body.js` (1,387 lines)
   into 12 ordered slices under `src/`; `build.mjs` now concatenates `PARTS`,
   refuses unregistered source files, and supports `--check`; the vendored

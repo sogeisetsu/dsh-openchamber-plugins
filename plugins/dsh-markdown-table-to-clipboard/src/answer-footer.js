@@ -114,8 +114,8 @@
 							className: "dsh-mtc-duration-trigger",
 							"aria-haspopup": "dialog",
 							"aria-expanded": open,
-							"aria-label": `${translate("answerTime")}: ${totalText}`,
-							title: translate("answerTime"),
+							"aria-label": `${translate("duration.label")} ${totalText}`,
+							title: translate("duration.label"),
 							"data-dsh-mtc-duration": "",
 							onClick: () => setOpen((value) => !value)
 						},
@@ -126,8 +126,9 @@
 						h(
 							"span",
 							{ className: "dsh-mtc-duration-label" },
-							`${translate("duration.label")} ${totalText}`
-						)
+							translate("duration.label")
+						),
+						h("span", { className: "dsh-mtc-duration-value" }, totalText)
 					)
 				),
 				panel === null ? null : createPortal ? createPortal(panel, document.body) : panel

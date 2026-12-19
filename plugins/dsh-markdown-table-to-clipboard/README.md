@@ -104,8 +104,9 @@ the clipboard.
   formatted exactly like the shipped Chat turn header: whole seconds floored,
   locale units (`2m 5s` / `2分5秒`, with hours only when nonzero), the same
   minimum of one second, and hidden the same way for stopped, interrupted, or
-  failed turns. The pill shows a clock icon and the label "Duration" / "用时"
-  before the value; the hint reads "Answer time" / "回答用时".
+  failed turns. The pill shows a clock icon, the label "Duration" / "用时",
+  and the value; its hint and accessible name use that same label. On narrow
+  footers only the label is hidden, so the time stays readable.
 - **Timing breakdown**: clicking the duration opens a usage-panel-style dialog
   with the total time, model time (sum of `step/start` → assistant message),
   first-token wait (`step/start` → first token), generation time (first token
