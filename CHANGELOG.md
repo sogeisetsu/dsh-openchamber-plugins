@@ -22,19 +22,21 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.10 | 0.2.9 → **0.2.10** |
-| `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
-| `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.2.4 | 2.1.2 → **2.2.4** |
-| `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
-| `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
-| `dsh-model-favorites` | 2.4.12 | 2.4.11 → **2.4.12** |
-| `dsh-selection-tools` | 0.5.28 | 0.5.27 → **0.5.28** |
-| `dsh-style-switcher` | 1.14.0 | 1.13.3 → **1.14.0** |
-| `dsh-summary-command` | 2.1.5 | 2.1.4 → **2.1.5** |
+| `dsh-ai-rename` | 0.2.11 | 0.2.10 → **0.2.11** |
+| `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
+| `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
+| `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
+| `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
+| `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
+| `dsh-markdown-table-to-clipboard` | 0.1.4 | 0.1.3 → **0.1.4** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
+| `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
+| `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
+| `dsh-style-switcher` | 1.14.1 | 1.14.0 → **1.14.1** |
+| `dsh-summary-command` | 2.1.6 | 2.1.5 → **2.1.6** |
 
+- All twelve plugins bump a patch version to ship the new README MIT license
+  footer linking to the repository `LICENSE`; no runtime behavior changed.
 - `dsh-markdown-table-to-clipboard` 0.1.3 adds a second toolbar button that
   copies the table as a PNG image. The image is painted on a 2x canvas from
   the rendered cells using the active theme's effective background, fonts,

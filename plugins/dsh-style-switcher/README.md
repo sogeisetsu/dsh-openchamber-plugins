@@ -366,7 +366,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.14.0
+dsh plugin --profile <profile> add dsh-style-switcher@1.14.1
 ```
 
 Or install the release tarball from

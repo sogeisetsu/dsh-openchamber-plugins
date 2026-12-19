@@ -240,7 +240,7 @@ slot, the paste event, and the public input actions.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-large-text-paste@0.4.9
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.10
 ```
 
 Or install the release tarball from

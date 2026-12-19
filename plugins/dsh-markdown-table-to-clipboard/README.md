@@ -128,7 +128,7 @@ keep it that way.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.3
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.4
 ```
 
 Or install the release tarball from
