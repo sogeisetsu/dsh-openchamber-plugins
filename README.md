@@ -23,7 +23,7 @@ dsh plugin --profile <profile> add dsh-composer-draft-refine@0.1.4
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.1.8
 dsh plugin --profile <profile> add dsh-git-operations@2.2.5
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.10
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.3.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.4.0
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.0.5
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.13
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.29
@@ -45,7 +45,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.1.8 | Eye toggle on the files page header to show or hide dotfiles. |
 | [`dsh-git-operations`](plugins/dsh-git-operations) | 2.2.5 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, plus usage-report and Windows workspace-write repair skills. |
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.10 | Turns large pasted text into a file attachment instead of filling the composer. |
-| [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.3.0 | Copy buttons on tables in assistant replies and the right-sidebar Markdown preview, plus answer duration and whole-answer image copy in the Chat footer. |
+| [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.4.0 | Copy buttons on tables in assistant replies and the right-sidebar Markdown preview, answer duration and whole-answer image copy in the Chat footer, and a General setting to hide like/dislike buttons. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.0.5 | Renders Mermaid fences as diagrams, with zoom and SVG/PNG export. |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.13 | Model picker with row stars, favorites, provider groups and search. |
 | [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.29 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
@@ -106,7 +106,7 @@ plugins/
   dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
   dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
   dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
-  dsh-markdown-table-to-clipboard/ # table copy for chat/preview + answer duration & image footer (client half, host stub)
+  dsh-markdown-table-to-clipboard/ # table copy, answer duration/image footer, hide-feedback setting (client half, host stubs)
   dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)
 archive/
   dsh-sidebar-search/   # paused sidebar search; source + postmortem

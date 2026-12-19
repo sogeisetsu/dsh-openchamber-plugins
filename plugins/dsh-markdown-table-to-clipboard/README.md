@@ -17,6 +17,9 @@ the answer's duration (formatted like OpenChamber: `1.2s`, `2m 5s`) sits
 beside the usage and clock facts, and a picture button copies the closing
 answer as a PNG image.
 
+A second component, `hide-message-feedback`, adds a General setting that hides
+the like and dislike buttons under assistant answers.
+
 This is the DSH port of the table tool of the backlog idea in
 [`todo/table-copy-button.md`](../../todo/table-copy-button.md); the reference
 behaviour is OpenChamber's `MarkdownTable` controls.
@@ -102,9 +105,23 @@ the clipboard.
   live column width, and a 2x PNG canvas (scaled down near the 16384 px
   limit). Wide tables and code widen the image instead of being clipped;
   images that cannot be fetched fall back to their alt text.
+- The SVG raster is loaded as a base64 data URL rather than a blob URL: a
+  blob URL can taint the export canvas in the Desktop custom-scheme origin,
+  which made every copy attempt fail while the canvas encoded its PNG.
 - The button shows the same 2-second check mark / failure cross as the table
   buttons. It needs the closing answer's Chat seat to be mounted; a missing
   seat or unavailable `ClipboardItem` shows the failure cross.
+
+### Hide like and dislike buttons
+
+The bundle's second component (`hide-message-feedback`) exposes a row in
+**Settings → General → Message feedback buttons**. Ticking **Hide like and
+dislike buttons** hides the thumbs-up and thumbs-down controls in assistant
+footers; turning it off restores them. The preference is stored in this
+browser profile's `localStorage`
+(`dsh.markdown-table-to-clipboard.hide-feedback.v1`) and applies immediately to
+already-rendered and future answers. Both components' browser halves ship in
+the package's `client.js`; their Host halves are no-op rows.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
@@ -141,10 +158,13 @@ inserted.
 ## Requirements
 
 - DSH `>= 0.3.0-rc.1` with the shipped Chat view (see `engines.dsh`).
-- No Host routes, no settings, no storage. The Host half is an empty stub so
-  the package enters the Client boot graph. The footer actions use the Chat
-  `conversation.chat.assistant-actions` slot; a DSH version without that slot
-  still gets the table buttons.
+- No Host routes and no filesystem storage. The Host halves are empty stubs so
+  the package enters the Client boot graph; the only saved state is the
+  hide-feedback preference in this browser profile's `localStorage`. The
+  footer actions use the Chat `conversation.chat.assistant-actions` slot; a
+  DSH version without that slot still gets the table buttons. The
+  hide-feedback component uses the `settings.general.item` slot; a DSH version
+  without it keeps the table and footer features.
 
 ## Development checks
 
@@ -167,7 +187,7 @@ flips 3 cases red — keep it that way.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.3.0
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.4.0
 ```
 
 Or install the release tarball from
