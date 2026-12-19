@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import zlib from 'node:zlib'
 import { apply, inject, name, CANDIDATE, ASSETS_DIR, SKILL_NAME } from '../skill.js'
 
 let failed = 0
@@ -105,6 +107,88 @@ await testAsync('get tolerates being called for the same candidate repeatedly', 
   const second = await provider.get(candidate, {})
   assert.equal(first.content, second.content)
 })
+
+if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSync === 'function') {
+  const { runAnalyzer } = await import('../assets/analyze-git-usage.mjs')
+  test('analyzer reports compaction and trailing push adoption, excluding rejected calls', () => {
+    const home = mkdtempSync(join(tmpdir(), 'git-usage-skill-'))
+    try {
+      const sessionDir = join(home, 'sessions', 'ws1', 's1')
+      mkdirSync(sessionDir, { recursive: true })
+      const now = Date.now()
+      const text = (value) => ({ type: 'text', text: value })
+      const events = [
+        { type: 'session', time: now - 10_000, cwd: 'X:\\work' },
+        {
+          type: 'tool/call', time: now - 9_000,
+          data: { name: 'git', callId: 'c1', arguments: JSON.stringify({ args: ['log', '-5'] }) },
+        },
+        {
+          type: 'tool/result', time: now - 8_000,
+          data: {
+            message: {
+              toolCallId: 'c1',
+              content: [text('aaaaaaa subject\n[output compacted: stdout (full output: C:\\tmp\\x)]')],
+            },
+          },
+        },
+        {
+          type: 'tool/call', time: now - 7_000,
+          data: { name: 'git', callId: 'c2', arguments: JSON.stringify({ args: ['log', '-5'], compact: false }) },
+        },
+        {
+          type: 'tool/result', time: now - 6_000,
+          data: { message: { toolCallId: 'c2', content: [text('raw log')] } },
+        },
+        {
+          type: 'tool/call', time: now - 5_000,
+          data: { name: 'git', callId: 'c3', arguments: JSON.stringify({ chain: [['push']] }) },
+        },
+        {
+          type: 'tool/result', time: now - 4_000,
+          data: {
+            message: {
+              toolCallId: 'c3',
+              isError: true,
+              content: [text('Error: invalid arguments: only a final push may end a chain after a local write command: push')],
+            },
+          },
+        },
+        {
+          type: 'tool/call', time: now - 3_000,
+          data: { name: 'git', callId: 'c4', arguments: JSON.stringify({ chain: [['add', 'x'], ['push']] }) },
+        },
+        {
+          type: 'tool/result', time: now - 2_000,
+          data: {
+            message: {
+              toolCallId: 'c4',
+              content: [text('[1/2] git add x (exit 0)\n[2/2] git push (exit 0)\n[chain: 2 commands, 0 failed]')],
+            },
+          },
+        },
+      ]
+      const archive = Buffer.from(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`)
+      writeFileSync(join(sessionDir, 'session.v4.jsonl.zstd'), zlib.zstdCompressSync(archive))
+      let output = ''
+      runAnalyzer(['--json', '--home', home, '--since', '2000-01-01'], (text) => { output += text })
+      const summary = JSON.parse(output)
+      assert.equal(summary.totalCalls, 4)
+      assert.equal(summary.adoption.chainTrailingPush, 1)
+      assert.deepEqual(summary.compaction, {
+        compactableCalls: 2,
+        explicitTrue: 0,
+        explicitFalse: 1,
+        omitted: 1,
+        compactedResults: 1,
+      })
+      assert.equal(summary.errors.length, 1)
+      assert.match(summary.errors[0].message, /only a final push/)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+}
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exitCode = 1

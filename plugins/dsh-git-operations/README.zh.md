@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.1.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.1.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -137,7 +137,7 @@ abc123 docs: ...
 ```
 
 - **只允许**本地写命令：`add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`，以及 `tag`（仅创建，拒 `-d`/`-s`）、`stash push`/`pop`/`apply`（裸 `stash` 等同 push，拒 `clear`/`drop`/`--patch`）和 `branch -d`/`--delete`（仅安全本地删除，拒绝 `-D`/`--force`、重命名和复制形态，并且必须给出分支名）。文件选项的值（`-F`/`--file`/`-t`/`--template`，内联或分离形态）一律按工作区内的路径校验。`switch -c <分支名>` / `switch -C <分支名>` 是新建分支，已放行；但 `-c`/`-C` 作为全局配置选项仍被禁止。
-- 允许**末尾唯一一条 `push`**：它单独校验，单独在沙箱进程里执行并走正常的 HTTPS/凭据处理，结果标为 `[N/N] git push …`；前面的任一条本地命令失败时，`push` 标为 `not run` 且绝不执行。凭据不会传给本地链所在的 shell。链不能只有一条 `push`。其他网络命令（`fetch`/`pull`/`clone` 等）仍禁止进入链；那些继续用 `args` 一次一条。
+- 允许**末尾唯一一条 `push`**：它单独校验，单独在沙箱进程里执行并走正常的 HTTPS/凭据处理，结果标为 `[N/N] git push …`；前面的任一条本地命令失败时，`push` 标为 `not run` 且绝不执行。凭据不会传给本地链所在的 shell。链不能只有一条 `push`。该 `push` 链接还会拒绝 `--receive-pack`/`--exec`/`--repo`、`file://` 远端，以及位于工作区（完全权限下为当前仓库目录）之外的本地路径目标。其他网络命令（`fetch`/`pull`/`clone` 等）仍禁止进入链；那些继续用 `args` 一次一条。
 - 禁止前置全局选项（`-c`/`-C`/`--git-dir`/`--work-tree` 等）、交互式编辑器（`commit -e`）、`commit --no-verify`、`apply --index`/`--3way`，以及会解析到工作区外的路径参数。
 - **Git 没有事务**：链中已成功的步骤不会回滚。失败时要自行检查暂存区和工作区状态。
 - 标记解析失败时只返回原始输出加 `[chain: parse desync]`，不伪造退出码；未执行的段不会被补上 exit code。
@@ -195,7 +195,7 @@ abc123 docs: ...
 - `queries` 与 `chain` 默认最多 4 条命令，可通过插件配置 `batchMax` / `chainMax` 设为 1–8；无效值回退到 4。它们在 Windows 任意会话可用，且不接受 stdin；非 Windows 请用 `args`。完全权限下 chain 的路径按当前仓库目录校验，而不是按会话工作区。
 - `chain` 只含本地写命令（包括安全的 `branch -d`/`--delete`），外加至多一条末尾 `push`；`push` 也占用 `chainMax` 名额。其他网络命令、全局选项、交互式编辑器和越界路径会被拒绝。链中已成功的步骤不回滚。
 - 压缩默认开启（`compactOutput` 默认 `true`）；可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args`/`queries` 调用传 `compact: false`。它只影响上面四条只读命令，不替代宿主已有的截断 spill 机制。
-- 直接 argv 快速路径只适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args`；否则使用 `ctx.shell`。`queries` 与 `chain` 始终走 shell executor。
+- 直接 argv 快速路径适用于 Windows 上存在可选 `sandbox` 与 `subprocess` 服务的 `args` 以及 `chain` 末尾的 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。
 - 大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 
 ## 随包提供的技能：`git-usage-report`

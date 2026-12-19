@@ -61,6 +61,7 @@ import {
   splitGlobalOptions,
   sshUrlToHttps,
   validateArgs,
+  writeCompactSpill,
 } from '../index.js'
 
 let failed = 0
@@ -1742,6 +1743,21 @@ test('compactGitStdout compacts show headers and diff payloads', () => {
   assert.match(result.text, /x\.txt \| \+60 -0/)
 })
 
+test('compactGitStdout counts ---/+++ lines inside diff hunks as content', () => {
+  const lines = [
+    'diff --git a/a.txt b/a.txt',
+    '--- a/a.txt',
+    '+++ b/a.txt',
+    '@@ -1,3 +1,70 @@',
+    '--- comment',
+    '+++ b/fake.txt',
+  ]
+  for (let i = 0; i < 65; i += 1) lines.push(`+line ${i}`)
+  const result = compactGitStdout('diff', lines.join('\n'))
+  assert.equal(result.changed, true)
+  assert.match(result.text, /^diff summary:\na\.txt \| \+66 -1\ndiff preview \(first 15 of 71 lines\):/)
+})
+
 test('compactGitStdout ignores commands outside the compaction set', () => {
   const raw = 'x'.repeat(200)
   assert.deepEqual(compactGitStdout('statusx', raw), { text: raw, changed: false })
@@ -1779,6 +1795,37 @@ test('compactResultForCommand honours global options before the subcommand', () 
   assert.equal(untouched, result)
 })
 
+test('compactResultForCommand skips compaction when stdout was truncated by the host', () => {
+  const raw = verboseLog(12)
+  const result = {
+    stdout: { text: raw, truncated: true, spillPath: 'C:\\host\\full.txt' },
+    stderr: { text: '' },
+    exitCode: 0,
+  }
+  assert.equal(compactResultForCommand(['log', '-5'], result), result)
+  const rendered = renderGitResult(result)
+  assert.match(rendered, /\[output truncated: stdout \(full output: C:\\host\\full\.txt\)\]/)
+  assert.doesNotMatch(rendered, /output compacted/)
+})
+
+test('compactResultForCommand falls back to raw output when spill writing fails', () => {
+  const result = { stdout: { text: verboseLog(1) }, stderr: { text: '' }, exitCode: 0 }
+  const compacted = compactResultForCommand(['log', '-5'], result, {
+    writeSpill: () => { throw new Error('disk full') },
+  })
+  assert.equal(compacted, result)
+})
+
+test('writeCompactSpill uses a private per-file temp path', () => {
+  const spillPath = writeCompactSpill('raw output https://u:secret@example.com/x')
+  try {
+    assert.match(spillPath, /dsh-git-compact-[0-9a-f-]{36}\.txt$/)
+    assert.equal(readFileSync(spillPath, 'utf8'), 'raw output https://***@example.com/x')
+  } finally {
+    rmSync(spillPath, { force: true })
+  }
+})
+
 test('parseBatchResult compacts per-query output only when asked', () => {
   const nonce = 'N'
   const logLines = verboseLog(1).split('\n')
@@ -1800,6 +1847,28 @@ test('parseBatchResult compacts per-query output only when asked', () => {
   assert.ok(spillPath)
   assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
   rmSync(spillPath, { force: true })
+})
+
+test('parseBatchResult skips compaction for host-truncated batch output', () => {
+  const nonce = 'N'
+  const logLines = verboseLog(1).split('\n')
+  const result = {
+    stdout: {
+      text: [
+        `${nonce}_S_0_O`,
+        ...logLines.map((line) => `${nonce}_O_0_${line}`),
+        `${nonce}_X_0_0`,
+      ].join('\n'),
+      truncated: true,
+      spillPath: 'C:\\host\\batch.txt',
+    },
+    stderr: { text: `${nonce}_S_0_E` },
+    exitCode: 0,
+  }
+  const text = parseBatchResult(result, [['log', '-5']], nonce, { platform: 'win32', compact: true })
+  assert.match(text, /Author: Tester/)
+  assert.doesNotMatch(text, /output compacted/)
+  assert.match(text, /output truncated/)
 })
 
 await testAsync('apply compacts args output by default', async () => {
@@ -1916,12 +1985,36 @@ test('isAllowedChainPushCommand accepts only a push with safe options', () => {
   for (const link of [
     [], ['fetch'], ['push', '--output=x'], ['push', '-c', 'x=y'],
     ['push', 'a\0b'], ['push', '--git-dir=C:\\other'],
+    ['push', '--receive-pack=git-shell', 'origin'],
+    ['push', '--exec', 'git-shell', 'origin'],
+    ['push', '--repo=..\\outside', 'origin'],
+    ['push', 'file:///C:/outside/repo.git', 'main'],
   ]) {
     assert.equal(isAllowedChainPushCommand(link), false, link.join(' '))
   }
 })
 
 if (process.platform === 'win32') {
+  test('isAllowedChainPushCommand fences Windows path targets without rejecting push options', () => {
+    const w = 'C:\\work'
+    assert.equal(isAllowedChainPushCommand(['push', '.\\local.git', 'HEAD:main'], w, w), true)
+    assert.equal(isAllowedChainPushCommand(['push', '-o', '/deep/path', 'origin', 'main'], w, w), true)
+    assert.equal(isAllowedChainPushCommand(['push', '-o', '..\\..\\x', 'origin', 'main'], w, w), true)
+    assert.equal(isAllowedChainPushCommand(['push', 'origin', 'file:main'], w, w), true)
+    for (const link of [
+      ['push', '--receive-pack=git-shell', 'origin'],
+      ['push', '--exec', 'git-shell', 'origin'],
+      ['push', '--repo=..\\outside', 'origin'],
+      ['push', '--repo', 'C:\\outside', 'origin'],
+      ['push', 'file:///C:/outside/repo.git', 'main'],
+      ['push', 'C:\\outside\\repo', 'HEAD:main'],
+      ['push', 'C:..\\outside\\repo', 'HEAD:main'],
+      ['push', '..\\outside\\repo', 'HEAD:main'],
+    ]) {
+      assert.equal(isAllowedChainPushCommand(link, w, w), false, link.join(' '))
+    }
+  })
+
   test('validateArgs allows one trailing push and rejects misplaced push links', () => {
     validateArgs({ chain: [['add', 'a.txt'], ['push']] })
     validateArgs({ chain: [['commit', '-m', 'x'], ['push', 'origin', 'main']] })
@@ -1960,6 +2053,7 @@ if (process.platform === 'win32') {
       stderr: { text: '' },
       exitCode: 0,
     }
+    const localResultFactory = options.localResultFactory
     const state = { executions: 0, commands: [], requests: [], tool: undefined }
     apply({
       get: (key) => (key === 'sandboxPolicy'
@@ -1984,7 +2078,12 @@ if (process.platform === 'win32') {
         execute: async (spec) => ({
           result: async () => {
             state.executions += 1
-            if (state.executions === 1) return chainLocalResult(spec.command, localCodes)
+            if (state.executions === 1) {
+              return localResultFactory
+                ? localResultFactory(spec.command)
+                : chainLocalResult(spec.command, localCodes)
+            }
+            if (options.pushThrows) throw new Error('spawn failed')
             return pushResult
           },
         }),
@@ -2073,6 +2172,123 @@ if (process.platform === 'win32') {
       /only a final push/,
     )
     assert.equal(state.executions, 0)
+  })
+
+  await testAsync('apply rejects a trailing push target outside the chain root', async () => {
+    const { tool, state } = fakeChainPushContext()
+    await assert.rejects(
+      () => tool.execute({
+        chain: [['add', 'README.md'], ['push', '..\\outside\\repo', 'HEAD:main']],
+      }, {}),
+      /invalid chain command/,
+    )
+    assert.equal(state.executions, 0)
+  })
+
+  await testAsync('apply keeps local chain results when the trailing push cannot start', async () => {
+    const { tool } = fakeChainPushContext({ localCodes: [0], pushThrows: true })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['push']],
+    }, {})
+    assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
+    assert.match(text, /\[2\/2\] git push\n\[push failed to run: git: spawn failed\]/)
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /失败点之前的命令已生效/)
+  })
+
+  await testAsync('apply marks a trailing push not run when the local chain desyncs', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      localResultFactory: (command) => {
+        const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(command)?.[1] ?? ''
+        return {
+          stdout: { text: `${nonce}_S_0_O\n${nonce}_O_0_ok` },
+          stderr: { text: `${nonce}_S_0_E` },
+          exitCode: 0,
+        }
+      },
+    })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['push']],
+    }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /\[chain: parse desync\]/)
+    assert.match(text, /\[2\/2\] git push\n\[not run:/)
+  })
+
+  await testAsync('apply runs a chain trailing push through the direct argv path when available', async () => {
+    const state = { executions: 0, commands: [], requests: [], confined: [], spawns: [], tool: undefined }
+    let tool
+    apply({
+      get: (key) => {
+        if (key === 'sandboxPolicy') {
+          return { resolve: () => ({ mode: 'workspace-write', workspaceRoot: process.cwd() }) }
+        }
+        if (key === 'sandbox') {
+          return {
+            confine: async (argv, policy) => {
+              state.confined.push({ argv: [...argv], policy })
+              return {
+                argv: ['runner.exe', '--', ...argv],
+                enforcement: 'partial',
+                denialSignatures: [],
+                runnerFailureRules: [],
+              }
+            },
+          }
+        }
+        if (key === 'subprocess') {
+          return {
+            resolveExecutable: async () => 'C:\\git.exe',
+            spawn: (spec) => {
+              state.spawns.push(spec)
+              return {
+                collected: {
+                  stdout: { readFrom: () => ({ text: 'To https://example.com\n', nextOffset: 0, lossy: false }) },
+                  stderr: { readFrom: () => ({ text: '', nextOffset: 0, lossy: false }) },
+                },
+                done: Promise.resolve({ exitCode: 0, signal: null }),
+              }
+            },
+          }
+        }
+        return undefined
+      },
+      systemPrompt: { section() {} },
+      tools: { register(value) { tool = value } },
+      workingDirectory: { ensure: async () => process.cwd() },
+      shell: {
+        sandboxMode: 'workspace-write',
+        resolve: (request) => {
+          state.commands.push(request.command)
+          state.requests.push(request)
+          return {
+            ...request,
+            timeoutMs: request.timeoutMs ?? 120000,
+            workdir: request.workdir ?? process.cwd(),
+            stdoutMaxBytes: request.stdoutMaxBytes ?? 64000,
+            onExpiry: 'kill',
+          }
+        },
+        execute: async (spec) => ({
+          result: async () => {
+            state.executions += 1
+            return chainLocalResult(spec.command, [0])
+          },
+        }),
+      },
+    })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 1)
+    assert.equal(state.spawns.length, 1)
+    assert.deepEqual(state.spawns[0].argv, ['runner.exe', '--', 'C:\\git.exe', 'push', 'origin', 'main'])
+    assert.match(text, /\[2\/2\] git push origin main \(exit 0\)/)
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+    assert.equal(state.spawns[0].env.GIT_TERMINAL_PROMPT, '0')
+    assert.equal(state.spawns[0].env.NO_COLOR, '1')
+    assert.equal(state.spawns[0].env.GIT_PAGER, 'cat')
   })
 }
 
