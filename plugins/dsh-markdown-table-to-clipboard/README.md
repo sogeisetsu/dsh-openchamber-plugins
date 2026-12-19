@@ -139,7 +139,8 @@ dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.2.0
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
 downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
-restart DSH once after installing.
+the plugin is Client-only, so installing or updating it does not need a DSH
+restart.
 
 ## Uninstall
 
