@@ -91,11 +91,38 @@ pnpm pack          # inside this directory
 During development the working directory is linked into the profile instead; the
 release install must use a packed tarball.
 
+## Source layout and generated bundle
+
+The Host serves `client.js` as one script and the Module Loader cannot resolve
+relative imports, so the bundle stays a single file. The sources live under
+`src/` and `scripts/build-client.mjs` concatenates them in `PARTS` order inside
+one factory closure:
+
+| Slice(s) | Responsibility |
+| --- | --- |
+| `00-boot.js`, `plugin.js` | wrapper/constants and module wiring |
+| `locale.js`, `search.js` | dictionaries/text and literal token search with abbreviations |
+| `stores.js` | favorites, recent, provider order, thinking memory, collapsed sections |
+| `capability.js`, `info-card.js` | Host capability fetch/formatting and the hover card |
+| `icons.js`, `styles.js` | inline SVG icons and the injected stylesheet |
+| `picker-hooks.js`, `picker-state.js`, `picker-wheel.js`, `picker-effects.js`, `picker-derived.js`, `picker-effort.js`, `picker-keyboard.js`, `picker-row.js`, `picker-pane.js`, `picker-menu.js`, `picker-render.js` | `ModelPicker`: hooks, state/effects, wheel detent, derived groups, effort pane, keyboard navigation, rows, plugin pane, menu body, trigger render |
+| `settings.js` | General-settings thinking-memory row |
+
+The `picker-*` slices continue one `ModelPicker` declaration across files, so
+only the assembled `client.js` is valid standalone. `scripts/build-client.mjs`
+refuses to build when `src/` and `PARTS` disagree.
+
+```sh
+node scripts/build-client.mjs          # write client.js
+node scripts/build-client.mjs --check  # exit 1 when client.js is stale
+```
+
 ## Files
 
 | Path | Purpose |
 | --- | --- |
-| `client.js` | Picker component, Favorites/Recent/provider-order stores, literal token search with word-local abbreviations, drag reordering, details card, style injection, seat registration. |
+| `client.js` | Generated bundle (do not edit): picker component, stores, search, details card, style injection, seat registration. |
+| `src/` | Ordered factory slices listed under [Source layout and generated bundle](#source-layout-and-generated-bundle). |
 | `index.js` | Host half: the read-only model-capability route behind the hover card. |
 | `cordis.patch.yml` | Insert-only bundle row. |
 | `locale/en.json`, `locale/zh.json` | Localized Plugin Manager title, description and detail path. |
@@ -103,6 +130,7 @@ release install must use a packed tarball.
 | `docs/assets/model-picker.png` | Picker screenshot used by both READMEs. |
 | `README.md`, `README.zh.md` | English and Chinese project documentation. |
 | `icon.svg` | Original icon. |
+| `scripts/build-client.mjs` | Zero-dependency bundle builder with `PARTS` validation and `--check`. |
 | `scripts/check-search.mjs` | Zero-dependency regression cases for literal token matching and word-local consonant abbreviations. |
 | `scripts/check-directory-state.mjs` | Zero-dependency guard: warm catalog refreshes keep retained groups visible; only a cold empty directory blocks the menu with a loader. |
 
@@ -149,6 +177,9 @@ refreshes. `scripts/check-directory-state.mjs` runs 12 state cases and rejects
 the old unconditional branch; a browser harness flipping the real directory
 store to warm `loading` keeps a constant 480px menu with 25 rows and no node
 replacement.
+2.4.14 moves the Client implementation into 21 ordered slices under `src/` and
+generates `client.js` with `scripts/build-client.mjs`; the assembled bundle is
+byte-equivalent to the previous file apart from its generated-file banner.
 
 ## Provenance
 

@@ -1,3 +1,4 @@
+// GENERATED FILE — do not edit. Built from src/ by `node scripts/build-client.mjs`.
 /**
  * dsh-model-favorites — an OpenChamber-style replacement for the DSH composer model selector.
  *

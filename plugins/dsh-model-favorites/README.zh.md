@@ -71,11 +71,35 @@ pnpm pack          # 在本目录执行
 
 开发期会把工作目录 link 到 profile 中；发布安装必须使用打包后的 tarball。
 
+## 源码布局与生成产物
+
+宿主把 `client.js` 当作单个脚本提供，Module Loader 不能解析相对导入，所以运行时仍是单文件。
+源码放在 `src/` 下，由 `scripts/build-client.mjs` 按 `PARTS` 顺序在同一个 factory 闭包内拼接：
+
+| 片段 | 职责 |
+| --- | --- |
+| `00-boot.js`、`plugin.js` | loader 包装/常量与模块注册 |
+| `locale.js`、`search.js` | 词典文案与按词连续匹配/辅音缩写搜索 |
+| `stores.js` | 收藏、最近、提供商顺序、思考档位记忆、折叠分组 |
+| `capability.js`、`info-card.js` | Host 能力信息读取/格式化与悬停详情卡 |
+| `icons.js`、`styles.js` | 内联 SVG 图标与注入的样式表 |
+| `picker-hooks.js`、`picker-state.js`、`picker-wheel.js`、`picker-effects.js`、`picker-derived.js`、`picker-effort.js`、`picker-keyboard.js`、`picker-row.js`、`picker-pane.js`、`picker-menu.js`、`picker-render.js` | `ModelPicker`：hooks、状态/effect、滚轮吸顶缓动、派生分组、思考档位面板、键盘导航、模型行、插件面板、菜单主体、触发按钮渲染 |
+| `settings.js` | 通用设置里的思考档位记忆行 |
+
+`picker-*` 片段延续同一个 `ModelPicker` 声明，只有拼出的 `client.js` 才是完整脚本。
+`src/` 与 `PARTS` 不一致时 `scripts/build-client.mjs` 会直接报错。
+
+```sh
+node scripts/build-client.mjs          # 生成 client.js
+node scripts/build-client.mjs --check  # client.js 过期时退出 1
+```
+
 ## 文件
 
 | 路径 | 用途 |
 | --- | --- |
-| `client.js` | 选择器组件、收藏/最近/提供商顺序存储、模糊搜索、拖拽排序、详情卡、样式注入、席位注册。 |
+| `client.js` | 生成产物（不要手改）：选择器组件、存储、搜索、详情卡、样式注入、席位注册。 |
+| `src/` | 有序 factory 片段，见上方「源码布局与生成产物」。 |
 | `index.js` | Host 半边：悬停卡片背后的只读模型能力路由。 |
 | `cordis.patch.yml` | 只插入自身行的 bundle patch。 |
 | `locale/en.json`、`locale/zh.json` | 本地化的 Plugin Manager 标题、简介与详情页路径。 |
@@ -83,12 +107,15 @@ pnpm pack          # 在本目录执行
 | `docs/assets/model-picker.png` | 两个 README 共用的模型选择器截图。 |
 | `README.md`、`README.zh.md` | 英文与中文项目文档。 |
 | `icon.svg` | 原始图标。 |
+| `scripts/build-client.mjs` | 零依赖构建脚本，校验 `PARTS` 并支持 `--check`。 |
 | `scripts/check-search.mjs` | 零依赖回归用例：按词连续子串匹配与单词内辅音缩写。 |
 | `scripts/check-directory-state.mjs` | 零依赖检查：热刷新保留已有分组并继续显示；只有冷加载且目录为空时才用加载面板阻塞菜单。 |
 
 ## 验证状态
 
 2.3 之前的版本已在开发期 link 安装中真实验证：收藏置顶且不离开提供商分组、指针高亮即时跟随、组名条带与浅色分隔线、搜索框下方的粘性分组、带上下文和输入类型图标的悬停卡片、模型按钮的宽度分级，以及本机字体回退（Noto Sans SC，与思源黑体同源）。2.3.x 新增最近使用、行内上下文、模糊搜索、拖拽排序、富详情卡、键盘/触屏卡片触发、行内思考 chip 和按模型的思考记忆。它已通过 `file:` tarball 打包安装到 desktop profile，模型席位占用处于 active；静态检查通过，模糊 helper 单独验证；上述交互（含分组名的 `--dsw-alias-link` 强调色）已在 `0.2.2-rc.5` 界面实测通过。2.4.0 补上 keyed `pane` 子席位与钻取面板，针对 `0.3.0-rc.1` 用运行态槽位检查验证（席位报告出 `pane` 子节点与 `agent-team` 面板占用者）。详情面板自带 `max-height` 与滚动，面板打开时菜单放弃固定测量高度，而不是去量面板的滚动高度。2.4.5 是审计修复版本：静态检查与打包安装已验证，新的键盘、输入法与触屏路径仍需实机交互回归。2.4.6 至 2.4.10 增加滚轮在分组顶部的缓动与停顿：缓动滚动、减半步长、一格停顿以及对齐吸顶条带的停靠点已在 Chromium 测试页验证，并已打包安装；真实选择器内的交互仍需目视回归。2.4.11 把组名字重从 500 提到 600，使没有 Medium 字面的字体仍能作为标题显示，而不是落回 400 常规字重；静态检查与打包安装已验证，真实选择器仍需目视回归。2.4.12 修复一个搜索误匹配和热刷新状态缺陷，菜单材质与动效保持不变。搜索要求普通单词做连续子串匹配，`Fast` 不再靠散落字母找到 `Flash Lite`；`dpsk` 这类纯辅音缩写仍能找到 `DeepSeek`，`scripts/check-search.mjs` 覆盖 18 个用例。闲置闪动则是一个真实的渲染分支缺陷，由本地时序探针抓到：打开约 1.18 秒后 DSH 刷新共享模型目录并报告 `loading`，同时仍保留全部 52 个模型，但选择器把可用列表换成加载面板，菜单从 480px 缩到 207px，约 111ms 后才恢复。现在只有分组数为零时才显示阻塞式加载面板，热刷新期间已有模型行和触发按钮箭头都保持原位。`scripts/check-directory-state.mjs` 覆盖 12 个状态用例并拒绝旧的无条件分支；浏览器夹具把真实目录 store 切换为保留分组的热 `loading` 时，菜单全程保持 480px、25 行，节点未被替换。
+
+2.4.14 把 Client 实现拆成 `src/` 下 21 个有序片段，由 `scripts/build-client.mjs` 生成 `client.js`；拼出的产物除生成文件声明行外与旧文件逐字节一致。
 
 ## 来源
 
