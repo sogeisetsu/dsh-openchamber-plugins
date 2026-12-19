@@ -1,6 +1,8 @@
-# Insert this bundle's single row. The plugin is Client-only; the row exists so
-# the package enters the Web boot graph, and its Host half (`index.js`) is a
-# no-op.
+# Insert this bundle's two rows. Both are Client-only features whose Host
+# halves are no-op stubs: the first enters the Web boot graph, and the second
+# exposes the like/dislike visibility toggle as its own component entry.
 - insert:
     - id: markdown-table-to-clipboard
       name: 'dsh-markdown-table-to-clipboard'
+    - id: hide-message-feedback
+      name: 'dsh-markdown-table-to-clipboard/hide-message-feedback'

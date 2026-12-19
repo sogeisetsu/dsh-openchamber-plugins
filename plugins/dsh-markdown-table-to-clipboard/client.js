@@ -71,7 +71,11 @@ window.__ModuleLoader__.load({
 				answerTime: "Answer time",
 				copied: "Copied",
 				copyFailed: "Copy failed",
-				toolbar: "Table actions"
+				toolbar: "Table actions",
+				"settings.hideFeedbackTitle": "Message feedback buttons",
+				"settings.hideFeedbackDesc": "Hide the like and dislike buttons under assistant answers. Turn this off to show them again.",
+				"settings.hideFeedbackLabel": "Hide like and dislike buttons",
+				"settings.hideFeedbackAria": "Hide like and dislike buttons"
 			},
 			zh: {
 				copyTable: "点击复制这张表格",
@@ -80,7 +84,11 @@ window.__ModuleLoader__.load({
 				answerTime: "回答用时",
 				copied: "已复制",
 				copyFailed: "复制失败",
-				toolbar: "表格操作"
+				toolbar: "表格操作",
+				"settings.hideFeedbackTitle": "回答的点赞与点踩",
+				"settings.hideFeedbackDesc": "隐藏助手回答下方的点赞和点踩按钮；关闭此项后恢复显示。",
+				"settings.hideFeedbackLabel": "隐藏点赞和点踩按钮",
+				"settings.hideFeedbackAria": "隐藏点赞和点踩按钮"
 			}
 		};
 
@@ -450,6 +458,74 @@ window.__ModuleLoader__.load({
 			return cache.get(messageId) || null;
 		}
 		/* END PURE SERIALIZER */
+
+		// ---------------------------------------------------------------------------
+		// Message feedback visibility preference (like / dislike buttons)
+		// ---------------------------------------------------------------------------
+		const HIDE_FEEDBACK_STORAGE_KEY = "dsh.markdown-table-to-clipboard.hide-feedback.v1";
+		const hideFeedbackListeners = new Set();
+
+		function readHideFeedbackPreference() {
+			try {
+				if (typeof window === "undefined" || !window.localStorage) return false;
+				return window.localStorage.getItem(HIDE_FEEDBACK_STORAGE_KEY) === "true";
+			} catch {
+				return false;
+			}
+		}
+
+		let hideFeedbackEnabled = readHideFeedbackPreference();
+
+		function applyHideFeedbackAttribute() {
+			if (typeof document === "undefined") return;
+			const root = document.documentElement;
+			if (!root) return;
+			if (hideFeedbackEnabled) root.setAttribute("data-dsh-mtc-hide-feedback", "");
+			else root.removeAttribute("data-dsh-mtc-hide-feedback");
+		}
+
+		function notifyHideFeedback() {
+			for (const listener of [...hideFeedbackListeners]) {
+				try {
+					listener();
+				} catch {
+					// one broken listener must not block the preference update
+				}
+			}
+		}
+
+		function setHideFeedbackPreference(value) {
+			const next = value === true;
+			if (next === hideFeedbackEnabled) {
+				applyHideFeedbackAttribute();
+				return;
+			}
+			hideFeedbackEnabled = next;
+			try {
+				if (typeof window !== "undefined" && window.localStorage) {
+					window.localStorage.setItem(HIDE_FEEDBACK_STORAGE_KEY, next ? "true" : "false");
+				}
+			} catch {
+				// storage may be unavailable; the in-memory preference still works
+			}
+			applyHideFeedbackAttribute();
+			notifyHideFeedback();
+		}
+
+		function subscribeHideFeedback(listener) {
+			hideFeedbackListeners.add(listener);
+			return () => {
+				hideFeedbackListeners.delete(listener);
+			};
+		}
+
+		function syncHideFeedbackFromStorage() {
+			const next = readHideFeedbackPreference();
+			if (next === hideFeedbackEnabled) return;
+			hideFeedbackEnabled = next;
+			applyHideFeedbackAttribute();
+			notifyHideFeedback();
+		}
 
 		/** Read a rendered `<table>` into rows + header alignments for the serializer. */
 		function readRenderedTable(table) {
@@ -952,6 +1028,8 @@ window.__ModuleLoader__.load({
 				const tag = sourceElement.tagName;
 				if (tag === "INPUT") {
 					cloneElement.checked = sourceElement.checked;
+					if (sourceElement.checked) cloneElement.setAttribute("checked", "");
+					else cloneElement.removeAttribute("checked");
 					cloneElement.indeterminate = sourceElement.indeterminate;
 					cloneElement.value = sourceElement.value;
 				} else if (tag === "TEXTAREA" || tag === "SELECT") {
@@ -1167,6 +1245,22 @@ window.__ModuleLoader__.load({
 			return rules.join("\n");
 		}
 
+		/** Encode UTF-8 text as base64 for a same-origin SVG data URL. */
+		function encodeBase64Utf8(text) {
+			const bytes = new TextEncoder().encode(text);
+			let binary = "";
+			const chunkSize = 0x8000;
+			for (let index = 0; index < bytes.length; index += chunkSize) {
+				const chunk = bytes.subarray(index, index + chunkSize);
+				let part = "";
+				for (let offset = 0; offset < chunk.length; offset += 1) {
+					part += String.fromCharCode(chunk[offset]);
+				}
+				binary += part;
+			}
+			return btoa(binary);
+		}
+
 		/**
 		 * Rasterize one rendered DOM subtree into a PNG blob. The clone keeps the
 		 * live column width, computed styles, used fonts and embedded images, and
@@ -1209,7 +1303,6 @@ window.__ModuleLoader__.load({
 				"position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;z-index:-2147483648;";
 			document.body.appendChild(holder);
 			holder.appendChild(wrapper);
-			let blobUrl = "";
 			try {
 				const wrapperRect = wrapper.getBoundingClientRect();
 				const cloneRect = clone.getBoundingClientRect();
@@ -1252,13 +1345,15 @@ window.__ModuleLoader__.load({
 				foreignObject.appendChild(wrapper);
 				svg.appendChild(foreignObject);
 				const markup = new XMLSerializer().serializeToString(svg);
-				blobUrl = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }));
+				// A data URL counts as same-origin for the canvas; a blob URL can
+				// taint the export canvas in the Desktop custom-scheme origin.
+				const imageUrl = `data:image/svg+xml;base64,${encodeBase64Utf8(markup)}`;
 				const image = new Image();
 				image.decoding = "async";
 				await new Promise((resolve, reject) => {
 					image.onload = () => resolve();
 					image.onerror = () => reject(new Error("SVG export image failed to load"));
-					image.src = blobUrl;
+					image.src = imageUrl;
 				});
 				const scale = resolveExportScale(finalWidth, finalHeight, 2);
 				const canvas = document.createElement("canvas");
@@ -1276,7 +1371,6 @@ window.__ModuleLoader__.load({
 					}, "image/png");
 				});
 			} finally {
-				if (blobUrl !== "") URL.revokeObjectURL(blobUrl);
 				holder.remove();
 			}
 		}
@@ -1357,7 +1451,15 @@ window.__ModuleLoader__.load({
 			`.dsh-mtc-answer-btn[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
 			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6}`,
 			`.dsh-mtc-answer-duration{order:2;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}`,
-			`[data-clock="end"] > span:last-child{order:3}`
+			`[data-clock="end"] > span:last-child{order:3}`,
+			`.dsh-mtc-settings-row{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2);flex-wrap:wrap}`,
+			`.dsh-mtc-settings-text{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:12px}`,
+			`.dsh-mtc-settings-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}`,
+			`.dsh-mtc-settings-desc{font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary)}`,
+			`.dsh-mtc-settings-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}`,
+			`.dsh-mtc-settings-check{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer}`,
+			`.dsh-mtc-settings-check input{width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}`,
+			`html[data-dsh-mtc-hide-feedback] [data-clock="end"] [data-slot-item]:has(button[aria-pressed]){display:none !important}`
 		].join("\n");
 
 		/** Is this a Markdown table in a surface this plugin should decorate? */
@@ -1583,6 +1685,46 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+		/** General-settings row controlling the like/dislike button visibility. */
+		function FeedbackSettingsRow() {
+			const [hidden, setHidden] = React.useState(readHideFeedbackPreference);
+			const [, forceLocaleRender] = React.useReducer((value) => value + 1, 0);
+			React.useEffect(() => subscribeHideFeedback(() => {
+				setHidden(readHideFeedbackPreference());
+			}), []);
+			React.useEffect(() => {
+				const locale = services.locale;
+				if (!locale || typeof locale.subscribe !== "function") return undefined;
+				return locale.subscribe(forceLocaleRender);
+			}, []);
+			const translate = services.translate;
+			return h(
+				"div",
+				{ className: "dsh-mtc-settings-row" },
+				h(
+					"div",
+					{ className: "dsh-mtc-settings-text" },
+					h("div", { className: "dsh-mtc-settings-title" }, translate("settings.hideFeedbackTitle")),
+					h("div", { className: "dsh-mtc-settings-desc" }, translate("settings.hideFeedbackDesc"))
+				),
+				h(
+					"div",
+					{ className: "dsh-mtc-settings-controls" },
+					h(
+						"label",
+						{ className: "dsh-mtc-settings-check" },
+						h("input", {
+							type: "checkbox",
+							checked: hidden,
+							"aria-label": translate("settings.hideFeedbackAria"),
+							onChange: (event) => setHideFeedbackPreference(event.target.checked)
+						}),
+						h("span", null, translate("settings.hideFeedbackLabel"))
+					)
+				)
+			);
+		}
+
 		function startDomObserver() {
 			if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
 				return () => {};
@@ -1664,6 +1806,22 @@ window.__ModuleLoader__.load({
 				ctx.effect(() => startDomObserver());
 
 				try {
+					ctx.effect(() => {
+						applyHideFeedbackAttribute();
+						const onStorage = (event) => {
+							if (event.key === HIDE_FEEDBACK_STORAGE_KEY || event.key === null) syncHideFeedbackFromStorage();
+						};
+						window.addEventListener("storage", onStorage);
+						return () => {
+							window.removeEventListener("storage", onStorage);
+							document.documentElement?.removeAttribute("data-dsh-mtc-hide-feedback");
+						};
+					});
+				} catch {
+					// preference effects must never block the plugin
+				}
+
+				try {
 					if (ctx.slots && typeof ctx.slots.inject === "function") {
 						ctx.slots.inject("conversation.chat.assistant-actions", () =>
 							ctx.slots.register(
@@ -1679,6 +1837,23 @@ window.__ModuleLoader__.load({
 					}
 				} catch (error) {
 					console.error(`[${PLUGIN}] answer actions slot registration failed:`, error);
+				}
+
+				try {
+					if (ctx.slots && typeof ctx.slots.inject === "function") {
+						ctx.slots.inject("settings.general.item", () =>
+							ctx.slots.register(
+								{
+									name: "settings.general.item",
+									id: "markdown-table-to-clipboard-feedback",
+									order: 40
+								},
+								FeedbackSettingsRow
+							)
+						);
+					}
+				} catch (error) {
+					console.error(`[${PLUGIN}] feedback settings slot registration failed:`, error);
 				}
 			}
 		};
