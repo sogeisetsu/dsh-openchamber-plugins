@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, resolveExportScale, answerFactsFor }`
 )
 const {
   normalizeCellText,
@@ -41,7 +41,11 @@ const {
   compositeColor,
   cssColor,
   wrapStyledRuns,
-  isCopyableTableScope
+  isCopyableTableScope,
+  elapsedBetween,
+  formatAnswerDuration,
+  resolveExportScale,
+  answerFactsFor
 } = build()
 
 // --- tiny harness -----------------------------------------------------------
@@ -310,6 +314,74 @@ test('isCopyableTableScope rejects reasoning, compact, tool, and product tables'
   eq(isCopyableTableScope({ inCode: false, inPreview: false, chatFlowKind: null, groupPart: null, compact: false }), false)
   eq(isCopyableTableScope(null), false)
   eq(isCopyableTableScope(undefined), false)
+})
+
+// --- answer footer helpers ---------------------------------------------------
+test('elapsedBetween reads a valid turn span and rejects invalid spans', () => {
+  eq(elapsedBetween(1000, 2500), 1500)
+  eq(elapsedBetween(1000, 1000), 0)
+  eq(elapsedBetween(2000, 1000), null)
+  eq(elapsedBetween(undefined, 1000), null)
+  eq(elapsedBetween(1000, NaN), null)
+})
+test('formatAnswerDuration matches OpenChamber formatting', () => {
+  eq(formatAnswerDuration(0), '0.0s')
+  eq(formatAnswerDuration(1234), '1.2s')
+  eq(formatAnswerDuration(43210), '43.2s')
+  eq(formatAnswerDuration(60000), '1m 0s')
+  eq(formatAnswerDuration(125000), '2m 5s')
+  eq(formatAnswerDuration(3_600_000), '60m 0s')
+  eq(formatAnswerDuration(-1), '')
+  eq(formatAnswerDuration(undefined), '')
+})
+test('resolveExportScale caps long sides below the canvas limit', () => {
+  eq(resolveExportScale(800, 600), 2)
+  eq(resolveExportScale(10000, 1000), 1.63)
+  eq(resolveExportScale(20000, 100), 0.81)
+  eq(resolveExportScale(100000, 100), 0.5)
+})
+test('answerFactsFor derives answer key and duration from a chat snapshot', () => {
+  const turn = { start: { time: 1000 }, end: { time: 3500 } }
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'assistant-step',
+          key: 'answer-key',
+          data: { finalNode: { messageId: 'm1' } },
+          location: { kind: 'turn', turn }
+        },
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm1' } } },
+          location: { kind: 'turn', turn }
+        }
+      ]
+    },
+    legacy: { turnTimings: new Map() }
+  }
+  const facts = answerFactsFor(snapshot, 'm1')
+  eq(facts.answerKey, 'answer-key')
+  eq(facts.durationMs, 2500)
+  eq(answerFactsFor(snapshot, 'missing'), null)
+})
+test('answerFactsFor falls back to legacy turn timings', () => {
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm2' } } },
+          location: { kind: 'unresolved' }
+        }
+      ]
+    },
+    legacy: { turnTimings: new Map([[7, { startTime: 500, endTime: 4000 }]]) }
+  }
+  const facts = answerFactsFor(snapshot, 'm2')
+  eq(facts.durationMs, 3500)
 })
 
 if (failures.length > 0) {

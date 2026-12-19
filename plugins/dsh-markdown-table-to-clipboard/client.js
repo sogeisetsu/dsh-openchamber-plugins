@@ -29,11 +29,21 @@
  * The second toolbar button paints the same rendered table onto a 2x canvas
  * (effective background, computed column widths/fonts/colours/borders, wrapped
  * inline runs) and writes the PNG blob to the clipboard as `image/png`.
+ *
+ * The same plugin also occupies the Chat footer's `conversation.chat.assistant-actions`
+ * slot with a small React component: it shows the completed turn's duration
+ * (formatted like OpenChamber's footer) and a button that copies the closing
+ * assistant answer as a PNG image. The answer capture clones the rendered
+ * answer DOM, inlines its computed styles, embeds the used fonts and images,
+ * and rasterizes the clone through an SVG `foreignObject` onto a canvas before
+ * writing the PNG to the clipboard.
  */
 
 window.__ModuleLoader__.load({
 	id: "dsh-markdown-table-to-clipboard",
-	factory() {
+	factory(require) {
+		const React = require("react");
+		const h = React.createElement;
 		const NS = "markdownTableToClipboard";
 		const PLUGIN = "dsh-markdown-table-to-clipboard";
 		const BTN_CLASS = "dsh-mtc-btn";
@@ -57,6 +67,8 @@ window.__ModuleLoader__.load({
 			en: {
 				copyTable: "Click to copy this table",
 				copyImage: "Copy table as image",
+				copyAnswerImage: "Copy answer as image",
+				answerTime: "Answer time",
 				copied: "Copied",
 				copyFailed: "Copy failed",
 				toolbar: "Table actions"
@@ -64,6 +76,8 @@ window.__ModuleLoader__.load({
 			zh: {
 				copyTable: "点击复制这张表格",
 				copyImage: "复制为图片",
+				copyAnswerImage: "复制回答为图片",
+				answerTime: "回答用时",
 				copied: "已复制",
 				copyFailed: "复制失败",
 				toolbar: "表格操作"
@@ -362,6 +376,78 @@ window.__ModuleLoader__.load({
 			if (scope.groupPart === "reasoning") return false;
 			if (scope.compact === true) return false;
 			return true;
+		}
+
+		/** Elapsed milliseconds between two epoch stamps, or null when unusable. */
+		function elapsedBetween(start, end) {
+			if (typeof start !== "number" || typeof end !== "number") return null;
+			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+			return end - start;
+		}
+
+		/** Format a completed answer's duration the way OpenChamber's footer does. */
+		function formatAnswerDuration(durationMs) {
+			if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return "";
+			if (durationMs < 60000) return `${(durationMs / 1000).toFixed(1)}s`;
+			const totalSeconds = Math.round(durationMs / 1000);
+			const minutes = Math.floor(totalSeconds / 60);
+			const seconds = totalSeconds % 60;
+			return `${minutes}m ${seconds}s`;
+		}
+
+		/** Scale an export canvas below OpenChamber's 16384px squash limit. */
+		function resolveExportScale(width, height, preferred = 2) {
+			const longest = Math.max(1, width, height);
+			const limit = 16384 / longest;
+			const bounded = Math.floor(limit * 100) / 100;
+			return Math.max(0.5, Math.min(preferred, bounded));
+		}
+
+		/**
+		 * Derive one closing answer's DOM key and elapsed duration from a Chat
+		 * snapshot. The result is cached per snapshot because every mounted
+		 * footer selector asks for it on each snapshot publication.
+		 */
+		const answerFactsCache = new WeakMap();
+		function answerFactsFor(snapshot, messageId) {
+			if (!snapshot || !snapshot.nodes || typeof snapshot.nodes.values !== "function") return null;
+			let cache = answerFactsCache.get(snapshot);
+			if (cache === undefined) {
+				cache = new Map();
+				for (const node of snapshot.nodes.values()) {
+					if (!node || typeof node !== "object") continue;
+					const location = node.location;
+					const turn = location && (location.kind === "turn" || location.kind === "step")
+						? location.turn
+						: undefined;
+					if (node.kind === "turn-tail" && node.data && node.data.closing) {
+						const closing = node.data.closing;
+						const id = closing.finalNode ? closing.finalNode.messageId : undefined;
+						if (id !== undefined) {
+							let start = turn && turn.start ? turn.start.time : undefined;
+							let end = turn && turn.end ? turn.end.time : undefined;
+							if (typeof start !== "number" || typeof end !== "number") {
+								const timings = snapshot.legacy && snapshot.legacy.turnTimings;
+								const timing = timings && typeof timings.get === "function" ? timings.get(node.data.turn) : undefined;
+								if (timing) {
+									start = timing.startTime;
+									end = timing.endTime;
+								}
+							}
+							const existing = cache.get(id) || {};
+							cache.set(id, { ...existing, durationMs: elapsedBetween(start, end) });
+						}
+					} else if (node.kind === "assistant-step" && node.data && node.data.finalNode) {
+						const id = node.data.finalNode.messageId;
+						if (id !== undefined) {
+							const existing = cache.get(id) || {};
+							cache.set(id, { ...existing, answerKey: node.key });
+						}
+					}
+				}
+				answerFactsCache.set(snapshot, cache);
+			}
+			return cache.get(messageId) || null;
 		}
 		/* END PURE SERIALIZER */
 
@@ -807,6 +893,418 @@ window.__ModuleLoader__.load({
 			return ok;
 		}
 
+		// ---------------------------------------------------------------------------
+		// Closing-answer capture (whole rendered answer -> PNG)
+		// ---------------------------------------------------------------------------
+		const EXPORT_PADDING = 24;
+		const EXPORT_SKIP_PROPERTIES = new Set([
+			"animation", "animation-delay", "animation-direction", "animation-duration", "animation-fill-mode",
+			"animation-iteration-count", "animation-name", "animation-play-state", "animation-timing-function",
+			"transition", "transition-delay", "transition-duration", "transition-property", "transition-timing-function",
+			"cursor", "pointer-events", "user-select", "-webkit-user-select", "will-change", "contain",
+			"content-visibility", "caret-color", "scroll-behavior", "overscroll-behavior", "overscroll-behavior-x",
+			"overscroll-behavior-y", "touch-action", "outline", "outline-color", "outline-offset", "outline-style",
+			"outline-width", "scrollbar-width", "scrollbar-color", "-webkit-tap-highlight-color"
+		]);
+		const EXPORT_SKIP_PREFIXES = [
+			"animation-", "transition-", "-webkit-animation", "-webkit-transition", "view-transition",
+			"scroll-margin", "scroll-padding", "scroll-snap"
+		];
+
+		function shouldSkipExportProperty(property) {
+			if (property.startsWith("--")) return true;
+			if (EXPORT_SKIP_PROPERTIES.has(property)) return true;
+			for (const prefix of EXPORT_SKIP_PREFIXES) {
+				if (property.startsWith(prefix)) return true;
+			}
+			return false;
+		}
+
+		/** Copy every computed style property onto a cloned element. */
+		function copyComputedStyle(source, target) {
+			let style;
+			try {
+				style = getComputedStyle(source);
+			} catch {
+				return;
+			}
+			let cssText = "";
+			for (let index = 0; index < style.length; index += 1) {
+				const property = style[index];
+				if (shouldSkipExportProperty(property)) continue;
+				const value = style.getPropertyValue(property);
+				if (value === "") continue;
+				cssText += `${property}:${value};`;
+			}
+			target.style.cssText = cssText;
+		}
+
+		/** Clone the answer subtree and freeze its computed styles in place. */
+		function inlineCloneStyles(source, clone) {
+			const sourceElements = [source, ...source.querySelectorAll("*")];
+			const cloneElements = [clone, ...clone.querySelectorAll("*")];
+			const length = Math.min(sourceElements.length, cloneElements.length);
+			for (let index = 0; index < length; index += 1) {
+				const sourceElement = sourceElements[index];
+				const cloneElement = cloneElements[index];
+				if (!cloneElement || cloneElement.nodeType !== 1) continue;
+				copyComputedStyle(sourceElement, cloneElement);
+				const tag = sourceElement.tagName;
+				if (tag === "INPUT") {
+					cloneElement.checked = sourceElement.checked;
+					cloneElement.indeterminate = sourceElement.indeterminate;
+					cloneElement.value = sourceElement.value;
+				} else if (tag === "TEXTAREA" || tag === "SELECT") {
+					cloneElement.value = sourceElement.value;
+				}
+			}
+			return { sourceElements, cloneElements };
+		}
+
+		/** Reveal content inside scroll containers so wide tables/code are not clipped. */
+		function revealExportOverflow(sourceElements, cloneElements) {
+			const length = Math.min(sourceElements.length, cloneElements.length);
+			for (let index = 0; index < length; index += 1) {
+				const source = sourceElements[index];
+				const clone = cloneElements[index];
+				if (!source || !clone || clone.nodeType !== 1) continue;
+				if (typeof source.scrollWidth !== "number" || typeof source.clientWidth !== "number") continue;
+				const overflowsX = source.scrollWidth > source.clientWidth + 1;
+				const overflowsY = source.scrollHeight > source.clientHeight + 1;
+				if (!overflowsX && !overflowsY) continue;
+				let style;
+				try {
+					style = getComputedStyle(source);
+				} catch {
+					continue;
+				}
+				if (overflowsX && style.overflowX !== "visible") {
+					clone.style.overflowX = "visible";
+					clone.style.maxWidth = "none";
+				}
+				if (overflowsY && style.overflowY !== "visible") {
+					clone.style.overflowY = "visible";
+					clone.style.maxHeight = "none";
+				}
+			}
+		}
+
+		function removeEmptyAncestors(node, root) {
+			let current = node;
+			while (current && current !== root) {
+				if (current.textContent.trim() !== "") break;
+				if (current.querySelector("img, svg, canvas, video, table, pre, hr, input, br") !== null) break;
+				const parent = current.parentElement;
+				current.remove();
+				current = parent;
+			}
+		}
+
+		/** Remove controls and reasoning rows that should not appear in the image. */
+		function stripExportNoise(clone) {
+			for (const element of clone.querySelectorAll(
+				`caption.${CAPTION_CLASS}, [data-dsh-mtc-caption], [data-message-image-export-exclude], [data-export-ignore]`
+			)) {
+				element.remove();
+			}
+			for (const element of clone.querySelectorAll("[data-code-block-banner] button")) element.remove();
+			for (const think of [...clone.querySelectorAll('[data-variant="think"]')]) {
+				const parent = think.parentElement;
+				think.remove();
+				if (parent) removeEmptyAncestors(parent, clone);
+			}
+			for (const element of [...clone.querySelectorAll("[data-turn-process-inline]")]) element.remove();
+		}
+
+		async function readBlobAsDataUrl(blob) {
+			return await new Promise((resolve, reject) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(String(reader.result));
+				reader.onerror = () => reject(reader.error ?? new Error("file read failed"));
+				reader.readAsDataURL(blob);
+			});
+		}
+
+		async function fetchAsDataUrl(url, base) {
+			const absolute = new URL(url, base ?? document.baseURI).href;
+			const response = await fetch(absolute);
+			if (!response.ok) throw new Error(`fetch failed: ${response.status}`);
+			return await readBlobAsDataUrl(await response.blob());
+		}
+
+		async function imageElementToDataUrl(src) {
+			const image = new Image();
+			image.decoding = "async";
+			image.src = src;
+			await new Promise((resolve, reject) => {
+				image.onload = () => resolve();
+				image.onerror = () => reject(new Error("image load failed"));
+			});
+			const canvas = document.createElement("canvas");
+			canvas.width = image.naturalWidth;
+			canvas.height = image.naturalHeight;
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("2D canvas context unavailable");
+			context.drawImage(image, 0, 0);
+			return canvas.toDataURL("image/png");
+		}
+
+		function replaceImageWithAlt(image) {
+			const span = document.createElement("span");
+			span.textContent = image.getAttribute("alt") || "";
+			const style = image.getAttribute("style");
+			if (style) span.setAttribute("style", style);
+			if (image.parentNode) image.parentNode.replaceChild(span, image);
+		}
+
+		/** Convert answer images to data URLs so the SVG image needs no network. */
+		async function inlineExportImages(clone) {
+			for (const sourceImage of [...clone.querySelectorAll("img")]) {
+				const raw = sourceImage.getAttribute("src") || sourceImage.src || "";
+				if (raw === "") {
+					replaceImageWithAlt(sourceImage);
+					continue;
+				}
+				if (raw.startsWith("data:")) {
+					sourceImage.removeAttribute("srcset");
+					sourceImage.removeAttribute("sizes");
+					continue;
+				}
+				let dataUrl = null;
+				try {
+					dataUrl = await fetchAsDataUrl(raw);
+				} catch {
+					try {
+						dataUrl = await imageElementToDataUrl(raw);
+					} catch {
+						dataUrl = null;
+					}
+				}
+				if (dataUrl === null) {
+					replaceImageWithAlt(sourceImage);
+					continue;
+				}
+				sourceImage.setAttribute("src", dataUrl);
+				sourceImage.removeAttribute("srcset");
+				sourceImage.removeAttribute("sizes");
+			}
+		}
+
+		function splitFontFamilies(fontFamily) {
+			const families = [];
+			let current = "";
+			let quote = null;
+			for (const character of String(fontFamily || "")) {
+				if (quote !== null) {
+					if (character === quote) quote = null;
+					else current += character;
+					continue;
+				}
+				if (character === '"' || character === "'") {
+					quote = character;
+					continue;
+				}
+				if (character === ",") {
+					if (current.trim() !== "") families.push(current.trim().toLowerCase());
+					current = "";
+					continue;
+				}
+				current += character;
+			}
+			if (current.trim() !== "") families.push(current.trim().toLowerCase());
+			return families;
+		}
+
+		/** Embed the @font-face rules actually used by the captured answer. */
+		async function collectExportFontCss(elements) {
+			const families = new Set();
+			for (const element of elements) {
+				let style;
+				try {
+					style = getComputedStyle(element);
+				} catch {
+					continue;
+				}
+				for (const family of splitFontFamilies(style.fontFamily)) families.add(family);
+			}
+			if (families.size === 0) return "";
+			const rules = [];
+			for (const sheet of Array.from(document.styleSheets)) {
+				let sheetRules;
+				try {
+					sheetRules = sheet.cssRules;
+				} catch {
+					continue;
+				}
+				if (!sheetRules) continue;
+				for (const rule of Array.from(sheetRules)) {
+					if (!rule) continue;
+					if (rule.type !== 5 && rule.constructor?.name !== "CSSFontFaceRule") continue;
+					const familyRaw = rule.style ? rule.style.getPropertyValue("font-family") : "";
+					const family = String(familyRaw).trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+					if (!families.has(family)) continue;
+					let cssText = rule.cssText;
+					const urlPattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+					const urls = [];
+					let match;
+					while ((match = urlPattern.exec(cssText)) !== null) {
+						if (!urls.includes(match[2])) urls.push(match[2]);
+					}
+					let ok = true;
+					for (const rawUrl of urls) {
+						if (rawUrl.startsWith("data:")) continue;
+						try {
+							const dataUrl = await fetchAsDataUrl(rawUrl, sheet.href ?? document.baseURI);
+							cssText = cssText.split(rawUrl).join(dataUrl);
+						} catch {
+							ok = false;
+							break;
+						}
+					}
+					if (ok) rules.push(cssText);
+				}
+			}
+			return rules.join("\n");
+		}
+
+		/**
+		 * Rasterize one rendered DOM subtree into a PNG blob. The clone keeps the
+		 * live column width, computed styles, used fonts and embedded images, and
+		 * is painted through an SVG foreignObject so tables, code, lists, math
+		 * and inline SVG keep their rendered appearance.
+		 */
+		async function renderElementToPng(source) {
+			const sourceRect = source.getBoundingClientRect();
+			const exportWidth = Math.round(sourceRect.width) || 720;
+			const background = cssColor(resolveEffectiveBackground(source));
+			const clone = source.cloneNode(true);
+			const { sourceElements, cloneElements } = inlineCloneStyles(source, clone);
+			revealExportOverflow(sourceElements, cloneElements);
+			stripExportNoise(clone);
+			await inlineExportImages(clone);
+			const fontCss = await collectExportFontCss(sourceElements);
+
+			const wrapper = document.createElement("div");
+			wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+			wrapper.style.cssText =
+				`box-sizing:content-box;display:inline-block;width:${exportWidth}px;` +
+				`padding:${EXPORT_PADDING}px;background-color:${background};` +
+				`color:${getComputedStyle(source).color};`;
+			if (fontCss !== "") {
+				const fontStyle = document.createElement("style");
+				fontStyle.textContent = fontCss;
+				wrapper.appendChild(fontStyle);
+			}
+			clone.style.margin = "0";
+			clone.style.width = `${exportWidth}px`;
+			clone.style.maxWidth = "none";
+			clone.style.transform = "none";
+			clone.style.opacity = "1";
+			clone.style.visibility = "visible";
+			clone.style.contain = "none";
+			wrapper.appendChild(clone);
+
+			const holder = document.createElement("div");
+			holder.style.cssText =
+				"position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;z-index:-2147483648;";
+			document.body.appendChild(holder);
+			holder.appendChild(wrapper);
+			let blobUrl = "";
+			try {
+				const wrapperRect = wrapper.getBoundingClientRect();
+				const cloneRect = clone.getBoundingClientRect();
+				const contentLeft = wrapperRect.left + EXPORT_PADDING;
+				const contentRight = contentLeft + exportWidth;
+				const contentTop = wrapperRect.top + EXPORT_PADDING;
+				const contentBottom = contentTop + cloneRect.height;
+				let minLeft = contentLeft;
+				let minTop = contentTop;
+				let maxRight = contentRight;
+				let maxBottom = contentBottom;
+				for (const element of [clone, ...clone.querySelectorAll("*")]) {
+					const rect = element.getBoundingClientRect();
+					if (rect.width === 0 && rect.height === 0) continue;
+					if (rect.left < minLeft) minLeft = rect.left;
+					if (rect.top < minTop) minTop = rect.top;
+					if (rect.right > maxRight) maxRight = rect.right;
+					if (rect.bottom > maxBottom) maxBottom = rect.bottom;
+				}
+				const overflowLeft = Math.max(0, Math.ceil(contentLeft - minLeft));
+				const overflowTop = Math.max(0, Math.ceil(contentTop - minTop));
+				const overflowRight = Math.max(0, Math.ceil(maxRight - contentRight));
+				const overflowBottom = Math.max(0, Math.ceil(maxBottom - contentBottom));
+				wrapper.style.padding = `${EXPORT_PADDING + overflowTop}px ${EXPORT_PADDING + overflowRight}px ` +
+					`${EXPORT_PADDING + overflowBottom}px ${EXPORT_PADDING + overflowLeft}px`;
+				const finalRect = wrapper.getBoundingClientRect();
+				const finalWidth = Math.max(1, Math.ceil(finalRect.width));
+				const finalHeight = Math.max(1, Math.ceil(finalRect.height));
+
+				const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+				svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+				svg.setAttribute("width", String(finalWidth));
+				svg.setAttribute("height", String(finalHeight));
+				svg.setAttribute("viewBox", `0 0 ${finalWidth} ${finalHeight}`);
+				const foreignObject = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
+				foreignObject.setAttribute("x", "0");
+				foreignObject.setAttribute("y", "0");
+				foreignObject.setAttribute("width", String(finalWidth));
+				foreignObject.setAttribute("height", String(finalHeight));
+				foreignObject.appendChild(wrapper);
+				svg.appendChild(foreignObject);
+				const markup = new XMLSerializer().serializeToString(svg);
+				blobUrl = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }));
+				const image = new Image();
+				image.decoding = "async";
+				await new Promise((resolve, reject) => {
+					image.onload = () => resolve();
+					image.onerror = () => reject(new Error("SVG export image failed to load"));
+					image.src = blobUrl;
+				});
+				const scale = resolveExportScale(finalWidth, finalHeight, 2);
+				const canvas = document.createElement("canvas");
+				canvas.width = Math.max(1, Math.round(finalWidth * scale));
+				canvas.height = Math.max(1, Math.round(finalHeight * scale));
+				const context = canvas.getContext("2d");
+				if (!context) throw new Error("2D canvas context unavailable");
+				context.fillStyle = background;
+				context.fillRect(0, 0, canvas.width, canvas.height);
+				context.drawImage(image, 0, 0, canvas.width, canvas.height);
+				return await new Promise((resolve, reject) => {
+					canvas.toBlob((blob) => {
+						if (blob) resolve(blob);
+						else reject(new Error("canvas.toBlob returned null"));
+					}, "image/png");
+				});
+			} finally {
+				if (blobUrl !== "") URL.revokeObjectURL(blobUrl);
+				holder.remove();
+			}
+		}
+
+		/** Locate the closing answer's visible Chat seat from its node key. */
+		function answerSeatFor(answerKey) {
+			if (typeof answerKey !== "string" || answerKey === "" || typeof document === "undefined") return null;
+			const escaped =
+				typeof CSS !== "undefined" && typeof CSS.escape === "function"
+					? CSS.escape(answerKey)
+					: answerKey.replace(/["\\]/g, "\\$&");
+			const seats = Array.from(document.querySelectorAll(`[data-chat-node-key="${escaped}"]`));
+			let fallback = null;
+			for (const seat of seats) {
+				if (seat.getAttribute("data-chat-group-part") === "reasoning") continue;
+				if (seat.closest('[data-chat-group-part="reasoning"]') !== null) continue;
+				if (seat.isConnected && seat.getClientRects().length > 0) return seat;
+				if (fallback === null) fallback = seat;
+			}
+			return fallback;
+		}
+
+		async function renderAnswerToPng(answerKey) {
+			const seat = answerSeatFor(answerKey);
+			if (seat === null) throw new Error("answer element not found");
+			return await renderElementToPng(seat);
+		}
+
 		const ICON_COPY =
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.8"></rect>' +
@@ -850,7 +1348,16 @@ window.__ModuleLoader__.load({
 			`.${BTN_CLASS} svg{width:15px;height:15px;display:block;pointer-events:none}`,
 			`.${BTN_CLASS}[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.${BTN_CLASS}[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
-			`.${BTN_CLASS}[data-state="busy"]{opacity:.6}`
+			`.${BTN_CLASS}[data-state="busy"]{opacity:.6}`,
+			`.dsh-mtc-answer-btn{display:inline-flex;align-items:center;justify-content:center;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}`,
+			`.dsh-mtc-answer-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}`,
+			`.dsh-mtc-answer-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}`,
+			`.dsh-mtc-answer-btn svg{width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px));display:block;pointer-events:none}`,
+			`.dsh-mtc-answer-btn[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
+			`.dsh-mtc-answer-btn[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
+			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6}`,
+			`.dsh-mtc-answer-duration{order:2;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}`,
+			`[data-clock="end"] > span:last-child{order:3}`
 		].join("\n");
 
 		/** Is this a Markdown table in a surface this plugin should decorate? */
@@ -972,6 +1479,110 @@ window.__ModuleLoader__.load({
 			void runCopy(button, table);
 		}
 
+		/**
+		 * Footer occupant for one finalized assistant message: the answer
+		 * duration and a button that copies the closing answer as a PNG image.
+		 */
+		function AnswerActions(props) {
+			const messageId = props.messageId;
+			const useChat = props.useChat;
+			const translate = typeof props.t === "function" ? props.t : services.translate;
+			const answerKey = useChat((snapshot) => {
+				const facts = answerFactsFor(snapshot, messageId);
+				return facts !== null && typeof facts.answerKey === "string" ? facts.answerKey : null;
+			});
+			const durationMs = useChat((snapshot) => {
+				const facts = answerFactsFor(snapshot, messageId);
+				return facts !== null && typeof facts.durationMs === "number" ? facts.durationMs : null;
+			});
+			const [state, setState] = React.useState("idle");
+			const timerRef = React.useRef(null);
+			const aliveRef = React.useRef(true);
+			React.useEffect(() => {
+				aliveRef.current = true;
+				return () => {
+					aliveRef.current = false;
+					if (timerRef.current !== null) clearTimeout(timerRef.current);
+				};
+			}, []);
+			const flash = (next) => {
+				if (timerRef.current !== null) clearTimeout(timerRef.current);
+				setState(next);
+				timerRef.current = setTimeout(() => {
+					timerRef.current = null;
+					if (aliveRef.current) setState("idle");
+				}, FLASH_MS);
+			};
+			const copy = () => {
+				if (state === "busy" || !aliveRef.current) return;
+				const clipboard = typeof window !== "undefined" ? window.navigator?.clipboard : null;
+				if (
+					!clipboard ||
+					typeof clipboard.write !== "function" ||
+					typeof ClipboardItem === "undefined" ||
+					answerKey === null
+				) {
+					flash("err");
+					return;
+				}
+				setState("busy");
+				let blobPromise;
+				try {
+					blobPromise = renderAnswerToPng(answerKey);
+				} catch (error) {
+					console.error(`[${PLUGIN}] answer image capture failed:`, error);
+					flash("err");
+					return;
+				}
+				void blobPromise.catch(() => {});
+				let item;
+				try {
+					item = new ClipboardItem({ "image/png": blobPromise });
+				} catch (error) {
+					console.error(`[${PLUGIN}] answer image clipboard item failed:`, error);
+					flash("err");
+					return;
+				}
+				Promise.resolve(clipboard.write([item])).then(
+					() => {
+						if (aliveRef.current) flash("ok");
+					},
+					(error) => {
+						console.error(`[${PLUGIN}] answer image copy failed:`, error);
+						if (aliveRef.current) flash("err");
+					}
+				);
+			};
+			const labelKey = state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
+			const label = translate(labelKey);
+			const icon = state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
+			const durationText = durationMs === null ? "" : formatAnswerDuration(durationMs);
+			return h(
+				React.Fragment,
+				null,
+				h("button", {
+					type: "button",
+					className: "dsh-mtc-answer-btn",
+					"data-state": state === "idle" ? undefined : state,
+					"aria-label": label,
+					title: label,
+					onClick: copy,
+					dangerouslySetInnerHTML: { __html: icon }
+				}),
+				durationText === ""
+					? null
+					: h(
+						"span",
+						{
+							className: "dsh-mtc-answer-duration",
+							title: `${translate("answerTime")}: ${durationText}`,
+							"data-dsh-mtc-duration": ""
+						},
+						durationText
+					)
+			);
+		}
+
 		function startDomObserver() {
 			if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
 				return () => {};
@@ -1012,7 +1623,7 @@ window.__ModuleLoader__.load({
 		}
 
 		return {
-			inject: ["locale"],
+			inject: ["locale", "slots"],
 			apply(ctx) {
 				services.locale = ctx.locale ?? null;
 				try {
@@ -1051,6 +1662,24 @@ window.__ModuleLoader__.load({
 				}
 
 				ctx.effect(() => startDomObserver());
+
+				try {
+					if (ctx.slots && typeof ctx.slots.inject === "function") {
+						ctx.slots.inject("conversation.chat.assistant-actions", () =>
+							ctx.slots.register(
+								{
+									name: "conversation.chat.assistant-actions",
+									id: "dsh-markdown-table-to-clipboard.answer-actions",
+									order: 20,
+									locale: NS
+								},
+								AnswerActions
+							)
+						);
+					}
+				} catch (error) {
+					console.error(`[${PLUGIN}] answer actions slot registration failed:`, error);
+				}
 			}
 		};
 	}
