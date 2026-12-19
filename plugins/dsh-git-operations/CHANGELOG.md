@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.6 — 2026-12-19
+
+- **`git branch` listing filters accepted in read-only batches.** `queries`
+  now accepts `branch --merged`, `--no-merged`, `--contains`, and `--points-at`
+  with their commit/object value written either as `--flag=<value>` or as the
+  following argument (for example `["branch", "--no-merged", "main"]`), which
+  the validator previously rejected as a bare positional name. These filters
+  imply listing, so patterns after them still cannot create or move branches;
+  mutating flags remain rejected. Prompted by a validation rejection observed
+  in the day's git-usage report.
+
 ## 2.2.5 — 2026-12-19
 
 - **License footer in READMEs.** README.md and README.zh.md now end with a
