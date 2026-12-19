@@ -11,10 +11,12 @@
  *
  * Exit codes: 0 ok, 2 bad arguments, 3 no session archives found.
  */
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import zlib from 'node:zlib'
+import { fileURLToPath } from 'node:url'
+import { COMPACTED_OUTPUT_MARKER } from '../index.js'
 
 // zstd decoding arrived in Node 22.15; fail with a clear message instead of a
 // stack trace when an older runtime is picked up from PATH.
@@ -180,8 +182,8 @@ function percentile(sorted, ratio) {
   return sorted[position]
 }
 
-function main() {
-  const opts = parseArgs(process.argv.slice(2))
+export function runAnalyzer(argv = process.argv.slice(2), write = (text) => process.stdout.write(text)) {
+  const opts = parseArgs(argv)
   const sessionsRoot = path.join(opts.home, 'sessions')
   if (!existsSync(sessionsRoot)) fail(3, `no session archives under ${sessionsRoot}`)
 
@@ -237,7 +239,7 @@ function main() {
         if (call === undefined) continue
         call.durationMs = typeof event.time === 'number' ? event.time - call.time : undefined
         call.error = event.data?.message?.isError === true || event.data?.error !== undefined
-        call.compacted = resultTextOf(event).includes('[output compacted: stdout (full output:')
+        call.compacted = resultTextOf(event).includes(COMPACTED_OUTPUT_MARKER)
         if (call.error === true) call.errorText = errorTextOf(event)
         local.push(call)
         pending.delete(id)
@@ -286,13 +288,14 @@ function main() {
       chainCalls += 1
       chainUnits += call.units.length
       for (const unit of call.units) bump(commandStats, `chain:${commandOf(unit)}`)
-      if (call.units.length > 0 && commandOf(call.units[call.units.length - 1]) === 'push') {
+      if (call.error !== true && call.units.length > 0
+        && commandOf(call.units[call.units.length - 1]) === 'push') {
         chainTrailingPush += 1
       }
     } else {
       bump(commandStats, commandOf(call.units[0]))
     }
-    if (call.mode !== 'chain') {
+    if (call.mode !== 'chain' && call.error !== true) {
       compaction.compactableCalls += 1
       if (call.compactParam === 'true') compaction.explicitTrue += 1
       else if (call.compactParam === 'false') compaction.explicitFalse += 1
@@ -369,7 +372,7 @@ function main() {
   }
 
   if (opts.json) {
-    process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)
+    write(`${JSON.stringify(summary, null, 2)}\n`)
     return
   }
 
@@ -451,7 +454,20 @@ function main() {
     push('')
   }
 
-  process.stdout.write(`${lines.join('\n')}\n`)
+  write(`${lines.join('\n')}\n`)
 }
 
-main()
+function isMainModule() {
+  if (process.argv[1] === undefined) return false
+  try {
+    const invoked = realpathSync(process.argv[1])
+    const self = realpathSync(fileURLToPath(import.meta.url))
+    return process.platform === 'win32' ? invoked.toLowerCase() === self.toLowerCase() : invoked === self
+  } catch {
+    return false
+  }
+}
+
+if (isMainModule()) {
+  runAnalyzer()
+}
