@@ -2,7 +2,7 @@
 
 Adds a `git` tool so the agent can run clone / fetch / pull / push and local Git **inside the session workspace with only `workspace-write` permission** — no more escalating the session to full access just because Git needs the network.
 
-Current version: **1.5.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **1.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 This package installs two plugin rows: the `git` tool itself, and a bundled **`git-usage-report` skill** (see the last section). Each can be disabled independently.
 
@@ -12,11 +12,11 @@ This package installs two plugin rows: the `git` tool itself, and a bundled **`g
 |---|---|---|
 | `args` | One Git command; on Windows runs `git` directly through the sandboxed subprocess seam when available | Default for everything: clone, fetch, pull, push, add, commit, log, … |
 | `queries` | Up to `batchMax` (default 4, configurable 1–8) independent read-only commands in **one** shell process | Several "what is the state" checks at once. Windows sessions (any permission mode) |
-| `chain` | Up to `chainMax` (default 4, configurable 1–8) dependent local write commands, **stop at the first failure** | `add` → `commit`, `switch` → `merge`. Windows sessions (any permission mode) |
+| `chain` | Up to `chainMax` (default 4, configurable 1–8) dependent local write commands, **stop at the first failure**; an optional final `push` runs only after every local link succeeds | `add` → `commit`, `switch` → `merge`, or an optional trailing `push`. Windows sessions (any permission mode) |
 
-`queries` was measured on this machine and repository at 4 commands in 1746 ms versus 3418 ms as 4 separate calls (about 1.96×); `chain` saves the same one-shell startup per multi-step write. Network commands are kept out of both batch modes so a credential is never shared across a batch.
+`queries` was measured on this machine and repository at 4 commands in 1746 ms versus 3418 ms as 4 separate calls (about 1.96×); `chain` saves the same one-shell startup per multi-step write. Network commands are kept out of both batch modes, except a final `push` link in `chain`: it runs as its own invocation with credentials scoped to that call, so no credential is shared across a batch or exposed to the local links.
 
-On Windows, `args` takes a direct argv fast path when the host exposes its sandbox and subprocess services: it resolves `git` and spawns it under the same sandbox policy, timeout, output cap and denial classifier without starting a fresh PowerShell process. If either optional service is absent, or on other platforms, the command falls back to the mounted shell executor unchanged. `queries` and `chain` keep their one-shell-process marker protocol.
+On Windows, `args` takes a direct argv fast path when the host exposes its sandbox and subprocess services: it resolves `git` and spawns it under the same sandbox policy, timeout, output cap and denial classifier without starting a fresh PowerShell process. If either optional service is absent, or on other platforms, the command falls back to the mounted shell executor unchanged. `queries` and the local part of `chain` keep their one-shell-process marker protocol; a trailing `push` in `chain` runs on its own and may take the direct path.
 
 ## What problem does it solve
 
@@ -61,12 +61,12 @@ Ask the agent to use Git. Arguments are everything after `git`:
 |---|---|
 | `args` | One Git command as an array of strings passed to Git, e.g. `["status", "--short"]`; direct argv on Windows when available |
 | `queries` | Up to `batchMax` (default 4) independent read-only commands, each an array of strings; mutually exclusive with `args` and `chain`, Windows sessions (any permission mode) |
-| `chain` | Up to `chainMax` (default 4) dependent local write commands, run in order and **stopped at the first failure**; mutually exclusive with `args` and `queries`, Windows sessions (any permission mode) |
+| `chain` | Up to `chainMax` (default 4) dependent local write commands — plus an optional single final `push` after them — run in order and **stopped at the first failure**; mutually exclusive with `args` and `queries`, Windows sessions (any permission mode) |
 | `cwd` | Working directory; defaults to the session workspace, must be inside it while the sandbox is confined |
 | `timeoutMs` | Command timeout; the shell executor applies its default and cap |
 | `stdin` | Text written to Git's stdin, then closed; not allowed with `queries` |
 
-Every command is still governed by the current file policy: `args` either runs directly through the sandboxed subprocess seam or goes through the shell executor; `queries` and `chain` go through the shell executor. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
+Every command is still governed by the current file policy: `args` either runs directly through the sandboxed subprocess seam or goes through the shell executor; `queries` and the local part of `chain` go through the shell executor, and a trailing `push` in `chain` follows the same per-command path as `args`. Git typed in `pwsh` or a terminal is untouched; there, use `git -c http.sslBackend=openssl …` or a one-time global `http.sslBackend=openssl` setting.
 
 ### Direct argv execution (Windows)
 
@@ -77,7 +77,7 @@ Single `args` calls do not need a shell interpreter. When the plugin can see the
 - Sandbox runner failures and file-access denials use the confinement facts returned by the wrap, matching the shell path's classification.
 - The per-call environment (including any Host-injected `GIT_CONFIG_*` credential header) is unchanged. If the optional services are unavailable, or on non-Windows hosts, the tool falls back to `ctx.shell` with no behaviour change.
 
-`queries` and `chain` still share one shell process and are not routed through the direct path.
+`queries` and the local part of `chain` still share one shell process and are not routed through the direct path; a trailing `push` in `chain` runs separately and may use the direct path.
 
 ### Batched read-only queries (Windows)
 
@@ -112,13 +112,14 @@ abc123 docs: ...
 
 ### Fail-fast command chain (Windows)
 
-Dependent local writes can share **one shell call** and stop at the first non-zero exit:
+Dependent local writes can share **one shell call** and stop at the first non-zero exit. A single final `push` may be appended: the local links run first in one shell; only when every local link exits 0 does `push` run as a separate sandboxed Git invocation carrying the Host-injected credential.
 
 ```json
 {
   "chain": [
     ["add", "README.md"],
-    ["commit", "-m", "update"]
+    ["commit", "-m", "update"],
+    ["push", "origin", "main"]
   ]
 }
 ```
@@ -126,18 +127,29 @@ Dependent local writes can share **one shell call** and stop at the first non-ze
 Later links that never ran are labeled explicitly:
 
 ```text
-[1/2] git add README.md (exit 0)
-[2/2] git commit -m update
+[1/3] git add README.md (exit 0)
+[2/3] git commit -m update (exit 1)
+[3/3] git push origin main
 [not run: 前一条命令失败，fail-fast 已停止，本条未执行]
-[chain: 2 commands, 1 failed]
+[chain: 3 commands, 1 failed, 1 not run]
 [chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]
 ```
 
 - Only local write commands are allowed: `add` / `commit` / `switch` / `checkout` / `merge` / `mv` / `rm` / `apply` / `restore`, plus `tag` (creation only — `-d`/`-s` rejected), `stash push`/`pop`/`apply` (bare `stash` is push; `clear`/`drop`/`--patch` rejected) and `branch -d`/`--delete` (safe local deletion only; `-D`/`--force`, rename and copy forms rejected, and a branch name is required). `switch -c <name>` / `switch -C <name>` create a branch and are accepted; `-c`/`-C` as a global config option is still rejected. File-option values (`-F`/`--file`/`-t`/`--template`, inline or separate) are validated as workspace-contained paths.
-- Network commands (`push`/`fetch`/`pull`/`clone`, …) are forbidden in a chain — the credential is scoped to one invocation and cannot be attributed to a segment. Use `args` for those, one call at a time.
+- One final `push` link is allowed. It is validated separately, runs in its own sandboxed process with the normal HTTPS/credential handling, and is reported as `[N/N] git push …`; if any local link fails, `push` is marked `not run` and never executed. The credential is never passed to the local chain shell. A chain cannot consist of `push` alone. Other network commands (`fetch`/`pull`/`clone`, …) are still forbidden in a chain; use `args` for those, one call at a time.
 - Leading global options (`-c`, `-C`, `--git-dir`, …), interactive editors (`commit -e`), `commit --no-verify`, `apply --index`/`--3way`, and path arguments resolving outside the workspace are rejected.
 - **Git has no transaction**: steps that succeeded before the failure are kept. Inspect the index/worktree yourself after a failed chain.
 - A marker desync returns the raw output plus `[chain: parse desync]`; no exit code is invented, and unrun links never get one.
+
+### Optional output compaction
+
+Set plugin config `compactOutput: true` (default off) to shrink the model-facing output of `status` / `log` / `diff` / `show` in `args` and `queries`:
+
+- `status`: at most 20 lines, with a count summary (`staged`/`unstaged`/`untracked`/`unmerged`) on the omitted line.
+- `log`: default/medium output becomes one line per commit (`<short-hash> <subject>`), capped at 10 commits; already one-line output is capped at 10 lines.
+- `diff` / `show`: output over 60 lines is replaced by a per-file summary (`path | +A -D`) and the first 15 lines of the original diff as preview; `show` keeps at most 20 header lines before the diff.
+- The uncompacted stdout/stderr is written to a temp spill file (URL userinfo redacted) and the result ends with `[output compacted: stdout (full output: <path>)]`; compacted text also carries `[... 省略 N 行]` markers.
+- Compaction never applies to stderr or to commands outside that read-only set; errors, network commands, and write commands are unchanged. If writing the spill fails, the raw output is returned instead.
 
 ### Network resolution, URL cache and proxy fallback
 
@@ -178,7 +190,8 @@ Only in a confined Windows session does the tool append explanations:
 - Local paths and `file://` remotes do not work in the Windows sandbox: Git for Windows runs those transports through `sh.exe`, which cannot start there. Use an HTTPS remote; the tool now says this explicitly instead of blaming credentials.
 - `push` / `pull` without an explicit remote use the current branch's upstream name; the Host resolves it before running.
 - `queries` and `chain` default to 4 commands and can be configured to 1–8 through plugin config `batchMax` / `chainMax`; invalid values fall back to 4. They work in any Windows session and do not accept stdin; use `args` on other platforms. Under full access, chain paths are validated against the cwd repository instead of the session workspace.
-- `chain` accepts only local write commands (including safe `branch -d`/`--delete`); network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
+- `chain` accepts only local write commands (including safe `branch -d`/`--delete`) plus at most one final `push`; the push counts toward `chainMax`. Other network commands, global options, interactive editors, and out-of-workspace paths are rejected. Successful steps before a failure are not rolled back.
+- `compactOutput` defaults to off; when enabled it only affects the four read-only commands above and never replaces the host's truncation spill mechanism.
 - The direct argv fast path applies only to `args` on Windows when the optional `sandbox` and `subprocess` services are present; otherwise `ctx.shell` is used. `queries` and `chain` always use the shell executor.
 - Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 
