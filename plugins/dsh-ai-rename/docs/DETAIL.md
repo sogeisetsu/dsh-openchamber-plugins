@@ -23,3 +23,7 @@ and as a labelled line in the row hover card. The trailing copy is drawn a step
 larger with a soft brand halo. A top banner acknowledges the start and is
 removed as soon as the generation settles (or after four seconds, whichever is
 first).
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

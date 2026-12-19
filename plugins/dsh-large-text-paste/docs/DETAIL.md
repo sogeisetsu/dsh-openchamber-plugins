@@ -42,3 +42,7 @@ All preferences are browser-local and apply immediately.
   interface; the plugin feature-detects `createDrafts` /
   `releaseDraftAttachments` and degrades to inline pastes if a DSH build renames
   them. The coupling is recorded in the repository README.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

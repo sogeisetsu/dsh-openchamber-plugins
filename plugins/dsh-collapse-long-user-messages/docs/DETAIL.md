@@ -32,3 +32,7 @@ bubble echoing your answer to a Question.
   fails soft (no clamp, no control, messages otherwise unaffected).
 - Verified live on DSH `0.2.2-rc.5`; re-verified for the `0.3.0-rc.1` line,
   including Question reply rows (see the repository README).
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

@@ -42,3 +42,7 @@
 - 与社区插件 `dsh-table-copy`（给所有 Markdown 表格加悬停条，含 PNG 图片
   导出）和 `dsh-plugin-table-zoom`（大表格缩放浮窗）不是同一个：本插件只处理
   助手回复，复制 Markdown 文本或 PNG 图片到剪贴板，不提供文件下载或预览界面。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

@@ -23,3 +23,7 @@ Show more / Show less 控件。短消息保持原高、不出现控件；steerin
   （不裁切、不出控件、消息不受影响）。
 - 已在 DSH `0.2.2-rc.5` 实测；`0.3.0-rc.1` 线已复验（含 Question 回复行），
   记录见仓库 README。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

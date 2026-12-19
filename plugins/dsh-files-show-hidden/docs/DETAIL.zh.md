@@ -25,3 +25,7 @@
 - 与浏览器 DOM 锚点（`data-files-page`、`data-files-search-toggle`、
   `data-files-show-hidden`）的耦合是有意为之、但不是公开 API；DSH 升级若改名，
   按钮会走「不支持」路径。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

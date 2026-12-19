@@ -49,3 +49,7 @@ flowchart LR
 - 客户端模块在页面解析 `<head>` 阶段就会激活，此时 `document.body` 还不存在；插件把需要 DOM 的工作推迟到 `DOMContentLoaded`。
 - PNG 导出用 data URL 载入 SVG 再绘制到画布（blob URL 在部分页面会被判为跨源、画布导出被拒）。
 - 客户端包把 Mermaid 一并内联（约 3.4 MiB），首次加载只解析一次；Mermaid 本身在第一次渲染图表时才编译执行。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

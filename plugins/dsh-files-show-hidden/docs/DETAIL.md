@@ -31,3 +31,7 @@ page starts with the search bar collapsed, so the control is easy to miss.
   `data-files-search-toggle`, `data-files-show-hidden`) is intentional but not
   a public API; a DSH upgrade that renames them makes the button take its
   unsupported path.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

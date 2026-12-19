@@ -30,3 +30,7 @@ The family defaults to **Source Han Sans** while DSH's text font is untouched, a
 ## Limits
 
 This plugin replaces DSH's built-in model selector while it is enabled; disable it to get the stock selector back. Favorites, Recent and provider order follow the Web GUI origin, so a different port or browser profile starts empty. The details card depends on the provider disclosing its context window and input kinds through DSH's model registry; a provider that discloses neither shows no card. Tool calling is omitted because DSH's resolved model info does not expose it. The plugin does not bundle provider logos; provider identity is text in the card.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).
