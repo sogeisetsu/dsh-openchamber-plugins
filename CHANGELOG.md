@@ -28,7 +28,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.1.4 | 0.1.3 → **0.1.4** |
+| `dsh-markdown-table-to-clipboard` | 0.2.0 | 0.1.4 → **0.2.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
 | `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -37,6 +37,10 @@ Not in any `v*` tag yet.
 
 - All twelve plugins bump a patch version to ship the new README MIT license
   footer linking to the repository `LICENSE`; no runtime behavior changed.
+- `dsh-markdown-table-to-clipboard` 0.2.0 also decorates Markdown tables in
+  the right-sidebar file preview: the same two toolbar buttons copy the table
+  as Markdown text or a PNG image there, using the preview's rendered layout
+  and effective background. Assistant-reply tables are unchanged.
 - `dsh-markdown-table-to-clipboard` 0.1.3 adds a second toolbar button that
   copies the table as a PNG image. The image is painted on a 2x canvas from
   the rendered cells using the active theme's effective background, fonts,

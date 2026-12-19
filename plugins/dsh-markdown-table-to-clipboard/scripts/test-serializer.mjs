@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Serializer and canvas-layout tests for `client.js`.
+ * Serializer, table-scope, and canvas-layout tests for `client.js`.
  *
  * `client.js` runs inside the DSH Web page, so it cannot be imported under
  * Node as-is. The pure section between the
  * `BEGIN PURE SERIALIZER` / `END PURE SERIALIZER` markers touches no DOM
  * globals, so this script lifts that section out of the real file, evaluates
  * it, and exercises it — including the DOM walker against plain-object fake
- * nodes, colour parsing/compositing, and the line wrapper with a deterministic
- * measure function.
+ * nodes, colour parsing/compositing, the line wrapper with a deterministic
+ * measure function, and the table-scope predicate.
  *
  * Zero dependencies, Node >= 22. Exit 0 on all-pass, 1 otherwise.
  */
@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope }`
 )
 const {
   normalizeCellText,
@@ -40,7 +40,8 @@ const {
   parseCssColor,
   compositeColor,
   cssColor,
-  wrapStyledRuns
+  wrapStyledRuns,
+  isCopyableTableScope
 } = build()
 
 // --- tiny harness -----------------------------------------------------------
@@ -285,6 +286,30 @@ test('wrapStyledRuns returns one empty line for empty runs', () => {
   const lines = wrapStyledRuns([], 100, measureUnit)
   eq(lines.length, 1)
   eq(lines[0].length, 0)
+})
+
+// --- isCopyableTableScope ----------------------------------------------------
+const inAssistant = { inCode: false, inPreview: false, chatFlowKind: 'assistant-step', groupPart: null, compact: false }
+
+test('isCopyableTableScope accepts assistant-reply tables', () => {
+  eq(isCopyableTableScope(inAssistant), true)
+  eq(isCopyableTableScope({ ...inAssistant, groupPart: 'answer' }), true)
+})
+test('isCopyableTableScope accepts sidebar Markdown preview tables', () => {
+  eq(isCopyableTableScope({ inCode: false, inPreview: true, chatFlowKind: null, groupPart: null, compact: false }), true)
+  eq(isCopyableTableScope({ inCode: false, inPreview: true, chatFlowKind: null, groupPart: null, compact: true }), true)
+})
+test('isCopyableTableScope rejects code hosts everywhere', () => {
+  eq(isCopyableTableScope({ ...inAssistant, inCode: true }), false)
+  eq(isCopyableTableScope({ inCode: true, inPreview: true, chatFlowKind: null, groupPart: null, compact: false }), false)
+})
+test('isCopyableTableScope rejects reasoning, compact, tool, and product tables', () => {
+  eq(isCopyableTableScope({ ...inAssistant, groupPart: 'reasoning' }), false)
+  eq(isCopyableTableScope({ ...inAssistant, compact: true }), false)
+  eq(isCopyableTableScope({ ...inAssistant, chatFlowKind: 'tool-call' }), false)
+  eq(isCopyableTableScope({ inCode: false, inPreview: false, chatFlowKind: null, groupPart: null, compact: false }), false)
+  eq(isCopyableTableScope(null), false)
+  eq(isCopyableTableScope(undefined), false)
 })
 
 if (failures.length > 0) {

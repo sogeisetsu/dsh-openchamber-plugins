@@ -1,7 +1,7 @@
 # Markdown table copy button
 
 Adds a small two-button toolbar at the top-right of every Markdown table in an
-assistant reply:
+assistant reply and in the right-sidebar Markdown file preview:
 
 - **Copy** copies **only that table** as Markdown text, so it pastes cleanly
   into documents, issues, or spreadsheets without the surrounding explanation.
@@ -18,17 +18,17 @@ behaviour is OpenChamber's `MarkdownTable` controls.
 
 ## Usage
 
-- Hover a table in an assistant reply (or reach it with the keyboard); the
-  toolbar appears at its top-right corner. On touch devices (`hover: none`) it
-  is always visible.
+- Hover a table in an assistant reply or in the right-sidebar Markdown file
+  preview (or reach it with the keyboard); the toolbar appears at its
+  top-right corner. On touch devices (`hover: none`) it is always visible.
 - Click the copy icon to copy the table as Markdown text, or the picture icon
   to copy it as a PNG image. Both are built in the browser from the rendered
   cells; nothing leaves the machine.
-- Regenerating/streaming is safe: while a reply streams, the button copies
-  the table as currently rendered.
+- Regenerating/streaming is safe: while a reply streams (or the preview is
+  still loading pages), the button copies the table as currently rendered.
 
 Out of scope (by design): CSV/TSV formats, table download, tables in reasoning
-content, tool results, and product UI.
+content, tool results, spreadsheet/PDF/Office previews, and product UI.
 
 ## Serializer rules
 
@@ -65,14 +65,15 @@ reads:
 ## How it works
 
 Client-only. A `MutationObserver` on `document.body` (rAF-throttled) scans
-assistant-step seats for `<table>` elements and inserts a toolbar into a
-`<caption>` — the table's own first child — so the shipped renderer never has
-to wrap or move the table, and a rebuilt table is simply re-decorated on the
-next scan. The caption is sticky-pinned to the right edge, keeping the button
-reachable while a wide table scrolls horizontally. A single delegated click
-listener dispatches the two actions: Markdown goes rendered rows → Markdown
-text → Clipboard API with a temporary-textarea `execCommand` fallback; image
-goes computed layout → 2x canvas → PNG blob → Clipboard API image write.
+assistant-step seats and the sidebar Markdown preview body for `<table>`
+elements and inserts a toolbar into a `<caption>` — the table's own first
+child — so the shipped renderer never has to wrap or move the table, and a
+rebuilt table is simply re-decorated on the next scan. The caption is
+sticky-pinned to the right edge, keeping the button reachable while a wide
+table scrolls horizontally. A single delegated click listener dispatches the
+two actions on both surfaces: Markdown goes rendered rows → Markdown text →
+Clipboard API with a temporary-textarea `execCommand` fallback; image goes
+computed layout → 2x canvas → PNG blob → Clipboard API image write.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
@@ -82,6 +83,10 @@ are, verified against the shipped `0.3.0-rc.1` sources:
   `assistant-step` (ChatNodeSeat). User messages render plain text (no
   `<table>` is ever produced) and tool results live under `tool-call`, so
   both stay undecorated.
+- Preview scope: any `<table>` inside `[data-document-markdown]`, the wrapper
+  the shipped sidebar document preview puts around its Markdown body.
+  Markdown tables there get the same two buttons; spreadsheet, PDF, Office,
+  and code previews do not use that renderer and stay undecorated.
 - Reasoning exclusion: grouped seats carry
   `data-chat-group-part="reasoning"`; ungrouped reasoning renders through the
   compact Markdown variant (`data-markdown-variant="compact"`). Both are
@@ -96,9 +101,9 @@ inserted.
 ## Not the same as
 
 - `dsh-table-copy` (community): hover toolbar on **every** Markdown table,
-  with PNG image export. This plugin targets assistant replies only and copies
-  Markdown text (preserving links) or a PNG image to the clipboard, with no
-  file download or preview surface.
+  with PNG image export. This plugin targets assistant replies and the
+  right-sidebar Markdown preview and copies Markdown text (preserving links)
+  or a PNG image to the clipboard, with no file download or preview surface.
 - `dsh-plugin-table-zoom` (community): an oversized-table preview popup with
   copy. This plugin adds no preview surface.
 
@@ -122,13 +127,13 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 `test-serializer.mjs` lifts the pure section out of `client.js` (between the
 `BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
-and the styled line wrapper. Breaking the cell escaping flips 3 cases red —
-keep it that way.
+the styled line wrapper, and the table-scope predicate. Breaking the cell
+escaping flips 3 cases red — keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.1.4
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.2.0
 ```
 
 Or install the release tarball from

@@ -2,7 +2,7 @@
 title: 表格上加一个复制按钮，只复制这张表格
 status: done
 created: 2026-11-15
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-19
 owner: 我
 related:
   - plugins/dsh-markdown-table-to-clipboard/
@@ -88,6 +88,13 @@ Excel 里时是干净的表格。
   Promise Blob 的 ClipboardItem，Canvas 异步绘制期间不丢用户激活。
 - 不提供图片下载或预览界面；缺少异步剪贴板或 `ClipboardItem` 时按钮显示失败叉号。
 
+## 侧边栏预览支持（2026-12-19 扩展）
+
+- 作用域加上右侧栏 Markdown 文件预览正文 `[data-document-markdown]`：其中渲染出
+  的 Markdown 表格同样获得两个按钮，复制 Markdown 文本或 PNG 图片；表格
+  （CSV/XLSX）、PDF、Office 与代码预览不加按钮。助手回复作用域与序列化/图片
+  绘制逻辑不变。
+
 ## 实现记录
 
 - 2026-11-15 —— 创建。
@@ -104,3 +111,6 @@ Excel 里时是干净的表格。
 - 2026-12-16 —— 0.1.3 增加「复制为图片」按钮：Canvas 2 倍重绘渲染表格并
   以 PNG 写入剪贴板；纯函数区补了颜色解析/合成与样式化换行测试；文案、
   README、DETAIL 中英文与插件元数据同步更新。
+- 2026-12-19 —— 0.2.0 支持侧边栏 Markdown 文件预览里的表格（复制 Markdown
+  文本或 PNG 图片）；作用域判断抽成纯函数并补了单测；README、DETAIL、语言
+  元数据、根 README 与中英文 CHANGELOG 同步。

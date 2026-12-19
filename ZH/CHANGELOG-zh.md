@@ -25,7 +25,7 @@
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
 | `dsh-git-operations` | 2.2.5 | 2.2.4 → **2.2.5** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.1.4 | 0.1.3 → **0.1.4** |
+| `dsh-markdown-table-to-clipboard` | 0.2.0 | 0.1.4 → **0.2.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.5 | 1.0.4 → **1.0.5** |
 | `dsh-model-favorites` | 2.4.13 | 2.4.12 → **2.4.13** |
 | `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
@@ -34,6 +34,9 @@
 
 - 十二个插件统一升一个 patch 版本，用于发布 README 末尾新增的 MIT 许可链接
   （指向仓库 `LICENSE`）；无运行行为变化。
+- `dsh-markdown-table-to-clipboard` 0.2.0 也给侧边栏文件预览里的 Markdown
+  表格加上同一组两个按钮：在两处都可以把表格复制为 Markdown 文本或 PNG
+  图片，使用预览自身的渲染布局与有效背景。助手回复里的表格行为不变。
 - `dsh-markdown-table-to-clipboard` 0.1.3 在工具条上增加第二个按钮，把表格
   复制为 PNG 图片。图片在 2 倍 Canvas 上按渲染后的单元格绘制，使用当前主题
   的有效背景、字体、颜色、边框与列宽，保留行内代码背景胶囊、链接样式和

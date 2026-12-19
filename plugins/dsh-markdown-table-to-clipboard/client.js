@@ -1,8 +1,9 @@
 /**
  * dsh-markdown-table-to-clipboard — copy one rendered Markdown table.
  *
- * A MutationObserver watches the conversation DOM. Every table that the
- * shipped Markdown renderer produced inside an assistant reply gets a small
+ * A MutationObserver watches the conversation DOM and the right-sidebar
+ * Markdown file preview. Every table that the shipped Markdown renderer
+ * produced inside an assistant reply or inside that preview gets a small
  * toolbar in its `<caption>`: one copy button that serializes the rendered
  * rows back to Markdown text and writes it to the clipboard, and a second one
  * that paints the rendered table onto a canvas and copies it as a PNG image.
@@ -48,6 +49,8 @@ window.__ModuleLoader__.load({
 		 */
 		const ASSISTANT_STEP_SELECTOR =
 			'[data-chat-flow-kind="assistant-step"]:not([data-chat-group-part="reasoning"])';
+		/** Wrapper the right-sidebar document preview puts around its Markdown body. */
+		const PREVIEW_SELECTOR = "[data-document-markdown]";
 		const FLASH_MS = 2000;
 
 		const DICTS = {
@@ -340,6 +343,25 @@ window.__ModuleLoader__.load({
 			}
 			if (line.length > 0 || lines.length === 0) lines.push(line);
 			return lines;
+		}
+
+		/**
+		 * Decide from DOM ancestry facts whether a table sits in a surface this
+		 * plugin decorates: an assistant reply or the right-sidebar Markdown
+		 * file preview. `scope` carries:
+		 * - `inCode`: inside `pre`, `code`, or a contenteditable host;
+		 * - `inPreview`: inside the sidebar preview's Markdown body;
+		 * - `chatFlowKind`: nearest `[data-chat-flow-kind]` value, when any;
+		 * - `groupPart`: that host's `data-chat-group-part` value, when any;
+		 * - `compact`: inside the compact Markdown variant.
+		 */
+		function isCopyableTableScope(scope) {
+			if (!scope || scope.inCode === true) return false;
+			if (scope.inPreview === true) return true;
+			if (scope.chatFlowKind !== "assistant-step") return false;
+			if (scope.groupPart === "reasoning") return false;
+			if (scope.compact === true) return false;
+			return true;
 		}
 		/* END PURE SERIALIZER */
 
@@ -831,20 +853,23 @@ window.__ModuleLoader__.load({
 			`.${BTN_CLASS}[data-state="busy"]{opacity:.6}`
 		].join("\n");
 
-		/** Is this table an assistant-reply Markdown table this plugin should decorate? */
+		/** Is this a Markdown table in a surface this plugin should decorate? */
 		function isCopyableTable(table) {
 			if (!table || !table.isConnected) return false;
 			if (table.rows.length === 0) return false;
-			if (table.closest("pre, code, [contenteditable='true']") !== null) return false;
-			// The *nearest* flow-kind ancestor must be the assistant step itself:
-			// tool results render their own Markdown tables under `tool-call`.
+			// The *nearest* flow-kind ancestor must be the assistant step itself
+			// for conversation tables: tool results render their own Markdown
+			// tables under `tool-call`. Sidebar preview tables are scoped separately.
 			const kindHost = table.closest("[data-chat-flow-kind]");
-			if (kindHost === null || kindHost.dataset.chatFlowKind !== "assistant-step") return false;
-			if (kindHost.dataset.chatGroupPart === "reasoning") return false;
-			// Ungrouped seats carry no group-part; their reasoning renders in the
-			// compact variant, which must stay undecorated like grouped reasoning.
-			if (table.closest('[data-markdown-variant="compact"]') !== null) return false;
-			return true;
+			return isCopyableTableScope({
+				inCode: table.closest("pre, code, [contenteditable='true']") !== null,
+				inPreview: table.closest(PREVIEW_SELECTOR) !== null,
+				chatFlowKind: kindHost === null ? null : kindHost.dataset.chatFlowKind ?? null,
+				groupPart: kindHost === null ? null : kindHost.dataset.chatGroupPart ?? null,
+				// Ungrouped seats carry no group-part; their reasoning renders in the
+				// compact variant, which must stay undecorated like grouped reasoning.
+				compact: table.closest('[data-markdown-variant="compact"]') !== null
+			});
 		}
 
 		/** Keep the accessible name and the hover hint (`title`) in sync. */
@@ -879,7 +904,8 @@ window.__ModuleLoader__.load({
 		}
 
 		function scanTables() {
-			for (const table of document.querySelectorAll(`${ASSISTANT_STEP_SELECTOR} table`)) {
+			const selector = `${ASSISTANT_STEP_SELECTOR} table, ${PREVIEW_SELECTOR} table`;
+			for (const table of document.querySelectorAll(selector)) {
 				if (!isCopyableTable(table)) continue;
 				decorateTable(table);
 			}
