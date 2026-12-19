@@ -64,7 +64,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.5
 | [`install-review`](../skills/install-review) | 安装前只读审查技能、DSH 插件、npm 包、tarball 或 GitHub 仓库，最终给出 `PASS` / `WARN` / `BLOCK`。 | `skill-vetter`（A 轨）与自建插件审查（B 轨）合并 |
 | [`init`](../skills/init) | 扫描仓库，用已核实的命令、架构与约定创建或改进项目根目录的 `AGENTS.md`；不碰全局指令文件。 | OpenCode `/init` 行为，DSH 原生实现 |
 | [`catch-up`](../skills/catch-up) | 离开一段时间后帮你重新定位项目：git 状态、最近工作、可选的会话历史，最后给出一屏结论和一个实质性的下一步。只读。 | OpenChamber 的 `/catch-up`，已做 DSH 适配 |
-| [`verification-planning`](../skills/verification-planning) | 在非平凡改动前设计项目专属的证据路径，并在实现后报告证据是成立、受限还是被推翻。 | OMO Slim 的 `verification-planning`，已做 DSH 适配 |
+| [`verification-planning`](../skills/verification-planning) | 当现有检查无法判定改动是否正确时，设计项目专属的证据路径，并在实现后报告证据是成立、受限还是被推翻。 | OMO Slim 的 `verification-planning`，已做 DSH 适配 |
 | [`simplify`](../skills/simplify) | 行为等价地简化代码：五条原则、一次改一处、跟随项目约定、用可复现证据验证。 | OMO Slim 的 `simplify`，已做 DSH 适配 |
 | [`deepwork`](../skills/deepwork) | 把大型高风险工作拆成多个 pass，用 lane、独立评审 gate 和 step-back 推进，并映射到 DSH 的 Goal / Plan / Todo / Subagent。 | OMO Slim 的 `deepwork` 原则，已做 DSH 适配 |
 | [`dsh-surface-check`](../skills/dsh-surface-check) | 在给用户任何界面操作建议前，判定当前会话是 Desktop、浏览器 Web 还是 CLI/headless，避免让桌面端用户按 F5。 | 自写，DSH 原生 |
@@ -115,7 +115,7 @@ skills/
   install-review/       # pre-install review of skills, plugins, npm packages
   init/                 # initialize project AGENTS.md (/init)
   catch-up/             # post-absence project orientation (read-only)
-  verification-planning/ # design the evidence path before a non-trivial change
+  verification-planning/ # design evidence path when existing checks cannot decide
   simplify/             # behavior-preserving code cleanup
   deepwork/             # multi-pass workflow for large, high-risk work
   dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
