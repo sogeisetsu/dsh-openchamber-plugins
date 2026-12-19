@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Markdown table copy button",
-    "description": "Adds small copy buttons at the top-right of Markdown tables in assistant replies. One click copies only that table as Markdown text — links are preserved as [label](url), bold and italic markers are dropped, and column alignment is kept when the renderer marks it — or paints it onto a canvas as a PNG image using the page background and the table's own fonts, colours, borders, and alignment. Paste the text cleanly into documents, issues, or spreadsheets without the surrounding explanation.",
+    "description": "Adds small copy buttons at the top-right of Markdown tables in assistant replies and the right-sidebar Markdown file preview. One click copies only that table as Markdown text — links are preserved as [label](url), bold and italic markers are dropped, and column alignment is kept when the renderer marks it — or paints it onto a canvas as a PNG image using the page background and the table's own fonts, colours, borders, and alignment. Paste the text cleanly into documents, issues, or spreadsheets without the surrounding explanation.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -1,25 +1,27 @@
 # Markdown table copy button
 
 Adds a small copy button at the top-right of every Markdown table in an
-assistant reply. One click copies **only that table** as Markdown text — no
-surrounding explanation — ready to paste into a document, an issue, or a
-spreadsheet. A second button beside it copies the table as a PNG image instead.
-Each button briefly turns into a check mark on success (2 seconds) or a cross
-when the clipboard write fails.
+assistant reply and in the right-sidebar Markdown file preview. One click
+copies **only that table** as Markdown text — no surrounding explanation —
+ready to paste into a document, an issue, or a spreadsheet. A second button
+beside it copies the table as a PNG image instead. Each button briefly turns
+into a check mark on success (2 seconds) or a cross when the clipboard write
+fails.
 
 ## Usage
 
-- Hover a table in an assistant reply (or focus it with the keyboard); the
-  toolbar appears at the table's top-right corner, and hovering a button shows
-  its hint ("Click to copy this table" for Markdown, "Copy table as image" for
-  PNG). On touch devices the buttons are always visible.
+- Hover a table in an assistant reply or in the right-sidebar Markdown file
+  preview (or focus it with the keyboard); the toolbar appears at the table's
+  top-right corner, and hovering a button shows its hint ("Click to copy this
+  table" for Markdown, "Copy table as image" for PNG). On touch devices the
+  buttons are always visible.
 - Click the copy icon and paste Markdown, or click the picture icon and paste
   the table as an image. Nothing is sent anywhere: the table is serialized or
   painted from the rendered cells in the browser and written straight to the
   clipboard.
-- Tables in reasoning content, tool results, and product UI (settings,
-  plugin lists) get no button. User messages render as plain text and cannot
-  contain tables.
+- Tables in reasoning content, tool results, spreadsheet/PDF/Office previews,
+  and product UI (settings, plugin lists) get no button. User messages render
+  as plain text and cannot contain tables.
 
 ## Serializer rules
 
@@ -52,13 +54,15 @@ when the clipboard write fails.
   assistant tables and never moves or rewrites shipped nodes.
 - There is no public table slot in the shipped Chat contracts, so the plugin
   relies on the assistant row seam (`data-chat-flow-kind="assistant-step"`,
-  excluding reasoning seats) documented in the repository README. A DSH
-  upgrade that renames the seam fails soft: no buttons, messages unaffected.
+  excluding reasoning seats) and the sidebar Markdown preview body wrapper
+  (`[data-document-markdown]`) documented in the repository README. A DSH
+  upgrade that renames either seam fails soft: no buttons, messages and
+  previews unaffected.
 - Not the same as the community `dsh-table-copy` (hover toolbar on every
   Markdown table, Markdown + PNG image export) or `dsh-plugin-table-zoom`
   (oversized-table preview popup): this plugin decorates assistant replies
-  only and copies Markdown text or a PNG image to the clipboard, with no file
-  download or preview surface.
+  and the right-sidebar Markdown preview, and copies Markdown text or a PNG
+  image to the clipboard, with no file download or preview surface.
 
 ## License
 
