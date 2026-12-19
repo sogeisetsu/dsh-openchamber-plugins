@@ -409,6 +409,20 @@ export function isAllowedChainCommand(args, workdir, workspaceRoot) {
 }
 
 /**
+ * Validate the optional final `push` link of a chain. `push` is the only
+ * network command a chain accepts, and only as its last link; it runs as its
+ * own sandboxed Git invocation with Host-provided credentials after every
+ * local link has succeeded, so credentials never reach the local commands.
+ */
+export function isAllowedChainPushCommand(args) {
+  if (!Array.isArray(args) || args.length === 0) return false
+  if (args.some((item) => typeof item !== 'string' || item.includes('\0'))) return false
+  if (args[0] !== 'push') return false
+  return !args.some((item) => BATCH_DENIED_OPTIONS.has(item)
+    || BATCH_DENIED_PREFIXES.some((prefix) => item.startsWith(prefix)))
+}
+
+/**
  * Extract the path-like value of an inline option (`--file=…`, `-F…`, `-t…`).
  * Returns undefined when the option carries no filesystem value.
  */
@@ -568,23 +582,26 @@ const BATCH_MODES = {
  * The caller is responsible for redacting the final string before returning
  * it to the model; this function renders unfiltered text.
  */
-export function parseBatchResult(result, queries, nonce, options = {}) {
-  const { mode, platform = process.platform, kind = 'batch', compact = false } = options
+function renderBatchBlocks(result, queries, nonce, options = {}) {
+  const {
+    mode, platform = process.platform, kind = 'batch', compact = false,
+    startIndex = 0, total = queries.length,
+  } = options
   const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
   const { prefix } = flavor
   const segments = parseSegments(result, queries.length, nonce)
   const { out, err, codes, started } = segments
 
-  if (segments.unsupported) return `[${prefix}: requires PowerShell 7; use args]`
+  if (segments.unsupported) return { unsupported: true }
 
   const base = renderGitResult(result)
-  if (segments.desync) return `${base}\n[${prefix}: parse desync]`
+  if (segments.desync) return { desync: true, base }
 
   const failed = []
   let notRunCount = 0
   const blocks = []
   queries.forEach((args, index) => {
-    const label = `[${index + 1}/${queries.length}] git ${args.join(' ')}`
+    const label = `[${startIndex + index + 1}/${total}] git ${args.join(' ')}`
     if (!started[index]) {
       notRunCount += 1
       blocks.push(`${label}\n[not run: ${flavor.notRun}]`)
@@ -613,11 +630,21 @@ export function parseBatchResult(result, queries, nonce, options = {}) {
     const spills = [result.stdout?.spillPath, result.stderr?.spillPath].filter((value) => typeof value === 'string')
     notes.push(`[${prefix}: output truncated${spills.length > 0 ? `; 完整输出: ${spills.join(', ')}` : ''}; spill 可能覆盖多段]`)
   }
-  const footnote = flavor.footnote(failed.length)
+  return { prefix, flavor, blocks, failed, notRunCount, notes }
+}
+
+export function parseBatchResult(result, queries, nonce, options = {}) {
+  const { kind = 'batch' } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const parts = renderBatchBlocks(result, queries, nonce, options)
+  if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
+  if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+  const notes = [...parts.notes]
+  const footnote = flavor.footnote(parts.failed.length)
   if (footnote !== undefined) notes.push(footnote)
-  const counts = `${queries.length} commands, ${failed.length} failed`
-    + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
-  return `${blocks.join('\n')}\n[${prefix}: ${counts}]`
+  const counts = `${queries.length} commands, ${parts.failed.length} failed`
+    + (parts.notRunCount > 0 ? `, ${parts.notRunCount} not run` : '')
+  return `${parts.blocks.join('\n')}\n[${parts.prefix}: ${counts}]`
     + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
 }
 
@@ -1116,17 +1143,26 @@ export function validateArgs(value, limits = {}) {
     if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
       throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays`)
     }
-    for (const link of value.chain) {
+    value.chain.forEach((link, index) => {
       if (!Array.isArray(link) || link.length === 0 || !link.every((item) => typeof item === 'string')) {
         throw new Error('invalid arguments: each chain link must be a non-empty array of strings')
       }
       if (link.some((item) => item.includes('\0'))) {
         throw new Error('invalid arguments: args must not contain NUL bytes')
       }
+      if (link[0] === 'push') {
+        if (index !== value.chain.length - 1 || value.chain.length === 1) {
+          throw new Error(`invalid arguments: only a final push may end a chain after a local write command: ${link.join(' ')}`)
+        }
+        if (!isAllowedChainPushCommand(link)) {
+          throw new Error(`invalid arguments: chain push command is not allowed: ${link.join(' ')}`)
+        }
+        return
+      }
       if (!CHAIN_COMMANDS.has(link[0])) {
         throw new Error(`invalid arguments: chain command is not a local write command: ${link.join(' ')}`)
       }
-    }
+    })
     if (process.platform !== 'win32') {
       throw new Error('invalid arguments: chain is only supported on Windows')
     }
@@ -1834,7 +1870,13 @@ export function compactResultForCommand(args, result) {
   if (typeof stdout !== 'string' || stdout === '') return result
   const compacted = compactGitStdout(command, stdout)
   if (!compacted.changed) return result
-  const spillPath = writeCompactSpill(resultSpillText(result))
+  let spillPath
+  try {
+    spillPath = writeCompactSpill(resultSpillText(result))
+  } catch {
+    // Compaction is an optimization; a spill-write failure must not fail Git.
+    return result
+  }
   return {
     ...result,
     stdout: { ...result.stdout, text: compacted.text },
@@ -1940,7 +1982,8 @@ export function apply(ctx, config = {}) {
       + '`status -sb` already reports the branch. '
       + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
       + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
-      + 'so a failed step stops the rest. Keep network commands in `args` one at a time. '
+      + 'so a failed step stops the rest. A final `push` link is allowed and runs only after every local step succeeds; '
+      + 'keep other network commands in `args` one at a time. '
       + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
       + 'to remove a call entirely.',
   })
@@ -1951,7 +1994,7 @@ export function apply(ctx, config = {}) {
       + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
       + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
       + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
-      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes. '
+      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
       + 'because global/system config writes are outside the sandbox.',
     parameters: {
@@ -1981,13 +2024,14 @@ export function apply(ctx, config = {}) {
         chain: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: `Up to ${limits.chainMax} dependent local Git commands in one shell call on Windows, `
+          description: `Up to ${limits.chainMax} dependent Git commands in one shell call on Windows, `
             + 'for example [["add","README.md"],["commit","-m","update"]]. '
             + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
             + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
             + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
             + 'switch -c/-C create a branch and are accepted. '
-            + 'No network commands, no global config options, no interactive editors; file-option values '
+            + 'A single final `push` link is allowed: it runs as a separate credentialed Git invocation only after every local link succeeds. '
+            + 'No network commands besides the final push, no global config options, no interactive editors; file-option values '
             + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
             + '(inside the cwd repo under full access). '
             + 'Git has no transaction rollback: changes from earlier successful steps remain. '
@@ -2034,6 +2078,9 @@ export function apply(ctx, config = {}) {
       const confined = isConfinedMode(mode) && ctx.shell.sandboxMode !== undefined
       const batched = Array.isArray(args.queries)
       const chained = Array.isArray(args.chain)
+      const chainHasPush = chained && args.chain.at(-1)?.[0] === 'push'
+      const localChain = chainHasPush ? args.chain.slice(0, -1) : (chained ? args.chain : undefined)
+      const pushArgs = chainHasPush ? args.chain.at(-1) : undefined
       // Batch modes work in ANY Windows session: the speed win comes from
       // sharing one shell process, not from confinement, and no credential is
       // involved. (Non-Windows is rejected earlier in validateArgs.)
@@ -2042,11 +2089,15 @@ export function apply(ctx, config = {}) {
       // so paths are validated against the cwd repo itself instead.
       const chainRoot = confined ? policy?.workspaceRoot : undefined
       if (chained) {
-        for (const link of args.chain) {
-          if (!isAllowedChainCommand(link, workdir, chainRoot)) {
+        args.chain.forEach((link, index) => {
+          const isTrailingPush = index === args.chain.length - 1 && link[0] === 'push'
+          const ok = isTrailingPush
+            ? isAllowedChainPushCommand(link)
+            : isAllowedChainCommand(link, workdir, chainRoot)
+          if (!ok) {
             throw new Error(`invalid chain command: ${link.join(' ')}`)
           }
-        }
+        })
       }
       const nonce = batched || chained ? randomUUID() : undefined
       const assist = batched || chained
@@ -2078,7 +2129,7 @@ export function apply(ctx, config = {}) {
       let request
       if (chained) {
         request = {
-          command: buildChainCommand(process.platform, args.chain, nonce, limits.chainMax),
+          command: buildChainCommand(process.platform, localChain, nonce, limits.chainMax),
           ...requestBase,
         }
       } else if (batched) {
@@ -2131,8 +2182,116 @@ export function apply(ctx, config = {}) {
         return value
       }
 
+      const runPushStep = async (argv) => {
+        const pushAssist = await credentialConfig(argv, workdir, confined, remoteUrlCache)
+        const pushEnv = {
+          ...buildGitEnv(process.platform, pushAssist.config),
+          GIT_PAGER: 'cat',
+          NO_COLOR: '1',
+        }
+        const pushRequest = {
+          command: buildCommand(process.platform, argv),
+          env: pushEnv,
+          ...(workdir !== undefined ? { workdir } : {}),
+          ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+          ...(policy !== undefined ? { sandboxPolicy: policy } : {}),
+        }
+        let pushSpec
+        try {
+          pushSpec = ctx.shell.resolve(pushRequest)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        const pushDirectRuntime = policy === undefined ? undefined : directRuntimeFor(ctx, mode)
+        if (pushDirectRuntime !== undefined) {
+          try {
+            const pushResult = await runDirectGit({
+              runtime: pushDirectRuntime,
+              spec: pushSpec,
+              gitArgs: argv,
+              workdir: pushSpec.workdir,
+              env: { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...pushEnv },
+              policy,
+              signal,
+              stdin: undefined,
+            })
+            return { result: pushResult, assist: pushAssist }
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            throw wrapFailure(error)
+          }
+        }
+        let pushHandle
+        try {
+          pushHandle = await ctx.shell.execute(pushSpec)
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        let pushValue
+        try {
+          pushValue = await pushHandle.result()
+        } catch (error) {
+          throw signal && signal.aborted ? abortError() : wrapFailure(error)
+        }
+        if (pushValue.aborted) throw abortError()
+        return { result: pushValue, assist: pushAssist }
+      }
+
+      const finishChainWithPush = async (localResult) => {
+        const total = args.chain.length
+        const flavor = BATCH_MODES.chain
+        const parts = renderBatchBlocks(localResult, localChain, nonce, {
+          mode, platform: process.platform, kind: 'chain', compact: compactOutput,
+          startIndex: 0, total,
+        })
+        if (parts.unsupported) return `[${flavor.prefix}: requires PowerShell 7; use args]`
+        if (parts.desync) return `${parts.base}\n[${flavor.prefix}: parse desync]`
+        const blocks = [...parts.blocks]
+        const notes = [...parts.notes]
+        let failedCount = parts.failed.length
+        let notRunCount = parts.notRunCount
+        const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
+        const localSucceeded = failedCount === 0
+          && notRunCount === 0
+          && localResult.exitCode === 0
+          && localResult.timedOut !== true
+          && localResult.aborted !== true
+          && localResult.sandbox?.denied !== true
+          && localResult.sandbox?.runnerFailed !== true
+        if (!localSucceeded) {
+          notRunCount += 1
+          blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
+        } else {
+          const { result: pushResult, assist: pushAssist } = await runPushStep(pushArgs)
+          const pushLocalPaths = localPathTargets(pushArgs)
+          const pushBase = renderGitResult(pushResult)
+          const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
+            localPath: pushLocalPaths.length > 0,
+          })
+          const pushHints = buildFailureHints(pushResult, {
+            mode,
+            assist: pushAssist,
+            command: 'push',
+            platform: process.platform,
+            localPath: pushLocalPaths.length > 0,
+            localPaths: pushLocalPaths,
+            credentialHintAdded: pushWithCredential !== pushBase,
+          })
+          blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
+          if (pushResult.exitCode !== 0) failedCount += 1
+        }
+        const footnote = flavor.footnote(failedCount)
+        if (footnote !== undefined) notes.push(footnote)
+        const counts = `${total} commands, ${failedCount} failed`
+          + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
+        return `${blocks.join('\n')}\n[${flavor.prefix}: ${counts}]`
+          + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
+      }
+
       let result = await runOnce()
       if (chained) {
+        if (chainHasPush) return finalizeToolText(await finishChainWithPush(result))
         return finalizeToolText(parseBatchResult(result, args.chain, nonce, {
           mode, platform: process.platform, kind: 'chain', compact: compactOutput,
         }))

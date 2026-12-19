@@ -32,6 +32,7 @@ import {
   isInside,
   isAllowedBatchQuery,
   isAllowedChainCommand,
+  isAllowedChainPushCommand,
   isPartialPushFailure,
   classifySandboxRunnerFailure,
   compactGitStdout,
@@ -1040,7 +1041,7 @@ if (process.platform === 'win32') {
     assert.throws(() => validateArgs({ chain, args: ['status'] }), /exactly one/)
     assert.throws(() => validateArgs({ chain, queries: [['status']] }), /exactly one/)
     assert.throws(() => validateArgs({ chain: new Array(5).fill(['add', 'x']) }), /1 to 4/)
-    assert.throws(() => validateArgs({ chain: [['push']] }), /not a local write command/)
+    assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
     assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
   })
 
@@ -1775,6 +1776,175 @@ await testAsync('apply leaves args output raw when compactOutput is off', async 
   assert.match(text, /Author: Tester/)
   assert.doesNotMatch(text, /output compacted/)
 })
+
+// --- L. chain with an optional trailing push --------------------------------
+
+test('isAllowedChainPushCommand accepts only a push with safe options', () => {
+  assert.equal(isAllowedChainPushCommand(['push']), true)
+  assert.equal(isAllowedChainPushCommand(['push', 'origin', 'main']), true)
+  assert.equal(isAllowedChainPushCommand(['push', '-u', 'origin', 'HEAD:main']), true)
+  for (const link of [
+    [], ['fetch'], ['push', '--output=x'], ['push', '-c', 'x=y'],
+    ['push', 'a\0b'], ['push', '--git-dir=C:\\other'],
+  ]) {
+    assert.equal(isAllowedChainPushCommand(link), false, link.join(' '))
+  }
+})
+
+if (process.platform === 'win32') {
+  test('validateArgs allows one trailing push and rejects misplaced push links', () => {
+    validateArgs({ chain: [['add', 'a.txt'], ['push']] })
+    validateArgs({ chain: [['commit', '-m', 'x'], ['push', 'origin', 'main']] })
+    assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
+    assert.throws(() => validateArgs({ chain: [['push'], ['add', 'x']] }), /only a final push/)
+    assert.throws(
+      () => validateArgs({ chain: [['add', 'x'], ['push'], ['commit', '-m', 'x']] }),
+      /only a final push/,
+    )
+    assert.throws(
+      () => validateArgs({ chain: [['add', 'x'], ['push', '--output=x']] }),
+      /chain push command is not allowed/,
+    )
+  })
+
+  function chainLocalResult(command, codes) {
+    const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(command)?.[1] ?? ''
+    const out = []
+    const err = []
+    codes.forEach((code, index) => {
+      out.push(`${nonce}_S_${index}_O`, `${nonce}_O_${index}_local ${index}`, `${nonce}_X_${index}_${code}`)
+      err.push(`${nonce}_S_${index}_E`)
+    })
+    return {
+      stdout: { text: out.join('\n') },
+      stderr: { text: err.join('\n') },
+      exitCode: codes.at(-1),
+    }
+  }
+
+  function fakeChainPushContext(options = {}) {
+    const mode = options.mode ?? 'workspace-write'
+    const localCodes = options.localCodes ?? [0]
+    const pushResult = options.pushResult ?? {
+      stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
+      stderr: { text: '' },
+      exitCode: 0,
+    }
+    const state = { executions: 0, commands: [], requests: [], tool: undefined }
+    apply({
+      get: (key) => (key === 'sandboxPolicy'
+        ? { resolve: () => ({ mode, workspaceRoot: process.cwd() }) }
+        : undefined),
+      systemPrompt: { section() {} },
+      tools: { register(tool) { state.tool = tool } },
+      workingDirectory: { ensure: async () => process.cwd() },
+      shell: {
+        sandboxMode: mode === 'danger-full-access' ? undefined : mode,
+        resolve: (request) => {
+          state.commands.push(request.command)
+          state.requests.push(request)
+          return {
+            ...request,
+            timeoutMs: request.timeoutMs ?? 120000,
+            workdir: request.workdir ?? process.cwd(),
+            stdoutMaxBytes: request.stdoutMaxBytes ?? 64000,
+            onExpiry: 'kill',
+          }
+        },
+        execute: async (spec) => ({
+          result: async () => {
+            state.executions += 1
+            if (state.executions === 1) return chainLocalResult(spec.command, localCodes)
+            return pushResult
+          },
+        }),
+      },
+    })
+    return { tool: state.tool, state }
+  }
+
+  await testAsync('apply runs a chain local links then a separate credentialed push', async () => {
+    const { tool, state } = fakeChainPushContext({ localCodes: [0, 0] })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.equal(state.commands.length, 2)
+    assert.match(state.commands[0], /'add' 'README\.md'/)
+    assert.match(state.commands[0], /'commit' '-m' 'msg'/)
+    assert.doesNotMatch(state.commands[0], /'push'/)
+    assert.match(state.commands[1], /'push' 'origin' 'main'/)
+    assert.match(text, /\[1\/3\] git add README\.md \(exit 0\)/)
+    assert.match(text, /\[2\/3\] git commit -m msg \(exit 0\)/)
+    assert.match(text, /\[3\/3\] git push origin main \(exit 0\)/)
+    assert.match(text, /\[chain: 3 commands, 0 failed\]/)
+    assert.doesNotMatch(text, /not run/)
+    // The local chain shell never receives a credential header.
+    assert.equal(state.requests[0].env.GIT_CONFIG_COUNT, '2')
+    assert.equal(
+      Object.values(state.requests[0].env).some((value) => String(value).includes('Authorization')),
+      false,
+    )
+  })
+
+  await testAsync('apply does not run a trailing push when a local link fails', async () => {
+    const { tool, state } = fakeChainPushContext({ localCodes: [0, 1] })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.equal(state.executions, 1)
+    assert.equal(state.commands.length, 1)
+    assert.doesNotMatch(state.commands[0], /'push'/)
+    assert.match(text, /\[2\/3\] git commit -m msg \(exit 1\)/)
+    assert.match(text, /\[3\/3\] git push\n\[not run: 前一条命令失败，fail-fast 已停止，本条未执行\]/)
+    assert.match(text, /\[chain: 3 commands, 1 failed, 1 not run\]/)
+    assert.match(text, /失败点之前的命令已生效/)
+  })
+
+  await testAsync('apply reports a failed trailing push inside the chain result', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      pushResult: {
+        stdout: { text: '' },
+        stderr: { text: 'fatal: failed to push some refs\n' },
+        exitCode: 128,
+      },
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.match(text, /\[2\/2\] git push \(exit 128\)/)
+    assert.match(text, /failed to push some refs/)
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /失败点之前的命令已生效/)
+  })
+
+  await testAsync('apply reports a partial push success on a chain trailing push', async () => {
+    const { tool } = fakeChainPushContext({
+      localCodes: [0],
+      pushResult: {
+        stdout: { text: '' },
+        stderr: { text: 'error: update_ref failed for ref refs/remotes/origin/main: cannot lock ref\n' },
+        exitCode: 0,
+      },
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+    assert.match(text, /\[partial success: 远端已更新/)
+  })
+
+  await testAsync('apply rejects a non-final push link before executing anything', async () => {
+    const { tool, state } = fakeChainPushContext()
+    await assert.rejects(
+      () => tool.execute({ chain: [['push'], ['commit', '-m', 'x']] }, {}),
+      /only a final push/,
+    )
+    assert.equal(state.executions, 0)
+  })
+}
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exitCode = 1
