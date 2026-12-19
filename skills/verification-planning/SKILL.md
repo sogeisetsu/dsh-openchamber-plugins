@@ -1,22 +1,42 @@
 ---
 name: verification-planning
-description: "Plan a credible evidence path before a non-trivial change: name the claim, pick the minimum decisive evidence, and report established / limited / refuted afterwards. Use when success would otherwise rest on \"the existing tests pass\", or when the user asks 怎么证明 / 验收路径 / 这个改动怎么验证. Small mechanical changes skip it."
+description: "Plan a credible evidence path when a behavior or state change is not already covered by an existing check that would fail if the change were wrong — name the claim, pick the minimum decisive evidence, and report established / limited / refuted afterwards. Use when success would otherwise rest only on \"the existing tests pass\", when a fix/refactor/migration crosses a boundary, or when the user asks 怎么证明 / 验收路径 / 这个改动怎么验证. Skip docs, formatting, or pure renames covered by existing checks."
 user-invocable: false
 ---
 
 # Verification planning — design the evidence path before the change
 
-Before changing a non-trivial system, build an evidence path: a project-specific
-route from the claim being made to evidence that can establish, limit, or refute
-it. The purpose is not to pick a familiar technique; it is to decide how this
-system can reveal the truth of this particular change.
+When an existing check cannot decide whether a change is correct, build an
+evidence path: a project-specific route from the claim being made to evidence
+that can establish, limit, or refute it. The purpose is not to pick a familiar
+technique; it is to decide how this system can reveal the truth of this
+particular change.
+
+## Quick triage (30 seconds)
+
+Ask: "Which existing command or test proves this change is correct — and would
+it fail if I got the change wrong?"
+
+- If the answer is a concrete check that is specific to this change, skip this
+  skill and run it as the project requires.
+- If you can only answer "run the suite and hope it stays green", or you would
+  have to reason about a failure mode the checks cannot see, use this skill.
 
 ## When to use
 
-- Before a feature, bug fix, refactor, migration, or cross-system change.
-- When the user asks 怎么证明 / 验收路径 / 这个改动怎么验证, or when a change's
-  success would otherwise rest only on "the existing tests pass."
-- Small mechanical changes: use ordinary project checks and skip this skill.
+Use this when any of the following is true before you change code:
+
+- A new feature, bug fix, refactor, or migration changes behavior or state, and
+  no existing check would clearly fail if that change were wrong.
+- The change crosses a boundary: between components/services, an API or data
+  format, permissions, persistence, concurrency, or an external integration.
+- Success would otherwise rest only on "the existing tests pass" while those
+  tests do not exercise the changed behavior.
+- The user asks 怎么证明 / 验收路径 / 这个改动怎么验证.
+
+Skip it when ordinary project checks already decide the outcome: docs, comments,
+formatting, typos, pure renames, or a change whose existing test/type check
+fails specifically when the change is wrong.
 
 Read the repository's `AGENTS.md` and any release instructions first. Their
 required checks remain mandatory; this skill decides what additional evidence
