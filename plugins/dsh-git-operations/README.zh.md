@@ -2,7 +2,7 @@
 
 新增一个 `git` 工具：智能体在**只有工作区写权限（`workspace-write`）**的会话里就能执行 clone / fetch / pull / push 和本地 Git，不再因为 Git 需要访问网络而把会话提到完全权限。
 
-当前版本：**2.0.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.1.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 本包含两个插件行：`git` 工具本身，以及随包提供的 **`git-usage-report` 技能**（见文末）。两者可单独开关。
 
@@ -206,7 +206,7 @@ abc123 docs: ...
 node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ```
 
-报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时，以及批量的采用情况——例如有多少 `add → commit` 走了一次 `chain`、有多少仍是两次独立调用。
+报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（`add → commit` 走一次 `chain` 还是两次独立调用，以及末尾带 `push` 的链），以及输出压缩情况（显式 `compact: true` / `compact: false` / 省略的计数，以及带 `[output compacted` spill 标记的结果数量）。
 
 | 项 | 位置 |
 |---|---|

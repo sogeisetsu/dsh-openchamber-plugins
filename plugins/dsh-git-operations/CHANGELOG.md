@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 — 2026-12-19
+
+- **Bundled `git-usage-report` skill refreshed for the 1.6–2.0 tool changes.**
+  - Skill body and description now cover the optional trailing `push` in
+    `chain` (including its separate credentialed invocation and latency
+    implication), output compaction (`compact: true` / `compact: false` /
+    omitted, and the `[output compacted` spill marker), and the new validation
+    errors (`only a final push …`, `chain push command is not allowed`,
+    `compact must be a boolean`).
+  - The analysis script reports `compaction` counters (compactable `args` /
+    `queries` calls, explicit true/false, omitted, results carrying the spill
+    marker) and `chainTrailingPush` in adoption; Markdown output gains a
+    "chains ending in push" adoption row and an "Output compaction" section
+    noting that archives do not record the plugin version or profile config.
+  - Skill contract test asserts the new body sections (6 skill tests).
+
 ## 2.0.0 — 2026-12-19
 
 - **Breaking (model-facing schema): optional `compact` parameter, compaction on
