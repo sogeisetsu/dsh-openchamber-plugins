@@ -1,6 +1,6 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
-  "description": "Adds small copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview. One click copies only that table as Markdown text for documents, issues, or spreadsheets, or paints it as a PNG image for the clipboard.",
+  "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, plus a footer component showing each answer's duration and copying the whole answer as a PNG image.",
   "version": "0.3.0",
   "type": "module",
   "main": "index.js",
@@ -31,7 +31,10 @@
     "markdown",
     "table",
     "copy",
-    "clipboard"
+    "clipboard",
+    "answer",
+    "duration",
+    "image"
   ],
   "license": "MIT",
   "dsh": {
