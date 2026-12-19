@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
 
-当前版本：**2.2.6**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.3.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -51,7 +51,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `push` 时 Host 解析的是 **push** URL；定位命令时会跳过前置全局选项（`-c`、`-C`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
 - 该次调用中，沙箱 Git 进程及其子进程能看到凭据；请只在可信工作区使用。插件不缓存凭据。SSH 远端不走这条路径；额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现。
 - 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` 只把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`HEAD:main` 这样的 refspec 不会被当成远端名探测。
-- 可选代理回退：在插件配置里设置 `fallbackProxy`，或设置环境变量 `DSH_GIT_FALLBACK_PROXY`。`ls-remote` / `fetch` 遇瞬时失败会自动重试一次，并用 `-c http.proxy=<值>` 前置参数，除非 `args` 里已经指定了代理；重试成功会显示说明。`push` 与 `clone` 不会自动重试，`push` 会提示可重试。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
+- 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；重试成功会显示说明。`push` 与 `clone` 不会自动重试，`push` 会提示可重试。网络提示在检测到代理时直接给出准确地址（隐藏凭据），否则把占位地址明确标为示例地址。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
 
 ## 输出压缩
 
@@ -76,14 +76,14 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 
 ## 可能看到的失败提示
 
-只有在受限 Windows 会话下，工具才会追加说明：
+网络、权限和部分成功提示在任意权限模式下都会追加；沙箱专属说明（沙箱路径拒绝、凭据 helper 失败和本地传输限制）仍只在受限 Windows 会话出现：
 
 | 现象 | 含义 | 追加内容 |
 |---|---|---|
 | `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写`；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可修复缺失标签 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
-| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 填入你自己的代理后可复制，如 `["-c", "http.proxy=http://proxy.example:8080", "fetch", "origin"]`，或设置 `HTTPS_PROXY` |
+| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 检测到代理时给出可直接复制的带代理命令（凭据隐藏），否则给出明确标注为示例的地址，如 `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`；`ls-remote` / `fetch` 会自动重试一次 |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
 
 ## 限制与安全边界
@@ -95,7 +95,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。**Git 没有事务**：链中已成功的步骤不会回滚；失败后请自行检查暂存区和工作区。
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。批量上限默认 4，可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到 4。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
-- 失败提示与网络重试只在受限 Windows 会话追加/生效；`queries` / `chain` 批处理在任意 Windows 会话可用。
+- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效；`push` 与 `clone` 不会自动重试。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
 ## 随包提供的技能：`git-usage-report`
 
