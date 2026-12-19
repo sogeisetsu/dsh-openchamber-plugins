@@ -93,6 +93,9 @@ await testAsync('get returns the skill body and keeps the resource base', async 
   assert.match(definition.content, /analyze-git-usage\.mjs/)
   assert.match(definition.content, /--hours/)
   assert.match(definition.content, /Read-only/)
+  assert.match(definition.content, /Output compaction/)
+  assert.match(definition.content, /trailing `push`/)
+  assert.match(definition.content, /compact must be a boolean/)
 })
 
 await testAsync('get tolerates being called for the same candidate repeatedly', async () => {

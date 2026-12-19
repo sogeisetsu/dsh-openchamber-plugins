@@ -135,10 +135,10 @@ function redactUrls(text) {
 }
 
 /**
- * Best-effort text of a failed tool result. The archive stores the model-facing
- * message; when it is absent, fall back to the raw error value.
+ * Text of a tool result stored in the archive (the model-facing content), or
+ * an empty string when the event has none.
  */
-function errorTextOf(event) {
+function resultTextOf(event) {
   const content = event.data?.message?.content
   const parts = []
   if (Array.isArray(content)) {
@@ -146,8 +146,17 @@ function errorTextOf(event) {
       if (item && item.type === 'text' && typeof item.text === 'string') parts.push(item.text)
     }
   }
-  if (parts.length === 0 && event.data?.error !== undefined) parts.push(String(event.data.error))
-  return redactUrls(parts.join('\n')).replace(/\s+/g, ' ').trim().slice(0, 200)
+  return parts.join('\n')
+}
+
+/**
+ * Best-effort text of a failed tool result. The archive stores the model-facing
+ * message; when it is absent, fall back to the raw error value.
+ */
+function errorTextOf(event) {
+  let text = resultTextOf(event)
+  if (text === '' && event.data?.error !== undefined) text = String(event.data.error)
+  return redactUrls(text).replace(/\s+/g, ' ').trim().slice(0, 200)
 }
 
 function readEvents(file) {
@@ -218,6 +227,7 @@ function main() {
           time: event.time,
           mode,
           units,
+          compactParam: args.compact === true ? 'true' : args.compact === false ? 'false' : 'omitted',
           workdir: typeof args.cwd === 'string' ? args.cwd : cwd,
           session: entry.session,
         })
@@ -227,6 +237,7 @@ function main() {
         if (call === undefined) continue
         call.durationMs = typeof event.time === 'number' ? event.time - call.time : undefined
         call.error = event.data?.message?.isError === true || event.data?.error !== undefined
+        call.compacted = resultTextOf(event).includes('[output compacted: stdout (full output:')
         if (call.error === true) call.errorText = errorTextOf(event)
         local.push(call)
         pending.delete(id)
@@ -249,6 +260,8 @@ function main() {
   let chainUnits = 0
   let queryCalls = 0
   let chainCalls = 0
+  let chainTrailingPush = 0
+  const compaction = { compactableCalls: 0, explicitTrue: 0, explicitFalse: 0, omitted: 0, compactedResults: 0 }
   const errors = new Map()
 
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
@@ -273,8 +286,18 @@ function main() {
       chainCalls += 1
       chainUnits += call.units.length
       for (const unit of call.units) bump(commandStats, `chain:${commandOf(unit)}`)
+      if (call.units.length > 0 && commandOf(call.units[call.units.length - 1]) === 'push') {
+        chainTrailingPush += 1
+      }
     } else {
       bump(commandStats, commandOf(call.units[0]))
+    }
+    if (call.mode !== 'chain') {
+      compaction.compactableCalls += 1
+      if (call.compactParam === 'true') compaction.explicitTrue += 1
+      else if (call.compactParam === 'false') compaction.explicitFalse += 1
+      else compaction.omitted += 1
+      if (call.compacted === true) compaction.compactedResults += 1
     }
     if (call.error === true) {
       const key = `${call.mode}\t${call.errorText ?? '(no error text)'}`
@@ -331,9 +354,11 @@ function main() {
       queryUnits,
       chainCalls,
       chainUnits,
+      chainTrailingPush,
       addCommitInOneChain: chainPairs,
       addCommitAsSeparateCalls: separatePairs,
     },
+    compaction,
     errors: [...errors.entries()]
       .map(([key, count]) => {
         const [mode, message] = key.split('\t')
@@ -387,6 +412,7 @@ function main() {
     ['`queries` calls', summary.adoption.queryCalls],
     ['`chain` units', summary.adoption.chainUnits],
     ['`chain` calls', summary.adoption.chainCalls],
+    ['chains ending in push', summary.adoption.chainTrailingPush],
     ['add→commit in one chain', summary.adoption.addCommitInOneChain],
     ['add→commit as two separate calls', summary.adoption.addCommitAsSeparateCalls],
   ])
@@ -395,6 +421,16 @@ function main() {
     push('', `Chain adoption for add→commit: ${((summary.adoption.addCommitInOneChain / pairTotal) * 100).toFixed(1)}% (${summary.adoption.addCommitInOneChain}/${pairTotal}).`)
   }
   push('')
+
+  push('## Output compaction', '')
+  table(['Signal', 'Value'], [
+    ['args/queries calls', summary.compaction.compactableCalls],
+    ['`compact: true`', summary.compaction.explicitTrue],
+    ['`compact: false`', summary.compaction.explicitFalse],
+    ['`compact` omitted', summary.compaction.omitted],
+    ['results with `[output compacted`', summary.compaction.compactedResults],
+  ])
+  push('', '`compact` omitted follows the plugin/profile default (compaction is on by default since 2.0.0). Archives do not record the plugin version or profile config, so omitted calls cannot be split retroactively.', '')
 
   if (summary.days.length > 0) {
     push('## By day', '')
