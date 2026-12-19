@@ -59,3 +59,7 @@ when the clipboard write fails.
   (oversized-table preview popup): this plugin decorates assistant replies
   only and copies Markdown text or a PNG image to the clipboard, with no file
   download or preview surface.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

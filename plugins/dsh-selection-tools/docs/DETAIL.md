@@ -124,3 +124,7 @@ Pronunciation tries the Youdao voice endpoint first; if playback has not started
 within four seconds, it uses the browser's system voice (`speechSynthesis`).
 Offline, a word card still shows IPA and meanings, while sentence translation
 reports a network failure.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

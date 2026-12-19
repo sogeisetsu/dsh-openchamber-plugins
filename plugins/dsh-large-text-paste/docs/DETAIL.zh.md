@@ -34,3 +34,7 @@
 - 创建草稿附件不在公开的 `IConversation` 接口里；插件特性探测
   `createDrafts` / `releaseDraftAttachments`，DSH 升级若改名则退化为直接粘贴。
   该耦合已记录在仓库 README。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

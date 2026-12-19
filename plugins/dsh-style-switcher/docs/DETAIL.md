@@ -46,3 +46,7 @@ and is saved on this device.
   gets neither.
 - Everything is local: the panel reads installed font names through the plugin's
   own Host route and stores your choice in the page's storage.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

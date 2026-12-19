@@ -24,3 +24,7 @@ non-destructive summary suitable for handing the work off to a new session.
 - Everything the bundle depends on fails soft: without the input-trigger
   service there is no row; a failed session prompt surfaces as a composer
   notice and keeps the draft; the icon falls back to text-only.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).

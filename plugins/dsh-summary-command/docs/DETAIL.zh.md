@@ -20,3 +20,7 @@
   `/` 菜单里携带本地化的标签与图标。
 - 依赖的一切都软失败：没有 input-trigger 服务就没有这一行；会话 prompt 失败
   会以 composer 提示呈现并保留草稿；图标缺失时退化为纯文字。
+
+## 许可证
+
+MIT License — 见仓库 [LICENSE](../../../LICENSE)。

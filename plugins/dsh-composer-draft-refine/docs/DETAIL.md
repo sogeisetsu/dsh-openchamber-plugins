@@ -25,3 +25,7 @@ place and the button becomes Undo.
   afterwards.
 
 Requirements: DSH `>= 0.3.0-rc.1` with an `llm` route available.
+
+## License
+
+MIT License — see the repository [LICENSE](../../../LICENSE).
