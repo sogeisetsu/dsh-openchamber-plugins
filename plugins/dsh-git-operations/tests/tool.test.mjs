@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync, rmSync } from 'node:fs'
 import {
   apply,
   BATCH_LIMIT_MAX,
   BATCH_MAX,
   CHAIN_MAX,
+  COMPACT_DIFF_MAX_LINES,
+  COMPACT_DIFF_PREVIEW_LINES,
+  COMPACT_LOG_MAX_COMMITS,
+  COMPACT_STATUS_MAX_LINES,
   buildAuthConfig,
   buildChainCommand,
   buildBasicAuthHeader,
@@ -29,6 +34,8 @@ import {
   isAllowedChainCommand,
   isPartialPushFailure,
   classifySandboxRunnerFailure,
+  compactGitStdout,
+  compactResultForCommand,
   finalizeToolText,
   matchesSandboxDenial,
   parseSegments,
@@ -1567,6 +1574,206 @@ await testAsync('apply enforces configured batchMax in the tool schema path', as
     /queries must be an array of 1 to 1 arrays/,
   )
   assert.equal(executions, 0)
+})
+
+// --- K. optional output compaction ------------------------------------------
+
+function verboseLog(count) {
+  const blocks = []
+  for (let i = count; i >= 1; i -= 1) {
+    blocks.push(
+      `commit ${String(i).padStart(7, 'a')} (HEAD -> main)`,
+      'Author: Tester <t@example.com>',
+      'Date:   Mon Dec 1 00:00:00 2025 +0000',
+      '',
+      `    subject ${i}`,
+      '',
+    )
+  }
+  return blocks.join('\n').replace(/\n$/, '')
+}
+
+function spillPathOf(text) {
+  return /full output: ([^)\]]+)\)\]/.exec(text)?.[1]
+}
+
+test('compactGitStdout leaves short status output unchanged', () => {
+  const small = '## main\n M a.js\n?? b.js'
+  assert.deepEqual(compactGitStdout('status', small), { text: small, changed: false })
+})
+
+test('compactGitStdout caps long status output and records counts', () => {
+  const lines = ['## main']
+  for (let i = 0; i < 30; i += 1) {
+    lines.push(i % 3 === 0 ? `M  staged-${i}.js` : i % 3 === 1 ? ` M mod-${i}.js` : `?? new-${i}.js`)
+  }
+  const result = compactGitStdout('status', lines.join('\n'))
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_STATUS_MAX_LINES + 1)
+  assert.match(out.at(-1), /省略 11 行/)
+  assert.match(out.at(-1), /共 31 行/)
+  assert.match(out.at(-1), /staged 10, unstaged 10, untracked 10/)
+})
+
+test('compactGitStdout summarises long default-format status output', () => {
+  const lines = ['On branch main', 'Changes not staged for commit:', '']
+  for (let i = 0; i < 30; i += 1) lines.push(`\tmodified:   file-${i}.js`)
+  const result = compactGitStdout('status', lines.join('\n'))
+  assert.equal(result.changed, true)
+  assert.match(result.text, /unstaged 30/)
+})
+
+test('compactGitStdout turns verbose log into one line per commit and caps commits', () => {
+  const raw = verboseLog(12)
+  const result = compactGitStdout('log', raw)
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
+  assert.equal(out[0], 'aaaaa12 subject 12')
+  assert.equal(out[COMPACT_LOG_MAX_COMMITS - 1], 'aaaaaa3 subject 3')
+  assert.match(out.at(-1), /省略 2 个提交/)
+})
+
+test('compactGitStdout caps already-one-line log output', () => {
+  const raw = Array.from({ length: 12 }, (_, i) => `${String(i).padStart(7, 'b')} subject ${i}`).join('\n')
+  const result = compactGitStdout('log', raw)
+  assert.equal(result.changed, true)
+  const out = result.text.split('\n')
+  assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
+  assert.match(out.at(-1), /省略 2 行/)
+})
+
+test('compactGitStdout leaves a small diff unchanged', () => {
+  const raw = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new'
+  assert.deepEqual(compactGitStdout('diff', raw), { text: raw, changed: false })
+})
+
+test('compactGitStdout summarizes and previews a large diff', () => {
+  const lines = [
+    'diff --git a/src/a.js b/src/a.js',
+    'index 111..222 100644',
+    '--- a/src/a.js',
+    '+++ b/src/a.js',
+    '@@ -1,3 +1,80 @@',
+  ]
+  for (let i = 0; i < COMPACT_DIFF_MAX_LINES; i += 1) lines.push(`+line ${i}`)
+  const raw = lines.join('\n')
+  const result = compactGitStdout('diff', raw)
+  assert.equal(result.changed, true)
+  assert.match(result.text, /^diff summary:\nsrc\/a\.js \| \+60 -0\n/)
+  assert.match(
+    result.text,
+    new RegExp(`diff preview \\(first ${COMPACT_DIFF_PREVIEW_LINES} of ${lines.length} lines\\):`),
+  )
+  assert.match(result.text, /省略 \d+ 行/)
+  assert.ok(result.text.length < raw.length)
+})
+
+test('compactGitStdout compacts show headers and diff payloads', () => {
+  const lines = [
+    `commit ${'c'.repeat(40)}`,
+    'Author: Tester <t@example.com>',
+    'Date:   Mon Dec 1 00:00:00 2025 +0000',
+    '',
+    '    big commit',
+    '',
+    'diff --git a/x.txt b/x.txt',
+    '--- a/x.txt',
+    '+++ b/x.txt',
+    '@@ -1 +1,70 @@',
+  ]
+  for (let i = 0; i < COMPACT_DIFF_MAX_LINES; i += 1) lines.push(`+row ${i}`)
+  const result = compactGitStdout('show', lines.join('\n'))
+  assert.equal(result.changed, true)
+  assert.match(result.text, /big commit/)
+  assert.match(result.text, /diff summary:/)
+  assert.match(result.text, /x\.txt \| \+60 -0/)
+})
+
+test('compactGitStdout ignores commands outside the compaction set', () => {
+  const raw = 'x'.repeat(200)
+  assert.deepEqual(compactGitStdout('statusx', raw), { text: raw, changed: false })
+  assert.deepEqual(compactGitStdout('push', raw), { text: raw, changed: false })
+  assert.deepEqual(compactGitStdout('status', ''), { text: '', changed: false })
+})
+
+test('compactResultForCommand spills the original output with URLs redacted', () => {
+  const raw = `commit ${'d'.repeat(40)}\nAuthor: T <t@e>\nDate:   now\n\n    subject https://u:secret@example.com/x`
+  const original = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  const compacted = compactResultForCommand(['log', '-5'], original)
+  assert.notEqual(compacted, original)
+  assert.equal(compacted.stdout.text, 'ddddddd subject https://u:secret@example.com/x')
+  assert.equal(typeof compacted.compactSpillPath, 'string')
+  try {
+    const spill = readFileSync(compacted.compactSpillPath, 'utf8')
+    assert.match(spill, /commit ddddd/)
+    assert.match(spill, /https:\/\/\*\*\*@example\.com\/x/)
+    assert.doesNotMatch(spill, /u:secret/)
+  } finally {
+    rmSync(compacted.compactSpillPath, { force: true })
+  }
+  const rendered = renderGitResult(compacted)
+  assert.match(rendered, /\[output compacted: stdout \(full output: /)
+})
+
+test('compactResultForCommand honours global options before the subcommand', () => {
+  const raw = verboseLog(11)
+  const result = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  const compacted = compactResultForCommand(['-c', 'color.ui=false', 'log', '-5'], result)
+  assert.notEqual(compacted, result)
+  assert.match(compacted.stdout.text, /省略 1 个提交/)
+  rmSync(compacted.compactSpillPath, { force: true })
+  const untouched = compactResultForCommand(['-c', 'color.ui=false', 'push'], result)
+  assert.equal(untouched, result)
+})
+
+test('parseBatchResult compacts per-query output only when asked', () => {
+  const nonce = 'N'
+  const logLines = verboseLog(1).split('\n')
+  const stdout = {
+    text: [
+      `${nonce}_S_0_O`,
+      ...logLines.map((line) => `${nonce}_O_0_${line}`),
+      `${nonce}_X_0_0`,
+    ].join('\n'),
+  }
+  const result = { stdout, stderr: { text: `${nonce}_S_0_E` }, exitCode: 0 }
+  const rawText = parseBatchResult(result, [['log', '-5']], nonce, { platform: 'win32' })
+  assert.match(rawText, /Author: Tester/)
+  const compacted = parseBatchResult(result, [['log', '-5']], nonce, { platform: 'win32', compact: true })
+  assert.match(compacted, /\[1\/1\] git log -5 \(exit 0\)/)
+  assert.match(compacted, /aaaaaa1 subject 1/)
+  assert.doesNotMatch(compacted, /Author: Tester/)
+  const spillPath = spillPathOf(compacted)
+  assert.ok(spillPath)
+  assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+  rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply compacts args output when compactOutput is configured', async () => {
+  const raw = verboseLog(12)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ], 'workspace-write', { compactOutput: true })
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /subject 12/)
+  assert.doesNotMatch(text, /Author: Tester/)
+  assert.match(text, /\[output compacted: stdout \(full output: /)
+  const spillPath = spillPathOf(text)
+  assert.ok(spillPath)
+  assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+  rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply leaves args output raw when compactOutput is off', async () => {
+  const raw = verboseLog(1)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ])
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /Author: Tester/)
+  assert.doesNotMatch(text, /output compacted/)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
