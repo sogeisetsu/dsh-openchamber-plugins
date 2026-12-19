@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { repairWorkspaceLabels } from './assets/repair-workspace-labels.mjs'
 
 export const name = 'git-tool'
 export const inject = ['tools', 'shell', 'workingDirectory', 'systemPrompt']
@@ -868,7 +869,7 @@ function runHostGit(args, options = {}) {
         },
         timeout: options.timeoutMs ?? 5000,
         windowsHide: true,
-        maxBuffer: 64 * 1024,
+        maxBuffer: options.maxBuffer ?? 64 * 1024,
       }, (error, stdout, stderr) => {
         settle({ error: error ?? undefined, stdout: stdout ?? '', stderr: stderr ?? '' })
       })
@@ -1148,6 +1149,77 @@ export function resolveBatchLimits(config = {}) {
     batchMax: clamp(config?.batchMax, BATCH_MAX),
     chainMax: clamp(config?.chainMax, CHAIN_MAX),
   }
+}
+
+/** Resolve the optional workspace-label repair mode; default is detect-only. */
+export function resolveWorkspaceLabelRepair(config = {}) {
+  const value = config?.workspaceLabelRepair
+  return value === 'auto' || value === 'off' ? value : 'detect'
+}
+
+const WORKSPACE_LABEL_FAILURE_PATTERNS = [
+  /unable to unlink old .*(?:invalid argument|permission denied|access is denied)/i,
+  /unable to (?:create|write) (?:file|directory) .*(?:permission denied|access is denied)/i,
+  /could not (?:create|write|open) .*(?:permission denied|access is denied)/i,
+]
+
+const WORKTREE_MUTATING_COMMANDS = new Set([
+  'switch', 'checkout', 'merge', 'rebase', 'reset', 'restore', 'revert',
+  'cherry-pick', 'pull', 'am', 'apply', 'stash', 'clean', 'mv', 'rm', 'worktree',
+])
+
+/** True when a confined Windows Git failure looks like a missing workspace write label. */
+export function isWorkspaceLabelFailure(result, context = {}) {
+  const { mode, platform = process.platform } = context
+  if (platform !== 'win32' || mode !== 'workspace-write') return false
+  const stdout = typeof result?.stdout?.text === 'string' ? result.stdout.text : ''
+  const stderr = typeof result?.stderr?.text === 'string' ? result.stderr.text : ''
+  const text = `${stdout}\n${stderr}`
+  return WORKSPACE_LABEL_FAILURE_PATTERNS.some((pattern) => pattern.test(text))
+}
+
+/** Model-facing hint for missing workspace write labels (detect mode or failed auto). */
+export function buildWorkspaceLabelHint(context = {}) {
+  if (context.auto === true) {
+    return '\n[hint: 已尝试自动修复工作区文件沙箱标签，但 Git 仍无法写入/替换文件；请运行随包的 windows-workspace-write-repair 技能检查具体路径，或临时切到完全权限会话。]'
+  }
+  return '\n[hint: Git 无法替换工作区里的已有文件：目标文件或目录可能缺少 Windows 沙箱在 workspace-write 下需要的低完整性标签。可运行随包的 windows-workspace-write-repair 技能按引导修复，或在插件配置里设置 workspaceLabelRepair: "auto" 后重试（设为 "off" 可关闭此提示）。]'
+}
+
+async function gitWorktreeTargets(workdir, workspaceRoot) {
+  if (process.platform !== 'win32' || typeof workdir !== 'string' || typeof workspaceRoot !== 'string') return undefined
+  const top = await runHostGit(['-C', workdir, 'rev-parse', '--show-toplevel'], { timeoutMs: 3000 })
+  if (top.error) return undefined
+  const repoRoot = top.stdout.trim().split(/\r?\n/)[0]
+  if (repoRoot === undefined || repoRoot === '' || !isInside(workspaceRoot, repoRoot)) return undefined
+  const listing = await runHostGit(
+    ['-C', workdir, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    { timeoutMs: 5000, maxBuffer: 16 * 1024 * 1024 },
+  )
+  if (listing.error) return undefined
+  const targets = []
+  for (const entry of listing.stdout.split('\0')) {
+    if (entry === '') continue
+    const absolute = resolve(repoRoot, entry)
+    if (isInside(workspaceRoot, absolute)) targets.push(absolute)
+  }
+  return { repoRoot, targets: targets.length > 0 ? targets : [repoRoot] }
+}
+
+async function ensureWorkspaceLabels(workdir, workspaceRoot, cache) {
+  const info = await gitWorktreeTargets(workdir, workspaceRoot)
+  if (info === undefined) return undefined
+  const key = `${resolve(workspaceRoot).toLowerCase()}\u0000${resolve(info.repoRoot).toLowerCase()}`
+  const cached = cache.get(key)
+  if (cached !== undefined) return { repaired: 0, failed: cached.failed, missing: 0, cached: true }
+  const summary = await repairWorkspaceLabels({
+    root: workspaceRoot,
+    targets: info.targets,
+    apply: true,
+  })
+  const result = { repaired: summary.repaired, failed: summary.failed, missing: summary.missing }
+  if (summary.failed === 0) cache.set(key, result)
+  return result
 }
 
 /** Validate the raw model arguments before any work starts. */
@@ -2100,6 +2172,8 @@ export function apply(ctx, config = {}) {
   const remoteUrlCache = createRemoteUrlCache()
   const limits = resolveBatchLimits(config)
   const compactDefault = typeof config?.compactOutput === 'boolean' ? config.compactOutput : true
+  const workspaceLabelRepair = resolveWorkspaceLabelRepair(config)
+  const labelRepairCache = new Map()
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
 
@@ -2286,6 +2360,22 @@ export function apply(ctx, config = {}) {
         request = buildArgsRequest(args.args)
       }
 
+      let labelRepairNote = ''
+      if (workspaceLabelRepair === 'auto' && process.platform === 'win32'
+        && mode === 'workspace-write' && typeof policy?.workspaceRoot === 'string') {
+        const needsPreflight = chained || (command !== undefined && WORKTREE_MUTATING_COMMANDS.has(command))
+        if (needsPreflight) {
+          try {
+            const prepared = await ensureWorkspaceLabels(workdir, policy.workspaceRoot, labelRepairCache)
+            if (prepared !== undefined && prepared.repaired > 0) {
+              labelRepairNote = `\n[note: 已自动修复工作区文件沙箱写入标签 ${prepared.repaired} 项，继续执行 Git 命令。]`
+            } else if (prepared !== undefined && prepared.failed > 0) {
+              labelRepairNote = `\n[note: 自动修复工作区文件沙箱写入标签时有 ${prepared.failed} 项失败；若命令因此失败，请运行 windows-workspace-write-repair 技能。]`
+            }
+          } catch {}
+        }
+      }
+
       const runOnce = async (attemptRequest = request, attemptArgs = args.args) => {
         let spec
         try {
@@ -2453,16 +2543,22 @@ export function apply(ctx, config = {}) {
       }
 
       let result = await runOnce()
+      const workspaceLabelHint = workspaceLabelRepair !== 'off'
+        && isWorkspaceLabelFailure(result, { mode, platform: process.platform })
+        ? buildWorkspaceLabelHint({ auto: workspaceLabelRepair === 'auto' })
+        : ''
       if (chained) {
-        if (chainHasPush) return finalizeToolText(await finishChainWithPush(result))
-        return finalizeToolText(parseBatchResult(result, args.chain, nonce, {
-          mode, platform: process.platform, kind: 'chain', compact: false,
-        }))
+        const text = chainHasPush
+          ? await finishChainWithPush(result)
+          : parseBatchResult(result, args.chain, nonce, {
+            mode, platform: process.platform, kind: 'chain', compact: false,
+          })
+        return finalizeToolText(text + workspaceLabelHint + labelRepairNote)
       }
       if (batched) {
         return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
           mode, platform: process.platform, compact,
-        }))
+        }) + labelRepairNote)
       }
       let retried = false
       let proxyRetried = false
@@ -2495,7 +2591,7 @@ export function apply(ctx, config = {}) {
       return finalizeToolText(withCredential + buildFailureHints(result, {
         mode, assist, command, retried, proxyRetried, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
-      }))
+      }) + workspaceLabelHint + labelRepairNote)
     },
   })
 }
