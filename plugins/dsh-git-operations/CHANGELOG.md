@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.4 — 2026-12-19
+
+- **README rewritten for clarity and shorter reading.** Merged the repeated
+  call-mode, usage, before/after and limits sections; moved the installed
+  effects to the top; kept the concrete credential, compaction, repair, failure
+  and bundled-skill details; condensed the exhaustive read-only/chain
+  allowlists and removed low-level internal implementation notes. Fixed the
+  stale claim that the plugin never changes permissions (`workspaceLabelRepair:
+  "auto"` and the repair skill are explicit exceptions). No runtime behavior
+  changed.
+
 ## 2.2.3 — 2026-12-19
 
 - **README opens with the installed effects.** The top of both READMEs now

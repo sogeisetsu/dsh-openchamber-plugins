@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.14 | 0.1.13 → **0.1.14** |
 | `dsh-composer-draft-refine` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `dsh-files-show-hidden` | 0.1.7 | 0.1.6 → **0.1.7** |
-| `dsh-git-operations` | 2.2.3 | 2.1.2 → **2.2.3** |
+| `dsh-git-operations` | 2.2.4 | 2.1.2 → **2.2.4** |
 | `dsh-large-text-paste` | 0.4.9 | 0.4.8 → **0.4.9** |
 | `dsh-markdown-table-to-clipboard` | 0.1.3 | 0.1.2 → **0.1.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.4 | 1.0.3 → **1.0.4** |
@@ -46,6 +46,8 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.2.4 重组并精简 README：效果前置，去掉重复的调用
+  方式/用法/限制章节，压缩白名单说明，并修正“从不改权限”的过时表述。
 - `dsh-git-operations` 2.2.3 把 README 开头改成安装后效果：工作区权限下用
   Git、省时间/省 Token、以及 Windows 写入标签修复。
 - `dsh-git-operations` 2.2.2 去掉网络提示和 README 示例里写死的默认代理，
