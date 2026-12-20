@@ -34,9 +34,9 @@ export function isWorkspaceLabelFailure(result, context = {}) {
 /** Model-facing hint for missing workspace write labels (detect mode or failed auto). */
 export function buildWorkspaceLabelHint(context = {}) {
   if (context.auto === true) {
-    return '\n[hint: 已尝试自动修复工作区文件沙箱标签，但 Git 仍无法写入/替换文件；请运行随包的 windows-workspace-write-repair 技能检查具体路径，或临时切到完全权限会话。]'
+    return '\n[hint: automatic repair of workspace sandbox labels was attempted, but Git still cannot write or replace files; run the bundled windows-workspace-write-repair skill to check the path, or switch to a full-access session temporarily.]'
   }
-  return '\n[hint: Git 无法替换工作区里的已有文件：目标文件或目录可能缺少 Windows 沙箱在 workspace-write 下需要的低完整性标签。可运行随包的 windows-workspace-write-repair 技能按引导修复，或在插件配置里设置 workspaceLabelRepair: "auto" 后重试（设为 "off" 可关闭此提示）。]'
+  return '\n[hint: Git cannot replace an existing file in the workspace: the target file or directory may lack the Low mandatory integrity label required by the Windows sandbox under workspace-write. Run the bundled windows-workspace-write-repair skill to repair it, or set workspaceLabelRepair: "auto" in the plugin config and retry ("off" disables this hint).]'
 }
 
 async function gitWorktreeTargets(workdir, workspaceRoot) {

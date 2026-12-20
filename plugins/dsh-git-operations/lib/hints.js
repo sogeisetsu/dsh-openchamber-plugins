@@ -104,20 +104,20 @@ export function buildNoPermissionHint(text) {
   const value = String(text ?? '')
   if (!NO_PERMISSION.test(value)) return undefined
   const who = /\bdenied to\s+([^\s.!]+)/i.exec(value)
-  const user = who === null ? '该账号' : who[1]
-  return `[hint: 服务器返回 403（denied to ${user}）：认证已成功，仅是该账号对目标仓库/操作没有权限；请申请权限或改用有权限的账号，这不是登录失效。]`
+  const user = who === null ? 'this account' : who[1]
+  return `[hint: 403 denied to ${user}: authentication succeeded; this account lacks permission for the repository or operation. Request access or use an account with rights; this is not a login failure.]`
 }
 
 export function buildSandboxPathHint(text, denied = false) {
   const line = sandboxDeniedPath(text)
   if (line === undefined && !denied) return undefined
-  const evidence = line !== undefined ? `（${line}）` : ''
-  return `[hint: 目标路径对沙箱不可写${evidence}。这不是「仓库必须在工作区内」的问题：路径可能就在工作区内，但沙箱把子进程降到 Low 完整性，已存在的子目录若带较高完整性标签就无法写入（DSH 上游缺陷 #9559/#9903/#11154/#8421/#8383/#10463）。处置：1) 把本会话切到 danger-full-access 后重试；2) 由 DSH 核心按上游缺陷修复该路径的完整性与 DACL；本插件只检测并说明，不会改文件权限。]`
+  const evidence = line !== undefined ? ` (${line})` : ''
+  return `[hint: the sandbox cannot write this path${evidence}: the Low-integrity child cannot write a target whose existing directory has a higher integrity label (a known DSH upstream issue, not a "repo must be inside the workspace" problem). Retry in a danger-full-access session, or repair the path's integrity label and DACL with the bundled windows-workspace-write-repair skill; this plugin only explains and does not change permissions.]`
 }
 
 export function buildLocalTransportHint(localPaths = []) {
-  const target = Array.isArray(localPaths) && localPaths.length > 0 ? localPaths[0] : '本地路径'
-  return `[hint: ${target} 是本地路径，不是 HTTPS 远端；Git for Windows 的本地/file 传输会通过 sh.exe 启动上传/接收子进程，而沙箱不允许 sh.exe 创建 signal pipe，因此传输失败。这与凭据无关，也不表示需要重新登录。请改用 HTTPS 远端，例如 ["ls-remote","https://github.com/owner/repo.git"]；必须用本地路径时请在 danger-full-access 会话执行。]`
+  const target = Array.isArray(localPaths) && localPaths.length > 0 ? localPaths[0] : 'this local path'
+  return `[hint: ${target} is a local path, not an HTTPS remote. Git for Windows runs local/file transport through sh.exe, which cannot create a signal pipe in the sandbox, so the transfer fails; this is not a credential or login problem. Use an HTTPS remote, for example ["ls-remote","https://github.com/owner/repo.git"], or run in a danger-full-access session if the local path is required.]`
 }
 
 /** Git can exit 0 after pushing even when the local remote-tracking ref fails. */
@@ -154,35 +154,35 @@ export function buildFailureHints(result, context = {}) {
   const networkFailed = isTransientNetworkFailure(text)
   if (networkFailed) {
     lines.push(buildNetworkHint(proxy))
-    if (command === 'push') lines.push('[hint: push 未自动重试；确认是瞬时网络失败后可原样重试本命令。]')
+    if (command === 'push') lines.push('[hint: push was not retried automatically; confirm this is a transient network failure, then rerun the same command.]')
   }
 
   // buildCredentialHint already supplied the concrete set-url command when it
   // matched a helper failure; do not print the same advice twice.
   if (confined && assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
-    lines.push(`[hint: 远端不是 HTTPS，Host 无法注入凭据；SSH 请用 agent/key，或改用 HTTPS push URL：${pushUrlAdvice(assist)}。]`)
+    lines.push(`[hint: the remote is not HTTPS, so the Host cannot inject a credential; for SSH use your agent/key, or switch the push URL to HTTPS: ${pushUrlAdvice(assist)}.]`)
   }
 
   if (confined && !localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
       && (AUTH_FAILURE.test(text) || HELPER_FAILURE.test(text))) {
-    lines.push('[hint: 认证失败：沙箱内 Git 的 credential helper 无法启动（sh.exe 不能创建 signal pipe）；请先在完整权限会话里对目标主机保存凭据，并确认 token 有效。若是 403，则是权限不足而非认证失败。]')
+    lines.push('[hint: authentication failed: the sandboxed Git credential helper cannot start (sh.exe cannot create its signal pipe). Save a credential for the host in a full-access session and check that the token is valid; a 403 is a permission problem, not an authentication failure.]')
   }
 
   if (retried) {
     if (proxyRetried) {
-      const via = proxySource === 'configured' ? '通过配置的 fallback 代理' : '通过检测到的代理'
+      const via = proxySource === 'configured' ? 'the configured fallback proxy' : 'the detected proxy'
       lines.push(networkFailed
-        ? `[note: 已因瞬时网络失败${via}自动重试一次，仍然失败。]`
-        : `[note: 首次调用遇到瞬时网络失败，已${via}自动重试一次并成功。]`)
+        ? `[note: transient network failure; retried once via ${via}, still failing.]`
+        : `[note: transient network failure on the first attempt; retried once via ${via} and succeeded.]`)
     } else {
       lines.push(networkFailed
-        ? '[note: 已因瞬时网络失败自动重试一次，仍然失败。]'
-        : '[note: 首次调用遇到瞬时网络失败，已自动重试一次并成功。]')
+        ? '[note: transient network failure; retried once, still failing.]'
+        : '[note: transient network failure on the first attempt; retried once and succeeded.]')
     }
   }
 
   if (command === 'push' && isPartialPushFailure(result)) {
-    lines.push('[partial success: 远端已更新，本地跟踪引用未更新（exit code 0；stderr 含 update_ref failed / cannot lock ref）。可稍后重跑 fetch 修正 refs/remotes/*，已推送内容不受影响。]')
+    lines.push('[partial success: the remote was updated, but the local remote-tracking ref was not updated (exit code 0; stderr contains update_ref failed / cannot lock ref). Rerun fetch later to fix refs/remotes/*; pushed content is unaffected.]')
   }
 
   return lines.length === 0 ? '' : `\n${lines.join('\n')}`

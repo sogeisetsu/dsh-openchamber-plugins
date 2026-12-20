@@ -25,8 +25,7 @@ const DESCRIPTION = 'Diagnose and repair Windows workspace-write sandbox write f
   + 'Low mandatory integrity label or the sandbox write grant. Use for any command inside a Windows DSH '
   + 'workspace-write session, including git, shell commands, build tools, package managers, and editors — '
   + 'not only the bundled git tool — when an existing workspace file cannot be written or replaced. '
-  + 'Run the read-only diagnosis first; applying the label repair requires one explicit full-access approval. '
-  + '也适用于中文环境下任何受限工作区（workspace-write）写入或替换已有文件被拒绝的场景。'
+  + 'Run the read-only diagnosis first; applying the label repair requires one explicit full-access approval.'
 
 const CANDIDATE = {
   name: SKILL_NAME,
