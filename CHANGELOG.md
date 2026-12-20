@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
-| `dsh-style-switcher` | 1.14.2 | 1.14.1 → **1.14.2** |
+| `dsh-style-switcher` | 1.14.3 | 1.14.2 → **1.14.3** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - All twelve plugins unify their icon visual language to the DSH plugin icon
@@ -44,6 +44,10 @@ Not in any `v*` tag yet.
   clearer semantics. No runtime behavior changed.
 - All twelve plugins bump a patch version to ship the new README MIT license
   footer linking to the repository `LICENSE`; no runtime behavior changed.
+- `dsh-style-switcher` 1.14.3 organizes its bundled fonts into `fonts/`
+  (`.woff2`) and its artwork into `artwork/` (`.svg`) alongside the existing
+  `licenses/`, and updates the Host asset route, stylesheet URLs, and docs to
+  match; bundled asset contents are unchanged.
 - `dsh-markdown-table-to-clipboard` 0.2.0 also decorates Markdown tables in
   the right-sidebar file preview: the same two toolbar buttons copy the table
   as Markdown text or a PNG image there, using the preview's rendered layout

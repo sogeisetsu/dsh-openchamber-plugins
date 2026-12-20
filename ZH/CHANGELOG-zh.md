@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
-| `dsh-style-switcher` | 1.14.2 | 1.14.1 → **1.14.2** |
+| `dsh-style-switcher` | 1.14.3 | 1.14.2 → **1.14.3** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - 十二个插件统一图标视觉语言，对齐 DSH 插件图标风格：插件徽标使用
@@ -40,6 +40,9 @@
   为语义更清晰而重绘。运行行为不变。
 - 十二个插件统一升一个 patch 版本，用于发布 README 末尾新增的 MIT 许可链接
   （指向仓库 `LICENSE`）；无运行行为变化。
+- `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
+  插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
+  Host 资源路由、样式表 URL 与文档；资源文件内容不变。
 - `dsh-markdown-table-to-clipboard` 0.2.0 也给侧边栏文件预览里的 Markdown
   表格加上同一组两个按钮：在两处都可以把表格复制为 Markdown 文本或 PNG
   图片，使用预览自身的渲染布局与有效背景。助手回复里的表格行为不变。
