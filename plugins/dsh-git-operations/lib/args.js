@@ -8,7 +8,7 @@
 import { looksLikeRemote } from './urls.js'
 
 export const BATCH_MAX = 4
-export const CHAIN_MAX = 4
+export const CHAIN_MAX = 8
 export const BATCH_LIMIT_MAX = 8
 
 /* Local commands that may appear in a fail-fast chain. Network commands are

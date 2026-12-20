@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { BATCH_LIMIT_MAX, BATCH_MAX, CHAIN_MAX } from './args.js'
 
 /**
- * Resolve configurable batch/chain limits (1..BATCH_LIMIT_MAX, default 4).
+ * Resolve configurable batch/chain limits (1..BATCH_LIMIT_MAX; defaults BATCH_MAX / CHAIN_MAX).
  * Invalid values fall back to the default instead of widening the surface.
  */
 export function resolveBatchLimits(config = {}) {
