@@ -1,7 +1,11 @@
 # dsh-files-show-hidden
 
-Adds an eye toggle to the right Sidebar's **files page** header that shows or
-hides dotfiles and dot-directories in the workspace tree.
+Adds two controls to the right Sidebar's workspace file tree:
+
+- an eye toggle on the **files page** header that shows or hides dotfiles and
+  dot-directories;
+- a **Collapse all folders** button that folds every expanded folder in the
+  tree, on the files page header and in the file tree beside file previews.
 
 ## Why
 
@@ -15,6 +19,13 @@ keeps the file browser as the single owner of the preference: the button invokes
 the browser's own magnifier and eye controls instead of reimplementing the tree
 or storing a second setting.
 
+OpenChamber's file tree has one folder-wide toolbar action: `collapse-all`, with
+the `collapse-vertical` glyph and the label "Collapse all folders". It clears the
+root's expanded-path list, closing every open folder; it has no separate
+expand-all action. This plugin ports that single action and closes every
+folder below the workspace root (DSH keeps the root level open and gives the
+root no row), instead of inventing an expand mode.
+
 ## Usage
 
 1. Open a Session whose workspace you want to browse.
@@ -24,9 +35,17 @@ or storing a second setting.
    press: a collapsed bar stays collapsed, and an open bar stays open.
 4. The choice persists per workspace root across reloads, because it is the file
    browser's own saved preference.
+5. Press **Collapse all folders** to close every expanded directory. On the files
+   page it sits in the header after the eye toggle; beside a file preview it sits
+   inside the tree's search bar after the hidden-files eye. It presses the last
+   expanded row in document order first. With nothing expanded it does nothing,
+   as in OpenChamber.
 
 The button shows the eye glyph while hidden entries are shown, reflects
-`aria-pressed`, and follows changes made with the browser's own eye.
+`aria-pressed`, and follows changes made with the browser's own eye. The
+collapse-all button uses a pair of inward-pointing arrows drawn in the same
+16px, 1.5px-stroke `currentColor` outline style as the eye glyph and the other
+plugin component icons in this repository.
 
 ## Requirements and compatibility
 
@@ -41,11 +60,17 @@ The button shows the eye glyph while hidden entries are shown, reflects
   (user-tested, 2026-12-14); on a build where the hooks were renamed the
   button takes its unsupported path (see Known limitations) and messages
   are unaffected.
+- The collapse-all button was implemented against the shipped file browser of
+  DSH `0.3.0-rc.4`. It uses `data-files-navigator`, `data-files-entry`,
+  `data-files-search`, and the directory row button's `aria-expanded` state.
+  User-confirmed live on DSH `0.3.0-rc.4` (2026-12-20): the button appears in
+  the file tree beside a file preview and collapses all folders.
 
 The plugin is Client-only; its Host half is an empty `apply()`, and it registers
-one entry in the Session-scoped slot `sidebar.right.tab.files.actions` (order
-`-10`, so it sits after the header's search toggle and before the directory
-opener).
+two entries in the Session-scoped slot `sidebar.right.tab.files.actions` (the
+eye at order `-10`, the collapse-all button at order `-5`), plus one entry in
+the root `shell.overlay` slot that portals the collapse-all button into preview
+navigators.
 
 ## How it works
 
@@ -60,14 +85,43 @@ opener).
   file browser keeps ownership of both the setting and its persistence.
 - If the DSH build does not expose those controls, the button shows a localized
   "unsupported" tooltip, logs one warning, and leaves the page untouched.
+- Collapse-all works in the scope that owns the pressed button: the files page
+  (`[data-files-page]`) or the preview's navigator (`[data-files-navigator]`).
+  It collects `[data-files-entry="directory"] > div > button[aria-expanded="true"]`,
+  presses the last expanded row in document order, waits for the React commit,
+  and repeats until none remain. Rows render in pre-order, so that last row
+  cannot be an ancestor of another expanded row; pressing it first clears the
+  stored expansion of later rows before their ancestor's row unmounts
+  (otherwise reopening the ancestor would restore them expanded, as DSH does
+  for a manual ancestor collapse).
+- Beside previews, the `shell.overlay` component watches the document for
+  `[data-files-navigator]` outside `[data-files-page]`, inserts a flex-item host
+  into that navigator's search field after `[data-files-show-hidden]`, and
+  portals the button into it. The host and observer are removed on unload. The
+  files page is skipped there because its header action already covers it, so
+  each tree view shows one button.
 
 ## Known limitations
 
-- Only the files page header is extended. Beside a file preview the search bar
-  is always shown, so the browser's own eye is already reachable there.
-- The coupling to `data-files-search-toggle`, `data-files-show-hidden`, and the
-  storage key is intentional but not a public API: a DSH upgrade that renames
-  them makes the button take its unsupported path.
+- The eye toggle only extends the files page header. Beside a file preview the
+  search bar is always shown, so the browser's own eye is already reachable
+  there.
+- The collapse-all action collapses every expanded folder, matching OpenChamber;
+  there is no expand-all action. With nothing expanded it is a no-op.
+- While a search query shows a result tree, collapse-all closes the folders of
+  that visible result tree; the underlying file tree's expansion is separate and
+  is unchanged until the query is cleared.
+- A folder that a reader collapsed manually while the browser retained expanded
+  descendants in its saved state is not reachable from the DOM while closed;
+  reopening it restores those descendants, and pressing collapse-all again
+  clears them.
+- The coupling to `data-files-search-toggle`, `data-files-show-hidden`,
+  `data-files-search`, `data-files-navigator`, `data-files-entry`,
+  `aria-expanded`, and the storage key is intentional but not a public API: a
+  DSH upgrade that renames them makes the eye take its unsupported path and
+  leaves collapse-all inert.
+- The preview navigator button needs `react-dom`'s `createPortal`. Without it,
+  only the files page header button appears and one warning is logged.
 - The pressed state can lag if another browser window changes the same
   preference; this mirrors the file browser's own multi-window limitation.
 - The browser mounts its eye only while the search bar is open. When the bar
