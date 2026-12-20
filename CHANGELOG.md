@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
 | `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.3.1 | 2.3.0 → **2.3.1** |
+| `dsh-git-operations` | 2.4.0 | 2.3.1 → **2.4.0** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
 | `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
@@ -76,6 +76,10 @@ Not in any `v*` tag yet.
   upgrading cleans it up, and outcome/mark/menu helpers are deduplicated.
 - `dsh-files-show-hidden` 0.1.7 re-arms its alive ref when React replays the
   effect (StrictMode) and shares the eye outline between its two icons.
+- `dsh-git-operations` 2.4.0 now emits English-only model-facing failure hints,
+  sandbox/batch/compaction markers, and workspace-label notes, shortens those
+  hints to a diagnosis plus an action, and adds a one-chain release example to
+  the routing prompt.
 - `dsh-git-operations` 2.3.1 splits the 2,715-line `index.js` into a thin
   entry and 17 responsibility-scoped modules under `lib/`, without changing
   tool behaviour; the bundled usage analyzer now imports the compaction marker
