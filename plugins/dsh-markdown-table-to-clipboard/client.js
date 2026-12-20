@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
 				copyTable: "Click to copy this table",
 				copyImage: "Copy table as image",
 				copyAnswerImage: "Copy answer as image",
-				answerTime: "Answer time",
+				"duration.label": "Duration",
 				copied: "Copied",
 				copyFailed: "Copy failed",
 				toolbar: "Table actions",
@@ -98,7 +98,7 @@ window.__ModuleLoader__.load({
 				copyTable: "点击复制这张表格",
 				copyImage: "复制为图片",
 				copyAnswerImage: "复制回答为图片",
-				answerTime: "回答用时",
+				"duration.label": "用时",
 				copied: "已复制",
 				copyFailed: "复制失败",
 				toolbar: "表格操作",
@@ -1628,6 +1628,12 @@ window.__ModuleLoader__.load({
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"></path>' +
 			"</svg>";
+		/** DSH's clock-outline artwork, inlined: the answer-duration pill glyph. */
+		const ICON_TIME =
+			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			'<circle cx="8" cy="8" r="6.5"></circle>' +
+			'<path d="M8 4V8.5L11 10"></path>' +
+			"</svg>";
 
 		const ACTIONS = {
 			markdown: { labelKey: "copyTable", icon: ICON_COPY },
@@ -1665,8 +1671,14 @@ window.__ModuleLoader__.load({
 			`.dsh-mtc-duration-trigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}`,
 			`@media (hover:hover){.dsh-mtc-duration-trigger:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}}`,
 			`.dsh-mtc-duration-trigger:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}`,
+			`.dsh-mtc-duration-trigger svg{width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px));flex:none;display:block;pointer-events:none}`,
+			`.dsh-mtc-duration-label{min-width:0;overflow:hidden;text-overflow:ellipsis}`,
+			`.dsh-mtc-duration-value{min-width:0;overflow:hidden;text-overflow:ellipsis}`,
+			`@media (max-width:480px){.dsh-mtc-duration-label{display:none}}`,
 			`.dsh-mtc-duration-panel{position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(240px,calc(100vw - 24px));max-width:min(380px,calc(100vw - 24px));padding:14px 16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:calc(anchor(top) + 8px);left:anchor(left);right:12px;position-try-fallbacks:--dsh-mtc-stat-window,--dsh-mtc-stat-opposite,--dsh-mtc-stat-tall,--dsh-mtc-stat-viewport;align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0}`,
 			`.dsh-mtc-duration-title{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;color:var(--dsw-alias-label-primary);font-weight:500}`,
+			`.dsh-mtc-duration-title-label{display:inline-flex;align-items:center;gap:6px;min-width:0}`,
+			`.dsh-mtc-duration-title-label svg{width:14px;height:14px;flex:none;display:block}`,
 			`.dsh-mtc-duration-title-value{font-variant-numeric:tabular-nums}`,
 			`.dsh-mtc-duration-rule{margin-bottom:10px;border-top:0.5px solid var(--dsw-alias-border-l2)}`,
 			`.dsh-mtc-duration-details{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;color:var(--dsw-alias-label-tertiary)}`,
@@ -1806,7 +1818,6 @@ window.__ModuleLoader__.load({
 			event.preventDefault();
 			void runCopy(button, table);
 		}
-
 		/**
 		 * Footer occupant for one finalized assistant message: the answer
 		 * duration and a button that copies the closing answer as a PNG image.
@@ -1883,7 +1894,15 @@ window.__ModuleLoader__.load({
 					h(
 						"div",
 						{ className: "dsh-mtc-duration-title" },
-						h("span", null, translate("durationPanel.title")),
+						h(
+							"span",
+							{ className: "dsh-mtc-duration-title-label" },
+							h("span", {
+								"aria-hidden": true,
+								dangerouslySetInnerHTML: { __html: ICON_TIME }
+							}),
+							translate("durationPanel.title")
+						),
 						h("span", { className: "dsh-mtc-duration-title-value" }, totalText)
 					),
 					h("div", { className: "dsh-mtc-duration-rule", "aria-hidden": true }),
@@ -1915,12 +1934,21 @@ window.__ModuleLoader__.load({
 							className: "dsh-mtc-duration-trigger",
 							"aria-haspopup": "dialog",
 							"aria-expanded": open,
-							"aria-label": `${translate("answerTime")}: ${totalText}`,
-							title: translate("answerTime"),
+							"aria-label": `${translate("duration.label")} ${totalText}`,
+							title: translate("duration.label"),
 							"data-dsh-mtc-duration": "",
 							onClick: () => setOpen((value) => !value)
 						},
-						totalText
+						h("span", {
+							"aria-hidden": true,
+							dangerouslySetInnerHTML: { __html: ICON_TIME }
+						}),
+						h(
+							"span",
+							{ className: "dsh-mtc-duration-label" },
+							translate("duration.label")
+						),
+						h("span", { className: "dsh-mtc-duration-value" }, totalText)
 					)
 				),
 				panel === null ? null : createPortal ? createPortal(panel, document.body) : panel
