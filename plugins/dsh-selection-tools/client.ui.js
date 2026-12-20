@@ -30,12 +30,53 @@ window.__ModuleLoader__.load({
 				&& left.endContainer === right.endContainer && left.endOffset === right.endOffset;
 		}
 
+		/** A host-excluded link button inside one transcript text source. */
+		function excludedLinkButton(element, source) {
+			if (element === null || element === undefined) return null;
+			const button = element.closest?.('button');
+			if (button === null || button === undefined || !source.contains(button)) return null;
+			// The host projection keeps buttons that live directly in code.
+			if (button.parentElement?.tagName === 'CODE') return null;
+			if (button.closest?.('[data-code-block-banner], [data-text-interaction-exclude], [hidden], [aria-hidden="true"]') !== null) return null;
+			return button;
+		}
+
+		/** Whether the range touches a link button the host selection projection skips. */
+		function selectionTouchesExcludedButton(range, source) {
+			if (excludedLinkButton(selectionElement(range.startContainer), source) !== null) return true;
+			if (excludedLinkButton(selectionElement(range.endContainer), source) !== null) return true;
+			if (typeof source.querySelectorAll !== 'function') return false;
+			for (const button of source.querySelectorAll('button')) {
+				if (excludedLinkButton(button, source) !== button) continue;
+				try {
+					if (range.intersectsNode?.(button) === true) return true;
+				} catch { /* detached node */ }
+			}
+			return false;
+		}
+
+		/** Whether the host already rendered its own selection bar. */
+		function hostSelectionBarOpen() {
+			if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+			for (const surface of document.querySelectorAll('[data-text-interaction-surface]')) {
+				if (surface.getAttribute('aria-hidden') === 'true') continue;
+				const view = surface.ownerDocument?.defaultView ?? window;
+				let style = null;
+				try { style = view.getComputedStyle(surface); } catch { /* visibility unknown */ }
+				if (style !== null && (style.visibility === 'hidden' || style.display === 'none')) continue;
+				if (surface.childElementCount > 0) return true;
+			}
+			return false;
+		}
+
 		/**
 		 * A selection fully inside one link control the transcript's built-in
 		 * selection interaction skips. DSH renders local file links as
 		 * `<button>`, and its text selection projection excludes BUTTON unless
 		 * its parent is CODE, so selecting their label never dispatches the
-		 * host interaction. Plain anchors remain the host's job.
+		 * host interaction. Mixed selections that start or end inside such a
+		 * link (and contain ordinary text too) fail the same projection check.
+		 * Plain anchors and button-free selections remain the host's job.
 		 */
 		function linkSelectionFor(sessionId) {
 			try {
@@ -52,12 +93,7 @@ window.__ModuleLoader__.load({
 					if (scope !== null && scope !== undefined
 						&& scope.getAttribute('data-conversation-session') !== String(sessionId)) return null;
 				}
-				const button = startElement.closest?.('button');
-				if (button === null || button === undefined || endElement.closest?.('button') !== button) return null;
-				if (!source.contains(button)) return null;
-				// The host projection keeps buttons that live directly in code.
-				if (button.parentElement?.tagName === 'CODE') return null;
-				if (button.closest?.('[data-code-block-banner], [data-text-interaction-exclude], [hidden], [aria-hidden="true"]') !== null) return null;
+				if (!selectionTouchesExcludedButton(range, source)) return null;
 				const text = String(selection.toString() ?? '').replace(/\s+/gu, ' ').trim();
 				if (text === '') return null;
 				const box = range.getBoundingClientRect();
@@ -70,6 +106,28 @@ window.__ModuleLoader__.load({
 			} catch {
 				return null;
 			}
+		}
+
+		/**
+		 * Text for a selection action. When the selection touches a host-skipped
+		 * link button, the host's projected text either drops the link label or
+		 * the host never opens at all; use the browser selection text instead so
+		 * mixed link+prose selections keep every character.
+		 */
+		function selectedTextForAction(fallback) {
+			try {
+				const selection = window.getSelection();
+				if (selection !== null && !selection.isCollapsed && selection.rangeCount > 0) {
+					const range = selection.getRangeAt(0);
+					const startElement = selectionElement(range.startContainer);
+					const source = startElement?.closest?.('[data-text-interaction-source]');
+					if (source !== null && source !== undefined && selectionTouchesExcludedButton(range, source)) {
+						const full = String(selection.toString() ?? '').replace(/\s+/gu, ' ').trim();
+						if (full !== '') return full;
+					}
+				}
+			} catch { /* use the caller's projection */ }
+			return typeof fallback === 'function' ? fallback() : null;
 		}
 
 		/**
@@ -147,9 +205,10 @@ window.__ModuleLoader__.load({
 					: true;
 				React.useEffect(() => { if (!enabled) dismiss(); }, [enabled, dismiss]);
 				if (!enabled) return null;
+				const readSelected = () => selectedTextForAction(readText);
 
 				const commentAction = () => {
-					const text = readText();
+					const text = readSelected();
 					if (typeof text !== 'string' || text.trim() === '') { dismiss(); return; }
 					api.openComment({
 						key: 'new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -159,7 +218,7 @@ window.__ModuleLoader__.load({
 					dismiss();
 				};
 				const translate = () => {
-					const selected = readText();
+					const selected = readSelected();
 					if (typeof selected !== 'string' || selected.trim() === '') return;
 					const value = selected.trim();
 					const current = api.settings();
@@ -186,7 +245,7 @@ window.__ModuleLoader__.load({
 				const mode = settings.quoteMode === 'native' ? 'native' : 'comment';
 				const translateOn = settings.translate !== false;
 				const nativeQuote = () => {
-					const text = readText();
+					const text = readSelected();
 					if (typeof text !== 'string' || text === '') { dismiss(); return; }
 					if (typeof inputActions?.insertQuote !== 'function') return;
 					if (!inputActions.insertQuote(text)) return;
@@ -239,6 +298,7 @@ window.__ModuleLoader__.load({
 					const evaluate = () => {
 						if (disposed) return;
 						if (dragging) { setCurrent(null); return; }
+						if (hostSelectionBarOpen()) { setCurrent(null); return; }
 						const hit = linkSelectionFor(sessionId);
 						if (hit === null) {
 							dismissed.current = null;
@@ -644,6 +704,6 @@ window.__ModuleLoader__.load({
 			return { SelectionAction, LinkSelectionBar, SettingsSection };
 		}
 
-		return { createUI, SHARED, TARGETS, linkSelectionFor, selectionContext };
+		return { createUI, SHARED, TARGETS, linkSelectionFor, selectionContext, selectedTextForAction };
 	},
 });
