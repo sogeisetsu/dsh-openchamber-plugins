@@ -382,6 +382,164 @@
 			return rows;
 		}
 
+		/**
+		 * Whether one model stream chunk carries the first output token.
+		 * Mirrors `isTokenDelta` in DSH's LLM stream package.
+		 */
+		function isTokenDeltaChunk(chunk) {
+			if (!chunk || typeof chunk !== "object") return false;
+			if (chunk.type === "text-delta" || chunk.type === "reasoning-delta") return chunk.text !== "";
+			if (chunk.type === "tool-call-delta") return chunk.argumentsDelta !== "" || chunk.name !== undefined;
+			return false;
+		}
+
+		/** Reconstruct the first matching packed-run member's timestamp. */
+		function firstRunMemberTime(run, predicate) {
+			const fragments = run.type === "tool-call-chunks" ? run.args : run.texts;
+			if (!Array.isArray(fragments)) return undefined;
+			if (typeof run.time0 !== "number" || !Number.isFinite(run.time0)) return undefined;
+			const gaps = Array.isArray(run.dt) ? run.dt : [];
+			let time = run.time0;
+			for (let index = 0; index < fragments.length; index += 1) {
+				if (index > 0) {
+					const gap = gaps[index - 1];
+					if (typeof gap !== "number" || !Number.isFinite(gap)) return undefined;
+					time += gap;
+				}
+				const fragment = fragments[index];
+				if (typeof fragment === "string" && predicate(fragment)) return time;
+			}
+			return undefined;
+		}
+
+		/**
+		 * First token timestamp in one durable Assistant compact stream.
+		 * Mirrors `assistantStreamFirstTokenTime` from DSH's LLM package: the
+		 * Chat snapshot drops the live first-token reading when a Step settles,
+		 * while the durable `assistant/message` and `assistant/attempt` events
+		 * keep the exact timed stream used by the shipped statistics view.
+		 */
+		function assistantStreamFirstTokenTime(stream) {
+			if (!Array.isArray(stream)) return undefined;
+			for (const record of stream) {
+				if (!record || typeof record !== "object") continue;
+				if (record.type === "chunk") {
+					if (isTokenDeltaChunk(record.chunk)
+						&& typeof record.time === "number" && Number.isFinite(record.time)) {
+						return record.time;
+					}
+					continue;
+				}
+				if (record.type === "text-chunks" || record.type === "reasoning-chunks") {
+					const time = firstRunMemberTime(record, (fragment) => fragment !== "");
+					if (time !== undefined) return time;
+					continue;
+				}
+				if (record.type === "tool-call-chunks") {
+					if (record.name !== undefined) {
+						if (typeof record.time0 === "number" && Number.isFinite(record.time0)) return record.time0;
+						continue;
+					}
+					const time = firstRunMemberTime(record, (fragment) => fragment !== "");
+					if (time !== undefined) return time;
+				}
+			}
+			return undefined;
+		}
+
+		/** Normalize one Session event-window entry to its event, ignoring transient rows. */
+		function durableEventOfEntry(entry) {
+			if (!entry || typeof entry !== "object") return null;
+			if (entry.type === "transient") return null;
+			if (entry.type === "event" && entry.event && typeof entry.event === "object") return entry.event;
+			return typeof entry.type === "string" && entry.data !== undefined ? entry : null;
+		}
+
+		/**
+		 * Fold a contiguous Session event window into per-turn first-token and
+		 * generation timings. Mirrors the `sessionStats` projection: retries in a
+		 * Step keep the earliest recorded first token, and only assembled
+		 * `assistant/message` events contribute a Step's timing.
+		 */
+		function turnTokenTimingsFromEvents(entries) {
+			const turnTimings = new Map();
+			if (!Array.isArray(entries)) return turnTimings;
+			const openSteps = new Map();
+			const stepKey = (turn, step) => `${turn}:${step}`;
+			for (const entry of entries) {
+				const event = durableEventOfEntry(entry);
+				if (!event || typeof event.type !== "string") continue;
+				const data = event.data && typeof event.data === "object" ? event.data : null;
+				if (event.type === "step/start") {
+					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
+					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
+					openSteps.set(stepKey(data.turn, data.step), {
+						startTime: event.time,
+						firstTokenTime: null
+					});
+				} else if (event.type === "assistant/attempt") {
+					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
+					const open = openSteps.get(stepKey(data.turn, data.step));
+					if (!open || open.firstTokenTime !== null) continue;
+					const first = assistantStreamFirstTokenTime(data.stream);
+					if (typeof first === "number" && Number.isFinite(first)) open.firstTokenTime = first;
+				} else if (event.type === "assistant/message") {
+					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
+					const key = stepKey(data.turn, data.step);
+					const open = openSteps.get(key);
+					if (!open) continue;
+					let first = open.firstTokenTime;
+					if (typeof first !== "number" || !Number.isFinite(first)) {
+						first = assistantStreamFirstTokenTime(data.stream);
+					}
+					openSteps.delete(key);
+					if (typeof first !== "number" || !Number.isFinite(first)) continue;
+					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
+					const current = turnTimings.get(data.turn) || {
+						ttftMs: 0,
+						ttftRecorded: 0,
+						decodeMs: 0,
+						decodeRecorded: 0
+					};
+					turnTimings.set(data.turn, {
+						ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
+						ttftRecorded: current.ttftRecorded + 1,
+						decodeMs: current.decodeMs + Math.max(0, event.time - first),
+						decodeRecorded: current.decodeRecorded + 1
+					});
+				} else if (event.type === "step/end") {
+					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
+					openSteps.delete(stepKey(data.turn, data.step));
+				}
+			}
+			return turnTimings;
+		}
+
+		/**
+		 * Merge stream-derived token timings into a turn breakdown. Keep the
+		 * snapshot reading when it recorded more Steps, and prefer the durable
+		 * stream reading when the snapshot dropped the settled first token.
+		 */
+		function mergeBreakdownTokenTimings(breakdown, timing) {
+			if (!breakdown || typeof breakdown !== "object") return breakdown;
+			if (!timing || typeof timing !== "object") return breakdown;
+			const merged = { ...breakdown };
+			let changed = false;
+			const snapshotTtft = typeof breakdown.ttftRecorded === "number" ? breakdown.ttftRecorded : 0;
+			if (typeof timing.ttftRecorded === "number" && timing.ttftRecorded > snapshotTtft) {
+				merged.ttftMs = timing.ttftMs;
+				merged.ttftRecorded = timing.ttftRecorded;
+				changed = true;
+			}
+			const snapshotDecode = typeof breakdown.decodeRecorded === "number" ? breakdown.decodeRecorded : 0;
+			if (typeof timing.decodeRecorded === "number" && timing.decodeRecorded > snapshotDecode) {
+				merged.decodeMs = timing.decodeMs;
+				merged.decodeRecorded = timing.decodeRecorded;
+				changed = true;
+			}
+			return changed ? merged : breakdown;
+		}
+
 		/** Scale an export canvas below OpenChamber's 16384px squash limit. */
 		function resolveExportScale(width, height, preferred = 2) {
 			const longest = Math.max(1, width, height);

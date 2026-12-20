@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, resolveExportScale, answerFactsFor }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
 )
 const {
   normalizeCellText,
@@ -45,6 +45,9 @@ const {
   elapsedBetween,
   formatAnswerDuration,
   formatDurationBreakdown,
+  assistantStreamFirstTokenTime,
+  turnTokenTimingsFromEvents,
+  mergeBreakdownTokenTimings,
   resolveExportScale,
   answerFactsFor
 } = build()
@@ -419,6 +422,112 @@ test('resolveExportScale caps long sides below the canvas limit', () => {
   eq(resolveExportScale(10000, 1000), 1.63)
   eq(resolveExportScale(20000, 100), 0.81)
   eq(resolveExportScale(100000, 100), 0.5)
+})
+test('assistantStreamFirstTokenTime follows DSH packed and raw stream rules', () => {
+  eq(assistantStreamFirstTokenTime([
+    { type: 'chunk', time: 500, chunk: { type: 'block-start', index: 0, blockType: 'text' } },
+    { type: 'text-chunks', time0: 1000, index: 0, dt: [100, 50], texts: ['', 'hi', ''] }
+  ]), 1100)
+  eq(assistantStreamFirstTokenTime([
+    { type: 'reasoning-chunks', time0: 700, index: 0, dt: [], texts: ['', ''] },
+    { type: 'reasoning-chunks', time0: 800, index: 1, dt: [25], texts: ['', 'think'] }
+  ]), 825)
+  eq(assistantStreamFirstTokenTime([
+    { type: 'tool-call-chunks', time0: 2000, index: 1, dt: [10], id: 'c1', name: 'read', args: ['', '{}'] }
+  ]), 2000)
+  eq(assistantStreamFirstTokenTime([
+    { type: 'tool-call-chunks', time0: 3000, index: 1, dt: [25], id: 'c1', args: ['', '{}'] }
+  ]), 3025)
+  eq(assistantStreamFirstTokenTime([
+    { type: 'chunk', time: 50, chunk: { type: 'usage', usage: { outputTokens: 1 } } },
+    { type: 'chunk', time: 60, chunk: { type: 'tool-call-delta', index: 0, id: 'c1', argumentsDelta: '' } }
+  ]), undefined)
+})
+test('turnTokenTimingsFromEvents folds steps, retries and ignores transient rows', () => {
+  const entries = [
+    { type: 'event', event: { type: 'step/start', time: 1000, data: { turn: 1, step: 1 } } },
+    { type: 'transient', event: { type: 'assistant/live-chunk', time: 1100, data: { chunk: { type: 'text-delta', index: 0, text: 'x' } } } },
+    { type: 'event', event: { type: 'assistant/attempt', time: 1150, data: { turn: 1, step: 1, stream: [
+      { type: 'text-chunks', time0: 1200, index: 0, dt: [], texts: ['retry'] }
+    ] } } },
+    { type: 'event', event: { type: 'assistant/message', time: 3000, data: { turn: 1, step: 1, stream: [
+      { type: 'text-chunks', time0: 1500, index: 0, dt: [100], texts: ['a', 'b'] }
+    ] } } },
+    { type: 'event', event: { type: 'step/start', time: 4000, data: { turn: 1, step: 2 } } },
+    { type: 'event', event: { type: 'assistant/message', time: 5000, data: { turn: 1, step: 2, stream: [
+      { type: 'reasoning-chunks', time0: 4200, index: 0, dt: [], texts: ['r'] }
+    ] } } },
+    { type: 'event', event: { type: 'step/start', time: 6000, data: { turn: 2, step: 1 } } },
+    { type: 'event', event: { type: 'assistant/message', time: 7000, data: { turn: 2, step: 1, stream: [
+      { type: 'chunk', time: 6100, chunk: { type: 'usage', usage: {} } }
+    ] } } },
+    { type: 'event', event: { type: 'assistant/message', time: 8000, data: { turn: 9, step: 1, stream: [
+      { type: 'text-chunks', time0: 7500, index: 0, dt: [], texts: ['orphan'] }
+    ] } } }
+  ]
+  const timings = turnTokenTimingsFromEvents(entries)
+  const first = timings.get(1)
+  eq(first.ttftMs, (1200 - 1000) + (4200 - 4000))
+  eq(first.ttftRecorded, 2)
+  eq(first.decodeMs, (3000 - 1200) + (5000 - 4200))
+  eq(first.decodeRecorded, 2)
+  eq(timings.has(2), false)
+  eq(timings.has(9), false)
+})
+test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat snapshot', () => {
+  const turn = { turn: 7, start: { time: 1000 }, end: { time: 12000 } }
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'assistant-step',
+          key: 'answer-key',
+          data: {
+            finalNode: {
+              messageId: 'm1',
+              timing: { stepStartTime: 1000, firstTokenTime: null, completedTime: 7200 }
+            }
+          },
+          location: { kind: 'turn', turn }
+        },
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm1' } } },
+          location: { kind: 'turn', turn }
+        }
+      ]
+    },
+    legacy: { turnTimings: new Map() }
+  }
+  const facts = answerFactsFor(snapshot, 'm1')
+  eq(facts.breakdown.modelMs, 6200)
+  eq(facts.breakdown.ttftRecorded, 0)
+  const entries = [
+    { type: 'event', event: { type: 'step/start', time: 1000, data: { turn: 7, step: 1 } } },
+    { type: 'event', event: { type: 'assistant/message', time: 7200, data: { turn: 7, step: 1, stream: [
+      { type: 'text-chunks', time0: 1600, index: 0, dt: [], texts: ['hello'] }
+    ] } } }
+  ]
+  const timing = turnTokenTimingsFromEvents(entries).get(7)
+  const merged = mergeBreakdownTokenTimings(facts.breakdown, timing)
+  eq(merged.ttftMs, 600)
+  eq(merged.ttftRecorded, 1)
+  eq(merged.decodeMs, 5600)
+  eq(merged.decodeRecorded, 1)
+  const rows = formatDurationBreakdown(merged, durationUnits)
+  eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,tools,other')
+  eq(rows.find((row) => row.key === 'ttft').sub, true)
+  eq(rows.find((row) => row.key === 'decode').sub, true)
+  const kept = mergeBreakdownTokenTimings({
+    ...facts.breakdown,
+    ttftMs: 700,
+    ttftRecorded: 2,
+    decodeMs: 5500,
+    decodeRecorded: 2
+  }, timing)
+  eq(kept.ttftRecorded, 2)
+  eq(kept.ttftMs, 700)
 })
 test('answerFactsFor derives answer key and duration from a chat snapshot', () => {
   const turn = { start: { time: 1000 }, end: { time: 3500 } }
