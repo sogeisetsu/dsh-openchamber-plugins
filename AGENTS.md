@@ -109,6 +109,8 @@ Test: remove one plugin with `plugin_manager` `remove_bundle`, confirm the profi
 7. After renaming/moving symbols or changing counts, grep the old name/number across `docs/`, bundle `README.md`, locales, and `todo/`; fix stale references.
 8. Run bundle-own checks (`plugins/<bundle>/scripts/`), e.g. style-switcher `build-client.mjs --check`, `gen-default-tokens.mjs --check`, `check-copy.mjs`.
 
+**Never use BSK / browser-skill to verify DSH's UI when the DSH profile is Desktop** (`DSH_PROFILE=desktop`, or `DSH_PROFILE_DIR` points at the Desktop profile). Opening the local Web GUI through bsk only yields a `forbidden` page, and the Desktop UI lives in the app's own window where bsk cannot attach. Do not fight the bsk daemon or borrow user tabs for this: verify through source reading, tests, `cordis_inspect`, and the release-install checks, and report the in-app UI interaction as unverified.
+
 ## Conventions
 
 - Code/comments/docs in English; `todo/` and `ZH/` in Chinese. Keep `zh` + `en` UI dictionaries complete and Chinese translations synced.
