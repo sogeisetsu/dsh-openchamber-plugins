@@ -349,8 +349,15 @@ window.__ModuleLoader__.load({
 			return { stage, remove, replace, conversationOf };
 		}
 
+		function sameSelectionRange(left, right) {
+			return left !== null && right !== null
+				&& left.startContainer === right.startContainer && left.startOffset === right.startOffset
+				&& left.endContainer === right.endContainer && left.endOffset === right.endOffset;
+		}
+
 		function createCommentsUi({ api, shared, sessions, ops, commentStore }) {
 			const { card, muted, divider } = shared;
+			const selectionContext = typeof shared.selectionContext === 'function' ? shared.selectionContext : () => null;
 
 			/** Force a re-render when the host language changes. */
 			function useLocaleTick() {
@@ -712,14 +719,34 @@ window.__ModuleLoader__.load({
 			/**
 			 * The Markdown preview has no host selection pipeline, so this
 			 * component owns one: while a selection lives inside
-			 * `[data-document-markdown]`, a small 评论 pill floats beside it —
-			 * the same select-then-act gesture the chat bar uses. Clicking the
-			 * pill opens the same editor and stages into the session composer.
+			 * `[data-document-markdown]`, a small bar with 评论 and 翻译 floats
+			 * beside it — the same select-then-act gesture the chat bar uses.
+			 * Comments open the same editor and stage into the session composer;
+			 * Translate opens the shared result card with the selection rect.
 			 */
 			function FileCommentAction(props) {
 				useLocaleTick();
 				const [pill, setPill] = React.useState(null);
 				const pillRef = React.useRef(null);
+				const dismissed = React.useRef(null);
+				React.useLayoutEffect(() => {
+					if (pill === null) return;
+					const node = pillRef.current;
+					if (node === null) return;
+					const width = node.offsetWidth || 64;
+					const height = node.offsetHeight || 28;
+					const gap = 8;
+					const vw = window.innerWidth;
+					const vh = window.innerHeight;
+					let left = pill.anchorX !== null ? pill.anchorX - width / 2 : pill.rect.right - width;
+					left = Math.max(8, Math.min(left, vw - width - 8));
+					let top = pill.rect.top - height - gap;
+					if (top < 8) top = Math.min(pill.rect.bottom + gap, vh - height - 8);
+					top = Math.max(8, top);
+					node.style.left = left + 'px';
+					node.style.top = top + 'px';
+					node.style.visibility = 'visible';
+				}, [pill]);
 				React.useEffect(() => {
 					let frame = 0;
 					const qualify = () => {
@@ -741,21 +768,24 @@ window.__ModuleLoader__.load({
 						frame = 0;
 						try {
 							const qualified = qualify();
-							if (qualified === null) { setPill(null); return; }
+							if (qualified === null) {
+								dismissed.current = null;
+								setPill(null);
+								return;
+							}
+							if (dismissed.current !== null && sameSelectionRange(dismissed.current, qualified.range)) {
+								setPill(null);
+								return;
+							}
+							dismissed.current = null;
 							const union = qualified.range.getBoundingClientRect();
 							if (union.width === 0 && union.height === 0) { setPill(null); return; }
-							const width = 64;
-							const height = 28;
-							const vw = window.innerWidth;
-							const vh = window.innerHeight;
-							let left = anchor !== null && typeof anchor.x === 'number'
-								? anchor.x - width / 2
-								: union.right - width;
-							left = Math.max(8, Math.min(left, vw - width - 8));
-							let top = union.top - height - 8;
-							if (top < 8) top = Math.min(union.bottom + 8, vh - height - 8);
-							top = Math.max(8, top);
-							setPill({ left, top, text: qualified.text });
+							setPill({
+								text: qualified.text,
+								range: qualified.range.cloneRange(),
+								rect: { left: union.left, top: union.top, right: union.right, bottom: union.bottom },
+								anchorX: anchor !== null && typeof anchor.x === 'number' ? anchor.x : null,
+							});
 						} catch { setPill(null); }
 					};
 					const schedule = () => {
@@ -773,9 +803,9 @@ window.__ModuleLoader__.load({
 						update({ x: event.clientX, y: event.clientY });
 					};
 					const onDown = (event) => {
-						dragging = true;
 						const node = pillRef.current;
 						if (node !== null && node.contains(event.target)) return;
+						dragging = true;
 						setPill(null);
 					};
 					const onKey = (event) => {
@@ -812,14 +842,46 @@ window.__ModuleLoader__.load({
 						rect: null,
 					});
 				};
+				const translate = () => {
+					if (pill === null) return;
+					const value = pill.text.trim();
+					if (value === '') { setPill(null); return; }
+					const current = api.settings();
+					const lookup = current.offlineDict ? api.lookup(value) : null;
+					api.openCard(lookup
+						? {
+							kind: 'word',
+							word: lookup.word, lemma: lookup.lemma, entry: lookup.entry, ipa: lookup.ipa,
+							context: selectionContext(),
+							sessionId: props.sessionId,
+							rect: pill.rect,
+						}
+						: {
+							kind: 'sentence',
+							payload: { text: value, target: current.targetLanguage, sessionId: props.sessionId },
+							rect: pill.rect,
+						});
+					dismissed.current = pill.range.cloneRange();
+					setPill(null);
+				};
+				const translateOn = api.settings().translate !== false;
 				return pill === null ? null : h('div', {
-					ref: pillRef,
-					style: { left: pill.left + 'px', pointerEvents: 'auto', position: 'fixed', top: pill.top + 'px', zIndex: 9500 },
+					ref: pillRef, 'data-selection-tools-file-bar': '',
+					style: {
+						alignItems: 'center', display: 'flex', gap: 6, left: '0px', pointerEvents: 'auto',
+						position: 'fixed', top: '0px', visibility: 'hidden', zIndex: 9500,
+					},
 				},
 				h('button', {
 					type: 'button', className: 'sr-btn sr-floating',
+					onPointerDown: event => event.preventDefault(),
 					onClick: openEditor,
-				}, api.t('comment.add')));
+				}, api.t('comment.add')),
+				translateOn ? h('button', {
+					type: 'button', className: 'sr-btn sr-floating',
+					onPointerDown: event => event.preventDefault(),
+					onClick: translate,
+				}, api.t('translate.add')) : null);
 			}
 
 			return { CommentEditor, CommentsDock, FileCommentAction };

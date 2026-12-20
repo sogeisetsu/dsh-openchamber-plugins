@@ -444,7 +444,7 @@ window.__ModuleLoader__.load({
 				const cardModule = await require.async('./client.card.js');
 				const aiModule = await require.async('./client.ai.js');
 				const commentsModule = await require.async('./client.comments.js');
-				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
+				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS, selectionContext: ui.selectionContext };
 				const { SelectionAction, LinkSelectionBar, SettingsSection } = ui.createUI(api);
 				const ai = aiModule.createAi(api, ui.SHARED);
 				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
