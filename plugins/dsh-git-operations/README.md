@@ -8,7 +8,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. By default it does not change permissions; only the explicit opt-in label repair or the bundled skill after approval does.
 
-Current version: **2.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.5.1** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start

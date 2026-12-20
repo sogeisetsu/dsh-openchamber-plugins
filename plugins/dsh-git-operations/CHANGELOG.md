@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.1 — 2026-12-20
+
+- **Display metadata for the bundled skill rows.** The
+  `dsh-git-operations/git-usage-report-skill` and
+  `dsh-git-operations/workspace-repair-skill` rows now export their own
+  localized `locale/*.json` metadata (`meta.title` and `meta.description`) and
+  the package ships the nested locale files, so Plugin Manager shows a title
+  and description for every component instead of the raw package row name.
+
 ## 2.5.0 — 2026-12-20
 
 - **Default `chainMax` raised from 4 to 8.** A `chain` call now accepts up to 8
