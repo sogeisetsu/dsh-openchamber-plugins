@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import zlib from 'node:zlib'
 import { apply, inject, name, CANDIDATE, ASSETS_DIR, SKILL_NAME } from '../git-usage-report-skill.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 let failed = 0
 let passed = 0
@@ -106,6 +109,21 @@ await testAsync('get tolerates being called for the same candidate repeatedly', 
   const first = await provider.get(candidate, {})
   const second = await provider.get(candidate, {})
   assert.equal(first.content, second.content)
+})
+
+test('subpath skill rows export localized display metadata', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  assert.ok(pkg.files.includes('locale'))
+  for (const row of ['git-usage-report-skill', 'workspace-repair-skill']) {
+    assert.equal(pkg.exports[`./${row}/locale/*.json`], `./locale/${row}/*.json`)
+    for (const lang of ['en', 'zh']) {
+      const meta = JSON.parse(readFileSync(join(ROOT, 'locale', row, `${lang}.json`), 'utf8')).meta
+      assert.equal(typeof meta.title, 'string')
+      assert.ok(meta.title.trim().length > 0)
+      assert.equal(typeof meta.description, 'string')
+      assert.ok(meta.description.trim().length > 0)
+    }
+  }
 })
 
 if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSync === 'function') {

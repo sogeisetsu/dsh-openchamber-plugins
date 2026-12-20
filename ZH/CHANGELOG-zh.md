@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
 | `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.5.0 | 2.4.0 → **2.5.0** |
+| `dsh-git-operations` | 2.5.1 | 2.5.0 → **2.5.1** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
 | `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
@@ -66,6 +66,9 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.5.1 为随包的 `git-usage-report-skill` 与
+  `workspace-repair-skill` 组件导出本地化展示元数据（`locale/*.json`）并打包
+  嵌套 locale 文件，Plugin Manager 中每个组件都会显示标题与简介。
 - `dsh-git-operations` 2.5.0 把默认 `chainMax` 从 4 提高到 8，一条 `chain`
   默认最多包含 8 条有依赖的本地写步骤（末尾 `push` 仍占用该名额）；`batchMax`
   保持 4，两者仍可在 1–8 之间配置。

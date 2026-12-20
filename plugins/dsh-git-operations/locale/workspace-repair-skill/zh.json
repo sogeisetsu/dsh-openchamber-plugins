@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Windows 工作区写入修复",
+    "description": "提供随包的 windows-workspace-write-repair 技能，用于诊断 Windows 受限工作区（workspace-write）下因缺少低完整性标签或沙箱写入授权而导致已有文件写入或替换失败的问题。修复需要一次明确的完全权限批准；禁用本组件只会移除该技能，不影响 Git 工具。"
+  }
+}
