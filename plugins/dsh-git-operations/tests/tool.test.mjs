@@ -2059,6 +2059,8 @@ test('routing prompt matches platform, limits, and config reality', () => {
   assert.match(section.text, /exactly one of `args`, `queries`, or `chain`/)
   assert.match(section.text, /compactOutput/)
   assert.doesNotMatch(section.text, /stash-list|reflog-show|combine all/)
+  assert.match(section.text, /`push` uses `args` only when it stands alone/)
+  assert.doesNotMatch(section.text, /pull\/push\/ls-remote/)
   if (process.platform === 'win32') {
     assert.match(section.text, /up to 4 per call/)
     assert.match(section.text, /up to 8 links in total/)

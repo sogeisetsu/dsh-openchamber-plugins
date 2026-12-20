@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.3 — 2026-12-20
+
+- **Push routing clarified in the routing prompt (no execution change).**
+  The network-command sentence no longer lists `push` among the commands
+  that always use `args`; it now states that `push` uses `args` only when
+  it stands alone, so the list no longer contradicts the chain-final
+  `push` rule stated in the same prompt.
+
 ## 2.5.2 — 2026-12-20
 
 - **Routing prompt corrections (no execution change).** The `tool:git`
