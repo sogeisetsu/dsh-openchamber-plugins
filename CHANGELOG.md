@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.34 | 0.5.33 → **0.5.34** |
+| `dsh-selection-tools` | 0.5.35 | 0.5.34 → **0.5.35** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -74,6 +74,10 @@ Not in any `v*` tag yet.
   link-text selections, current verification status and module layout, while
   the package and locale descriptions were sharpened; no runtime behavior
   changed.
+- `dsh-selection-tools` 0.5.35 restructures the README and bilingual detail
+  docs into a standard guide with dedicated sections for the selection bar,
+  quote comments, Markdown file preview, translation, AI translation, queue
+  steering, settings and limitations; no runtime behavior changed.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
