@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
 
-当前版本：**2.4.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.5.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -23,7 +23,7 @@
 |---|---|
 | `args` | 一条 Git 命令，字符串数组，例如 `["status", "--short"]`；默认方式。Windows 上可用时走直接 argv 快速路径。 |
 | `queries` | 最多 `batchMax`（默认 4，可配置 1–8）条互相独立的只读命令，放在**同一次** shell 进程里。Windows 任意权限模式可用；与 `args` / `chain` 互斥；不接受 stdin。 |
-| `chain` | 最多 `chainMax`（默认 4，可配置 1–8）条有依赖的本地写命令，**第一条失败就停**；末尾可选一条 `push`，仅当所有本地命令都成功后才执行。Windows 任意权限模式可用；与 `args` / `queries` 互斥；不接受 stdin。 |
+| `chain` | 最多 `chainMax`（默认 8，可配置 1–8）条有依赖的本地写命令，**第一条失败就停**；末尾可选一条 `push`，仅当所有本地命令都成功后才执行。Windows 任意权限模式可用；与 `args` / `queries` 互斥；不接受 stdin。 |
 | `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内。 |
 | `timeoutMs` | 命令超时；shell executor 会应用默认值和上限。 |
 | `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用。 |
@@ -93,7 +93,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - 不带显式远端的 `push` / `pull` 使用当前分支的上游远端名，由 Host 先解析。
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
 - `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。**Git 没有事务**：链中已成功的步骤不会回滚；失败后请自行检查暂存区和工作区。
-- `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。批量上限默认 4，可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到 4。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
+- `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 - 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效；`push` 与 `clone` 不会自动重试。`queries` / `chain` 批处理在任意 Windows 会话可用。
 

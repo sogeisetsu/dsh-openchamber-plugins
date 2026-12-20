@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0 — 2026-12-20
+
+- **Default `chainMax` raised from 4 to 8.** A `chain` call now accepts up to 8
+  dependent local write steps by default (still configurable 1–8 through
+  `chainMax`, and an optional final `push` still counts toward the limit).
+  `batchMax` keeps its default of 4. The routing prompt, tool description, and
+  validation errors pick up the new default from `CHAIN_MAX`; the README and
+  the bundled usage-report skill body reflect it.
+
 ## 2.4.0 — 2026-12-20
 
 - **English-only model-facing output.** Failure hints, retry notes, sandbox
