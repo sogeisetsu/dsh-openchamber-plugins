@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.18.2 | 1.15.0 → **1.18.2** |
+| `dsh-style-switcher` | 1.18.3 | 1.18.2 → **1.18.3** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
@@ -106,6 +106,9 @@
   缺失的 600 字重改为从公共 CDN 加载，在自定义字体候选列表中列出这些远程字体
   并标注连字支持（Sarasa Mono SC 支持，PlemoCJK Term SC 不支持），Claude 的
   代码字体链加入 PlemoCJK Term SC，ZCode 会话标题的中文字体使用 Noto Serif SC。
+- `dsh-style-switcher` 1.18.3 把插件内所有 TeX Gyre Heros 引用替换为
+  Nimbus Sans L，包括 GitHub、VS Code、ZCode 的字体链、远程字体声明和自定义
+  字体候选条目。
 - `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
   插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
   Host 资源路由、样式表 URL 与文档；资源文件内容不变。

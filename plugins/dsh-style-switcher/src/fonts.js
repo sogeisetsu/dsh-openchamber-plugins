@@ -69,10 +69,14 @@
     }).join('\n');
 
     const REMOTE_FONT_FACES = [
-      // TeX Gyre Heros (GUST Font License), via Brick.
+      // Nimbus Sans L (URW Ghostscript fonts), via cdnfonts.
       {
-        family: 'TeX Gyre Heros', weight: 400, format: 'woff',
-        url: 'https://brick.freetls.fastly.net/fonts/texgyreheros/400.woff',
+        family: 'Nimbus Sans L', weight: 400, format: 'woff',
+        url: 'https://fonts.cdnfonts.com/s/27440/NimbusSanL-Reg.woff',
+      },
+      {
+        family: 'Nimbus Sans L', weight: 700, format: 'woff',
+        url: 'https://fonts.cdnfonts.com/s/27440/NimbusSanL-Bol.woff',
       },
       // Linux Biolinum, via the TypoPRO npm package on jsDelivr.
       {
@@ -100,7 +104,7 @@
     ];
 
     const REMOTE_FONT_FAMILIES = [
-      'TeX Gyre Heros',
+      'Nimbus Sans L',
       'Linux Biolinum',
       'Liberation Serif',
       'DM Sans',
@@ -138,7 +142,7 @@
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
       // Remote-declared open-source families, pickable from the custom font list.
-      { id: 'tex-gyre-heros', family: 'TeX Gyre Heros', kinds: ['text'] },
+      { id: 'nimbus-sans-l', family: 'Nimbus Sans L', kinds: ['text'] },
       { id: 'linux-biolinum', family: 'Linux Biolinum', kinds: ['text'] },
       { id: 'liberation-serif', family: 'Liberation Serif', kinds: ['text'] },
       { id: 'dm-sans', family: 'DM Sans', kinds: ['text'] },
