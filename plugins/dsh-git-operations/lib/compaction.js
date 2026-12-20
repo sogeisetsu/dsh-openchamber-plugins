@@ -41,8 +41,12 @@ function splitOutputLines(text) {
   return trimmed.split('\n')
 }
 
+function textCount(count, singular) {
+  return `${count} ${singular}${count === 1 ? '' : 's'}`
+}
+
 function appendedLineMarker(omitted) {
-  return `[... 省略 ${omitted} 行]`
+  return `[... ${textCount(omitted, 'line')} omitted]`
 }
 
 function statusCountsFromLines(lines) {
@@ -89,9 +93,9 @@ function compactStatusOutput(stdout) {
   const kept = lines.slice(0, COMPACT_STATUS_MAX_LINES)
   const omitted = lines.length - kept.length
   const counts = formatStatusCounts(statusCountsFromLines(lines))
-  const detail = counts === '' ? `共 ${lines.length} 行` : `共 ${lines.length} 行；${counts}`
+  const detail = counts === '' ? `total ${lines.length} lines` : `total ${lines.length} lines; ${counts}`
   return {
-    text: [...kept, `[... 省略 ${omitted} 行（${detail}）]`].join('\n'),
+    text: [...kept, `[... ${textCount(omitted, 'line')} omitted (${detail})]`].join('\n'),
     changed: true,
   }
 }
@@ -172,7 +176,7 @@ function compactLogOutput(stdout, args = []) {
   if (parsed !== undefined) {
     const kept = parsed.slice(0, COMPACT_LOG_MAX_COMMITS)
     const omitted = parsed.length - kept.length
-    const text = [...kept, ...(omitted > 0 ? [`[... 省略 ${omitted} 个提交]`] : [])].join('\n')
+    const text = [...kept, ...(omitted > 0 ? [`[... ${textCount(omitted, 'commit')} omitted]`] : [])].join('\n')
     return { text, changed: text !== lines.join('\n') }
   }
   if (lines.length <= COMPACT_LOG_MAX_COMMITS) return { text: stdout, changed: false }
@@ -250,7 +254,7 @@ function compactDiffOutput(stdout) {
       : `${section.path} | +${section.adds} -${section.dels}`
   ))
   if (sections.length > COMPACT_DIFF_SUMMARY_MAX_FILES) {
-    summary.push(`[... 省略 ${sections.length - COMPACT_DIFF_SUMMARY_MAX_FILES} 个文件]`)
+    summary.push(`[... ${textCount(sections.length - COMPACT_DIFF_SUMMARY_MAX_FILES, 'file')} omitted]`)
   }
   const preview = lines.slice(0, COMPACT_DIFF_PREVIEW_LINES)
   const text = [

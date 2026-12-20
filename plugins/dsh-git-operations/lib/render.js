@@ -20,7 +20,7 @@ export function renderGitResult(result) {
   if (result.timedOut) parts.push(`[timed out after ${result.timeoutMs}ms]`)
   if (result.sandbox && result.sandbox.runnerFailed) parts.push('[sandbox: runner failed]')
   if (result.sandbox && result.sandbox.denied) {
-    parts.push(`[sandbox: file access denied under ${result.sandbox.mode} mode; 目标路径对沙箱不可写]`)
+    parts.push(`[sandbox: file access denied under ${result.sandbox.mode} mode; the sandbox cannot write this path]`)
   }
   if (result.signal) parts.push(`[killed by signal: ${result.signal}]`)
   const truncated = []

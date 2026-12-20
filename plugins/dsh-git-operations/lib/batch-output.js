@@ -81,14 +81,14 @@ export function parseSegments(result, count, nonce) {
 export const BATCH_MODES = {
   batch: {
     prefix: 'batch',
-    notRun: '整批超时、取消或沙箱拒绝',
+    notRun: 'the whole batch timed out, was aborted, or was denied by the sandbox',
     footnote: () => undefined,
   },
   chain: {
     prefix: 'chain',
-    notRun: '前一条命令失败，fail-fast 已停止，本条未执行',
+    notRun: 'an earlier command failed; fail-fast stopped the chain, so this command was not run',
     footnote: (failedCount) => (failedCount > 0
-      ? '[chain: 失败点之前的命令已生效；Git 不提供事务回滚。暂存区/工作区状态需自行检查。]'
+      ? '[chain: commands before the failure already took effect; Git has no rollback. Inspect the index and worktree.]'
       : undefined),
   },
 }
@@ -140,13 +140,13 @@ export function renderBatchBlocks(result, queries, nonce, options = {}) {
   })
 
   const notes = []
-  if (result.timedOut) notes.push(`[${prefix}: timed out after ${result.timeoutMs}ms; 未执行的段已标 not run]`)
-  if (result.aborted) notes.push(`[${prefix}: aborted; 未执行的段已标 not run]`)
-  if (result.sandbox?.denied) notes.push(`[${prefix}: 沙箱拒绝文件访问]`)
+  if (result.timedOut) notes.push(`[${prefix}: timed out after ${result.timeoutMs}ms; unstarted segments are marked not run]`)
+  if (result.aborted) notes.push(`[${prefix}: aborted; unstarted segments are marked not run]`)
+  if (result.sandbox?.denied) notes.push(`[${prefix}: sandbox denied file access]`)
   if (result.sandbox?.runnerFailed) notes.push(`[${prefix}: sandbox runner failed]`)
   if (result.stdout?.truncated || result.stderr?.truncated) {
     const spills = [result.stdout?.spillPath, result.stderr?.spillPath].filter((value) => typeof value === 'string')
-    notes.push(`[${prefix}: output truncated${spills.length > 0 ? `; 完整输出: ${spills.join(', ')}` : ''}; spill 可能覆盖多段]`)
+    notes.push(`[${prefix}: output truncated${spills.length > 0 ? `; full output: ${spills.join(', ')}` : ''}; spills may cover multiple segments]`)
   }
   return { prefix, flavor, blocks, failed, notRunCount, notes }
 }

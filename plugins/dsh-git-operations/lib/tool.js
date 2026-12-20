@@ -102,7 +102,9 @@ export function apply(ctx, config = {}) {
       + '`status -sb` already reports the branch. '
       + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
       + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
-      + 'so a failed step stops the rest. A final `push` link is allowed and runs only after every local step succeeds; '
+      + 'so a failed step stops the rest. A release fits in one chain: `switch main`, `merge --no-ff <branch>`, '
+      + '`tag -a <name> -m <msg>`, then a final `push --follow-tags`. '
+      + 'The final `push` link runs only after every local step succeeds; '
       + 'keep other network commands in `args` one at a time. '
       + 'Read-only status/log/diff/show output is compacted by default with full output in a spill file; '
       + 'pass `compact: false` when you need raw output. '
@@ -280,9 +282,9 @@ export function apply(ctx, config = {}) {
           try {
             const prepared = await ensureWorkspaceLabels(workdir, policy.workspaceRoot, labelRepairCache)
             if (prepared !== undefined && prepared.repaired > 0) {
-              labelRepairNote = `\n[note: 已自动修复工作区文件沙箱写入标签 ${prepared.repaired} 项，继续执行 Git 命令。]`
+              labelRepairNote = `\n[note: automatically repaired ${prepared.repaired} workspace sandbox write label(s); continuing the Git command.]`
             } else if (prepared !== undefined && prepared.failed > 0) {
-              labelRepairNote = `\n[note: 自动修复工作区文件沙箱写入标签时有 ${prepared.failed} 项失败；若命令因此失败，请运行 windows-workspace-write-repair 技能。]`
+              labelRepairNote = `\n[note: automatic workspace sandbox write-label repair failed for ${prepared.failed} item(s); if the command fails, run the windows-workspace-write-repair skill.]`
             }
           } catch {}
         }

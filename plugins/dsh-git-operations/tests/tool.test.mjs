@@ -218,7 +218,7 @@ test('renderGitResult reports denials, timeouts, and truncation', () => {
   })
   assert.equal(
     denied,
-    '[sandbox: file access denied under workspace-write mode; 目标路径对沙箱不可写]\n[exit code: 1]',
+    '[sandbox: file access denied under workspace-write mode; the sandbox cannot write this path]\n[exit code: 1]',
   )
 
   const timedOut = renderGitResult({
@@ -391,8 +391,8 @@ test('isPartialPushFailure needs exit 0 and a ref-lock signature', () => {
 
 test('buildFailureHints puts the partial-success marker last and does not invent an exit code', () => {
   const hints = buildFailureHints(partialPush, { mode: 'workspace-write', command: 'push', platform: 'win32' })
-  assert.match(hints, /\[partial success: 远端已更新，本地跟踪引用未更新/)
-  assert.ok(hints.trimEnd().endsWith('已推送内容不受影响。]'), hints)
+  assert.match(hints, /\[partial success: the remote was updated, but the local remote-tracking ref was not updated/)
+  assert.ok(hints.trimEnd().endsWith('pushed content is unaffected.]'), hints)
   assert.doesNotMatch(hints, /\[exit code:/)
 })
 
@@ -411,10 +411,10 @@ test('isTransientNetworkFailure matches the four known signatures', () => {
 
 test('buildNetworkHint labels the placeholder as an example when no proxy is known', () => {
   const hint = buildNetworkHint()
-  assert.match(hint, /"-c", "http\.proxy=<你的代理地址>"/)
+  assert.match(hint, /"-c", "http\.proxy=<proxy-url>"/)
   assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "fetch", "origin"\]/)
   assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "push", "origin", "main"\]/)
-  assert.match(hint, /只是示例地址/)
+  assert.match(hint, /only an example address/)
   assert.doesNotMatch(hint, /127\.0\.0\.1|github\.com/)
   assert.doesNotMatch(hint, /Authorization|password|token/i)
 })
@@ -425,7 +425,7 @@ test('buildNetworkHint embeds an accurate proxy but never leaks proxy credential
   assert.doesNotMatch(accurate, /proxy\.example:8080/)
   const secret = buildNetworkHint('http://user:secret@127.0.0.1:7897')
   assert.doesNotMatch(secret, /secret|user:/)
-  assert.match(secret, /包含凭据/)
+  assert.match(secret, /contains credentials/)
   assert.match(secret, /proxy\.example:8080/)
 })
 test('parseWindowsProxyServer normalizes single and per-protocol values', () => {
@@ -446,12 +446,12 @@ test('sandboxDeniedPath extracts a path denial but skips SSH publickey denial', 
 
 test('buildSandboxPathHint replaces the contradictory workspace wording', () => {
   const hint = buildSandboxPathHint(deniedText)
-  assert.match(hint, /目标路径对沙箱不可写/)
+  assert.match(hint, /the sandbox cannot write this path/)
   assert.match(hint, /index\.lock/)
   assert.match(hint, /danger-full-access/)
-  assert.match(hint, /完整性.*DACL/)
+  assert.match(hint, /integrity label and DACL/)
   assert.doesNotMatch(hint, /Git must write inside the session workspace/)
-  assert.match(buildSandboxPathHint('', true), /目标路径对沙箱不可写/)
+  assert.match(buildSandboxPathHint('', true), /the sandbox cannot write this path/)
   assert.equal(buildSandboxPathHint('fatal: not a git repository'), undefined)
 })
 
@@ -461,9 +461,9 @@ const forbiddenText = 'remote: Permission to owner/repo.git denied to alice.\n'
 
 test('buildNoPermissionHint separates 403 from authentication failure', () => {
   const hint = buildNoPermissionHint(forbiddenText)
-  assert.match(hint, /认证已成功/)
+  assert.match(hint, /authentication succeeded/)
   assert.match(hint, /alice/)
-  assert.doesNotMatch(hint, /重新登录/)
+  assert.doesNotMatch(hint, /login failed|sign in again/i)
   assert.equal(buildNoPermissionHint('fatal: Authentication failed for https://github.com/o/r.git'), undefined)
 })
 
@@ -472,7 +472,7 @@ test('buildFailureHints does not append a credential-helper hint for 403', () =>
     stdout: { text: '' }, stderr: { text: forbiddenText }, exitCode: 128,
   }, { mode: 'workspace-write', command: 'push', platform: 'win32' })
   assert.match(hints, /denied to alice/)
-  assert.doesNotMatch(hints, /credential helper 无法启动/)
+  assert.doesNotMatch(hints, /credential helper cannot start/)
 })
 
 // --- E. non-HTTPS remotes get an executable HTTPS switch ---
@@ -504,7 +504,7 @@ test('network hints appear outside confined Windows while sandbox hints stay con
   assert.equal(isConfinedMode('workspace-write', 'linux'), false)
   assert.match(buildFailureHints({
     stdout: { text: '' }, stderr: { text: 'Could not connect to server' }, exitCode: 128,
-  }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), /网络连接失败/)
+  }, { mode: 'workspace-write', platform: 'linux', command: 'fetch' }), /network connection failed/)
   assert.equal(buildFailureHints({
     stdout: { text: '' }, stderr: { text: deniedText }, exitCode: 128,
   }, { mode: 'workspace-write', platform: 'linux', command: 'status' }), '')
@@ -553,14 +553,14 @@ await testAsync('apply retries a transient ls-remote failure exactly once', asyn
   const text = await tool.execute({ args: ['ls-remote'] }, {})
   assert.equal(state.executions, 2)
   assert.match(text, /refs\/heads\/main/)
-  assert.match(text, /自动重试一次并成功/)
+  assert.match(text, /retried once and succeeded/)
 })
 
 await testAsync('apply retries a transient fetch failure exactly once', async () => {
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
   const text = await tool.execute({ args: ['fetch'] }, {})
   assert.equal(state.executions, 2)
-  assert.match(text, /自动重试一次并成功/)
+  assert.match(text, /retried once and succeeded/)
 })
 
 await testAsync('apply retries a hard timeout on fetch even without a network signature', async () => {
@@ -571,7 +571,7 @@ await testAsync('apply retries a hard timeout on fetch even without a network si
   const text = await tool.execute({ args: ['fetch'] }, {})
   assert.equal(state.executions, 2)
   assert.match(text, /refs\/heads\/main/)
-  assert.match(text, /自动重试一次并成功/)
+  assert.match(text, /retried once and succeeded/)
 })
 
 await testAsync('apply does not retry a hard timeout on push', async () => {
@@ -588,7 +588,7 @@ await testAsync('apply does not retry push; it says the command can be retried',
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
   const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
   assert.equal(state.executions, 1)
-  assert.match(text, /push 未自动重试/)
+  assert.match(text, /push was not retried automatically/)
   assert.match(text, /http\.proxy=/)
 })
 
@@ -596,7 +596,7 @@ await testAsync('apply retries read-only network commands under full access', as
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()], 'danger-full-access')
   const text = await tool.execute({ args: ['ls-remote'] }, {})
   assert.equal(state.executions, 2)
-  assert.match(text, /自动重试一次并成功/)
+  assert.match(text, /retried once and succeeded/)
 })
 
 await testAsync('apply shows network hints under full access when the retry still fails', async () => {
@@ -607,9 +607,9 @@ await testAsync('apply shows network hints under full access when the retry stil
   )
   const text = await tool.execute({ args: ['fetch', 'origin'] }, {})
   assert.equal(state.executions, 2)
-  assert.match(text, /网络连接失败/)
+  assert.match(text, /network connection failed/)
   assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
-  assert.doesNotMatch(text, /目标路径对沙箱不可写/)
+  assert.doesNotMatch(text, /the sandbox cannot write this path/)
 })
 
 await testAsync('apply retries fetch through the configured proxy under full access', async () => {
@@ -624,7 +624,7 @@ await testAsync('apply retries fetch through the configured proxy under full acc
     state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'fetch' 'origin' 'main'"),
     state.commands[1],
   )
-  assert.match(text, /通过配置的 fallback 代理自动重试一次并成功/)
+  assert.match(text, /retried once via the configured fallback proxy and succeeded/)
 })
 
 // --- P0: local transport failure is not a credential failure ---
@@ -652,10 +652,10 @@ test('buildFailureHints explains the sh.exe transport limit instead of credentia
     mode: 'workspace-write', command: 'ls-remote', platform: 'win32',
     localPath: true, localPaths: ['scratch/repo.git'],
   })
-  assert.match(hints, /scratch\/repo\.git 是本地路径，不是 HTTPS 远端/)
-  assert.match(hints, /sh\.exe 创建 signal pipe/)
-  assert.doesNotMatch(hints, /credential helper 无法启动|Pass an HTTPS remote name/)
-  assert.match(buildLocalTransportHint(['scratch/repo.git']), /与凭据无关/)
+  assert.match(hints, /scratch\/repo\.git is a local path, not an HTTPS remote/)
+  assert.match(hints, /sh\.exe, which cannot create a signal pipe/)
+  assert.doesNotMatch(hints, /credential helper cannot start|Pass an HTTPS remote name/)
+  assert.match(buildLocalTransportHint(['scratch/repo.git']), /not a credential or login problem/)
 })
 
 test('SSH set-url advice is printed only once when buildCredentialHint already supplied it', () => {
@@ -1093,7 +1093,7 @@ if (process.platform === 'win32') {
     const text = parseBatchResult(result, chain, 'N', { platform: 'win32', kind: 'chain' })
     assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
     assert.match(text, /\[2\/2\] git commit -m update/)
-    assert.match(text, /前一条命令失败，fail-fast 已停止/)
+    assert.match(text, /an earlier command failed; fail-fast stopped the chain/)
     assert.match(text, /\[chain: 2 commands, 0 failed, 1 not run\]/)
   })
 
@@ -1336,7 +1336,7 @@ await testAsync('apply direct path reports sandbox path denials', async () => {
   })
   const text = await tool.execute({ args: ['add', 'a.txt'] }, {})
   assert.equal(state.spawns.length, 1)
-  assert.match(text, /\[sandbox: file access denied under workspace-write mode; 目标路径对沙箱不可写\]/)
+  assert.match(text, /\[sandbox: file access denied under workspace-write mode; the sandbox cannot write this path\]/)
   assert.match(text, /\[exit code: 128\]/)
 })
 
@@ -1500,7 +1500,7 @@ await testAsync('apply retries a transient fetch failure through the configured 
     state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'fetch' 'origin' 'main'"),
     state.commands[1],
   )
-  assert.match(text, /通过配置的 fallback 代理自动重试一次并成功/)
+  assert.match(text, /retried once via the configured fallback proxy and succeeded/)
 })
 
 await testAsync('apply keeps an explicit proxy on retry and never overrides it', async () => {
@@ -1513,7 +1513,7 @@ await testAsync('apply keeps an explicit proxy on retry and never overrides it',
   assert.equal(state.executions, 2)
   assert.equal((state.commands[1].match(/http\.proxy=/g) ?? []).length, 1)
   assert.ok(state.commands[1].includes('http://user-proxy:8080'), state.commands[1])
-  assert.doesNotMatch(text, /fallback 代理/)
+  assert.doesNotMatch(text, /fallback proxy/)
 })
 
 // --- J. expanded read-only whitelist, branch -d chain, configurable limits ----
@@ -1685,8 +1685,8 @@ test('compactGitStdout caps long status output and records counts', () => {
   assert.equal(result.changed, true)
   const out = result.text.split('\n')
   assert.equal(out.length, COMPACT_STATUS_MAX_LINES + 1)
-  assert.match(out.at(-1), /省略 11 行/)
-  assert.match(out.at(-1), /共 31 行/)
+  assert.match(out.at(-1), /11 lines omitted/)
+  assert.match(out.at(-1), /total 31 lines/)
   assert.match(out.at(-1), /staged 10, unstaged 10, untracked 10/)
 })
 
@@ -1706,7 +1706,7 @@ test('compactGitStdout turns verbose log into one line per commit and caps commi
   assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
   assert.equal(out[0], 'aaaaa12 subject 12')
   assert.equal(out[COMPACT_LOG_MAX_COMMITS - 1], 'aaaaaa3 subject 3')
-  assert.match(out.at(-1), /省略 2 个提交/)
+  assert.match(out.at(-1), /2 commits omitted/)
 })
 
 test('compactGitStdout caps already-one-line log output', () => {
@@ -1715,7 +1715,7 @@ test('compactGitStdout caps already-one-line log output', () => {
   assert.equal(result.changed, true)
   const out = result.text.split('\n')
   assert.equal(out.length, COMPACT_LOG_MAX_COMMITS + 1)
-  assert.match(out.at(-1), /省略 2 行/)
+  assert.match(out.at(-1), /2 lines omitted/)
 })
 
 test('compactGitStdout keeps log --stat output instead of collapsing it to subjects', () => {
@@ -1752,7 +1752,7 @@ test('compactGitStdout keeps patch and stat lines when capping a long log', () =
   assert.equal(out.length, COMPACT_LOG_EXTENDED_MAX_LINES + 1)
   assert.equal(out[0], `commit ${'b'.repeat(40)}`)
   assert.match(result.text, /file-5\.js \| 1 \+/)
-  assert.match(out.at(-1), /省略 \d+ 行/)
+  assert.match(out.at(-1), /\d+ lines omitted/)
 })
 
 test('compactGitStdout treats --name-only as extended log output', () => {
@@ -1785,7 +1785,7 @@ test('compactGitStdout summarizes and previews a large diff', () => {
     result.text,
     new RegExp(`diff preview \\(first ${COMPACT_DIFF_PREVIEW_LINES} of ${lines.length} lines\\):`),
   )
-  assert.match(result.text, /省略 \d+ 行/)
+  assert.match(result.text, /\d+ lines omitted/)
   assert.ok(result.text.length < raw.length)
 })
 
@@ -1856,7 +1856,7 @@ test('compactResultForCommand honours global options before the subcommand', () 
   const result = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
   const compacted = compactResultForCommand(['-c', 'color.ui=false', 'log', '-5'], result)
   assert.notEqual(compacted, result)
-  assert.match(compacted.stdout.text, /省略 1 个提交/)
+  assert.match(compacted.stdout.text, /1 commit omitted/)
   rmSync(compacted.compactSpillPath, { force: true })
   const untouched = compactResultForCommand(['-c', 'color.ui=false', 'push'], result)
   assert.equal(untouched, result)
@@ -2192,9 +2192,9 @@ if (process.platform === 'win32') {
     assert.equal(state.commands.length, 1)
     assert.doesNotMatch(state.commands[0], /'push'/)
     assert.match(text, /\[2\/3\] git commit -m msg \(exit 1\)/)
-    assert.match(text, /\[3\/3\] git push\n\[not run: 前一条命令失败，fail-fast 已停止，本条未执行\]/)
+    assert.match(text, /\[3\/3\] git push\n\[not run: an earlier command failed; fail-fast stopped the chain, so this command was not run\]/)
     assert.match(text, /\[chain: 3 commands, 1 failed, 1 not run\]/)
-    assert.match(text, /失败点之前的命令已生效/)
+    assert.match(text, /commands before the failure already took effect/)
   })
 
   await testAsync('apply reports a failed trailing push inside the chain result', async () => {
@@ -2213,7 +2213,7 @@ if (process.platform === 'win32') {
     assert.match(text, /\[2\/2\] git push \(exit 128\)/)
     assert.match(text, /failed to push some refs/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
-    assert.match(text, /失败点之前的命令已生效/)
+    assert.match(text, /commands before the failure already took effect/)
   })
 
   await testAsync('apply reports a partial push success on a chain trailing push', async () => {
@@ -2229,7 +2229,7 @@ if (process.platform === 'win32') {
       chain: [['commit', '-m', 'msg'], ['push']],
     }, {})
     assert.match(text, /\[chain: 2 commands, 0 failed\]/)
-    assert.match(text, /\[partial success: 远端已更新/)
+    assert.match(text, /\[partial success: the remote was updated/)
   })
 
   await testAsync('apply rejects a non-final push link before executing anything', async () => {
@@ -2260,7 +2260,7 @@ if (process.platform === 'win32') {
     assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
     assert.match(text, /\[2\/2\] git push\n\[push failed to run: git: spawn failed\]/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
-    assert.match(text, /失败点之前的命令已生效/)
+    assert.match(text, /commands before the failure already took effect/)
   })
 
   await testAsync('apply marks a trailing push not run when the local chain desyncs', async () => {

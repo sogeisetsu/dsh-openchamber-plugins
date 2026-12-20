@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.0 — 2026-12-20
+
+- **English-only model-facing output.** Failure hints, retry notes, sandbox
+  markers, batch/chain `not run` and footnote text, compaction omission markers,
+  workspace-label hints/notes, and the bundled repair skill description are now
+  English, matching the routing prompt and tool description. Hints were also
+  shortened to a diagnosis plus an action (for example the sandbox-path hint no
+  longer repeats the DSH issue numbers in every result; the README keeps them).
+  Compaction omission markers use singular/plural counts
+  (`[... N lines omitted]`, `[... N commits omitted]`, `[... N files omitted]`).
+- **One-chain release example in the routing prompt.** The `git` system prompt
+  notes that a release fits in one `chain`: `switch main`, `merge --no-ff
+  <branch>`, `tag -a <name> -m <msg>`, then a final `push --follow-tags`.
+
 ## 2.3.1 — 2026-12-19
 
 - **Modular source layout.** `index.js` (2,715 lines) is now a thin entry that

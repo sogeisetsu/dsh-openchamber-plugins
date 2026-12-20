@@ -79,7 +79,7 @@ export async function detectSystemProxy() {
 export function buildNetworkHint(proxy) {
   const normalized = normalizeFallbackProxy(proxy)
   let example = 'http://proxy.example:8080'
-  let note = '下面 http://proxy.example:8080 只是示例地址（不是你的真实代理）；请先查看环境变量 HTTPS_PROXY/HTTP_PROXY 或系统代理设置，换成准确地址后再试'
+  let note = 'http://proxy.example:8080 below is only an example address, not your real proxy; check HTTPS_PROXY/HTTP_PROXY or the system proxy settings and replace it with the real address before retrying'
   if (normalized !== undefined) {
     let credentials = /\/\/[^/@\s]+@/.test(normalized)
     if (!credentials) {
@@ -91,13 +91,13 @@ export function buildNetworkHint(proxy) {
       }
     }
     if (credentials) {
-      note = '已检测到本机代理，但地址包含凭据，这里不显示完整地址；请从本机代理设置取得完整地址后再试'
+      note = 'a local proxy was detected, but its address contains credentials and is not shown here; get the full address from the local proxy settings and retry'
     } else {
       example = normalized
-      note = '已检测到本机可用代理，可直接使用下面的地址'
+      note = 'a usable local proxy was detected; use the address below directly'
     }
   }
-  return `[hint: 网络连接失败（直连远端时可能时通时断）。可在 args 前面加 "-c", "http.proxy=<你的代理地址>" 再试一次，例如 ["-c", "http.proxy=${example}", "push", "origin", "main"] 或 ["-c", "http.proxy=${example}", "fetch", "origin"]；${note}；也可设置 HTTPS_PROXY 环境变量；不要把代理配置写进全局 git config。]`
+  return `[hint: network connection failed (direct connections to the remote may be intermittent). Retry by prepending "-c", "http.proxy=<proxy-url>" to args, for example ["-c", "http.proxy=${example}", "push", "origin", "main"] or ["-c", "http.proxy=${example}", "fetch", "origin"]. ${note}. You can also set HTTPS_PROXY; do not write proxy settings into global git config.]`
 }
 
 /** Normalize an optional proxy value; empty or non-string means disabled. */
