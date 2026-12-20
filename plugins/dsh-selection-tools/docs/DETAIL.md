@@ -49,13 +49,17 @@ in the input with Backspace to send again.
 
 ### Markdown file preview
 
-Selecting text in a Markdown file preview also shows a **Comment** button above
-the selection. It opens the same editor and stages the comment into the current
-conversation. A comment from the file preview records the previewed file's path,
-so on send it adds a `[评论位置: <path>]` line before the comment, letting the
-model know where the quote came from. Line numbers are not included because
-rendered Markdown has no reliable line mapping to the source file; the quoted
-text is enough to locate it.
+Selecting text in a Markdown file preview shows a floating bar above the
+selection: **Comment** and **Translate** (Translate is hidden when translation
+is switched off in Settings). Translate opens the same word or translation
+card as selecting text in chat, using the same target language and, for a
+single word, the enclosing paragraph as context. Comment opens the same editor
+and stages the comment into the current conversation. A comment from the file
+preview records the previewed file's path, so on send it adds a
+`[评论位置: <path>]` line before the comment, letting the model know where the
+quote came from. Line numbers are not included because rendered Markdown has
+no reliable line mapping to the source file; the quoted text is enough to
+locate it.
 
 ## Steering the queue with Enter
 

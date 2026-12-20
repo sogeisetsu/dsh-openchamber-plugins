@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.32 | 0.5.31 → **0.5.32** |
+| `dsh-selection-tools` | 0.5.33 | 0.5.32 → **0.5.33** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -65,6 +65,10 @@ Not in any `v*` tag yet.
   its parent is CODE, so the host never opens its own interaction; the plugin
   now detects such selections inside its session's chat transcript, reuses the
   same action bar in a body portal, and leaves plain anchors to the host.
+- `dsh-selection-tools` 0.5.33 adds the Translate action beside Comment for
+  text selected in the right-side Markdown file preview. It opens the shared
+  word or sentence card with the selection rectangle, respects the Translate
+  setting, and follows the existing preview dismissal rules.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
