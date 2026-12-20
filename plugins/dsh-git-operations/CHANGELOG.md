@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.2 — 2026-12-20
 
 - **Routing prompt corrections (no execution change).** The `tool:git`
   system-prompt section now generates platform-conditional text: batch modes
