@@ -6,6 +6,12 @@ you can change the quote button to **Quote text** (the same action as DSH's own
 quote) or turn the Translate button off. Nothing is sent for translation until
 you click Translate.
 
+Local file links in assistant messages are rendered by DSH as buttons, which
+its built-in text-selection interaction skips. The plugin watches for
+selections inside those link buttons itself and shows the same Comment and
+Translate actions beside the selection; plain HTTP(S) links keep using DSH's
+own floating bar.
+
 ## Quote comments
 
 Click **Comment** to open an editor above the selection; the quoted excerpt is

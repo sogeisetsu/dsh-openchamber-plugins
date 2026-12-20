@@ -12,6 +12,65 @@ window.__ModuleLoader__.load({
 	factory(require) {
 		const React = require('react');
 		const h = React.createElement;
+		let createPortal = null;
+		try {
+			const reactDom = require('react-dom');
+			if (reactDom && typeof reactDom.createPortal === 'function') createPortal = reactDom.createPortal;
+		} catch { /* a composition without react-dom keeps the bar inline */ }
+
+		function selectionElement(node) {
+			if (node === null || node === undefined) return null;
+			if (node.nodeType === Node.ELEMENT_NODE) return node;
+			return node.nodeType === Node.TEXT_NODE ? node.parentElement : null;
+		}
+
+		function sameRange(left, right) {
+			return left !== null && right !== null
+				&& left.startContainer === right.startContainer && left.startOffset === right.startOffset
+				&& left.endContainer === right.endContainer && left.endOffset === right.endOffset;
+		}
+
+		/**
+		 * A selection fully inside one link control the transcript's built-in
+		 * selection interaction skips. DSH renders local file links as
+		 * `<button>`, and its text selection projection excludes BUTTON unless
+		 * its parent is CODE, so selecting their label never dispatches the
+		 * host interaction. Plain anchors remain the host's job.
+		 */
+		function linkSelectionFor(sessionId) {
+			try {
+				const selection = window.getSelection();
+				if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return null;
+				const range = selection.getRangeAt(0);
+				const startElement = selectionElement(range.startContainer);
+				const endElement = selectionElement(range.endContainer);
+				if (startElement === null || endElement === null) return null;
+				const source = startElement.closest?.('[data-text-interaction-source]');
+				if (source === null || source === undefined || !source.contains(endElement)) return null;
+				if (sessionId !== undefined && sessionId !== null) {
+					const scope = source.closest?.('[data-conversation-session]');
+					if (scope !== null && scope !== undefined
+						&& scope.getAttribute('data-conversation-session') !== String(sessionId)) return null;
+				}
+				const button = startElement.closest?.('button');
+				if (button === null || button === undefined || endElement.closest?.('button') !== button) return null;
+				if (!source.contains(button)) return null;
+				// The host projection keeps buttons that live directly in code.
+				if (button.parentElement?.tagName === 'CODE') return null;
+				if (button.closest?.('[data-code-block-banner], [data-text-interaction-exclude], [hidden], [aria-hidden="true"]') !== null) return null;
+				const text = String(selection.toString() ?? '').replace(/\s+/gu, ' ').trim();
+				if (text === '') return null;
+				const box = range.getBoundingClientRect();
+				if (box.width === 0 && box.height === 0) return null;
+				return {
+					text,
+					range: range.cloneRange(),
+					rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+				};
+			} catch {
+				return null;
+			}
+		}
 
 		const TARGETS = [
 			['zh', '中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'],
@@ -146,6 +205,150 @@ window.__ModuleLoader__.load({
 						type: 'button', className: 'sr-btn sr-floating',
 						onPointerDown: event => event.preventDefault(), onClick: translate,
 					}, api.t('translate.add')) : null);
+			}
+
+			/**
+			 * Fallback floating bar for selections inside link controls the host
+			 * interaction skips (local file link buttons in chat messages). It
+			 * reuses SelectionAction, portals to the body so the composer cannot
+			 * trap fixed positioning, and yields to native host selections by
+			 * matching only excluded link buttons.
+			 */
+			function LinkSelectionBar(props) {
+				const sessionId = props.sessionId;
+				const [bar, setBar] = React.useState(null);
+				const panel = React.useRef(null);
+				const barRef = React.useRef(null);
+				const dismissed = React.useRef(null);
+				const setCurrent = (value) => {
+					barRef.current = value;
+					setBar(value);
+				};
+				const dismiss = () => {
+					const current = barRef.current;
+					if (current !== null) dismissed.current = current.range.cloneRange();
+					setCurrent(null);
+				};
+
+				React.useEffect(() => {
+					let frame = 0;
+					let dragging = false;
+					let disposed = false;
+					setCurrent(null);
+					dismissed.current = null;
+					const evaluate = () => {
+						if (disposed) return;
+						if (dragging) { setCurrent(null); return; }
+						const hit = linkSelectionFor(sessionId);
+						if (hit === null) {
+							dismissed.current = null;
+							setCurrent(null);
+							return;
+						}
+						if (dismissed.current !== null && sameRange(dismissed.current, hit.range)) {
+							setCurrent(null);
+							return;
+						}
+						dismissed.current = null;
+						setCurrent(hit);
+					};
+					const schedule = () => {
+						if (frame !== 0 || disposed) return;
+						frame = requestAnimationFrame(() => {
+							frame = 0;
+							evaluate();
+						});
+					};
+					const onPointerDown = (event) => {
+						const node = panel.current;
+						if (node !== null && node.contains(event.target)) return;
+						if (barRef.current !== null) dismissed.current = barRef.current.range.cloneRange();
+						setCurrent(null);
+						if (event.button === 0) dragging = true;
+					};
+					const onPointerUp = () => {
+						if (!dragging) return;
+						dragging = false;
+						schedule();
+					};
+					const onPointerCancel = () => {
+						dragging = false;
+						setCurrent(null);
+					};
+					const onSelectionChange = () => {
+						if (!dragging) schedule();
+					};
+					const onKeyDown = (event) => {
+						if (event.key !== 'Escape') return;
+						if (barRef.current !== null) dismissed.current = barRef.current.range.cloneRange();
+						setCurrent(null);
+						dragging = false;
+					};
+					const onViewportChange = () => {
+						if (!dragging) schedule();
+					};
+					const onBlur = () => {
+						dragging = false;
+						setCurrent(null);
+					};
+					document.addEventListener('pointerdown', onPointerDown, true);
+					document.addEventListener('pointerup', onPointerUp, true);
+					document.addEventListener('pointercancel', onPointerCancel, true);
+					document.addEventListener('selectionchange', onSelectionChange, true);
+					document.addEventListener('keydown', onKeyDown, true);
+					window.addEventListener('scroll', onViewportChange, true);
+					window.addEventListener('resize', onViewportChange);
+					window.addEventListener('blur', onBlur);
+					return () => {
+						disposed = true;
+						if (frame !== 0) cancelAnimationFrame(frame);
+						document.removeEventListener('pointerdown', onPointerDown, true);
+						document.removeEventListener('pointerup', onPointerUp, true);
+						document.removeEventListener('pointercancel', onPointerCancel, true);
+						document.removeEventListener('selectionchange', onSelectionChange, true);
+						document.removeEventListener('keydown', onKeyDown, true);
+						window.removeEventListener('scroll', onViewportChange, true);
+						window.removeEventListener('resize', onViewportChange);
+						window.removeEventListener('blur', onBlur);
+					};
+				}, [sessionId]);
+
+				React.useLayoutEffect(() => {
+					if (bar === null) return;
+					const node = panel.current;
+					if (node === null) return;
+					const width = node.offsetWidth;
+					const height = node.offsetHeight;
+					const gap = 8;
+					const vw = window.innerWidth;
+					const vh = window.innerHeight;
+					let left = (bar.rect.left + bar.rect.right) / 2 - width / 2;
+					left = Math.max(8, Math.min(left, vw - width - 8));
+					let top = bar.rect.top - height - gap;
+					if (top < 8) top = bar.rect.bottom + gap;
+					top = Math.max(8, Math.min(top, vh - height - 8));
+					node.style.left = left + 'px';
+					node.style.top = top + 'px';
+					node.style.visibility = 'visible';
+				}, [bar]);
+
+				const node = bar === null ? null : h('div', {
+					ref: panel, className: 'sr-link-bar', role: 'group', 'aria-label': api.t('card.title'),
+					'data-selection-tools-link-bar': '',
+					style: {
+						alignItems: 'center', display: 'flex', gap: 6, position: 'fixed', visibility: 'hidden', zIndex: 9500,
+					},
+				}, h(SelectionAction, {
+					sessionId,
+					inputActions: props.inputActions,
+					readText: () => (barRef.current === null ? null : barRef.current.text),
+					clearSelection: () => {
+						try { window.getSelection()?.removeAllRanges(); } catch { /* selection unavailable */ }
+					},
+					dismiss,
+				}));
+				if (node === null || typeof document === 'undefined' || document.body === null) return null;
+				return createPortal !== null ? createPortal(node, document.body) : node;
 			}
 
 			function SettingsSection() {
@@ -438,9 +641,9 @@ window.__ModuleLoader__.load({
 							h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' }))));
 			}
 
-			return { SelectionAction, SettingsSection };
+			return { SelectionAction, LinkSelectionBar, SettingsSection };
 		}
 
-		return { createUI, SHARED, TARGETS };
+		return { createUI, SHARED, TARGETS, linkSelectionFor };
 	},
 });
