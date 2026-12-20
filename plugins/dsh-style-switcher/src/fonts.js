@@ -1,14 +1,14 @@
     /* ------------------------------------------------------------------ *
      * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
-     * them from /style-switcher/assets and also lists the fonts installed  *
+     * them from /style-switcher/assets/fonts and lists installed fonts     *
      * on this machine. One role stores exactly one of:                     *
      *   default          follow the selected look                          *
      *   builtin:<id>     one bundled family                                *
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.6.0';
-    const ASSET_VERSION = '1.4.5';
+    const FONT_FACE_VERSION = '1.7.0';
+    const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
       { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
@@ -34,7 +34,7 @@
 
     const FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
-        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+        + ';font-display:swap;src:url("style-switcher/assets/fonts/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
     /** Bundled families, plus three monospace families every desktop ships. */

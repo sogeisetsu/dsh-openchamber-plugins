@@ -248,8 +248,10 @@ values during the upgrade; the sidebar terminal remains theirs.
     `v4` entry's `ligatures: false` is read as "follow the font" so an upgrade
     never silently turns code ligatures off.
 - **Host half (`index.js`)**:
-  - Serves bundled `.woff2` and `.svg` files from `assets/` at
-    `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
+  - Serves bundled `.woff2` fonts from `assets/fonts/` and `.svg` artwork from
+    `assets/artwork/` at `GET /style-switcher/assets/fonts/<file>` and
+    `GET /style-switcher/assets/artwork/<file>` with
+    `Cache-Control: public, max-age=31536000, immutable`
     (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `src/fonts.js` whenever an
     asset changes, then rebuild the bundle).
   - Enumerates installed system font families behind

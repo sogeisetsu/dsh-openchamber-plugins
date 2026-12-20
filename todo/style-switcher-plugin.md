@@ -37,7 +37,7 @@ related:
   - `opencode` 对齐官方 `oc-2.json`（`desktop-theme.json`）token（深色 `#1c1c1c` / `#232323` / `#ededed` / `#fab283`）。
 - **品牌标记**：
   - 回退了会导致尺寸失控的 CSS `::after` + mask 替换方案，改为仅通过 `--dshss-brand-tint` 给官方鲸鱼与字标染色，几何尺寸保持宿主原生；
-  - `assets/whale-line.svg` 与 `assets/whale-pixel.svg` 已备好，待后续通过注册 `sidebar.brand.mark` / `conversation.hero.brand.mark` 插槽组件并消费宿主 `size` prop 的正规方式接线。
+  - `assets/artwork/whale-line.svg` 与 `assets/artwork/whale-pixel.svg` 已备好，待后续通过注册 `sidebar.brand.mark` / `conversation.hero.brand.mark` 插槽组件并消费宿主 `size` prop 的正规方式接线。
 - **排版与字号边界**：
   - 插件不触碰任何 `font-size`、`size-adjust` 或行高指标，只管颜色、圆角、阴影、字体族与装饰层；
   - 之前本机代码/终端字号偏大已查明是 `~/.dsh/profiles/desktop/cordis.patch.yml` 中写死了 `codeFontSize: 14` 与 `terminalFontSize: 18`，已从 profile 补丁清理。
