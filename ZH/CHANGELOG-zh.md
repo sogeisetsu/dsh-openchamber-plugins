@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
 | `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.5.2 | 2.5.1 → **2.5.2** |
+| `dsh-git-operations` | 2.5.3 | 2.5.2 → **2.5.3** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
 | `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
