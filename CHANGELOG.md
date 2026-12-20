@@ -28,7 +28,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
+| `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
@@ -46,6 +46,14 @@ Not in any `v*` tag yet.
   helper, and the sandbox-path hint names linked-worktree Git directories and
   the effective-rights precondition. The tool schema also supports one-shot
   `sandbox_permissions` + `justification` escalation through Host approval.
+- `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
+  never showing first-token wait and generation time: the Chat snapshot drops
+  the live first-token timestamp once a Step settles, so the footer now folds
+  the durable `assistant/attempt` / `assistant/message` compact streams from
+  the Session event window (the shipped statistics view's source) and falls
+  back to the snapshot timing when unavailable. The two indented sub-rows
+  under model time now appear whenever every model Step of the turn carries
+  stream timing.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

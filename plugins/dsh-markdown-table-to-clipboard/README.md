@@ -118,7 +118,14 @@ the clipboard.
   total's floored seconds (largest fractional remainders first), so the
   top-level rows add up to the shown total and first-token wait + generation
   equal model time. Each row uses the same locale units and flooring as the
-  header.
+  header. First-token wait and generation time are read from the durable
+  `assistant/attempt` and `assistant/message` compact streams in the Session
+  event window, the same source the shipped statistics view uses, because the
+  Chat snapshot drops its live first-token reading when a Step settles. Under
+  model time the two sub-rows (indented first-token wait and generation time)
+  appear whenever every model Step of the turn carries the stream timing; a
+  Chat snapshot reading is kept as the fallback when the event window is
+  unavailable.
 - **Copy answer as image**: the picture button in the footer copies the
   closing assistant answer (headings, paragraphs, lists, code blocks, tables,
   math, images and inline SVG), not reasoning content, tool calls, or the
@@ -186,6 +193,13 @@ inserted.
   DSH version without that slot still gets the table buttons. The
   hide-feedback component uses the `settings.general.item` slot; a DSH version
   without it keeps the table and footer features.
+- The answer footer also subscribes to the Session binding's `eventSource`
+  (through the Client `sessions` service, resolved lazily) to fold durable
+  Assistant streams into first-token and generation timings; when that service
+  or window is absent it falls back to the Chat snapshot's timing, so the
+  top-level rows still render. The duration itself comes from the turn's
+  `turn/start` and `turn/end` times, falling back to the snapshot's turn
+  timings.
 - Each subcomponent row exports its own `locale/*.json` display metadata and
   icon, so the Plugins page shows a title and description for every row.
 
@@ -228,13 +242,14 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs
 (between the `BEGIN/END PURE SERIALIZER` markers) and exercises it under Node: the Markdown
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
 the styled line wrapper, the table-scope predicate, and the answer footer
-helpers (header-exact duration formatting, export scale, snapshot timing
-facts). Breaking the cell escaping flips 3 cases red — keep it that way.
+  helpers (header-exact duration formatting, export scale, snapshot timing
+  facts, compact-stream first-token parsing, and event-window timing folds).
+  Breaking the cell escaping flips 3 cases red — keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.3
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.6
 ```
 
 Or install the release tarball from

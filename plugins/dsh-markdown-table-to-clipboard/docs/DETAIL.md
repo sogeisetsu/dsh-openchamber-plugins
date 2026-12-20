@@ -41,7 +41,14 @@ copies the closing answer as a PNG image.
   seconds so the top-level rows add up to the shown total and first-token wait
   + generation equal model time. Values use the same locale units and
   whole-second flooring as the header; stopped, interrupted, and failed turns
-  hide the duration the same way the header does.
+  hide the duration the same way the header does. First-token wait and
+  generation time come from the durable `assistant/attempt` /
+  `assistant/message` compact streams in the Session event window (the same
+  source as the shipped statistics view): the Chat snapshot drops its live
+  first-token reading when a Step settles. The two indented sub-rows under
+  model time appear whenever every model Step of the turn carries that stream
+  timing; the Chat snapshot timing remains the fallback if the event window is
+  unavailable.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
@@ -91,9 +98,13 @@ copies the closing answer as a PNG image.
   image to the clipboard, with no file download or preview surface.
 - The answer footer uses the Chat `conversation.chat.assistant-actions` slot
   and `useChat` snapshot; the duration comes from the turn's `turn/start` and
-  `turn/end` times, falling back to the snapshot's turn timings. A DSH upgrade
-  that removes the slot leaves the table buttons working without footer
-  actions.
+  `turn/end` times, falling back to the snapshot's turn timings. It also
+  subscribes to the Session binding's `eventSource` through the Client
+  `sessions` service (resolved lazily) to fold durable Assistant streams into
+  first-token and generation timings; when the service or window is absent it
+  falls back to the Chat snapshot timing. A DSH upgrade that removes the slot
+  leaves the table buttons working without footer actions, and one that
+  renames `eventSource` fails soft to the snapshot timing.
 - The bundle declares a second component row, `hide-message-feedback`, which
   registers the `settings.general.item` row in the browser half. Its Host
   module is a no-op stub like the first component; disabling that row removes
