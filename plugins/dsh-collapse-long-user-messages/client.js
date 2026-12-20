@@ -44,6 +44,19 @@ window.__ModuleLoader__.load({
 		 */
 		const REPLY_MARKER = "reply";
 		const REPLY_ROW_SELECTOR = "[data-question-reply]";
+		/**
+		 * `/goal` command echoes render through the Goal-owned `command-input`
+		 * Chat node: `[data-chat-flow-kind="command-input"]` wraps a
+		 * `[data-command-input]` view whose bubble carries neither
+		 * `data-message-bubble` nor the user chain seat. Its text is the same
+		 * `conversation.user.text` Factory span a normal user row clamps, so the
+		 * DOM controller can fold it wherever the Goal bar is shown — including
+		 * while a goal is active and its continuation rounds are running.
+		 */
+		const GOAL_MARKER = "goal";
+		const GOAL_ROW_SELECTOR = '[data-chat-flow-kind="command-input"]';
+		const GOAL_VIEW_SELECTOR = "[data-command-input]";
+		const GOAL_TEXT_SELECTOR = '[data-slot-factory="conversation.user.text"]';
 
 		const SETTINGS_KEY = "dsh.collapse-long-user-messages.settings.v1";
 		const MIN_LINES = 2;
@@ -63,7 +76,7 @@ window.__ModuleLoader__.load({
 				"settings.linesAria": "Lines before collapsing",
 				"settings.linesHelpAria": "What the line count means",
 				"settings.linesHelp":
-					"How many lines a long user message keeps before it folds. The same number is both the folded height and the point where the Show more control appears; a message no longer than this keeps its normal height. It applies to messages longer than the chosen count, including /plan prompts.",
+					"How many lines a long user message keeps before it folds. The same number is both the folded height and the point where the Show more control appears; a message no longer than this keeps its normal height. It applies to messages longer than the chosen count, including /plan prompts and /goal command bubbles.",
 				"settings.enabledAria": "Enable long user message collapsing"
 			},
 			zh: {
@@ -78,7 +91,7 @@ window.__ModuleLoader__.load({
 				"settings.linesAria": "折叠行数",
 				"settings.linesHelpAria": "折叠行数是什么意思",
 				"settings.linesHelp":
-					"长消息在折叠前保留几行。这个数字既是折叠后的高度，也是出现「展开」控件的阈值；不超过这个行数的消息保持原样。它作用于超过所选行数的消息，/plan 这类提示同样适用。",
+					"长消息在折叠前保留几行。这个数字既是折叠后的高度，也是出现「展开」控件的阈值；不超过这个行数的消息保持原样。它作用于超过所选行数的消息，/plan 这类提示和 /goal 指令气泡同样适用。",
 				"settings.enabledAria": "启用长用户消息折叠"
 			}
 		};
@@ -677,6 +690,32 @@ window.__ModuleLoader__.load({
 			} catch (error) {
 				reportDomScanFailure(REPLY_MARKER, error);
 			}
+			// `/goal` echoes: GoalCommandInputView has no `data-message-bubble`
+			// and no user chain seat, so only this DOM path reaches them. The
+			// marker mounts inside the `[data-command-input]` view, after its
+			// bubble stack, where the view's column flex places the control
+			// directly under the bubble. The same clamp/measure logic applies
+			// whether or not a goal is currently active (goal mode).
+			try {
+				for (const row of document.querySelectorAll(GOAL_ROW_SELECTOR)) {
+					if (!row.isConnected) continue;
+					if (hasLiveController(row)) continue;
+					removeRowMarker(row, GOAL_MARKER);
+					const view = row.querySelector(GOAL_VIEW_SELECTOR);
+					const text = view?.querySelector(GOAL_TEXT_SELECTOR);
+					const mountPoint = view?.firstElementChild;
+					if (!mountPoint || !text) continue;
+					const controller = createDomFold({
+						row,
+						mountPoint,
+						content: text,
+						markerName: GOAL_MARKER
+					});
+					trackController(row, controller);
+				}
+			} catch (error) {
+				reportDomScanFailure(GOAL_MARKER, error);
+			}
 		}
 
 		function scheduleDomScan() {
@@ -1199,13 +1238,42 @@ window.__ModuleLoader__.load({
 			].join("");
 		}
 
+		/**
+		 * Clamp the shared user-text Factory span inside a `/goal` bubble. The
+		 * marker is a direct child of the `[data-command-input]` view, so
+		 * `:has(> marker)` selects exactly that view and the descendant anchor
+		 * is the text the Goal command view rendered through the same Factory a
+		 * normal user row uses. The expanded reset must override the Factory's
+		 * `display:contents` root with `!important`, as in `clampRules`.
+		 */
+		function goalClampRules(maxLines) {
+			const marker = `[data-dsh-user-fold="${GOAL_MARKER}"]`;
+			const anchor = GOAL_TEXT_SELECTOR;
+			return [
+				`:has(> ${marker}) ${anchor}{`,
+				"display:-webkit-box !important;",
+				"-webkit-box-orient:vertical;",
+				`-webkit-line-clamp:${maxLines};`,
+				`line-clamp:${maxLines};`,
+				"overflow:hidden;",
+				"}",
+				`:has(> ${marker}[data-expanded="true"]) ${anchor}{`,
+				"display:contents !important;",
+				"-webkit-line-clamp:unset;",
+				"line-clamp:unset;",
+				"overflow:visible;",
+				"}"
+			].join("");
+		}
+
 		function buildClampStyles(maxLines) {
 			return (
 				clampRules(`${ANCHOR_SELECTOR} > [data-dsh-user-fold]`, maxLines) +
 				// Steering rows have no chain seat. Their marker sits directly
 				// under the bubble inside the shipped user row; the same clamp
 				// and clock placement apply.
-				clampRules(`[data-dsh-user-fold="${STEERING_MARKER}"]`, maxLines)
+				clampRules(`[data-dsh-user-fold="${STEERING_MARKER}"]`, maxLines) +
+				goalClampRules(maxLines)
 			);
 		}
 
