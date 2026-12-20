@@ -20,7 +20,7 @@
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.16 | 0.1.15 → **0.1.16** |
+| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
 | `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
@@ -32,6 +32,10 @@
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
+  普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
+  `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
+  并夹取共享的 `conversation.user.text` 文本 span。
 - 十二个插件统一图标视觉语言，对齐 DSH 插件图标风格：插件徽标使用
   36×36 viewBox、透明背景、单一线性渐变 `#67C7FE → #4A65E8` 与 2.5px
   线宽；组件内联字形使用 16×16 viewBox、`currentColor` 与 1.5px 线宽。

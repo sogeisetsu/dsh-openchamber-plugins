@@ -5,7 +5,8 @@ lines (default **two**) and puts a small **Show more / Show less** control
 directly underneath. Short messages keep their normal height and get no control.
 Steering messages, including prompts sent with `/plan <message>`, are folded too,
 and so are the answer bubbles the Question tool renders when you reply
-(`data-question-reply`).
+(`data-question-reply`). `/goal` command bubbles fold as well, both in an
+ordinary chat and while a goal is active and its continuation rounds are running.
 
 This ports the reading behaviour of OpenChamber's collapsible user messages to
 DeepSeek Harness.
@@ -31,6 +32,9 @@ what was sent to the model or stored in the Session.
 - A steering message that overflows is folded the same way. This includes the
   text sent after `/plan`, which the command handler delivers through
   `agent.steer` rather than through a normal user submission.
+- A `/goal` command bubble is folded the same way. Its text is clamped whether
+  or not the session currently has a goal; turning a goal on, editing it, or
+  letting its continuation rounds run does not disable the fold.
 - The bubble that echoes your answer to a Question (`ask_user_question`) is
   folded too. It lists each question with its answer in a `<dl>`, so the fold
   is applied to that body directly: instead of the engine's own line clamp
@@ -117,9 +121,19 @@ The plugin is additive and does not replace any shipped component.
    using half the measured line height, and caps the body at the top of the first
    hidden line. That never cuts a glyph, and the controller places its own `…` at
    the end of the last visible line. The engine's `-webkit-line-clamp` is
-   deliberately not used here: on the shipped card it was observed to leave the
-   body at its natural height, so relying on it folded the wrong number of lines
-   or none at all.
+    deliberately not used here: on the shipped card it was observed to leave the
+    body at its natural height, so relying on it folded the wrong number of lines
+    or none at all.
+10. `/goal` echoes are the third seam. DSH projects each `/goal` run as a
+    `command-input` Chat node, rendered by `GoalCommandInputView` as
+    `[data-chat-flow-kind="command-input"]` → `[data-command-input]` → the same
+    `conversation.user.text` Factory span a normal user row uses. It has neither
+    `data-message-bubble` nor the user chain seat, so only the DOM controller
+    reaches it. The controller mounts its marker inside the `[data-command-input]`
+    view after the bubble stack, and a dedicated stylesheet rule clamps that
+    Factory span through `:has(> [data-dsh-user-fold="goal"])`. Because the DOM
+    observer keeps watching the flow, the fold applies in an ordinary chat and
+    in goal mode (active goal with running continuation rounds) alike.
 
 The plugin uses only `--dsw-alias-*` theme tokens and the host's existing
 `--dsh-content-font-*` variables. Visible text is localized through the Client
@@ -129,19 +143,23 @@ locale service (`zh`, `en`).
 
 - **Coverage.** Settled user rows use the chain seat. Steering rows, including
   `/plan <message>` prompts, use the DOM marker described above; pending
-  steering rows are handled as soon as they appear. Question replies use the same
-  marker. Local submission echoes are replaced by their durable rows and do not
-  need their own fold.
+  steering rows are handled as soon as they appear. Question replies and `/goal`
+  command bubbles use the same marker, with the Goal bubble clamped by its own
+  CSS rule. Local submission echoes are replaced by their durable rows and do
+  not need their own fold.
 - **Shipped implementation details.** The stylesheet depends on
   `[data-slot="conversation.chat.user.before"]`, `[data-message-bubble]`, the
   direct `span` that carries the shipped user text, for steering rows
   `[data-chat-flow-kind="steering"]` / `[data-pending-steering]`, and for replies
-  `[data-question-reply]` with a `dl`/`p` body. They are stable
+  `[data-question-reply]` with a `dl`/`p` body, and for Goal bubbles
+  `[data-chat-flow-kind="command-input"]`, `[data-command-input]`, and the
+  `[data-slot-factory="conversation.user.text"]` anchor. They are stable
   renderer/shipped UI seams in the verified version but are not a public plugin
   API. If a later DSH renames them, the plugin fails soft: no clamp, no control,
   one console warning when the bubble element itself is unavailable, and
   messages otherwise unaffected. A renamed steering or reply marker only loses
-  folding for that row kind; normal user rows keep working.
+  folding for that row kind; normal user rows keep working. A renamed Goal seam
+  only loses folding for `/goal` bubbles.
 - **Browser-local settings.** The preference is not stored in the DSH profile
   and does not sync between browsers or machines. Clearing site data resets it
   to enabled / two lines.
