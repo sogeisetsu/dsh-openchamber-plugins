@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.35 | 0.5.34 → **0.5.35** |
+| `dsh-selection-tools` | 0.5.36 | 0.5.35 → **0.5.36** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -78,6 +78,13 @@ Not in any `v*` tag yet.
   docs into a standard guide with dedicated sections for the selection bar,
   quote comments, Markdown file preview, translation, AI translation, queue
   steering, settings and limitations; no runtime behavior changed.
+- `dsh-selection-tools` 0.5.36 completes third-party license compliance for the
+  bundled dictionary: ships the full GPL-3.0 license text as
+  `LICENSE-GPL-3.0.txt`, marks the package license as
+  `MIT AND GPL-3.0-only`, rewrites `THIRD-PARTY-NOTICES.md` to name the actually
+  distributed `client.dictionary.js` (the `data/*.json` intermediates are
+  git-ignored and not shipped) and includes upstream MIT notices and license
+  text; no runtime behavior changed.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
