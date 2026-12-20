@@ -3,11 +3,12 @@
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, sixteen bundled SIL OFL 1.1 webfont files across eleven
-families, and a four-slot CSS-only font override (interface chrome, conversation
-body, headings, code and tools) that takes a primary family plus an optional CJK
-fallback per slot. DSH's own **Settings → General** fonts stay the baseline: the
-plugin reads them and writes them only once, to undo the old versions' mirrored
-values during the upgrade; the sidebar terminal remains theirs.
+families, and a five-slot CSS-only font override (interface chrome, conversation
+body, body headings, session title, and code and tools) that takes a single
+family per slot, with a legacy saved CJK partner still honoured. DSH's own
+**Settings → General** fonts stay the baseline: the plugin reads them and writes
+them only once, to undo the old versions' mirrored values during the upgrade;
+the sidebar terminal remains theirs.
 
 ## Looks
 
@@ -160,8 +161,8 @@ values during the upgrade; the sidebar terminal remains theirs.
     The border rule matches both the hashed `_markdown` module class and the
     shared renderer's plain `.markdown`.
   - **Fonts (`v1.4`, decoupled in `v1.14`)**:
-    - Four independent slots — interface chrome, conversation body, headings
-      (H1–H4), and code & tools. Each takes **one** family and
+    - Five independent slots — interface chrome, conversation body, body
+      headings, session title, and code & tools. Each takes **one** family and
       composes `"Family", fallbacks`, so the chosen family serves every glyph it
       has and Chinese text falls through the chain. The separate CJK picker was
       removed: it was the second entry of the same chain but read as a second,
@@ -172,14 +173,15 @@ values during the upgrade; the sidebar terminal remains theirs.
     - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
       it and the host draws headings at 600, so a 400-only family would have been
       synthesised into a fake bold on every heading in that look.
-    - All four slots are CSS-only, under `html[data-dsh-fonts]`. The interface
+    - All five slots are CSS-only, under `html[data-dsh-fonts]`. The interface
       face writes `--dsw-font-family` on `body`; the conversation body re-states
       its family on `[data-message-bubble]` and on the assistant Markdown root
       itself, because `.markdown` uses a `font:` shorthand that would otherwise
-      ignore an ancestor family. Headings are pinned separately so a body face
-      cannot bleed into them, and the heading slot also styles the conversation
-      header's session title (shell chrome outside `[data-phase]`) by matching
-      the CSS-module local name `[class*="_titleCluster"]` — see
+      ignore an ancestor family. Body headings and the session title are pinned
+      separately so a body face cannot bleed into either. The session title slot
+      styles the conversation header (shell chrome outside `[data-phase]`) by
+      matching the CSS-module local name `[class*="_titleCluster"]`, and its
+      optional weight overrides the host's `_crumbCurrent` weight (500) — see
       [`docs/dsh-conversation-header-dom.md`](../../docs/dsh-conversation-header-dom.md).
     - The code slot writes `--ds-font-family-code` on `body`; that reaches
       Markdown code, inline code and tool output without changing the host's
@@ -188,7 +190,8 @@ values during the upgrade; the sidebar terminal remains theirs.
       `theme.fontFamilies.terminal` in JavaScript and cannot be styled by a CSS
       contract, so its font stays under **Settings → General**. No look declared
       a terminal family anyway.
-    - Code gets optional ligatures (`=>`, `!==`) and a weight override.
+    - Code gets optional ligatures (`=>`, `!==`) and a weight override; the
+      session title gets its own optional weight override with a live preview.
     - The switch keeps what you configured: turning custom fonts off only stops
       applying them, and the section says the picks are still saved. A scoped
       **Clear custom fonts** action clears the font block without touching the
@@ -231,7 +234,7 @@ values during the upgrade; the sidebar terminal remains theirs.
       control, and an unlisted family gets neither. There is no disabled switch
       and no "depends on the font" sentence: a control that cannot keep its
       promise is worse than no control.
-    - A full specimen renders all four slots at once; each slot also previews its
+    - A full specimen renders all five slots at once; each slot also previews its
       own sample while it is expanded.
     - The panel copy ships complete in all eight locales (`zh`, `en`, `ja`, `es`,
       `fr`, `de`, `ru`, `pt`). `node scripts/check-copy.mjs` asserts that every
@@ -243,13 +246,17 @@ values during the upgrade; the sidebar terminal remains theirs.
       keyboard navigation) rather than a native `<datalist>`, which cannot scroll
       or be searched and owns an unstyleable arrow.
   - Persists the selection in `localStorage` under
-    `dsh-style-switcher.active` (`{ v: 5, same, light, dark, font }`); a `v2`/`v3`
-    entry is migrated by reading each old role as that slot's primary pick, and a
+    `dsh-style-switcher.active` (`{ v: 6, same, light, dark, font }`); a `v2`/`v3`
+    entry is migrated by reading each old role as that slot's primary pick, a
     `v4` entry's `ligatures: false` is read as "follow the font" so an upgrade
-    never silently turns code ligatures off.
+    never silently turns code ligatures off, and a `v5` entry's heading pick is
+    copied into the new session-title slot once so the saved appearance survives
+    the split.
 - **Host half (`index.js`)**:
-  - Serves bundled `.woff2` and `.svg` files from `assets/` at
-    `GET /style-switcher/assets/<name>` with `Cache-Control: public, max-age=31536000, immutable`
+  - Serves bundled `.woff2` fonts from `assets/fonts/` and `.svg` artwork from
+    `assets/artwork/` at `GET /style-switcher/assets/fonts/<file>` and
+    `GET /style-switcher/assets/artwork/<file>` with
+    `Cache-Control: public, max-age=31536000, immutable`
     (bump `ASSET_VERSION` / `FONT_FACE_VERSION` in `src/fonts.js` whenever an
     asset changes, then rebuild the bundle).
   - Enumerates installed system font families behind

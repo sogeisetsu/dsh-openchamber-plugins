@@ -1,14 +1,14 @@
     /* ------------------------------------------------------------------ *
      * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
-     * them from /style-switcher/assets and also lists the fonts installed  *
+     * them from /style-switcher/assets/fonts and lists installed fonts     *
      * on this machine. One role stores exactly one of:                     *
      *   default          follow the selected look                          *
      *   builtin:<id>     one bundled family                                *
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.6.0';
-    const ASSET_VERSION = '1.4.5';
+    const FONT_FACE_VERSION = '1.7.0';
+    const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
       { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
@@ -34,7 +34,7 @@
 
     const FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
-        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+        + ';font-display:swap;src:url("style-switcher/assets/fonts/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
     /** Bundled families, plus three monospace families every desktop ships. */
@@ -145,7 +145,7 @@
     };
 
     /*
-     * Four independent font slots. Each one takes a Latin pick and an optional
+     * Five independent font slots. Each one takes a Latin pick and an optional
      * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
      * come from the first family and Chinese text falls through to the second.
      *
@@ -153,13 +153,13 @@
      * from the theme snapshot in JavaScript, so a CSS-only plugin cannot style
      * it. Settings -> General already owns that role.
      *
-     * All four slots are CSS-only. The host's own font settings are read as a
+     * All five slots are CSS-only. The host's own font settings are read as a
      * baseline, never written: one role has one owner.
      */
-    const FONT_SLOTS = ['ui', 'body', 'heading', 'code'];
-    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'sessionTitle', 'code'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', sessionTitle: 'text', code: 'code' };
     /** Host role whose setting supplies a slot's baseline. */
-    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', sessionTitle: 'text', code: 'code' };
     const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
     const DEFAULT_FONT = Object.freeze({
       on: false,
@@ -167,10 +167,12 @@
         ui: DEFAULT_FONT_PICK,
         body: DEFAULT_FONT_PICK,
         heading: DEFAULT_FONT_PICK,
+        sessionTitle: DEFAULT_FONT_PICK,
         code: DEFAULT_FONT_PICK,
       }),
       ligatures: null,
       codeWeight: 0,
+      sessionTitleWeight: 0,
     });
 
     /**
@@ -279,14 +281,14 @@
     /** True when the font override carries no opinion at all. */
     function fontIsDefault(font) {
       const value = normalizeFont(font);
-      if (value.on || value.ligatures !== null || value.codeWeight !== 0) return false;
+      if (value.on || value.ligatures !== null || value.codeWeight !== 0 || value.sessionTitleWeight !== 0) return false;
       for (const slot of FONT_SLOTS) {
         if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
       }
       return true;
     }
 
-    function normalizeCodeWeight(value) {
+    function normalizeWeight(value) {
       const weight = Number(value);
       if (!Number.isFinite(weight) || weight <= 0) return 0;
       return Math.min(700, Math.max(300, Math.round(weight / 100) * 100));
@@ -297,7 +299,14 @@
       const stored = source.slots !== null && typeof source.slots === 'object' ? source.slots : null;
       const slots = {};
       for (const slot of FONT_SLOTS) {
-        const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        let raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        // A v5 entry predates the split between body headings and the session
+        // title: its heading pick was also painted on the header title, so seed
+        // the new slot from it once to keep that saved appearance.
+        if (raw === null && slot === 'sessionTitle' && stored !== null
+          && stored.heading !== null && typeof stored.heading === 'object') {
+          raw = stored.heading;
+        }
         // v3 stored one family per role; read it as that slot's Latin pick.
         const legacy = slot === 'code' ? source.code : source.text;
         slots[slot] = {
@@ -309,7 +318,8 @@
         on: source.on === true,
         slots: slots,
         ligatures: source.ligatures === true ? true : source.ligatures === false ? false : null,
-        codeWeight: normalizeCodeWeight(source.codeWeight),
+        codeWeight: normalizeWeight(source.codeWeight),
+        sessionTitleWeight: normalizeWeight(source.sessionTitleWeight),
       };
     }
 

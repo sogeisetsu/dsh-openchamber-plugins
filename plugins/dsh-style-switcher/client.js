@@ -1209,15 +1209,15 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------------------ *
      * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
-     * them from /style-switcher/assets and also lists the fonts installed  *
+     * them from /style-switcher/assets/fonts and lists installed fonts     *
      * on this machine. One role stores exactly one of:                     *
      *   default          follow the selected look                          *
      *   builtin:<id>     one bundled family                                *
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.6.0';
-    const ASSET_VERSION = '1.4.5';
+    const FONT_FACE_VERSION = '1.7.0';
+    const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
       { family: 'Fusion Pixel 12px Mono zh-Hans', file: 'fusion-pixel-12px-mono-zh-hans.woff2', weight: 400 },
@@ -1243,7 +1243,7 @@ window.__ModuleLoader__.load({
 
     const FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
-        + ';font-display:swap;src:url("style-switcher/assets/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
+        + ';font-display:swap;src:url("style-switcher/assets/fonts/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
     /** Bundled families, plus three monospace families every desktop ships. */
@@ -1354,7 +1354,7 @@ window.__ModuleLoader__.load({
     };
 
     /*
-     * Four independent font slots. Each one takes a Latin pick and an optional
+     * Five independent font slots. Each one takes a Latin pick and an optional
      * CJK partner and composes `"Latin", "CJK", fallbacks`, so English glyphs
      * come from the first family and Chinese text falls through to the second.
      *
@@ -1362,13 +1362,13 @@ window.__ModuleLoader__.load({
      * from the theme snapshot in JavaScript, so a CSS-only plugin cannot style
      * it. Settings -> General already owns that role.
      *
-     * All four slots are CSS-only. The host's own font settings are read as a
+     * All five slots are CSS-only. The host's own font settings are read as a
      * baseline, never written: one role has one owner.
      */
-    const FONT_SLOTS = ['ui', 'body', 'heading', 'code'];
-    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    const FONT_SLOTS = ['ui', 'body', 'heading', 'sessionTitle', 'code'];
+    const FONT_SLOT_KINDS = { ui: 'text', body: 'text', heading: 'text', sessionTitle: 'text', code: 'code' };
     /** Host role whose setting supplies a slot's baseline. */
-    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', code: 'code' };
+    const FONT_HOST_ROLES = { ui: 'text', body: 'text', heading: 'text', sessionTitle: 'text', code: 'code' };
     const DEFAULT_FONT_PICK = Object.freeze({ latin: 'default', cjk: 'default' });
     const DEFAULT_FONT = Object.freeze({
       on: false,
@@ -1376,10 +1376,12 @@ window.__ModuleLoader__.load({
         ui: DEFAULT_FONT_PICK,
         body: DEFAULT_FONT_PICK,
         heading: DEFAULT_FONT_PICK,
+        sessionTitle: DEFAULT_FONT_PICK,
         code: DEFAULT_FONT_PICK,
       }),
       ligatures: null,
       codeWeight: 0,
+      sessionTitleWeight: 0,
     });
 
     /**
@@ -1488,14 +1490,14 @@ window.__ModuleLoader__.load({
     /** True when the font override carries no opinion at all. */
     function fontIsDefault(font) {
       const value = normalizeFont(font);
-      if (value.on || value.ligatures !== null || value.codeWeight !== 0) return false;
+      if (value.on || value.ligatures !== null || value.codeWeight !== 0 || value.sessionTitleWeight !== 0) return false;
       for (const slot of FONT_SLOTS) {
         if (value.slots[slot].latin !== 'default' || value.slots[slot].cjk !== 'default') return false;
       }
       return true;
     }
 
-    function normalizeCodeWeight(value) {
+    function normalizeWeight(value) {
       const weight = Number(value);
       if (!Number.isFinite(weight) || weight <= 0) return 0;
       return Math.min(700, Math.max(300, Math.round(weight / 100) * 100));
@@ -1506,7 +1508,14 @@ window.__ModuleLoader__.load({
       const stored = source.slots !== null && typeof source.slots === 'object' ? source.slots : null;
       const slots = {};
       for (const slot of FONT_SLOTS) {
-        const raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        let raw = stored !== null && stored[slot] !== null && typeof stored[slot] === 'object' ? stored[slot] : null;
+        // A v5 entry predates the split between body headings and the session
+        // title: its heading pick was also painted on the header title, so seed
+        // the new slot from it once to keep that saved appearance.
+        if (raw === null && slot === 'sessionTitle' && stored !== null
+          && stored.heading !== null && typeof stored.heading === 'object') {
+          raw = stored.heading;
+        }
         // v3 stored one family per role; read it as that slot's Latin pick.
         const legacy = slot === 'code' ? source.code : source.text;
         slots[slot] = {
@@ -1518,7 +1527,8 @@ window.__ModuleLoader__.load({
         on: source.on === true,
         slots: slots,
         ligatures: source.ligatures === true ? true : source.ligatures === false ? false : null,
-        codeWeight: normalizeCodeWeight(source.codeWeight),
+        codeWeight: normalizeWeight(source.codeWeight),
+        sessionTitleWeight: normalizeWeight(source.sessionTitleWeight),
       };
     }
 
@@ -1923,6 +1933,7 @@ window.__ModuleLoader__.load({
       '.dshss-specimenHeadings{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
       '.dshss-specimenH1{font-size:20px;line-height:28px;font-weight:600}',
       '.dshss-specimenH2{font-size:15px;line-height:22px;font-weight:600}',
+      '.dshss-specimenSessionTitle{font-size:14px;line-height:20px}',
       '.dshss-specimenCode{font-size:13px;line-height:20px}',
       '.dshss-specimenTerminal{font-size:13px;line-height:20px}',
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',
@@ -2070,24 +2081,24 @@ window.__ModuleLoader__.load({
       'html[data-dsh-style="pixel-core"] ::-webkit-scrollbar-thumb{border-radius:0}',
       'html[data-dsh-style="blue"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(64rem 38rem at 50% -12%,rgba(29,78,216,.07),transparent 64%)}',
       'html[data-dsh-style="eyecare"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(70rem 38rem at 50% -12%,rgba(168,201,138,.12),transparent 64%)}',
-      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
-      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/plumber.svg"),url("style-switcher/assets/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/coin-light.svg"),radial-gradient(70rem 34rem at 50% -14%,rgba(255,255,255,.42),transparent 62%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,168px 168px,100% 100%;image-rendering:pixelated}',
+      'html[data-dsh-style="mario"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/plumber.svg"),url("style-switcher/assets/artwork/coin.svg"),radial-gradient(70rem 34rem at 50% -10%,rgba(120,180,255,.12),transparent 60%);background-repeat:no-repeat,no-repeat,repeat,no-repeat;background-position:0 0,right 6% bottom 252px,0 0,0 0;background-size:100% 100%,min(16vw,148px) auto,168px 168px,100% 100%;image-rendering:pixelated}',
       'html[data-dsh-style="gta"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.16) 0%,rgba(255,79,139,.07) 26%,transparent 46%),radial-gradient(120% 70% at 50% 118%,rgba(18,9,22,.40),transparent 62%)}',
       'html[data-dsh-style="gta"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,139,61,.20) 0%,rgba(255,79,139,.10) 28%,transparent 52%),radial-gradient(120% 70% at 50% 118%,rgba(0,0,0,.50),transparent 60%)}',
-      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
-      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
-      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="sakura"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/sakura-light.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.10),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="sakura"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/sakura.svg"),radial-gradient(70rem 34rem at 50% -12%,rgba(255,143,177,.12),transparent 60%);background-repeat:no-repeat,repeat,no-repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,300px 300px,100% 100%}',
+      'html[data-dsh-style="ocean"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/ocean-light.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.10),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
+      'html[data-dsh-style="ocean"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/ocean.svg"),radial-gradient(70rem 40rem at 50% -12%,rgba(56,189,248,.14),transparent 60%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,100% auto,100% 100%}',
       'html[data-dsh-style="newsprint"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),linear-gradient(180deg,rgba(255,255,255,.45),transparent 34%),radial-gradient(circle,rgba(30,28,24,.04) 0 1.1px,transparent 1.6px);background-repeat:no-repeat,no-repeat,repeat;background-position:0 0,0 0,0 0;background-size:100% 100%,100% 100%,6px 6px}',
       'html[data-dsh-style="newsprint"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(circle,rgba(236,231,219,.03) 0 1px,transparent 1.5px);background-repeat:no-repeat,repeat;background-position:0 0,0 0;background-size:100% 100%,6px 6px}',
       // No decorative wash for this look: Claude's own canvas is a flat warm
       // neutral, and a clay-tinted glow read as a dirty band behind the text.
       'html[data-dsh-style="opencode"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(59,92,246,.06),transparent 60%)}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),radial-gradient(56rem 32rem at 50% -12%,rgba(250,178,131,.07),transparent 60%)}',
-      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
-      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/jinan-light.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="jinan"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/jinan.svg"),radial-gradient(70rem 36rem at 50% -12%,rgba(95,211,192,.12),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,center bottom 240px,0 0;background-size:100% 100%,min(52%,660px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/paris-light.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
+      'html[data-dsh-style="paris"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){background-image:var(--dshss-veil),url("style-switcher/assets/artwork/paris.svg"),radial-gradient(60rem 34rem at 80% 112%,rgba(227,163,163,.14),transparent 62%);background-repeat:no-repeat,no-repeat,no-repeat;background-position:0 0,right 3% bottom 240px,0 0;background-size:100% 100%,min(44%,520px) auto,100% 100%}',
       // IBM's Carbon is a flat grey canvas with a single interactive blue; like
       // Claude it ships no decorative wash, so there is no background-image rule
       // for `ibm` at all. Adding a tint here would misrepresent Carbon, whose
@@ -2097,8 +2108,8 @@ window.__ModuleLoader__.load({
     // Bump ASSET_VERSION whenever an art file changes: the Host serves assets
     // as immutable, so a stable URL would keep an old drawing in the browser.
     const STYLESHEET = STYLESHEET_RAW.replace(
-      /style-switcher\/assets\/([a-z0-9.-]+)\.svg/g,
-      'style-switcher/assets/$1.svg?v=' + ASSET_VERSION
+      /style-switcher\/assets\/artwork\/([a-z0-9.-]+)\.svg/g,
+      'style-switcher/assets/artwork/$1.svg?v=' + ASSET_VERSION
     );
     /* ------------------------------------------------------------------ *
      * Copy. All eight built-in locales are registered so the panel follows  *
@@ -2650,20 +2661,22 @@ window.__ModuleLoader__.load({
       return merged;
     })();
 
-    /* Copy for the four-slot font panel (v1.4–v1.7). Chinese and English are the
+    /* Copy for the font panel (v1.4–v1.15). Chinese and English are the
        authored pair and every other locale carries the same keys, so the panel
        never falls back to another language mid-sentence. */
     const EXTRA_COPY_V14 = {
       zh: {
-        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、标题、代码与工具四个区域的字体。每个区域只选一款，中文沿字体链回退到下一款能画它的字体。终端字体仍由 设置 → 通用 管理。',
+        'panel.fontsHint': '默认沿用所选风格自带的字体；勾选后可分别设置界面骨架、对话正文、正文标题、会话标题、代码与工具五个区域的字体。每个区域只选一款，中文沿字体链回退到下一款能画它的字体。终端字体仍由 设置 → 通用 管理。',
         'panel.fontSlotUi': '界面骨架',
         'panel.fontSlotBody': '对话正文',
-        'panel.fontSlotHeading': '标题 H1–H4',
+        'panel.fontSlotHeading': '正文标题',
+        'panel.fontSlotSessionTitle': '会话标题',
         'panel.fontSlotCode': '代码与工具',
         'panel.fontSlotTerminal': '侧栏终端',
         'panel.fontSample.ui': '侧栏 · 菜单 · 按钮 · 设置',
         'panel.fontSample.body': '对话正文样张：中文与 English 混排，数字 0123，标点「，。？！」。',
-        'panel.fontSample.heading': '标题样张 Heading',
+        'panel.fontSample.heading': '正文标题样张 Heading',
+        'panel.fontSample.sessionTitle': '会话标题示例 Session title',
         'panel.fontSample.headingShort': '二级标题 Heading',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // 注释',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2683,11 +2696,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': '没有匹配的字体',
         'panel.fontLigatures': '代码连字（=> !== 等）',
         'panel.fontWeight': '代码字重',
+        'panel.fontTitleWeight': '粗细',
         'panel.fontWeightAuto': '自动',
         'panel.specimenTitle': '整体预览',
         'panel.fontsNativeNote': 'DSH 的 设置 → 通用 是字体基线：本插件只读取它，不再写入。这里选择的字体只在对应区域覆盖基线；侧栏终端继续跟随 设置 → 通用。',
         'panel.fontsSaved': '自定义字体设置已保存，重新勾选即可恢复；想彻底清空请点下面的「清除自定义字体」。',
-        'panel.fontResetInfo': '点一下会清空：四个区域的字体选择、连字开关、代码字重，并关闭「使用自定义字体」。',
+        'panel.fontResetInfo': '点一下会清空：五个区域的字体选择、会话标题字重、连字开关、代码字重，并关闭「使用自定义字体」。',
         'panel.fontResetPlan': '「设置 → 通用」不会被改动；清空后各区域回到当前风格或设置基线。',
         'panel.fontResetTerminal': '恢复为原来的设置（风格不涉及终端字体）',
         'panel.fontChain': '当前字体链：',
@@ -2702,15 +2716,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': '清除自定义字体',
       },
       en: {
-        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set a family for the interface chrome, conversation body, headings, and code & tools. One family per area; Chinese text falls through the chain to the next family that can draw it. The sidebar terminal stays under Settings → General.',
+        'panel.fontsHint': 'By default each look brings its own fonts. Turn this on to set a family for the interface chrome, conversation body, body headings, session title, and code & tools. One family per area; Chinese text falls through the chain to the next family that can draw it. The sidebar terminal stays under Settings → General.',
         'panel.fontSlotUi': 'Interface chrome',
         'panel.fontSlotBody': 'Conversation body',
-        'panel.fontSlotHeading': 'Headings H1–H4',
+        'panel.fontSlotHeading': 'Body headings',
+        'panel.fontSlotSessionTitle': 'Session title',
         'panel.fontSlotCode': 'Code & tools',
         'panel.fontSlotTerminal': 'Sidebar terminal',
         'panel.fontSample.ui': 'Sidebar · menus · buttons · settings',
         'panel.fontSample.body': 'Body sample: mixed 中文 and English, digits 0123, punctuation “, . ? !”.',
-        'panel.fontSample.heading': 'Heading sample',
+        'panel.fontSample.heading': 'Body heading sample',
+        'panel.fontSample.sessionTitle': 'Session title sample',
         'panel.fontSample.headingShort': 'Second level heading',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comment',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2730,11 +2746,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'No matching font',
         'panel.fontLigatures': 'Code ligatures (=> !== …)',
         'panel.fontWeight': 'Code weight',
+        'panel.fontTitleWeight': 'Weight',
         'panel.fontWeightAuto': 'Auto',
         'panel.specimenTitle': 'Full preview',
         'panel.fontsNativeNote': 'DSH Settings → General is the baseline: this plugin reads it and never writes it. A face chosen here only overrides the matching area; the sidebar terminal keeps following Settings → General.',
         'panel.fontsSaved': 'Your custom font settings are kept: turn this back on to restore them. To clear them completely, use Clear custom fonts below.',
-        'panel.fontResetInfo': 'Clears the font choice in all four slots, the ligature switch and the code weight, then turns "Use custom fonts" off.',
+        'panel.fontResetInfo': 'Clears the font choice in all five slots, the session title weight, the ligature switch and the code weight, then turns "Use custom fonts" off.',
         'panel.fontResetPlan': 'Settings → General is left untouched; cleared slots fall back to the current look or the Settings baseline.',
         'panel.fontResetTerminal': 'restored to its previous value (looks do not style the terminal)',
         'panel.fontChain': 'Font chain: ',
@@ -2749,15 +2766,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Clear custom fonts',
       },
       ja: {
-        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、見出し、コードとツールの4つの領域にそれぞれフォントを指定できます。1領域につき1つ選び、中国語はフォントチェーンをたどって描ける次のフォントに切り替わります。サイドバーのターミナルは「設定 → 一般」のままです。',
+        'panel.fontsHint': '選択したスタイルのフォントを既定で使います。チェックすると、インターフェース、会話本文、本文の見出し、会話タイトル、コードとツールの5つの領域にそれぞれフォントを指定できます。1領域につき1つ選び、中国語はフォントチェーンをたどって描ける次のフォントに切り替わります。サイドバーのターミナルは「設定 → 一般」のままです。',
         'panel.fontSlotUi': 'インターフェース',
         'panel.fontSlotBody': '会話本文',
-        'panel.fontSlotHeading': '見出し H1–H4',
+        'panel.fontSlotHeading': '本文の見出し',
+        'panel.fontSlotSessionTitle': '会話タイトル',
         'panel.fontSlotCode': 'コードとツール',
         'panel.fontSlotTerminal': 'サイドバーのターミナル',
         'panel.fontSample.ui': 'サイドバー · メニュー · ボタン · 設定',
         'panel.fontSample.body': '会話本文の見本：中文と English の混在、数字 0123、約物「，。？！」。',
-        'panel.fontSample.heading': '見出しの見本 Heading',
+        'panel.fontSample.heading': '本文見出しの見本 Heading',
+        'panel.fontSample.sessionTitle': '会話タイトル見本 Session title',
         'panel.fontSample.headingShort': '第2見出し Heading',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // コメント',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2777,11 +2796,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': '一致するフォントがありません',
         'panel.fontLigatures': 'コード合字（=> !== など）',
         'panel.fontWeight': 'コードの太さ',
+        'panel.fontTitleWeight': '太さ',
         'panel.fontWeightAuto': '自動',
         'panel.specimenTitle': '全体プレビュー',
         'panel.fontsNativeNote': 'DSH の「設定 → 一般」はベースラインです。このプラグインは読み取るだけで、書き込みません。ここで選んだフォントは対応する領域だけを上書きし、サイドバーのターミナルは「設定 → 一般」に従います。',
         'panel.fontsSaved': 'カスタムフォントの設定は保存されています。再びチェックすると復元されます。完全に消すには下の「カスタムフォントを消去」を押してください。',
-        'panel.fontResetInfo': '消去されるもの：4 つの領域のフォント選択、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
+        'panel.fontResetInfo': '消去されるもの：5 つの領域のフォント選択、会話タイトルの太さ、リガチャの切り替え、コードの太さ。「カスタムフォントを使う」もオフになります。',
         'panel.fontResetPlan': '「設定 → 一般」は変更されません。消去後は各領域が現在のスタイルまたは設定のベースラインに戻ります。',
         'panel.fontResetTerminal': '元の設定に戻る（スタイルはターミナルフォントを扱いません）',
         'panel.fontChain': 'フォントの連鎖：',
@@ -2796,15 +2816,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'カスタムフォントを消去',
       },
       es: {
-        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para dar su propia fuente a la interfaz, el cuerpo de la conversación, los títulos y el código y las herramientas. Una sola fuente por área; el chino baja por la cadena hasta la siguiente que pueda dibujarlo. La terminal lateral sigue en Ajustes → General.',
+        'panel.fontsHint': 'Por defecto se usan las fuentes del estilo elegido. Actívalo para dar su propia fuente a la interfaz, el cuerpo de la conversación, los títulos del cuerpo, el título de la sesión y el código y las herramientas. Una sola fuente por área; el chino baja por la cadena hasta la siguiente que pueda dibujarlo. La terminal lateral sigue en Ajustes → General.',
         'panel.fontSlotUi': 'Interfaz',
         'panel.fontSlotBody': 'Cuerpo de la conversación',
-        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotHeading': 'Títulos del cuerpo',
+        'panel.fontSlotSessionTitle': 'Título de la sesión',
         'panel.fontSlotCode': 'Código y herramientas',
         'panel.fontSlotTerminal': 'Terminal lateral',
         'panel.fontSample.ui': 'Barra lateral · menús · botones · ajustes',
         'panel.fontSample.body': 'Muestra del cuerpo: 中文 y English mezclados, dígitos 0123, puntuación «, . ? !».',
-        'panel.fontSample.heading': 'Muestra de título Heading',
+        'panel.fontSample.heading': 'Muestra de título del cuerpo',
+        'panel.fontSample.sessionTitle': 'Muestra de título de la sesión',
         'panel.fontSample.headingShort': 'Título de segundo nivel',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentario',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2824,11 +2846,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'Ninguna fuente coincide',
         'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
         'panel.fontWeight': 'Grosor del código',
+        'panel.fontTitleWeight': 'Grosor',
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Vista completa',
         'panel.fontsNativeNote': 'Ajustes → General de DSH es la base: este plugin la lee y nunca la escribe. La fuente elegida aquí solo sustituye el área correspondiente; la terminal lateral sigue usando Ajustes → General.',
         'panel.fontsSaved': 'Tu configuración de fuentes se conserva: vuelve a marcarlo para restaurarla. Para borrarla del todo, usa «Borrar fuentes personalizadas» abajo.',
-        'panel.fontResetInfo': 'Borra: la fuente de las cuatro áreas, el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
+        'panel.fontResetInfo': 'Borra: la fuente de las cinco áreas, el grosor del título de la sesión, el interruptor de ligaduras y el grosor del código, y desactiva «Usar fuentes personalizadas».',
         'panel.fontResetPlan': 'Ajustes → General no se modifica; al borrar, cada área vuelve al estilo actual o a la base de Ajustes.',
         'panel.fontResetTerminal': 'vuelve a su valor anterior (los estilos no tocan la terminal)',
         'panel.fontChain': 'Cadena de fuentes: ',
@@ -2843,15 +2866,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Borrar fuentes personalizadas',
       },
       fr: {
-        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour donner sa police à l'interface, au corps de la conversation, aux titres et au code et aux outils. Une seule police par zone ; le chinois descend la chaîne jusqu'à la suivante capable de le dessiner. Le terminal latéral reste géré dans Paramètres → Général.",
+        'panel.fontsHint': "Par défaut, chaque style apporte ses propres polices. Cochez pour donner sa police à l'interface, au corps de la conversation, aux titres du corps, au titre de la session et au code et aux outils. Une seule police par zone ; le chinois descend la chaîne jusqu'à la suivante capable de le dessiner. Le terminal latéral reste géré dans Paramètres → Général.",
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corps de la conversation',
-        'panel.fontSlotHeading': 'Titres H1–H4',
+        'panel.fontSlotHeading': 'Titres du corps',
+        'panel.fontSlotSessionTitle': 'Titre de la session',
         'panel.fontSlotCode': 'Code et outils',
         'panel.fontSlotTerminal': 'Terminal latéral',
         'panel.fontSample.ui': 'Barre latérale · menus · boutons · réglages',
         'panel.fontSample.body': 'Aperçu du corps : 中文 et English mêlés, chiffres 0123, ponctuation « , . ? ! ».',
-        'panel.fontSample.heading': 'Aperçu de titre Heading',
+        'panel.fontSample.heading': 'Aperçu de titre du corps',
+        'panel.fontSample.sessionTitle': 'Aperçu de titre de session',
         'panel.fontSample.headingShort': 'Titre de deuxième niveau',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // commentaire',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2871,11 +2896,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'Aucune police correspondante',
         'panel.fontLigatures': 'Ligatures de code (=> !== …)',
         'panel.fontWeight': 'Graisse du code',
+        'panel.fontTitleWeight': 'Graisse',
         'panel.fontWeightAuto': 'Automatique',
         'panel.specimenTitle': 'Aperçu complet',
         'panel.fontsNativeNote': "Paramètres → Général de DSH sert de base : ce plugin la lit sans jamais l’écrire. La police choisie ici ne remplace que la zone correspondante ; le terminal latéral continue de suivre Paramètres → Général.",
         'panel.fontsSaved': 'Votre configuration de polices est conservée : recochez pour la restaurer. Pour tout effacer, utilisez « Effacer les polices personnalisées » ci-dessous.',
-        'panel.fontResetInfo': 'Efface : le choix de police des quatre zones, l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
+        'panel.fontResetInfo': 'Efface : le choix de police des cinq zones, la graisse du titre de la session, l’option de ligatures et la graisse du code, puis désactive « Utiliser des polices personnalisées ».',
         'panel.fontResetPlan': 'Paramètres → Général n’est pas modifié ; après l’effacement, chaque zone revient au style actuel ou à la base des paramètres.',
         'panel.fontResetTerminal': 'revient à sa valeur précédente (les styles ne touchent pas au terminal)',
         'panel.fontChain': 'Chaîne de polices : ',
@@ -2890,15 +2916,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Effacer les polices personnalisées',
       },
       de: {
-        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert bekommen Oberfläche, Gesprächstext, Überschriften sowie Code und Werkzeuge jeweils eine eigene Schrift. Eine Schrift pro Bereich; chinesischer Text fällt die Kette hinab zur nächsten, die ihn darstellen kann. Das Seitenleisten-Terminal bleibt unter Einstellungen → Allgemein.',
+        'panel.fontsHint': 'Standardmäßig bringt jeder Stil seine eigenen Schriften mit. Aktiviert bekommen Oberfläche, Gesprächstext, Textüberschriften, Sitzungstitel sowie Code und Werkzeuge jeweils eine eigene Schrift. Eine Schrift pro Bereich; chinesischer Text fällt die Kette hinab zur nächsten, die ihn darstellen kann. Das Seitenleisten-Terminal bleibt unter Einstellungen → Allgemein.',
         'panel.fontSlotUi': 'Oberfläche',
         'panel.fontSlotBody': 'Gesprächstext',
-        'panel.fontSlotHeading': 'Überschriften H1–H4',
+        'panel.fontSlotHeading': 'Textüberschriften',
+        'panel.fontSlotSessionTitle': 'Sitzungstitel',
         'panel.fontSlotCode': 'Code und Werkzeuge',
         'panel.fontSlotTerminal': 'Seitenleisten-Terminal',
         'panel.fontSample.ui': 'Seitenleiste · Menüs · Schaltflächen · Einstellungen',
         'panel.fontSample.body': 'Textmuster: 中文 und English gemischt, Ziffern 0123, Zeichen „, . ? !“.',
-        'panel.fontSample.heading': 'Überschriftenmuster Heading',
+        'panel.fontSample.heading': 'Textüberschriften-Muster',
+        'panel.fontSample.sessionTitle': 'Sitzungstitel-Muster',
         'panel.fontSample.headingShort': 'Überschrift zweiter Ebene',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // Kommentar',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2918,11 +2946,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'Keine passende Schrift',
         'panel.fontLigatures': 'Code-Ligaturen (=> !== …)',
         'panel.fontWeight': 'Code-Schriftstärke',
+        'panel.fontTitleWeight': 'Schriftstärke',
         'panel.fontWeightAuto': 'Automatisch',
         'panel.specimenTitle': 'Gesamtvorschau',
         'panel.fontsNativeNote': 'Einstellungen → Allgemein von DSH ist die Basis: Dieses Plugin liest sie nur und schreibt sie nie. Die hier gewählte Schrift überschreibt nur den passenden Bereich; das Seitenleisten-Terminal folgt weiterhin Einstellungen → Allgemein.',
         'panel.fontsSaved': 'Deine Schriftauswahl bleibt gespeichert: erneut aktivieren stellt sie wieder her. Zum vollständigen Löschen unten „Eigene Schriften löschen“ verwenden.',
-        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen vier Bereichen, den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
+        'panel.fontResetInfo': 'Löscht: die Schriftwahl in allen fünf Bereichen, die Stärke des Sitzungstitels, den Ligatur-Schalter und das Code-Gewicht; „Eigene Schriften verwenden“ wird ausgeschaltet.',
         'panel.fontResetPlan': 'Einstellungen → Allgemein bleibt unverändert; nach dem Löschen fallen die Bereiche auf den aktuellen Stil oder die Einstellungsbasis zurück.',
         'panel.fontResetTerminal': 'wird auf den vorherigen Wert zurückgesetzt (Stile betreffen das Terminal nicht)',
         'panel.fontChain': 'Schriftkette: ',
@@ -2937,15 +2966,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Eigene Schriften löschen',
       },
       ru: {
-        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать собственную гарнитуру интерфейсу, тексту беседы, заголовкам, а также коду и инструментам. По одной гарнитуре на область; китайский текст спускается по цепочке к следующей, которая его нарисует. Терминал на боковой панели по-прежнему в Настройки → Общие.',
+        'panel.fontsHint': 'По умолчанию используются шрифты выбранного стиля. Включите, чтобы задать собственную гарнитуру интерфейсу, тексту беседы, заголовкам текста, заголовку сессии, а также коду и инструментам. По одной гарнитуре на область; китайский текст спускается по цепочке к следующей, которая его нарисует. Терминал на боковой панели по-прежнему в Настройки → Общие.',
         'panel.fontSlotUi': 'Интерфейс',
         'panel.fontSlotBody': 'Текст беседы',
-        'panel.fontSlotHeading': 'Заголовки H1–H4',
+        'panel.fontSlotHeading': 'Заголовки текста',
+        'panel.fontSlotSessionTitle': 'Заголовок сессии',
         'panel.fontSlotCode': 'Код и инструменты',
         'panel.fontSlotTerminal': 'Терминал на боковой панели',
         'panel.fontSample.ui': 'Боковая панель · меню · кнопки · настройки',
         'panel.fontSample.body': 'Образец текста: 中文 и English вместе, цифры 0123, знаки «, . ? !».',
-        'panel.fontSample.heading': 'Образец заголовка Heading',
+        'panel.fontSample.heading': 'Образец заголовка текста',
+        'panel.fontSample.sessionTitle': 'Образец заголовка сессии',
         'panel.fontSample.headingShort': 'Заголовок второго уровня',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // комментарий',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -2965,11 +2996,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'Подходящих шрифтов нет',
         'panel.fontLigatures': 'Лигатуры кода (=> !== …)',
         'panel.fontWeight': 'Насыщенность кода',
+        'panel.fontTitleWeight': 'Насыщенность',
         'panel.fontWeightAuto': 'Авто',
         'panel.specimenTitle': 'Общий предпросмотр',
         'panel.fontsNativeNote': 'Настройки → Общие в DSH — это базовая линия: плагин только читает её и никогда не записывает. Выбранный здесь шрифт заменяет только соответствующую область; терминал на боковой панели продолжает следовать Настройки → Общие.',
         'panel.fontsSaved': 'Настройки шрифтов сохранены: включите снова, чтобы вернуть их. Чтобы очистить их полностью, нажмите «Очистить свои шрифты» ниже.',
-        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех четырёх областях, переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
+        'panel.fontResetInfo': 'Удаляет: выбор шрифтов во всех пяти областях, насыщенность заголовка сессии, переключатель лигатур и насыщенность кода; «Свои шрифты» выключается.',
         'panel.fontResetPlan': 'Настройки → Общие не изменяются; после очистки области возвращаются к текущему стилю или базовой линии настроек.',
         'panel.fontResetTerminal': 'возвращается к прежнему значению (стили не задают шрифт терминала)',
         'panel.fontChain': 'Цепочка шрифтов: ',
@@ -2984,15 +3016,17 @@ window.__ModuleLoader__.load({
         'panel.fontReset': 'Очистить свои шрифты',
       },
       pt: {
-        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para dar uma fonte própria à interface, ao corpo da conversa, aos títulos e ao código e ferramentas. Uma fonte por área; o chinês percorre a cadeia até a próxima capaz de desenhá-lo. O terminal lateral continua em Configurações → Geral.',
+        'panel.fontsHint': 'Por padrão, cada estilo traz as próprias fontes. Ative para dar uma fonte própria à interface, ao corpo da conversa, aos títulos do corpo, ao título da sessão e ao código e ferramentas. Uma fonte por área; o chinês percorre a cadeia até a próxima capaz de desenhá-lo. O terminal lateral continua em Configurações → Geral.',
         'panel.fontSlotUi': 'Interface',
         'panel.fontSlotBody': 'Corpo da conversa',
-        'panel.fontSlotHeading': 'Títulos H1–H4',
+        'panel.fontSlotHeading': 'Títulos do corpo',
+        'panel.fontSlotSessionTitle': 'Título da sessão',
         'panel.fontSlotCode': 'Código e ferramentas',
         'panel.fontSlotTerminal': 'Terminal lateral',
         'panel.fontSample.ui': 'Barra lateral · menus · botões · configurações',
         'panel.fontSample.body': 'Amostra do corpo: 中文 e English misturados, dígitos 0123, pontuação «, . ? !».',
-        'panel.fontSample.heading': 'Amostra de título Heading',
+        'panel.fontSample.heading': 'Amostra de título do corpo',
+        'panel.fontSample.sessionTitle': 'Amostra de título da sessão',
         'panel.fontSample.headingShort': 'Título de segundo nível',
         'panel.fontSample.code': 'const greet = (name) => "hi " + name; // comentário',
         'panel.fontSample.terminal': 'PS> npm run build',
@@ -3012,11 +3046,12 @@ window.__ModuleLoader__.load({
         'panel.fontNoMatch': 'Nenhuma fonte encontrada',
         'panel.fontLigatures': 'Ligaduras de código (=> !== …)',
         'panel.fontWeight': 'Peso do código',
+        'panel.fontTitleWeight': 'Peso',
         'panel.fontWeightAuto': 'Automático',
         'panel.specimenTitle': 'Pré-visualização completa',
         'panel.fontsNativeNote': 'Configurações → Geral do DSH é a base: este plugin apenas a lê, nunca a grava. A fonte escolhida aqui substitui apenas a área correspondente; o terminal lateral continua seguindo Configurações → Geral.',
         'panel.fontsSaved': 'Suas configurações de fonte foram mantidas: marque de novo para restaurá-las. Para apagar tudo, use «Limpar fontes personalizadas» abaixo.',
-        'panel.fontResetInfo': 'Limpa: a fonte das quatro áreas, a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
+        'panel.fontResetInfo': 'Limpa: a fonte das cinco áreas, o peso do título da sessão, a opção de ligaduras e o peso do código; «Usar fontes personalizadas» é desativado.',
         'panel.fontResetPlan': 'Configurações → Geral não é alterado; após a limpeza, cada área volta ao estilo atual ou à base das configurações.',
         'panel.fontResetTerminal': 'volta ao valor anterior (os estilos não definem a fonte do terminal)',
         'panel.fontChain': 'Cadeia de fontes: ',
@@ -3072,14 +3107,14 @@ window.__ModuleLoader__.load({
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw === null || raw === '') return normalizeSelection(DEFAULT_SELECTION);
-        // v1 stored a bare style id; v2/v3/v4 store {v, same, light, dark[, font]}.
+        // v1 stored a bare style id; v2-v6 store {v, same, light, dark[, font]}.
         if (raw === 'default' || STYLES.some((style) => style.id === raw)) {
           return normalizeSelection({ same: true, light: raw, dark: raw });
         }
         const parsed = JSON.parse(raw);
         const version = parsed !== null && typeof parsed === 'object' ? parsed.v : undefined;
-        if (version === 2 || version === 3 || version === 4 || version === 5) {
-          if (version !== 5) {
+        if (version === 2 || version === 3 || version === 4 || version === 5 || version === 6) {
+          if (version < 5) {
             // v4 and older wrote `ligatures: false` for "never touched"; read it
             // as "follow the font" so an upgrade does not silently turn code
             // ligatures off for someone who never opened the checkbox.
@@ -3108,7 +3143,7 @@ window.__ModuleLoader__.load({
         try {
           window.localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ v: 5, same: state.same, light: state.light, dark: state.dark, font: state.font })
+            JSON.stringify({ v: 6, same: state.same, light: state.light, dark: state.dark, font: state.font })
           );
         } catch (_error) {
           // Storage can be unavailable in restricted contexts; the session keeps working.
@@ -3181,9 +3216,14 @@ window.__ModuleLoader__.load({
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { ligatures: ligatures })) });
         },
         setFontCodeWeight: function (nextValue) {
-          const weight = normalizeCodeWeight(nextValue);
+          const weight = normalizeWeight(nextValue);
           if (state.font.codeWeight === weight) return;
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { codeWeight: weight })) });
+        },
+        setFontSessionTitleWeight: function (nextValue) {
+          const weight = normalizeWeight(nextValue);
+          if (state.font.sessionTitleWeight === weight) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { sessionTitleWeight: weight })) });
         },
         reset: function () {
           if (state.same && state.light === 'default' && state.dark === 'default' && fontIsDefault(state.font)) return;
@@ -3261,6 +3301,12 @@ window.__ModuleLoader__.load({
     function setFontCodeWeight(nextValue) {
       if (store === null) return;
       store.setFontCodeWeight(nextValue);
+      applyActive();
+    }
+
+    function setFontSessionTitleWeight(nextValue) {
+      if (store === null) return;
+      store.setFontSessionTitleWeight(nextValue);
       applyActive();
     }
 
@@ -3595,8 +3641,15 @@ window.__ModuleLoader__.load({
       ui: 'panel.fontSlotUi',
       body: 'panel.fontSlotBody',
       heading: 'panel.fontSlotHeading',
+      sessionTitle: 'panel.fontSlotSessionTitle',
       code: 'panel.fontSlotCode',
     };
+
+    function fontWeightOptions(t) {
+      return [0, 300, 400, 500, 600, 700].map(function (value) {
+        return h('option', { key: value, value: String(value) }, value === 0 ? t('panel.fontWeightAuto') : String(value));
+      });
+    }
 
     function Chevron(props) {
       return h(
@@ -3874,10 +3927,10 @@ window.__ModuleLoader__.load({
       const families = [familyOfValue(pick.latin), familyOfValue(pick.cjk)].filter(function (name) {
         return name !== null;
       });
-      if (families.length === 0) {
-        return t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09';
-      }
-      return families.join(' \u00b7 ');
+      const family = families.length === 0
+        ? t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09'
+        : families.join(' \u00b7 ');
+      return slot === 'sessionTitle' && font.sessionTitleWeight > 0 ? family + ' \u00b7 ' + font.sessionTitleWeight : family;
     }
 
     function FontSlotRow(props) {
@@ -3903,6 +3956,7 @@ window.__ModuleLoader__.load({
         };
       }, []);
       const sampleStyle = { fontFamily: effectiveStack(slot, font, look) };
+      if (slot === 'sessionTitle' && font.sessionTitleWeight > 0) sampleStyle.fontWeight = font.sessionTitleWeight;
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -4004,26 +4058,38 @@ window.__ModuleLoader__.load({
                             props.onWeight(Number(event.currentTarget.value));
                           },
                         },
-                        [
-                          { value: 0, label: t('panel.fontWeightAuto') },
-                          { value: 300, label: '300' },
-                          { value: 400, label: '400' },
-                          { value: 500, label: '500' },
-                          { value: 600, label: '600' },
-                          { value: 700, label: '700' },
-                        ].map(function (item) {
-                          return h('option', { key: item.value, value: String(item.value) }, item.label);
-                        })
+                        fontWeightOptions(t)
                       )
                     )
                   )
-                : null
+                : slot === 'sessionTitle'
+                  ? h(
+                      'div',
+                      { className: 'dshss-tweaks' },
+                      h(
+                        'label',
+                        { className: 'dshss-tweak' },
+                        h('span', null, t('panel.fontTitleWeight')),
+                        h(
+                          'select',
+                          {
+                            className: 'dshss-tweakSelect',
+                            value: String(font.sessionTitleWeight),
+                            onChange: function (event) {
+                              props.onSessionTitleWeight(Number(event.currentTarget.value));
+                            },
+                          },
+                          fontWeightOptions(t)
+                        )
+                      )
+                    )
+                  : null
             )
           : null
       );
     }
 
-    /** All four slots rendered side by side, the way the reader asked to see them. */
+    /** All five slots rendered side by side, the way the reader asked to see them. */
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
@@ -4050,6 +4116,8 @@ window.__ModuleLoader__.load({
         );
       };
       const headingStack = sampleStack('heading');
+      const sessionTitleStyle = { fontFamily: sampleStack('sessionTitle') || undefined };
+      if (font.sessionTitleWeight > 0) sessionTitleStyle.fontWeight = font.sessionTitleWeight;
       const codeStyle = { fontFamily: sampleStack('code') || undefined };
       if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
       if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
@@ -4069,6 +4137,16 @@ window.__ModuleLoader__.load({
             { className: 'dshss-specimenHeadings', style: { fontFamily: headingStack } },
             h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
             h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
+          )
+        ),
+        h(
+          'div',
+          { key: 'sessionTitle', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.sessionTitle)),
+          h(
+            'span',
+            { className: 'dshss-specimenText dshss-specimenSessionTitle', style: sessionTitleStyle },
+            t('panel.fontSample.sessionTitle')
           )
         ),
         h(
@@ -4273,6 +4351,7 @@ window.__ModuleLoader__.load({
               onPick: pickFontSlot,
               onLigatures: setFontLigatures,
               onWeight: setFontCodeWeight,
+              onSessionTitleWeight: setFontSessionTitleWeight,
             });
           })
         : [];
@@ -4661,10 +4740,12 @@ window.__ModuleLoader__.load({
         const ui = resolveSlot('ui', font, look);
         const body = resolveSlot('body', font, look);
         const heading = resolveSlot('heading', font, look);
+        const sessionTitle = resolveSlot('sessionTitle', font, look);
         const code = resolveSlot('code', font, look);
         const uiOwned = ui.source === 'custom' || ui.source === 'look';
         const bodyOwned = body.source === 'custom' || body.source === 'look';
         const headingOwned = heading.source === 'custom' || heading.source === 'look';
+        const sessionTitleOwned = sessionTitle.source === 'custom' || sessionTitle.source === 'look';
         const codeOwned = code.source === 'custom' || code.source === 'look';
         const prefix = 'html[' + FONTS_ATTR + ']';
         const rules = [];
@@ -4687,18 +4768,27 @@ window.__ModuleLoader__.load({
           rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(th,td){font-family:' + chatStack + '}');
         }
 
-        // Headings are their own slot. If the body was overridden, pin them so
-        // the body stack cannot bleed into h1–h4; without a body override they
+        // Body headings are their own slot. If the body was overridden, pin them
+        // so the body stack cannot bleed into h1–h4; without a body override they
         // already inherit the interface or look face.
         const headingStack = headingOwned ? heading.stack : (bodyOwned ? hostStack('heading') : null);
         if (headingStack !== null) {
           rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
-          if (headingOwned) {
-            // The conversation header's session title is shell chrome, outside
-            // [data-chat-flow]. Match the CSS-module local name because the
-            // hash prefix changes with every DSH build.
-            rules.push(prefix + ' [class*="_titleCluster"]{font-family:' + headingStack + '}');
-          }
+        }
+
+        // The conversation header's session title is shell chrome, outside
+        // [data-chat-flow]. Match the CSS-module local name because the hash
+        // prefix changes with every DSH build. The host sets the current crumb
+        // itself to font-weight 500, so an explicit title weight has to override
+        // that child rather than rely on inheritance from the cluster.
+        const titleParts = [];
+        if (sessionTitleOwned) titleParts.push('font-family:' + sessionTitle.stack);
+        if (font.on && font.sessionTitleWeight > 0) titleParts.push('font-weight:' + font.sessionTitleWeight);
+        if (titleParts.length > 0) {
+          rules.push(prefix + ' [class*="_titleCluster"]{' + titleParts.join(';') + '}');
+        }
+        if (font.on && font.sessionTitleWeight > 0) {
+          rules.push(prefix + ' [class*="_titleCluster"] [class*="_crumbCurrent"]{font-weight:' + font.sessionTitleWeight + '}');
         }
 
         // Code has one global token. Writing it on the body covers Markdown

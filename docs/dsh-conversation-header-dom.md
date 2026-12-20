@@ -41,12 +41,13 @@ changes on every DSH build, the local name does not.
 - Do not write the hash. Match the local name as a substring:
   `[class*="_titleCluster"]`. It survives a DSH upgrade; a hard-coded
   `.<hash>_titleCluster` silently stops applying.
-- The header carries **no typography of its own** beyond size/weight/colour, so
-  it inherits `--dsw-font-family` (the host's text font). A plugin that wants the
-  title in another family must set `font-family` on a container
-  (`_titleCluster` covers the crumbs by inheritance) and re-check the rule after
-  a DSH upgrade, because a renamed local class is the one thing this match cannot
-  survive.
+- The header inherits `--dsw-font-family` (the host's text font); the current
+  crumb alone sets `font-weight: 500` (`.crumbCurrent`). A plugin that wants the
+  title in another family must set `font-family` on a container (`_titleCluster`
+  covers the crumbs by inheritance). A weight override must target the current
+  crumb itself, not only the cluster, or the host's own 500 wins on the child.
+  Re-check both rules after a DSH upgrade, because a renamed local class is the
+  one thing this match cannot survive.
 - Prefer the narrowest container: `_titleCluster` holds the title only, while
   `_header` also holds the action buttons and the tab strip.
 

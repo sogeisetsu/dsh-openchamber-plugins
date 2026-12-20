@@ -31,14 +31,14 @@
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw === null || raw === '') return normalizeSelection(DEFAULT_SELECTION);
-        // v1 stored a bare style id; v2/v3/v4 store {v, same, light, dark[, font]}.
+        // v1 stored a bare style id; v2-v6 store {v, same, light, dark[, font]}.
         if (raw === 'default' || STYLES.some((style) => style.id === raw)) {
           return normalizeSelection({ same: true, light: raw, dark: raw });
         }
         const parsed = JSON.parse(raw);
         const version = parsed !== null && typeof parsed === 'object' ? parsed.v : undefined;
-        if (version === 2 || version === 3 || version === 4 || version === 5) {
-          if (version !== 5) {
+        if (version === 2 || version === 3 || version === 4 || version === 5 || version === 6) {
+          if (version < 5) {
             // v4 and older wrote `ligatures: false` for "never touched"; read it
             // as "follow the font" so an upgrade does not silently turn code
             // ligatures off for someone who never opened the checkbox.
@@ -67,7 +67,7 @@
         try {
           window.localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ v: 5, same: state.same, light: state.light, dark: state.dark, font: state.font })
+            JSON.stringify({ v: 6, same: state.same, light: state.light, dark: state.dark, font: state.font })
           );
         } catch (_error) {
           // Storage can be unavailable in restricted contexts; the session keeps working.
@@ -140,9 +140,14 @@
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { ligatures: ligatures })) });
         },
         setFontCodeWeight: function (nextValue) {
-          const weight = normalizeCodeWeight(nextValue);
+          const weight = normalizeWeight(nextValue);
           if (state.font.codeWeight === weight) return;
           commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { codeWeight: weight })) });
+        },
+        setFontSessionTitleWeight: function (nextValue) {
+          const weight = normalizeWeight(nextValue);
+          if (state.font.sessionTitleWeight === weight) return;
+          commit({ same: state.same, light: state.light, dark: state.dark, font: normalizeFont(Object.assign({}, state.font, { sessionTitleWeight: weight })) });
         },
         reset: function () {
           if (state.same && state.light === 'default' && state.dark === 'default' && fontIsDefault(state.font)) return;
@@ -220,6 +225,12 @@
     function setFontCodeWeight(nextValue) {
       if (store === null) return;
       store.setFontCodeWeight(nextValue);
+      applyActive();
+    }
+
+    function setFontSessionTitleWeight(nextValue) {
+      if (store === null) return;
+      store.setFontSessionTitleWeight(nextValue);
       applyActive();
     }
 

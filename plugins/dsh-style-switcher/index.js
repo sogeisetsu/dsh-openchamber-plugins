@@ -8,7 +8,7 @@
  * machine so the custom-font picker can offer them.
  *
  * Routes:
- *   GET /style-switcher/assets/<name>   immutable woff2 / svg files
+ *   GET /style-switcher/assets/<dir>/<name>   immutable woff2 / svg files
  *   GET /style-switcher/system-fonts    authenticated JSON family list
  */
 import { readFile, readdir } from 'node:fs/promises'
@@ -26,7 +26,7 @@ const SYSTEM_ROUTE = '/style-switcher/system-fonts'
 const ASSET_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'assets')
 
 /** File names the asset route serves; also rejects every path traversal attempt. */
-const ASSET_NAME = /^[a-z0-9-]+\.(woff2|svg)$/
+const ASSET_NAME = /^(?:fonts\/[a-z0-9-]+\.woff2|artwork\/[a-z0-9-]+\.svg)$/
 const ASSET_TYPES = { '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 

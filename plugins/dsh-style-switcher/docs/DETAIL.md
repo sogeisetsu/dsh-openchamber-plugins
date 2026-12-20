@@ -1,7 +1,7 @@
 # Visual styles
 
 Eighteen curated looks for the whole DeepSeek Harness interface, picked
-independently for light and dark, plus a four-slot CSS-only font override.
+independently for light and dark, plus a five-slot CSS-only font override.
 
 ![The style panel with two look cards and a font sample](preview.svg)
 
@@ -17,9 +17,11 @@ and is saved on this device.
   VS Code, IBM, ZCode, pixel, city and illustrated themes.
 - **Independent light and dark picks**: one look for both, or a different one per
   side.
-- **Fonts, four slots** — interface chrome, conversation body, headings, and code
-  and tools. Each slot takes one family; Chinese text falls through the chain,
-  with a specimen that renders all four at once.
+- **Fonts, five slots** — interface chrome, conversation body, body headings,
+  session title, and code and tools. Each slot takes one family; Chinese text
+  falls through the chain, with a specimen that renders all five at once. The
+  session title has its own weight picker whose value shows up live in the
+  preview.
 - **Sixteen bundled OFL font files across eleven families** (Noto Sans/Serif SC,
   Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code, Inter and others)
   plus everything installed on this machine.
