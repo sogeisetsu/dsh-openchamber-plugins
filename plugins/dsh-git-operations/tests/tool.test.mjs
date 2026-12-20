@@ -553,14 +553,14 @@ await testAsync('apply retries a transient ls-remote failure exactly once', asyn
   const text = await tool.execute({ args: ['ls-remote'] }, {})
   assert.equal(state.executions, 2)
   assert.match(text, /refs\/heads\/main/)
-  assert.match(text, /retried once and succeeded/)
+  assert.match(text, /retried once(?: via the detected proxy)? and succeeded/)
 })
 
 await testAsync('apply retries a transient fetch failure exactly once', async () => {
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
   const text = await tool.execute({ args: ['fetch'] }, {})
   assert.equal(state.executions, 2)
-  assert.match(text, /retried once and succeeded/)
+  assert.match(text, /retried once(?: via the detected proxy)? and succeeded/)
 })
 
 await testAsync('apply retries a hard timeout on fetch even without a network signature', async () => {
@@ -571,7 +571,7 @@ await testAsync('apply retries a hard timeout on fetch even without a network si
   const text = await tool.execute({ args: ['fetch'] }, {})
   assert.equal(state.executions, 2)
   assert.match(text, /refs\/heads\/main/)
-  assert.match(text, /retried once and succeeded/)
+  assert.match(text, /retried once(?: via the detected proxy)? and succeeded/)
 })
 
 await testAsync('apply does not retry a hard timeout on push', async () => {
@@ -596,7 +596,7 @@ await testAsync('apply retries read-only network commands under full access', as
   const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()], 'danger-full-access')
   const text = await tool.execute({ args: ['ls-remote'] }, {})
   assert.equal(state.executions, 2)
-  assert.match(text, /retried once and succeeded/)
+  assert.match(text, /retried once(?: via the detected proxy)? and succeeded/)
 })
 
 await testAsync('apply shows network hints under full access when the retry still fails', async () => {
