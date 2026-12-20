@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.18.2 | 1.15.0 → **1.18.2** |
+| `dsh-style-switcher` | 1.18.3 | 1.18.2 → **1.18.3** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 adds a "Collapse all folders" button matching
@@ -132,6 +132,9 @@ Not in any `v*` tag yet.
   font picker with ligature verdicts (Sarasa Mono SC capable, PlemoCJK Term SC
   not), gives Claude's code stack PlemoCJK Term SC, and keeps ZCode's Chinese
   session title on Noto Serif SC.
+- `dsh-style-switcher` 1.18.3 replaces every TeX Gyre Heros reference with
+  Nimbus Sans L, including the GitHub, VS Code and ZCode stacks, the remote
+  font face declaration and the custom font picker entry.
 - `dsh-style-switcher` 1.14.3 organizes its bundled fonts into `fonts/`
   (`.woff2`) and its artwork into `artwork/` (`.svg`) alongside the existing
   `licenses/`, and updates the Host asset route, stylesheet URLs, and docs to

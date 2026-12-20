@@ -193,7 +193,7 @@ the sidebar terminal remains theirs.
     - Each look supplies its own five-slot stack and ends with the matching
       generic fallback (`serif`, `sans-serif` or `monospace`). Open-source
       families already bundled with the plugin stay local; open-source families
-      that are not bundled (TeX Gyre Heros, Linux Biolinum, Liberation Serif,
+      that are not bundled (Nimbus Sans L, Linux Biolinum, Liberation Serif,
       DM Sans, Source Serif 4, Sarasa Mono SC and WenQuanYi Micro Hei, plus
       PlemoCJK Term SC for the Claude code stack) are
       declared from public CDNs (`@import` / remote
@@ -204,7 +204,7 @@ the sidebar terminal remains theirs.
       families such as Times New Roman, Anthropic Sans/Serif/Mono, Segoe UI or
       Cascadia Code appear as plain names in the stacks only.
     - The remote-declared families are also listed in `BUILTIN_FONTS`, so the
-      custom font picker offers and searches them (TeX Gyre Heros, Linux
+      custom font picker offers and searches them (Nimbus Sans L, Linux
       Biolinum, Liberation Serif, DM Sans, Source Serif 4, WenQuanYi Micro Hei,
       Sarasa Mono SC, PlemoCJK Term SC) instead of only making them
       available inside the looks that name them. Sarasa Mono SC is marked as
@@ -399,7 +399,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.18.2
+dsh plugin --profile <profile> add dsh-style-switcher@1.18.3
 ```
 
 Or install the release tarball from
