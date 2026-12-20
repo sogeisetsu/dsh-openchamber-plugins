@@ -187,6 +187,13 @@ installed version it was verified against:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). This covers the repository's own source code,
+docs, and skills.
+
+The generated dictionary bundle
+`plugins/dsh-selection-tools/client.dictionary.js` embeds GPL-3.0-only UK IPA
+data and is distributed under GPL-3.0-only; see its
+[`THIRD-PARTY-NOTICES.md`](plugins/dsh-selection-tools/THIRD-PARTY-NOTICES.md)
+and [`LICENSE-GPL-3.0.txt`](plugins/dsh-selection-tools/LICENSE-GPL-3.0.txt).
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

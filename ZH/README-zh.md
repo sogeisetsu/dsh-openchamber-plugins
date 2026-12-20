@@ -175,6 +175,12 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 
 ## 许可
 
-MIT —— 见 [LICENSE](../LICENSE)。
+MIT —— 见 [LICENSE](../LICENSE)。这覆盖仓库自身的源码、文档与技能。
+
+生成的词典数据文件
+`plugins/dsh-selection-tools/client.dictionary.js` 内嵌了 GPL-3.0-only 的英音
+IPA 数据，按 GPL-3.0-only 分发；详见其
+[`THIRD-PARTY-NOTICES.md`](../plugins/dsh-selection-tools/THIRD-PARTY-NOTICES.md)
+与 [`LICENSE-GPL-3.0.txt`](../plugins/dsh-selection-tools/LICENSE-GPL-3.0.txt)。
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
