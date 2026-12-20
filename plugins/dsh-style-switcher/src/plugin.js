@@ -203,10 +203,12 @@
         const ui = resolveSlot('ui', font, look);
         const body = resolveSlot('body', font, look);
         const heading = resolveSlot('heading', font, look);
+        const sessionTitle = resolveSlot('sessionTitle', font, look);
         const code = resolveSlot('code', font, look);
         const uiOwned = ui.source === 'custom' || ui.source === 'look';
         const bodyOwned = body.source === 'custom' || body.source === 'look';
         const headingOwned = heading.source === 'custom' || heading.source === 'look';
+        const sessionTitleOwned = sessionTitle.source === 'custom' || sessionTitle.source === 'look';
         const codeOwned = code.source === 'custom' || code.source === 'look';
         const prefix = 'html[' + FONTS_ATTR + ']';
         const rules = [];
@@ -229,18 +231,27 @@
           rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(th,td){font-family:' + chatStack + '}');
         }
 
-        // Headings are their own slot. If the body was overridden, pin them so
-        // the body stack cannot bleed into h1–h4; without a body override they
+        // Body headings are their own slot. If the body was overridden, pin them
+        // so the body stack cannot bleed into h1–h4; without a body override they
         // already inherit the interface or look face.
         const headingStack = headingOwned ? heading.stack : (bodyOwned ? hostStack('heading') : null);
         if (headingStack !== null) {
           rules.push(prefix + ' [data-phase] [class*="_markdown"] :is(h1,h2,h3,h4){font-family:' + headingStack + '}');
-          if (headingOwned) {
-            // The conversation header's session title is shell chrome, outside
-            // [data-chat-flow]. Match the CSS-module local name because the
-            // hash prefix changes with every DSH build.
-            rules.push(prefix + ' [class*="_titleCluster"]{font-family:' + headingStack + '}');
-          }
+        }
+
+        // The conversation header's session title is shell chrome, outside
+        // [data-chat-flow]. Match the CSS-module local name because the hash
+        // prefix changes with every DSH build. The host sets the current crumb
+        // itself to font-weight 500, so an explicit title weight has to override
+        // that child rather than rely on inheritance from the cluster.
+        const titleParts = [];
+        if (sessionTitleOwned) titleParts.push('font-family:' + sessionTitle.stack);
+        if (font.on && font.sessionTitleWeight > 0) titleParts.push('font-weight:' + font.sessionTitleWeight);
+        if (titleParts.length > 0) {
+          rules.push(prefix + ' [class*="_titleCluster"]{' + titleParts.join(';') + '}');
+        }
+        if (font.on && font.sessionTitleWeight > 0) {
+          rules.push(prefix + ' [class*="_titleCluster"] [class*="_crumbCurrent"]{font-weight:' + font.sessionTitleWeight + '}');
         }
 
         // Code has one global token. Writing it on the body covers Markdown

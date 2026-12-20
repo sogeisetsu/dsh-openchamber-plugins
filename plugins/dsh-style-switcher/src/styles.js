@@ -104,6 +104,7 @@
       '.dshss-specimenHeadings{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
       '.dshss-specimenH1{font-size:20px;line-height:28px;font-weight:600}',
       '.dshss-specimenH2{font-size:15px;line-height:22px;font-weight:600}',
+      '.dshss-specimenSessionTitle{font-size:14px;line-height:20px}',
       '.dshss-specimenCode{font-size:13px;line-height:20px}',
       '.dshss-specimenTerminal{font-size:13px;line-height:20px}',
       '.dshss-fontNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-caption)}',

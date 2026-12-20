@@ -11,8 +11,15 @@
       ui: 'panel.fontSlotUi',
       body: 'panel.fontSlotBody',
       heading: 'panel.fontSlotHeading',
+      sessionTitle: 'panel.fontSlotSessionTitle',
       code: 'panel.fontSlotCode',
     };
+
+    function fontWeightOptions(t) {
+      return [0, 300, 400, 500, 600, 700].map(function (value) {
+        return h('option', { key: value, value: String(value) }, value === 0 ? t('panel.fontWeightAuto') : String(value));
+      });
+    }
 
     function Chevron(props) {
       return h(
@@ -290,10 +297,10 @@
       const families = [familyOfValue(pick.latin), familyOfValue(pick.cjk)].filter(function (name) {
         return name !== null;
       });
-      if (families.length === 0) {
-        return t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09';
-      }
-      return families.join(' \u00b7 ');
+      const family = families.length === 0
+        ? t('panel.fontFollowLook') + '\uff08' + followLabel(slot, look, t) + '\uff09'
+        : families.join(' \u00b7 ');
+      return slot === 'sessionTitle' && font.sessionTitleWeight > 0 ? family + ' \u00b7 ' + font.sessionTitleWeight : family;
     }
 
     function FontSlotRow(props) {
@@ -319,6 +326,7 @@
         };
       }, []);
       const sampleStyle = { fontFamily: effectiveStack(slot, font, look) };
+      if (slot === 'sessionTitle' && font.sessionTitleWeight > 0) sampleStyle.fontWeight = font.sessionTitleWeight;
       if (slot === 'code') {
         if (font.codeWeight > 0) sampleStyle.fontWeight = font.codeWeight;
         if (font.ligatures === true) sampleStyle.fontVariantLigatures = 'common-ligatures';
@@ -420,26 +428,38 @@
                             props.onWeight(Number(event.currentTarget.value));
                           },
                         },
-                        [
-                          { value: 0, label: t('panel.fontWeightAuto') },
-                          { value: 300, label: '300' },
-                          { value: 400, label: '400' },
-                          { value: 500, label: '500' },
-                          { value: 600, label: '600' },
-                          { value: 700, label: '700' },
-                        ].map(function (item) {
-                          return h('option', { key: item.value, value: String(item.value) }, item.label);
-                        })
+                        fontWeightOptions(t)
                       )
                     )
                   )
-                : null
+                : slot === 'sessionTitle'
+                  ? h(
+                      'div',
+                      { className: 'dshss-tweaks' },
+                      h(
+                        'label',
+                        { className: 'dshss-tweak' },
+                        h('span', null, t('panel.fontTitleWeight')),
+                        h(
+                          'select',
+                          {
+                            className: 'dshss-tweakSelect',
+                            value: String(font.sessionTitleWeight),
+                            onChange: function (event) {
+                              props.onSessionTitleWeight(Number(event.currentTarget.value));
+                            },
+                          },
+                          fontWeightOptions(t)
+                        )
+                      )
+                    )
+                  : null
             )
           : null
       );
     }
 
-    /** All four slots rendered side by side, the way the reader asked to see them. */
+    /** All five slots rendered side by side, the way the reader asked to see them. */
     function FontSpecimen(props) {
       const t = props.t;
       const font = props.font;
@@ -466,6 +486,8 @@
         );
       };
       const headingStack = sampleStack('heading');
+      const sessionTitleStyle = { fontFamily: sampleStack('sessionTitle') || undefined };
+      if (font.sessionTitleWeight > 0) sessionTitleStyle.fontWeight = font.sessionTitleWeight;
       const codeStyle = { fontFamily: sampleStack('code') || undefined };
       if (font.codeWeight > 0) codeStyle.fontWeight = font.codeWeight;
       if (font.ligatures === true) codeStyle.fontVariantLigatures = 'common-ligatures';
@@ -485,6 +507,16 @@
             { className: 'dshss-specimenHeadings', style: { fontFamily: headingStack } },
             h('span', { className: 'dshss-specimenH1' }, t('panel.fontSample.heading')),
             h('span', { className: 'dshss-specimenH2' }, t('panel.fontSample.headingShort'))
+          )
+        ),
+        h(
+          'div',
+          { key: 'sessionTitle', className: 'dshss-specimenRow' },
+          h('span', { className: 'dshss-specimenLabel' }, t(FONT_SLOT_LABEL.sessionTitle)),
+          h(
+            'span',
+            { className: 'dshss-specimenText dshss-specimenSessionTitle', style: sessionTitleStyle },
+            t('panel.fontSample.sessionTitle')
           )
         ),
         h(
@@ -689,6 +721,7 @@
               onPick: pickFontSlot,
               onLigatures: setFontLigatures,
               onWeight: setFontCodeWeight,
+              onSessionTitleWeight: setFontSessionTitleWeight,
             });
           })
         : [];
