@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="OpenChamber-style model picker">
-  <rect x="4.5" y="8" width="15" height="4" rx="2" fill="#7A86A6"/>
-  <rect x="4.5" y="16" width="22" height="4" rx="2" fill="#4D6BFE"/>
-  <rect x="4.5" y="24" width="12" height="4" rx="2" fill="#7A86A6"/>
-  <path d="M27.5 5.3l1.52 2.86 3.18.47-2.3 2.27.54 3.2-2.94-1.55-2.94 1.55.54-3.2-2.3-2.27 3.18-.47z" fill="#4D6BFE"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Model favorites">
+  <rect x="4.5" y="8" width="15" height="4" rx="2" fill="url(#model-favorites-mark)" opacity="0.4"/>
+  <rect x="4.5" y="16" width="22" height="4" rx="2" fill="url(#model-favorites-mark)"/>
+  <rect x="4.5" y="24" width="12" height="4" rx="2" fill="url(#model-favorites-mark)" opacity="0.4"/>
+  <path d="M27.5 5.3l1.52 2.86 3.18.47-2.3 2.27.54 3.2-2.94-1.55-2.94 1.55.54-3.2-2.3-2.27 3.18-.47z" fill="url(#model-favorites-mark)"/>
+  <defs>
+    <linearGradient id="model-favorites-mark" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+  </defs>
 </svg>

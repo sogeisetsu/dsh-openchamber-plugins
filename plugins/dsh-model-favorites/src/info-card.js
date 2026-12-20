@@ -2,7 +2,7 @@
     // the Harness icon set; one stroke weight keeps them consistent at 16px.
     function ModalityIcon({ kind }) {
       const common = { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } };
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } };
       if (kind === 'image') {
         return h('svg', common,
           h('rect', { x: 2, y: 3.5, width: 12, height: 9, rx: 1.5 }),

@@ -1,6 +1,6 @@
 {
   "name": "dsh-style-switcher",
-  "version": "1.14.1",
+  "version": "1.14.2",
   "type": "module",
   "description": "Eighteen curated visual styles for the whole Harness interface, including IBM's Carbon palette, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
   "main": "index.js",

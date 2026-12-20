@@ -169,10 +169,10 @@ window.__ModuleLoader__.load({
 				h("path", {
 					d: EYE_OUTLINE,
 					stroke: "currentColor",
-					"stroke-width": "1.3",
+					"stroke-width": "1.5",
 					"stroke-linejoin": "round"
 				}),
-				h("circle", { cx: "8", cy: "8", r: "2.2", stroke: "currentColor", "stroke-width": "1.3" })
+				h("circle", { cx: "8", cy: "8", r: "2.2", stroke: "currentColor", "stroke-width": "1.5" })
 			);
 		}
 
@@ -183,11 +183,11 @@ window.__ModuleLoader__.load({
 				h("path", {
 					d: EYE_OUTLINE,
 					stroke: "currentColor",
-					"stroke-width": "1.3",
+					"stroke-width": "1.5",
 					"stroke-linejoin": "round",
 					opacity: "0.55"
 				}),
-				h("path", { d: "M2.6 13.4 13.4 2.6", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" })
+				h("path", { d: "M2.6 13.4 13.4 2.6", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" })
 			);
 		}
 

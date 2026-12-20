@@ -155,15 +155,15 @@ window.__ModuleLoader__.load({
 		].join("\n");
 
 		function SparkleIcon() {
-			return h("svg", { viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": true },
-				h("path", { d: "M11 3l1.7 5.1L18 10l-5.3 1.9L11 17l-1.7-5.1L4 10l5.3-1.9L11 3z" }),
-				h("path", { d: "M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" }));
+			return h("svg", { viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": true },
+				h("path", { d: "M8 1.6 9.4 5.4 13.2 6.8 9.4 8.2 8 12 6.6 8.2 2.8 6.8 6.6 5.4Z" }),
+				h("path", { d: "M12.8 10.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" }));
 		}
 
 		function UndoIcon() {
-			return h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
-				h("path", { d: "M9 14L4 9l5-5" }),
-				h("path", { d: "M4 9h10.5A5.5 5.5 0 0 1 20 14.5V16" }));
+			return h("svg", { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
+				h("path", { d: "M6 9.5 2.5 6l3.5-3.5" }),
+				h("path", { d: "M2.5 6h7A3.8 3.8 0 0 1 13.3 9.8v1" }));
 		}
 
 		function currentLocale() {
