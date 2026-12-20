@@ -2,7 +2,8 @@
 
 Revised: 2026-12-20 (Asia/Shanghai).
 
-The plugin's own source code (`index.js`, `client.js`, `client.ui.js`,
+Except for the shipped generated dictionary file `client.dictionary.js`, the
+plugin's own source code (`index.js`, `client.js`, `client.ui.js`,
 `client.card.js`, `client.ai.js`, `client.comments.js`, `client.net.js`,
 `scripts/`, `docs/`, locale files and this notice) is **MIT**-licensed; see
 [LICENSE](LICENSE).
@@ -12,6 +13,10 @@ dictionary data and is distributed under **GPL-3.0-only** because its merged
 IPA data contains UK IPA derived from GPL-3.0 GitHub project `ipacards`. A
 verbatim copy of GPL-3.0 is bundled at
 [LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt).
+
+This is a per-file mixed license: the GPL-3.0-only obligation applies to
+`client.dictionary.js` alone; the rest of the plugin remains MIT-licensed and
+is not relicensed by the bundled data.
 
 The intermediate JSON files `data/entries.json`, `data/ipa.json` and
 `data/inflections.json` are **not distributed**: `data/*.json` is git-ignored
@@ -84,10 +89,11 @@ What this plugin derives from it:
   (`scripts/build-dict.mjs`, `scripts/build-chunk.mjs`) together with the
   upstream inputs identified by the URLs and blob hashes in this notice; this
   repository is publicly accessible.
-- The plugin implementation files are **MIT**, not GPL-3.0. They read the
+- The plugin implementation files are **MIT**, not GPL-3.0-only. They read the
   dictionary object at runtime and are separate works; they are not a derivative
-  of the GPL transcriptions. A package containing both files is a mixed-license
-  distribution, which is why `package.json` declares `MIT AND GPL-3.0-only`.
+  of the GPL transcriptions. A package containing both files is a per-file
+  mixed-license distribution, which is why `package.json` declares
+  `MIT AND GPL-3.0-only`; files other than `client.dictionary.js` remain MIT.
 - `data/entries.json`, `data/ipa.json` and `data/inflections.json` are build
   intermediates only and are not shipped; do not refer to them as distributed
   files.

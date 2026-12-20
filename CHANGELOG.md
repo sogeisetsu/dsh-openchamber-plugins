@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.36 | 0.5.35 → **0.5.36** |
+| `dsh-selection-tools` | 0.5.37 | 0.5.36 → **0.5.37** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -85,6 +85,11 @@ Not in any `v*` tag yet.
   distributed `client.dictionary.js` (the `data/*.json` intermediates are
   git-ignored and not shipped) and includes upstream MIT notices and license
   text; no runtime behavior changed.
+- `dsh-selection-tools` 0.5.37 tightens the license wording in README,
+  bilingual detail docs and `THIRD-PARTY-NOTICES.md` so the per-file split is
+  unambiguous: the generated dictionary file `client.dictionary.js` alone is
+  GPL-3.0-only, while the rest of the plugin remains MIT-licensed; no runtime
+  behavior changed.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.36 | 0.5.35 → **0.5.36** |
+| `dsh-selection-tools` | 0.5.37 | 0.5.36 → **0.5.37** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -69,6 +69,10 @@
   `THIRD-PARTY-NOTICES.md` 以明确指向实际分发的 `client.dictionary.js`
   （`data/*.json` 中间产物已被 Git 忽略且不随包分发），并补齐上游 MIT 声明与
   许可证文本；运行行为不变。
+- `dsh-selection-tools` 0.5.37 收紧 README、中英文详情文档与
+  `THIRD-PARTY-NOTICES.md` 的许可措辞，明确这是按文件的混合许可：仅生成的词典
+  文件 `client.dictionary.js` 按 GPL-3.0-only 分发，插件其余部分仍为 MIT 许可；
+  运行行为不变。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
