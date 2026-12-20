@@ -1081,7 +1081,7 @@ if (process.platform === 'win32') {
 
   test('buildChainCommand rejects non-win32 and oversized chains', () => {
     assert.throws(() => buildChainCommand('linux', chain), /win32/)
-    assert.throws(() => buildChainCommand('win32', new Array(CHAIN_MAX + 1).fill(['status'])), /1 to 4/)
+    assert.throws(() => buildChainCommand('win32', new Array(CHAIN_MAX + 1).fill(['status'])), /1 to 8/)
   })
 
   test('parseBatchResult with chain kind marks later links not run', () => {
@@ -1113,7 +1113,11 @@ if (process.platform === 'win32') {
     assert.throws(() => validateArgs({}), /exactly one/)
     assert.throws(() => validateArgs({ chain, args: ['status'] }), /exactly one/)
     assert.throws(() => validateArgs({ chain, queries: [['status']] }), /exactly one/)
-    assert.throws(() => validateArgs({ chain: new Array(5).fill(['add', 'x']) }), /1 to 4/)
+    validateArgs({ chain: new Array(CHAIN_MAX).fill(['add', 'x']) })
+    assert.throws(
+      () => validateArgs({ chain: new Array(CHAIN_MAX + 1).fill(['add', 'x']) }),
+      /1 to 8/,
+    )
     assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
     assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
   })
@@ -1589,11 +1593,11 @@ test('isAllowedChainCommand accepts only safe branch deletion in chain', () => {
 })
 
 test('resolveBatchLimits defaults, clamps, and ignores invalid values', () => {
-  assert.deepEqual(resolveBatchLimits(), { batchMax: 4, chainMax: 4 })
-  assert.deepEqual(resolveBatchLimits({}), { batchMax: 4, chainMax: 4 })
+  assert.deepEqual(resolveBatchLimits(), { batchMax: 4, chainMax: 8 })
+  assert.deepEqual(resolveBatchLimits({}), { batchMax: 4, chainMax: 8 })
   assert.deepEqual(resolveBatchLimits({ batchMax: 6, chainMax: 8 }), { batchMax: 6, chainMax: 8 })
   assert.deepEqual(resolveBatchLimits({ batchMax: 99, chainMax: 0 }), { batchMax: BATCH_LIMIT_MAX, chainMax: 1 })
-  assert.deepEqual(resolveBatchLimits({ batchMax: '6', chainMax: 'nope' }), { batchMax: 6, chainMax: 4 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: '6', chainMax: 'nope' }), { batchMax: 6, chainMax: 8 })
   assert.deepEqual(resolveBatchLimits({ batchMax: 2.5, chainMax: -1 }), { batchMax: 4, chainMax: 1 })
 })
 

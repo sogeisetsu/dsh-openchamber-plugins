@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
 | `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
 | `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.4.0 | 2.3.1 → **2.4.0** |
+| `dsh-git-operations` | 2.5.0 | 2.4.0 → **2.5.0** |
 | `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
 | `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
@@ -66,6 +66,9 @@
   结果、标记与菜单辅助函数已去重。
 - `dsh-files-show-hidden` 0.1.7 在 React 重放 effect（StrictMode）时重新
   激活存活标记，并让两个眼睛图标共用轮廓路径。
+- `dsh-git-operations` 2.5.0 把默认 `chainMax` 从 4 提高到 8，一条 `chain`
+  默认最多包含 8 条有依赖的本地写步骤（末尾 `push` 仍占用该名额）；`batchMax`
+  保持 4，两者仍可在 1–8 之间配置。
 - `dsh-git-operations` 2.4.0 把模型可见的失败提示、沙箱/批量/压缩标记与工作区
   标签说明统一为英文，并把提示精简为「诊断 + 行动」；路由提示加入一条链完成
   发布（切换 main、合并、打 tag、末尾 push）的示例。

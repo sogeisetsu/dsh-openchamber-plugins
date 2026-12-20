@@ -25,7 +25,7 @@ If `node` on `PATH` is missing or older than 22.15, the script exits 4; when the
 
 ## How to read the output
 
-- **Mode split.** `args` is one command per call; `queries` batches up to 4 independent read-only checks; `chain` runs up to 4 dependent local writes and stops on the first failure, with an optional single final `push` that runs as a separate credentialed invocation in the same tool call. Shares show which modes are actually used.
+- **Mode split.** `args` is one command per call; `queries` batches up to 4 independent read-only checks; `chain` runs up to 8 dependent local writes by default and stops on the first failure, with an optional single final `push` that runs as a separate credentialed invocation in the same tool call. Shares show which modes are actually used.
 - **Adoption.** `add→commit in one chain` versus `add→commit as two separate calls` shows whether fail-fast chains replaced the two-call pattern. `read-only units inside queries` shows how many inspections were batched rather than issued one by one. `chains ending in push` counts chains that use the optional trailing `push`.
 - **Output compaction.** `compact: true` / `compact: false` count explicit per-call switches in `args` / `queries`; `compact` omitted follows the plugin/profile default (compaction is on by default since 2.0.0). `results with [output compacted` counts model-facing results that actually compacted a `status` / `log` / `diff` / `show` output; the uncompacted text is in the spill file named by that marker. Archives do not record the plugin version or profile config, so omitted calls cannot be split retroactively. `chain` ignores `compact`.
 - **Errors.** Grouped by the model-facing error text, so causes stay distinct:
