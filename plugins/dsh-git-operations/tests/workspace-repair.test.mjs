@@ -76,10 +76,10 @@ test('repair skill provider exposes the broad Windows workspace metadata', () =>
     /shell/,
     /build tools/,
     /not only the bundled git tool/,
-    /中文/,
   ]) {
     assert.match(CANDIDATE.description, pattern)
   }
+  assert.doesNotMatch(CANDIDATE.description, /[\u4e00-\u9fff]/)
 })
 
 test('repair skill resources point at the body and repair script', () => {
