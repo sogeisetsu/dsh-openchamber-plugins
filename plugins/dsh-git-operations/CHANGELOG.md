@@ -1,5 +1,58 @@
 # Changelog
 
+## 2.6.0 — 2026-12-20
+
+- **Windows sandbox access provisioning (`workspaceProvisioning`, default
+  `"auto"`, `"off"` to disable).** On Windows `workspace-write` the tool now
+  prepares the two sandbox prerequisites Git needs, while still running Git
+  inside the same sandbox:
+  - before any confined Git command, checks effective `WRITE_DAC` and
+    `WRITE_OWNER` on the workspace root and, only when FullControl is missing
+    and `WRITE_DAC` is available, adds a current-user FullControl allow ACE on
+    that directory (through the new shared PowerShell helper) and verifies the
+    result, so the first command no longer fails with
+    `sandbox-local: windows-acl workspace grant failed: ... SetNamedSecurityInfoW failed (Win32 5)`;
+  - for commands that can write the Git directory, validates a linked
+    worktree's `.git` pointer layout and grants the workspace capability ACE
+    (same `S-1-4-…` SID and mask as DSH), the container-only ambient-delete
+    deny, and the Low mandatory label to the external Git directories,
+    existing child directories, and non-object files. Existing descendants are
+    applied explicitly because Windows does not propagate
+    `SetNamedSecurityInfoW` changes to pre-existing children (DSH #9559);
+    loose object files and reparse points are skipped. Granting the root alone
+    used to leave `git add`/`commit` failing on `index.lock`. Verified with
+    `icacls`; a per-user temp marker plus re-checked roots lets later plugin
+    processes skip the walk;
+  - failures are reported as an appended `[note: ...]`; a sandbox preparation
+    error from `ctx.shell`/direct execution triggers one forced root-access
+    repair and retry. The profile helper call only runs when a grant is
+    actually needed.
+- **Windows repair engine and skill now check directory write rights too.**
+  `assets/repair-workspace-labels.mjs` dry-run reports `Directory access:
+  checked / missing / repaired / failed` from effective `WRITE_DAC` and
+  `WRITE_OWNER`, and `--apply` grants FullControl on affected directories
+  before setting labels; otherwise a directory with only owner-implicit
+  `WRITE_DAC` still couldn't set its Low label. The new
+  `assets/windows-sandbox-access.ps1` helper (Windows PowerShell/.NET, no
+  external modules) preserves owners and existing DACL entries. The skill body
+  documents both failure shapes.
+- **Sandbox failure hints corrected.** The sandbox-path hint no longer claims
+  the target has a "higher integrity label"; it names missing Low labels/DACL
+  write grants, linked-worktree Git directories outside the workspace root,
+  the effective-rights precondition, and both `workspaceLabelRepair` /
+  `workspaceProvisioning` options.
+- **One-shot `sandbox_permissions` escalation now works on the git tool.**
+  The tool schema now declares `sandbox_permissions` (`workspace-write` /
+  `danger-full-access`) and `justification`; the pair is validated before any
+  work, resolved through the Host approval service
+  (`ctx.approval.request`) before policy resolution, and only an
+  `allowed-once` outcome widens that single call's policy (so its shell/direct
+  execution, credential injection, and chain path checks follow the approved
+  mode). Rejected, cancelled, unavailable, unpaired, or unknown outcomes throw
+  before Git runs. Requests for the effective or a narrower mode are no-ops;
+  previously the schema did not declare the fields, so a `danger-full-access`
+  retry silently ran under the original sandbox.
+
 ## 2.5.3 — 2026-12-20
 
 - **Push routing clarified in the routing prompt (no execution change).**

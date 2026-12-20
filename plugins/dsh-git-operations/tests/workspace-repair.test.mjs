@@ -20,6 +20,11 @@ import {
 let failed = 0
 let passed = 0
 
+const accessResults = (status) => async (entries) => ({
+  ok: true,
+  results: entries.map((entry) => ({ path: entry.path, userAccess: status, error: null })),
+})
+
 function test(label, fn) {
   try {
     fn()
@@ -140,10 +145,19 @@ if (process.platform === 'win32') {
         calls.push(args)
         return { ok: true, output: 'Mandatory Label\\Low Mandatory Level:(I)(NW)' }
       }
-      const summary = await repairWorkspaceLabels({ root, targets: [root], apply: false, runIcacls })
+      const summary = await repairWorkspaceLabels({
+        root,
+        targets: [root],
+        apply: false,
+        runIcacls,
+        runAccessHelper: accessResults('ok'),
+      })
       assert.equal(summary.supported, true)
       assert.equal(summary.dryRun, true)
       assert.ok(summary.checked >= 3)
+      assert.equal(summary.accessChecked, 2)
+      assert.equal(summary.accessMissing, 0)
+      assert.equal(summary.accessFailed, 0)
       assert.equal(summary.repaired, 0)
       assert.equal(summary.failed, 0)
       assert.equal(summary.missing, 0)
@@ -188,15 +202,101 @@ if (process.platform === 'win32') {
       const summary = await repairWorkspaceLabels({
         root, targets: [root, file], apply: true, runIcacls,
         userSid: 'S-1-5-21-0-0-0-1000',
+        runAccessHelper: accessResults('present'),
       })
       assert.equal(summary.failed, 0)
       assert.equal(summary.repaired, summary.missing)
+      assert.equal(summary.accessChecked, 1)
+      assert.equal(summary.accessRepaired, 0)
       assert.ok(summary.repaired >= 2)
       assert.ok(calls.some((args) => args[1] === '/setintegritylevel' && args[2] === '(OI)(CI)L'))
       assert.ok(calls.some((args) => args[1] === '/setintegritylevel' && args[2] === 'L'))
       for (const item of summary.items) {
         assert.equal(item.action, 'repaired')
       }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  await testAsync('repair module dry-run reports directories whose effective write rights are missing', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ws-repair-test-'))
+    try {
+      mkdirSync(join(root, 'nested'))
+      const runIcacls = async () => ({ ok: true, output: 'Mandatory Label\\Low Mandatory Level:(I)(NW)' })
+      const summary = await repairWorkspaceLabels({
+        root,
+        targets: [root],
+        apply: false,
+        runIcacls,
+        runAccessHelper: async (entries) => ({
+          ok: true,
+          results: entries.map((entry, index) => ({
+            path: entry.path,
+            userAccess: index === 0 ? 'missing-write-owner' : 'ok',
+            error: null,
+          })),
+        }),
+      })
+      assert.equal(summary.accessChecked, 2)
+      assert.equal(summary.accessMissing, 1)
+      assert.equal(summary.accessFailed, 1)
+      assert.equal(summary.items.find((item) => item.isDirectory)?.access, 'missing-write-owner')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  await testAsync('repair module apply skips the user grant when the access helper already granted it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ws-repair-test-'))
+    try {
+      const file = join(root, 'a.txt')
+      writeFileSync(file, 'a')
+      const grants = []
+      const labeled = new Set()
+      const runIcacls = async (args) => {
+        if (args.length === 1) {
+          return { ok: true, output: labeled.has(args[0]) ? 'Mandatory Label\\Low Mandatory Level:(I)(NW)' : 'SU-DESK\\suyue:(F)' }
+        }
+        if (args[1] === '/grant') {
+          grants.push(args[0])
+          return { ok: true, output: 'Successfully processed 1 files' }
+        }
+        if (args[1] === '/setintegritylevel') {
+          labeled.add(args[0])
+          return { ok: true, output: 'Successfully processed 1 files' }
+        }
+        return { ok: false, output: `unexpected ${args.join(' ')}` }
+      }
+      const summary = await repairWorkspaceLabels({
+        root,
+        targets: [root],
+        apply: true,
+        runIcacls,
+        userSid: 'S-1-5-21-0-0-0-1000',
+        runAccessHelper: accessResults('granted'),
+      })
+      assert.equal(summary.failed, 0)
+      assert.equal(summary.accessRepaired, 1)
+      assert.deepEqual(grants, [file])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  await testAsync('repair module reports access helper failures separately from label failures', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ws-repair-test-'))
+    try {
+      const summary = await repairWorkspaceLabels({
+        root,
+        targets: [root],
+        apply: false,
+        runIcacls: async () => ({ ok: true, output: 'Mandatory Label\\Low Mandatory Level:(I)(NW)' }),
+        runAccessHelper: async () => ({ ok: false, results: [], error: 'powershell unavailable' }),
+      })
+      assert.equal(summary.failed, 0)
+      assert.equal(summary.accessError, 'powershell unavailable')
+      assert.equal(summary.accessFailed, 1)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

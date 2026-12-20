@@ -537,7 +537,7 @@ function fakeSandboxContext(results, mode = 'workspace-write', config = {}) {
         },
       }),
     },
-  }, config)
+  }, { workspaceProvisioning: 'off', ...config })
   return { tool: state.tool, state }
 }
 
@@ -987,7 +987,7 @@ if (process.platform === 'win32') {
           },
         }),
       },
-    }, config)
+    }, { workspaceProvisioning: 'off', ...config })
     return { tool, state }
   }
 
@@ -1148,7 +1148,7 @@ if (process.platform === 'win32') {
           },
         }),
       },
-    })
+    }, { workspaceProvisioning: 'off' })
     return { tool, state }
   }
 
@@ -1279,7 +1279,7 @@ function fakeDirectContext(options = {}) {
         throw new Error('shell path should not run')
       },
     },
-  })
+  }, { workspaceProvisioning: 'off' })
   return { tool: state.tool, state, policy }
 }
 
@@ -1646,7 +1646,7 @@ await testAsync('apply enforces configured batchMax in the tool schema path', as
         throw new Error('shell path should not run')
       },
     },
-  }, { batchMax: 1 })
+  }, { batchMax: 1, workspaceProvisioning: 'off' })
   await assert.rejects(
     () => tool.execute({ queries: [['status'], ['log']] }, {}),
     /queries must be an array of 1 to 1 arrays/,
@@ -2028,7 +2028,7 @@ await testAsync('apply passes compact through to queries and lets a call overrid
         }),
       }),
     },
-  })
+  }, { workspaceProvisioning: 'off' })
   const compacted = await tool.execute({ queries: [['log', '-5']] }, {})
   assert.match(compacted, /aaaaaa1 subject 1/)
   assert.doesNotMatch(compacted, /Author: Tester/)
@@ -2183,7 +2183,7 @@ if (process.platform === 'win32') {
           },
         }),
       },
-    })
+    }, { workspaceProvisioning: 'off' })
     return { tool: state.tool, state }
   }
 
@@ -2372,7 +2372,7 @@ await testAsync('apply runs a chain trailing push through the direct argv path w
           },
         }),
       },
-    })
+    }, { workspaceProvisioning: 'off' })
     const text = await tool.execute({
       chain: [['add', 'README.md'], ['push', 'origin', 'main']],
     }, {})

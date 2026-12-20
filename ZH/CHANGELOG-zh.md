@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
-| `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
+| `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -32,6 +32,15 @@
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-git-operations` 2.6.0 新增 Windows 沙箱访问预配置（`workspaceProvisioning`，
+  默认 `"auto"`）：受限 Git 命令执行前检查工作区根目录上的有效
+  `WRITE_DAC`/`WRITE_OWNER`，仅当缺少这些有效权限会阻断 DSH 工作区授权时，
+  为当前用户在该目录补 FullControl；对 linked worktree，把工作区能力 ACE、
+  环境删除拒绝项与 Low 标签扩展到工作区外的 Git 目录及其已有非对象子项
+  （DSH #9559）。随包修复引擎与技能通过共享 PowerShell helper 一并检查目录
+  写入权限，沙箱路径提示也会指出 linked-worktree Git 目录与有效权限前提；
+  工具 schema 也支持经 Host 审批的一次性 `sandbox_permissions` +
+  `justification` 提权重试。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），

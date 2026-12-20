@@ -4,11 +4,11 @@
 
 - **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。
 - **部分 Git 操作更省时间、也省 Token。** 批量只读检查（`queries`）共用一次 shell 进程；有依赖的本地写命令可以放进一个失败即停的 `chain`（末尾可接一条 `push`）；`status` / `log` / `diff` / `show` 输出默认压缩，完整原文写入 spill 文件，减少上下文占用。Windows 上的单条命令在可用时直接走 argv 快速路径。
-- **Windows 工作区写入标记问题也一并处理。** Git 替换已有工作区文件时报 `Permission denied` 或 `unable to unlink old ...: Invalid argument`，通常是缺少 Windows 沙箱需要的完整性标签或写入权限。插件会识别并说明原因，并附带 `windows-workspace-write-repair` 技能；显式开启 `workspaceLabelRepair: "auto"` 后，会在会修改工作区的 Git 命令前自动修复缺失标签。
+- **Windows 工作区写入权限问题也一并处理。** 在 Windows `workspace-write` 下，`workspaceProvisioning: "auto"`（默认）会在 Git 运行前准备 Windows 沙箱授权：确保当前用户能安装工作区授权（`WRITE_DAC` 与 `WRITE_OWNER`），并把工作区能力授权扩展到位于工作区根目录之外的 linked worktree Git 目录。若 Git 替换已有工作区文件仍报 `Permission denied` 或 `unable to unlink old ...: Invalid argument`，插件会识别并说明原因，并附带 `windows-workspace-write-repair` 技能；开启 `workspaceLabelRepair: "auto"` 后，还会在会修改工作区的 Git 命令前修复缺失标签。
 
-它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
+它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.5.3**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.6.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -28,8 +28,10 @@
 | `timeoutMs` | 命令超时；shell executor 会应用默认值和上限。 |
 | `stdin` | 写入 Git 标准输入后关闭；不能与 `queries` 同用。 |
 | `compact` | `args` / `queries` 的可选布尔参数：`true` 压缩 `status` / `log` / `diff` / `show` 输出（完整原文写入 spill 文件），`false` 返回原始输出，省略时使用插件配置 `compactOutput`（默认 `true`）；`chain` 忽略该参数。 |
+| `sandbox_permissions` | 可选的一次性提权目标（`"workspace-write"` 或 `"danger-full-access"`），用于重试被沙箱拒绝的 Git 操作；必须同时提供 `justification`，并在以更宽模式运行前向用户请求批准。请求当前模式或更窄模式不产生任何操作。 |
+| `justification` | 与 `sandbox_permissions` 一起必填：给用户的一句话，说明这次 Git 操作为何需要更宽的访问权限。 |
 
-`args` 用于单条命令，`queries` 用于多条互相独立的只读检查，`chain` 用于有依赖的本地写操作。`queries` 与 `chain` 的本地段共用一个 shell；`chain` 末尾的 `push` 作为一次独立的沙箱调用运行，凭据只作用于该次调用。结果按命令分段并标出退出码；未执行或超时的命令会明确标记；标记解析失败时只返回原始输出加 desync 标记，不会伪造退出码。非 Windows 会话使用 `args`。
+`args` 用于单条命令，`queries` 用于多条互相独立的只读检查，`chain` 用于有依赖的本地写操作。`queries` 与 `chain` 的本地段共用一个 shell；`chain` 末尾的 `push` 作为一次独立的沙箱调用运行，凭据只作用于该次调用。结果按命令分段并标出退出码；未执行或超时的命令会明确标记；标记解析失败时只返回原始输出加 desync 标记，不会伪造退出码。非 Windows 会话使用 `args`。`sandbox_permissions` + `justification` 会在解析策略前经 Host 审批服务处理；只有 `allowed-once` 才会放宽这一次调用，被拒绝、取消、不可用或未成对的请求不会运行任何命令（没有审批服务时提权重试按失败关闭处理）。
 
 Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供沙箱与 subprocess 服务时走直接 argv 快速路径：在同一个沙箱策略、超时、输出上限和拒绝分类下直接启动 `git`，不必每条命令都新起 PowerShell；否则原样回退到挂载的 shell executor。同机同仓实测：4 条只读命令批量放在一个 shell 里 1746 ms，分 4 次调用 3418 ms（约 1.96×）。
 
@@ -72,7 +74,20 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `"auto"`：在执行会修改工作区的 Git 命令（`switch`、`merge`、`checkout`、`restore`、`rebase`、`pull` 等）或任意 `chain` 之前，按工作区/仓库首次检查已跟踪文件及未忽略的未跟踪文件，用共享引擎修复缺失的 Low 标签；随后继续执行并追加 `[note: ...]` 说明修复数量。
 - `"off"`：同时关闭提示和自动修复。
 
-共享的 `assets/repair-workspace-labels.mjs` 引擎也可由随包技能直接使用。它仅在 Windows 生效，只处理给定工作区根目录内的路径，跳过符号链接，不删除文件、不改文件内容或所有者，并对每个设置的标签做校验。
+共享的 `assets/repair-workspace-labels.mjs` 引擎也可由随包技能直接使用。它仅在 Windows 生效，只处理给定工作区根目录内的路径，跳过符号链接，不删除文件、不改文件内容或所有者，并对每个设置的标签做校验。它还会检查每个目录的有效 `WRITE_DAC`/`WRITE_OWNER`（dry-run 输出 `Directory access`；apply 时若 `WRITE_DAC` 可用，先通过共享 helper 给该目录上的当前用户补 FullControl）。
+
+## Windows 沙箱访问预配置
+
+在 Windows `workspace-write` 下，DSH 用由工作区根目录派生的能力 SID 约束子进程，并把子进程降到低完整性级别。沙箱侧有两个缺口会实际阻断 Git；`workspaceProvisioning`（默认 `"auto"`，`"off"` 关闭）在插件内同时处理这两点，不替换沙箱：
+
+1. **工作区根目录的授权前提。** 沙箱的 `SetNamedSecurityInfoW` 授权会把低完整性标签写入 SACL，这要求当前用户对工作区根目录同时具有有效的 `WRITE_DAC` **和** `WRITE_OWNER`。仅作为文件所有者只带 `WRITE_DAC`。在任意受限 Git 命令（`args`、`queries` 或 `chain`）之前，插件用 `icacls` 检查根目录；若当前用户缺少 FullControl 但具备 `WRITE_DAC`，就只给该目录补一条当前用户 FullControl allow ACE 并复查有效访问权限。这样可避免第一次 Git 调用就以 `sandbox-local: windows-acl workspace grant failed: ... SetNamedSecurityInfoW failed (Win32 5)` 失败。若连 `WRITE_DAC` 也缺失，命令仍会执行，并追加一条说明阻塞原因的 note。
+2. **位于工作区根目录之外的 linked worktree Git 目录。** linked worktree 的 index、refs、logs 与对象库位于主仓库的 `.git/worktrees/<name>` 和 `.git` 中，在会话工作区根目录之外，因此工作区能力 ACE 覆盖不到它们，`git add` / `commit` 会卡在 `index.lock`。对于可能写入 Git 目录的命令（未识别为只读的 `args`，以及 `chain`），插件会先依据 `.git` 指针文件校验 linked-worktree 布局（`commondir` / `gitdir` 往返一致，且有 `HEAD` / `objects` / `refs`），然后对外部 Git 目录：
+   - 给每个已有目录和非对象文件加上与 DSH 沙箱相同的可继承工作区能力 ACE（`S-1-4-<x>-<y>`，掩码 `0x110156`）、针对 `Everyone` 的仅容器继承环境删除拒绝项，以及低完整性强制标签；
+   - 在修改标签前，确保每个被处理项上的当前用户都有 FullControl；
+   - 跳过 `objects/` 下的松散对象文件（不可变；新对象会从所在对象目录继承）与重解析点；
+   - 用 `icacls` 校验根目录与一个子目录，在系统临时目录写入标记，并在插件进程生命周期内缓存结果。后续进程只有在复查根目录 ACL 后才信任该标记。
+
+helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外部模块）通过 `SetNamedSecurityInfoW` 应用 ACL，同时保留所有者与既有 DACL 条目，并与下文的修复引擎共用。这些授权是对你自己仓库元数据的持久 ACL 修改；如需自行管理或用技能处理，请设置 `workspaceProvisioning: "off"`。
 
 ## 可能看到的失败提示
 
@@ -80,7 +95,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 
 | 现象 | 含义 | 追加内容 |
 |---|---|---|
-| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `the sandbox cannot write this path`；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可修复缺失标签 |
+| `<路径>: Permission denied` 或沙箱拦截 | 目标目录可能缺少低完整性标签或写入授权；没有 `workspaceProvisioning` / `workspaceLabelRepair` 时，或 Windows 没有把标签/ACE 传播到已有子项时（DSH #9559 / #9903 / #11154 / #8421 / #8383 / #10463），已有文件或 linked worktree 的外部 Git 目录对受限子进程仍是只读的 | `the sandbox cannot write this path`；默认的 `workspaceProvisioning: "auto"` 准备工作区根目录与 linked-worktree Git 目录，`workspaceLabelRepair: "auto"` 修复工作区文件的缺失标签，其余情况由随包修复技能在批准后处理 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
 | `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 检测到代理时给出可直接复制的带代理命令（凭据隐藏），否则给出明确标注为示例的地址，如 `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`；`ls-remote` / `fetch` 会自动重试一次 |
@@ -89,6 +104,8 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 ## 限制与安全边界
 
 - 在 `workspace-write` 或 `read-only` 下，仓库与 clone 目标必须位于会话工作区内；其他路径会在 Git 运行前被拒绝，或被沙箱拦截。写操作需要 `workspace-write`；`read-only` 只允许只读命令。`git config --global` / `--system` 写操作在沙箱外，会失败；请用 `-c` 传单次配置。
+- `workspaceProvisioning: "auto"` 只管理 Windows 沙箱授权需要的 ACL：工作区根目录的当前用户 FullControl 前提（仅在有效 `WRITE_DAC`/`WRITE_OWNER` 缺失时），以及位于工作区根目录之外的 linked-worktree Git 目录。它不改所有者、文件内容，也不动该目录树之外的工作区文件；工作区根目录检查会在每次受限 Git 命令前运行，linked-worktree Git 目录授权对 `queries` 和只读 `args` 跳过，`workspaceProvisioning: "off"` 可全部关闭。工作区范围的 Low 标签修复仍单独由 `workspaceLabelRepair`（默认 `"detect"`）控制。首次对较大的 Git 目录做预配置时，因为 Windows 不会把 `SetNamedSecurityInfoW` 的改动传播到已有子项，会逐个处理已有目录与非对象文件一次，可能比之后命中缓存的调用慢；`objects/` 下的松散对象文件作为不可变内容会跳过，因此重写已有对象文件的操作（例如 `git gc`）仍可能需要完全权限。
+- 单次调用上的 `sandbox_permissions` + `justification` 会在解析策略前经 Host 审批服务（`ctx.approval.request`）处理；只有 `allowed-once` 才会放宽这一次调用，被拒绝、取消、不可用或未成对的请求不会运行任何命令（没有审批服务时提权重试按失败关闭处理）。请求当前模式或更窄模式不产生任何操作。
 - Windows 上始终使用 OpenSSL 后端；需要 Schannel 特定 TLS 检查的环境可在完全权限下使用 shell Git。Windows 沙箱里不能用本地路径或 `file://` 远端，因为 Git for Windows 的这类传输依赖 `sh.exe`；请改用 HTTPS 远端。
 - 不带显式远端的 `push` / `pull` 使用当前分支的上游远端名，由 Host 先解析。
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
@@ -110,11 +127,12 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 | `lib/urls.js`、`lib/credentials.js` | URL 辅助、Host 凭据查找与单次鉴权配置 |
 | `lib/hints.js`、`lib/proxy.js` | 失败说明与尽力而为的代理探测 |
 | `lib/labels.js` | Windows 工作区写入标签检测与修复 |
+| `lib/windows-access.js` | Windows 沙箱访问预配置（工作区根目录权限、linked-worktree Git 目录授权） |
 | `lib/direct.js` | Windows 直接 argv 快速路径 |
 | `lib/compaction.js`、`lib/render.js`、`lib/batch-output.js` | 输出压缩、渲染/脱敏与标记解析输出 |
 | `lib/errors.js` | 中止与包装后的失败错误 |
 
-各模块只导入 Node 内置模块、同级模块以及 `assets/` 里的随包修复引擎；不导入插件入口，也不导入外部 `@deepseek-ai/*` 包。
+各模块只导入 Node 内置模块、同级模块以及 `assets/` 里的随包修复引擎与 PowerShell helper；不导入插件入口，也不导入外部 `@deepseek-ai/*` 包。
 
 ## 随包提供的技能：`git-usage-report`
 
@@ -138,14 +156,15 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 
 ## 随包提供的技能：`windows-workspace-write-repair`
 
-本包还附带一个通用的 Windows 修复技能，独立于 `git` 工具。它适用于 Windows `workspace-write` 会话中的任何命令——git、shell、构建工具、包管理器、编辑器——在写入或替换已有工作区文件时报告 `Access is denied`、`Permission denied` 或 `unable to unlink old ...: Invalid argument` 的场景。
+本包还附带一个通用的 Windows 修复技能，独立于 `git` 工具。它适用于 Windows `workspace-write` 会话中的任何命令——git、shell、构建工具、包管理器、编辑器——在写入或替换已有工作区文件时报告 `Access is denied`、`Permission denied` 或 `unable to unlink old ...: Invalid argument`，或第一次受限命令安装工作区授权失败（`SetNamedSecurityInfoW failed (Win32 5)`）的场景。
 
-它先用 `assets/repair-workspace-labels.mjs` 的只读 dry-run 诊断缺失的 Low 完整性标签，然后仅在用户明确批准一次完全权限后执行修复：只对需要的项补当前用户的完全控制权限，并对缺失的目录设置 `(OI)(CI)L`、对文件设置 `L`，逐项校验。它的描述覆盖非 Git 症状，因此即使没有使用 `git` 工具也容易被发现。
+它先用 `assets/repair-workspace-labels.mjs` 的只读 dry-run 诊断缺失的 Low 完整性标签以及缺少有效 `WRITE_DAC`/`WRITE_OWNER` 的目录，然后仅在用户明确批准一次完全权限后执行修复：只对需要的项补当前用户的完全控制权限（先通过共享 PowerShell helper 处理目录权限），并对缺失的目录设置 `(OI)(CI)L`、对文件设置 `L`，逐项校验。它的描述覆盖非 Git 症状，因此即使没有使用 `git` 工具也容易被发现。
 
 | 项 | 位置 |
 |---|---|
 | 技能正文 | `assets/windows-workspace-write-repair.md` |
 | 修复脚本 | `assets/repair-workspace-labels.mjs`（无第三方依赖，仅 Windows） |
+| 访问 helper | `assets/windows-sandbox-access.ps1`（与沙箱预配置共用；Windows PowerShell/.NET） |
 | 提供者 | `workspace-repair-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
 
 ## 安装 / 卸载

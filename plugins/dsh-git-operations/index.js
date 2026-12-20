@@ -60,7 +60,13 @@ export {
   resolveBatchLimits,
   resolveWorkdir,
   resolveWorkspaceLabelRepair,
+  resolveWorkspaceProvisioning,
 } from './lib/config.js'
+export {
+  ESCALATION_TARGETS,
+  approveGitEscalation,
+  validateEscalationArgs,
+} from './lib/escalation.js'
 export { buildWorkspaceLabelHint, isWorkspaceLabelFailure } from './lib/labels.js'
 export { validateArgs } from './lib/validate.js'
 export {
@@ -103,3 +109,19 @@ export {
 } from './lib/compaction.js'
 export { finalizeToolText, renderGitResult } from './lib/render.js'
 export { parseBatchResult, parseSegments } from './lib/batch-output.js'
+export {
+  canonicalPath,
+  collectGitAccessTargets,
+  currentUserIdentity,
+  discoverLinkedWorktreeGitDirs,
+  ensureDirectoryUserAccess,
+  ensureExternalGitDirectories,
+  hasCapabilityAce,
+  hasLowLabel,
+  hasUserFullControl,
+  parseIcaclsAceEntries,
+  provisionLinkedWorktreeAccess,
+  provisionWorkspaceRootAccess,
+  runSandboxAccessHelper,
+  workspaceWriteSid,
+} from './lib/windows-access.js'

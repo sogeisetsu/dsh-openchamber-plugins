@@ -13,7 +13,8 @@
  * and L for files. Every change is re-read and verified.
  */
 import { execFile } from 'node:child_process'
-import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -25,6 +26,7 @@ const SYSTEM32 = process.env.SystemRoot ? path.join(process.env.SystemRoot, 'Sys
 const ICACLS_EXE = SYSTEM32 !== undefined && existsSync(path.join(SYSTEM32, 'icacls.exe'))
   ? path.join(SYSTEM32, 'icacls.exe')
   : 'icacls'
+const ACCESS_HELPER_EXE = fileURLToPath(new URL('./windows-sandbox-access.ps1', import.meta.url))
 
 export function isInside(root, target) {
   const normalize = (value) => {
@@ -54,6 +56,38 @@ async function runIcacls(args) {
   } catch (error) {
     const output = `${error?.stdout ?? ''}${error?.stderr ?? ''}`
     return { ok: false, output: output || String(error?.message ?? error) }
+  }
+}
+
+function powershellExecutable() {
+  const root = process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows'
+  const windowsPowerShell = path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  return existsSync(windowsPowerShell) ? windowsPowerShell : 'pwsh.exe'
+}
+
+/** Run the shared Windows access helper (effective WRITE_DAC/WRITE_OWNER check/grant). */
+export async function runWindowsAccessHelper(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return { ok: true, results: [] }
+  let tempDir
+  try {
+    tempDir = mkdtempSync(path.join(tmpdir(), 'dsh-ws-access-'))
+    const requestFile = path.join(tempDir, 'request.json')
+    writeFileSync(requestFile, JSON.stringify({ entries }), 'utf8')
+    const { stdout } = await execFileAsync(powershellExecutable(), [
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', ACCESS_HELPER_EXE, '-RequestFile', requestFile,
+    ], { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 16 * 1024 * 1024 })
+    const line = String(stdout).trim().split(/\r?\n/).filter((item) => item.trim() !== '').pop() ?? ''
+    const parsed = JSON.parse(line)
+    return { ok: true, results: Array.isArray(parsed?.results) ? parsed.results : [parsed?.results].filter(Boolean) }
+  } catch (error) {
+    return { ok: false, results: [], error: String(error?.message ?? error) }
+  } finally {
+    if (tempDir !== undefined) {
+      try {
+        rmSync(tempDir, { recursive: true, force: true })
+      } catch {}
+    }
   }
 }
 
@@ -168,6 +202,10 @@ export async function repairWorkspaceLabels(options = {}) {
     failed: 0,
     skippedSymlinks: [],
     items: [],
+    accessChecked: 0,
+    accessMissing: 0,
+    accessRepaired: 0,
+    accessFailed: 0,
   }
   if (platform !== 'win32') {
     summary.error = 'workspace write labels only exist on Windows'
@@ -181,22 +219,54 @@ export async function repairWorkspaceLabels(options = {}) {
   const { items, skippedSymlinks } = collectTargets(resolvedRoot, targets)
   summary.skippedSymlinks = skippedSymlinks
   const run = typeof options.runIcacls === 'function' ? options.runIcacls : runIcacls
+  const runAccessHelper = typeof options.runAccessHelper === 'function'
+    ? options.runAccessHelper
+    : runWindowsAccessHelper
+  const accessKey = (value) => (process.platform === 'win32' ? String(value).toLowerCase() : String(value))
+  const directoryItems = items.filter((item) => item.isDirectory)
+  const accessByPath = new Map()
+  if (options.checkAccess !== false && directoryItems.length > 0) {
+    const accessEntries = directoryItems.map((item) => (apply
+      ? { path: item.path, ensureUserAccess: true }
+      : { path: item.path, inspectUserAccess: true }))
+    const access = await runAccessHelper(accessEntries)
+    if (access.ok) {
+      for (const result of access.results ?? []) {
+        if (result === null || typeof result !== 'object' || typeof result.path !== 'string') continue
+        accessByPath.set(accessKey(result.path), {
+          status: String(result.userAccess ?? 'unknown'),
+          error: result.error === null || result.error === undefined ? undefined : String(result.error),
+        })
+      }
+      const statuses = [...accessByPath.values()]
+      summary.accessChecked = statuses.length
+      summary.accessMissing = statuses.filter((entry) => !['present', 'ok', 'granted'].includes(entry.status)).length
+      summary.accessRepaired = statuses.filter((entry) => entry.status === 'granted').length
+      summary.accessFailed = statuses.filter((entry) => entry.error !== undefined || !['present', 'ok', 'granted'].includes(entry.status)).length
+    } else {
+      summary.accessError = access.error ?? 'access inspection failed'
+      summary.accessChecked = directoryItems.length
+      summary.accessFailed = directoryItems.length
+    }
+  }
   let sid
   for (const item of items) {
     summary.checked += 1
+    const accessInfo = item.isDirectory ? accessByPath.get(accessKey(item.path)) : undefined
+    const withAccess = (entry) => (accessInfo === undefined ? entry : { ...entry, access: accessInfo.status })
     const read = await run([item.path])
     if (!read.ok) {
       summary.failed += 1
-      summary.items.push({ path: item.path, isDirectory: item.isDirectory, action: 'failed', error: 'icacls read failed' })
+      summary.items.push(withAccess({ path: item.path, isDirectory: item.isDirectory, action: 'failed', error: 'icacls read failed' }))
       continue
     }
     if (hasLowLabel(read.output)) {
-      summary.items.push({ path: item.path, isDirectory: item.isDirectory, action: 'ok' })
+      summary.items.push(withAccess({ path: item.path, isDirectory: item.isDirectory, action: 'ok' }))
       continue
     }
     summary.missing += 1
     if (!apply) {
-      summary.items.push({ path: item.path, isDirectory: item.isDirectory, action: 'would-repair' })
+      summary.items.push(withAccess({ path: item.path, isDirectory: item.isDirectory, action: 'would-repair' }))
       continue
     }
     if (sid === undefined) {
@@ -206,51 +276,53 @@ export async function repairWorkspaceLabels(options = {}) {
           : await currentUserSid()
       } catch (error) {
         summary.failed += 1
-        summary.items.push({
+        summary.items.push(withAccess({
           path: item.path,
           isDirectory: item.isDirectory,
           action: 'failed',
           error: String(error?.message ?? error),
-        })
+        }))
         continue
       }
     }
-    const grant = await run([item.path, '/grant', `*${sid}:(F)`])
-    if (!grant.ok) {
-      summary.failed += 1
-      summary.items.push({
-        path: item.path,
-        isDirectory: item.isDirectory,
-        action: 'failed',
-        error: `grant failed: ${grant.output.trim().slice(0, 300)}`,
-      })
-      continue
+    if (accessInfo?.status !== 'granted') {
+      const grant = await run([item.path, '/grant', `*${sid}:(F)`])
+      if (!grant.ok) {
+        summary.failed += 1
+        summary.items.push(withAccess({
+          path: item.path,
+          isDirectory: item.isDirectory,
+          action: 'failed',
+          error: `grant failed: ${grant.output.trim().slice(0, 300)}`,
+        }))
+        continue
+      }
     }
     const levelArgs = item.isDirectory ? ['(OI)(CI)L'] : ['L']
     const label = await run([item.path, '/setintegritylevel', ...levelArgs])
     if (!label.ok) {
       summary.failed += 1
-      summary.items.push({
+      summary.items.push(withAccess({
         path: item.path,
         isDirectory: item.isDirectory,
         action: 'failed',
         error: `label failed: ${label.output.trim().slice(0, 300)}`,
-      })
+      }))
       continue
     }
     const verify = await run([item.path])
     if (!verify.ok || !hasLowLabel(verify.output)) {
       summary.failed += 1
-      summary.items.push({
+      summary.items.push(withAccess({
         path: item.path,
         isDirectory: item.isDirectory,
         action: 'failed',
         error: 'label verification failed',
-      })
+      }))
       continue
     }
     summary.repaired += 1
-    summary.items.push({ path: item.path, isDirectory: item.isDirectory, action: 'repaired' })
+    summary.items.push(withAccess({ path: item.path, isDirectory: item.isDirectory, action: 'repaired' }))
   }
   return summary
 }
@@ -296,6 +368,7 @@ function printHuman(summary) {
   const lines = []
   lines.push(`Workspace: ${summary.root}`)
   lines.push(`Mode: ${summary.dryRun ? 'dry-run' : 'apply'}; checked ${summary.checked}, missing ${summary.missing}, repaired ${summary.repaired}, failed ${summary.failed}`)
+  lines.push(`Directory access: checked ${summary.accessChecked}, missing ${summary.accessMissing}, repaired ${summary.accessRepaired}, failed ${summary.accessFailed}${summary.accessError === undefined ? '' : `; helper error: ${summary.accessError}`}`)
   if (summary.skippedSymlinks.length > 0) lines.push(`Skipped symlinks: ${summary.skippedSymlinks.length}`)
   const changed = summary.items.filter((item) => item.action === 'repaired' || item.action === 'would-repair')
   if (changed.length > 0) {
@@ -343,7 +416,7 @@ if (isMainModule()) {
       if (options.json) process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)
       else if (!summary.supported) process.stderr.write(`${summary.error ?? 'unsupported platform'}\n`)
       else printHuman(summary)
-      if (!summary.supported || summary.failed > 0) process.exitCode = 1
+      if (!summary.supported || summary.failed > 0 || summary.accessFailed > 0 || summary.accessError !== undefined) process.exitCode = 1
     }
   }
 }

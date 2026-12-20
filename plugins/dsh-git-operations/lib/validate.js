@@ -6,6 +6,7 @@ import { CHAIN_COMMANDS } from './args.js'
 import { isAllowedBatchQuery } from './batch.js'
 import { isAllowedChainPushCommand } from './chain.js'
 import { resolveBatchLimits } from './config.js'
+import { validateEscalationArgs } from './escalation.js'
 
 /** Validate the raw model arguments before any work starts. */
 export function validateArgs(value, limits = {}) {
@@ -87,4 +88,5 @@ export function validateArgs(value, limits = {}) {
   if (value.compact !== undefined && typeof value.compact !== 'boolean') {
     throw new Error('invalid arguments: compact must be a boolean')
   }
+  validateEscalationArgs(value.sandbox_permissions, value.justification)
 }

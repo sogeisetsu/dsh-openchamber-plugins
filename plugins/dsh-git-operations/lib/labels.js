@@ -34,9 +34,9 @@ export function isWorkspaceLabelFailure(result, context = {}) {
 /** Model-facing hint for missing workspace write labels (detect mode or failed auto). */
 export function buildWorkspaceLabelHint(context = {}) {
   if (context.auto === true) {
-    return '\n[hint: automatic repair of workspace sandbox labels was attempted, but Git still cannot write or replace files; run the bundled windows-workspace-write-repair skill to check the path, or switch to a full-access session temporarily.]'
+    return '\n[hint: automatic repair of workspace sandbox labels and directory access was attempted, but Git still cannot write or replace files; run the bundled windows-workspace-write-repair skill to check the path and effective WRITE_DAC/WRITE_OWNER rights, or switch to a full-access session temporarily.]'
   }
-  return '\n[hint: Git cannot replace an existing file in the workspace: the target file or directory may lack the Low mandatory integrity label required by the Windows sandbox under workspace-write. Run the bundled windows-workspace-write-repair skill to repair it, or set workspaceLabelRepair: "auto" in the plugin config and retry ("off" disables this hint).]'
+  return '\n[hint: Git cannot replace an existing file in the workspace: the target file or directory may lack the Low mandatory integrity label required by the Windows sandbox under workspace-write, or the current user may lack effective WRITE_DAC/WRITE_OWNER so the sandbox grant cannot be installed. Run the bundled windows-workspace-write-repair skill to check/repair it, or set workspaceLabelRepair: "auto" in the plugin config and retry ("off" disables this hint).]'
 }
 
 async function gitWorktreeTargets(workdir, workspaceRoot) {
