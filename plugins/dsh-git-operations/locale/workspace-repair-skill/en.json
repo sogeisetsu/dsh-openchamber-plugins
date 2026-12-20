@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Windows workspace-write repair",
+    "description": "Provides the bundled windows-workspace-write-repair skill for diagnosing Windows workspace-write failures when writing or replacing an existing workspace file is denied because of missing Low mandatory integrity labels or sandbox write grants. Repair requires one explicit full-access approval, and disabling this component removes the skill without affecting the git tool."
+  }
+}

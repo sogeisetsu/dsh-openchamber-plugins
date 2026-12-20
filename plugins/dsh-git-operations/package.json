@@ -1,13 +1,15 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, and Windows workspace-label repair detection, with bundled git-usage-report and windows-workspace-write-repair skills.",
   "type": "module",
   "exports": {
     ".": "./index.js",
     "./git-usage-report-skill": "./git-usage-report-skill.js",
+    "./git-usage-report-skill/locale/*.json": "./locale/git-usage-report-skill/*.json",
     "./skill": "./git-usage-report-skill.js",
     "./workspace-repair-skill": "./workspace-repair-skill.js",
+    "./workspace-repair-skill/locale/*.json": "./locale/workspace-repair-skill/*.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -17,7 +19,7 @@
     "git-usage-report-skill.js",
     "workspace-repair-skill.js",
     "cordis.patch.yml",
-    "locale/*.json",
+    "locale",
     "icon.svg",
     "assets",
     "README.md",
