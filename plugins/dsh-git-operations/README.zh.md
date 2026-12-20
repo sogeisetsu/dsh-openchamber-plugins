@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
 
-当前版本：**2.5.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.5.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始

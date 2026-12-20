@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Routing prompt corrections (no execution change).** The `tool:git`
+  system-prompt section now generates platform-conditional text: batch modes
+  are offered only on Windows, and other platforms are told to use `args`.
+  The hand-listed `queries` command enumeration (whose hyphenated shorthand
+  did not match the validated argv forms) is replaced by a pointer to the
+  tool description allowlist; "combine all checks" is replaced with
+  up-to-the-limit plus split-across-calls guidance; the compaction default
+  is qualified by the `compactOutput` config; and `chain` now states that
+  earlier successful steps are not rolled back. The prompt also states the
+  exactly-one-of `args`/`queries`/`chain` rule, and the unconditional
+  release example becomes a clean-worktree, fits-the-limit version.
+
 ## 2.5.1 — 2026-12-20
 
 - **Display metadata for the bundled skill rows.** The

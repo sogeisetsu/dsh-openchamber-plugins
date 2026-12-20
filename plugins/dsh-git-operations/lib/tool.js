@@ -89,27 +89,28 @@ export function apply(ctx, config = {}) {
     return systemProxy === undefined ? undefined : { proxy: systemProxy, source: 'system' }
   }
 
+  const isWindows = process.platform === 'win32'
   ctx.systemPrompt.section({
     name: PROMPT_SECTION,
     order: 1011,
-    text: 'Use the `git` tool for Git commands; it runs Git under the current file policy. '
-      + `When several independent read-only inspections are needed on Windows in one step, pass them as \`queries\` `
-      + `(at most ${limits.batchMax}; status/log/diff/show/branch/remote/tag/stash-list/reflog-show/rev-list/rev-parse/`
-      + 'worktree-list/config-get/ls-files/ls-tree/for-each-ref/show-ref/symbolic-ref-read/cat-file/describe/'
-      + 'shortlog/name-rev/blame/check-ignore/merge-base only) '
-      + 'so they share one shell process and finish faster. '
-      + 'Before issuing several local Git calls in one step, combine all independent read-only checks into one `queries` call; '
-      + '`status -sb` already reports the branch. '
-      + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
-      + `(at most ${limits.chainMax}; branch -d after merge is allowed, -D is rejected) `
-      + 'so a failed step stops the rest. A release fits in one chain: `switch main`, `merge --no-ff <branch>`, '
-      + '`tag -a <name> -m <msg>`, then a final `push --follow-tags`. '
-      + 'The final `push` link runs only after every local step succeeds; '
-      + 'keep other network commands in `args` one at a time. '
-      + 'Read-only status/log/diff/show output is compacted by default with full output in a spill file; '
-      + 'pass `compact: false` when you need raw output. '
-      + 'Prefer Git\'s own combined flags (`status -sb`, `log --stat -n 5`, `diff --stat`) '
-      + 'to remove a call entirely.',
+    text: 'Use the `git` tool instead of a shell for Git commands; it runs Git under the current file policy. '
+      + 'Pass exactly one of `args`, `queries`, or `chain` per call. '
+      + (isWindows
+        ? `On Windows, pass several independent read-only checks in one call as \`queries\` `
+          + `(up to ${limits.batchMax} per call, allowlisted forms only; see the tool description). `
+          + 'If more checks are needed than fit, split them across further `queries` calls; '
+          + 'read-only commands outside the allowlist use `args`, one command per call. '
+          + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
+          + `(up to ${limits.chainMax} links in total: allowlisted local writes plus an optional final \`push\`); `
+          + 'a failed step stops the rest, but earlier successful steps are not rolled back. '
+          + 'The final `push` link runs only after every local step succeeds. '
+          + 'A clean-worktree release fits in one chain when it fits the limit: '
+          + '`switch main`, `merge --no-ff <branch>`, `tag -a <name> -m <msg>`, then `push --follow-tags`. '
+        : 'On this platform `queries` and `chain` are unavailable; use `args` with one command per call. ')
+      + 'All other network commands (clone/fetch/pull/push/ls-remote) use `args`, one command per call. '
+      + 'Read-only status/log/diff/show output is compacted by default '
+      + '(plugin config `compactOutput` can disable this) with full output in a spill file; '
+      + 'pass `compact: false` when you need the raw output.',
   })
 
   ctx.tools.register({
