@@ -25,7 +25,7 @@ Not in any `v*` tag yet.
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
-| `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
@@ -35,6 +35,12 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-files-show-hidden` 0.2.0 adds a "Collapse all folders" button matching
+  OpenChamber's single collapse-all file-tree action (there is no expand-all):
+  it sits in the files page header after the hidden-files eye and is portaled
+  into the file tree's search bar beside file previews. It collapses every
+  expanded directory last-in-document-order-first so reopening an ancestor
+  does not restore its descendants expanded.
 - `dsh-git-operations` 2.6.0 adds Windows sandbox access provisioning
   (`workspaceProvisioning`, default `"auto"`): before confined Git commands it
   checks effective `WRITE_DAC`/`WRITE_OWNER` on the workspace root and grants

@@ -1,7 +1,7 @@
 {
   "name": "dsh-files-show-hidden",
-  "description": "Adds a hidden-files toggle to the right Sidebar's files page header by driving the file browser's own hidden-entry control.",
-  "version": "0.1.9",
+  "description": "Adds hidden-files and collapse-all-folder controls to the right Sidebar's workspace file tree by driving the file browser's own controls.",
+  "version": "0.2.0",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -29,7 +29,8 @@
     "dsh-plugin",
     "files",
     "sidebar",
-    "hidden-files"
+    "hidden-files",
+    "collapse-folders"
   ],
   "license": "MIT",
   "dsh": {

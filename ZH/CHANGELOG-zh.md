@@ -22,7 +22,7 @@
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
-| `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
@@ -32,6 +32,11 @@
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
+  文件树唯一的折叠全部动作（没有展开全部）：文件页里位于头部眼睛开关之后，
+  文件预览旁则通过 portal 注入文件树搜索栏。按钮先按文档顺序折叠最后一个
+  展开行（它不可能是其他展开行的祖先），这样重新打开上层目录时不会恢复
+  子目录的展开状态。
 - `dsh-git-operations` 2.6.0 新增 Windows 沙箱访问预配置（`workspaceProvisioning`，
   默认 `"auto"`）：受限 Git 命令执行前检查工作区根目录上的有效
   `WRITE_DAC`/`WRITE_OWNER`，仅当缺少这些有效权限会阻断 DSH 工作区授权时，
