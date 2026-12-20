@@ -184,11 +184,12 @@ while AI translation is off.
 
 Except for the generated dictionary file `client.dictionary.js`, the plugin's
 own source code is MIT-licensed; see the repository
-[LICENSE](../../../LICENSE). The rest of the plugin remains MIT-licensed.
+[LICENSE](../../../LICENSE). Source files outside `client.dictionary.js` remain
+MIT-licensed.
 
 `client.dictionary.js` bundles dictionary data generated from ECDICT (MIT) and
 ipa-dict (MIT); because its UK IPA is derived from GPL-3.0-only ipacards, that
-file alone is distributed under GPL-3.0-only, with the full license text in
-[LICENSE-GPL-3.0.txt](../LICENSE-GPL-3.0.txt). The package metadata
-`MIT AND GPL-3.0-only` reflects this per-file mixed license; see
+`client.dictionary.js` as a whole is distributed under GPL-3.0-only, with the
+full license text in [LICENSE-GPL-3.0.txt](../LICENSE-GPL-3.0.txt). The package
+metadata `MIT AND GPL-3.0-only` reflects this per-file mixed license; see
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) for sources and notices.
