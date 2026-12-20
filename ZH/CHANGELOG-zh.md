@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.38 | 0.5.37 → **0.5.38** |
+| `dsh-selection-tools` | 0.5.39 | 0.5.38 → **0.5.39** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -76,6 +76,8 @@
 - `dsh-selection-tools` 0.5.38 修复助手消息里选区同时跨越链接文字与周围正文时
   评论/翻译操作浮条不出现或文本缺失的问题：插件现在能识别触及宿主跳过链接按钮的
   混合选区，评论与翻译使用完整的浏览器选区文本，并在宿主浮条已打开时让位。
+- `dsh-selection-tools` 0.5.39 将 README 与中英文详情文档的许可证章节拆成两段
+  （MIT 代码 / GPL-3.0-only 词典文件），便于阅读；运行行为不变。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
