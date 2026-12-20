@@ -1,15 +1,22 @@
     /* ------------------------------------------------------------------ *
      * The twelve added looks: one comfort palette, four playful ones, two  *
      * brand homages, two cities, a newsprint paper and two workspace       *
-     * palettes (IBM's Carbon, and Z.ai's ZCode).                           *
+     * palettes (IBM's Carbon, and Z.ai's ZCode). Each look may define any  *
+     * of the five font slots independently; a missing slot follows the     *
+     * host baseline.                                                       *
      * ------------------------------------------------------------------ */
 
     const ADDED_STYLES = [
       {
         id: 'eyecare',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
         preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
         light: {
@@ -36,8 +43,13 @@
       {
         id: 'mario',
         shadow: 'hard',
-        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
         light: {
@@ -64,8 +76,13 @@
       {
         id: 'gta',
         shadow: 'hard',
-        fontFamily: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          body: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          heading: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          sessionTitle: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
         preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
         light: {
@@ -92,8 +109,13 @@
       {
         id: 'sakura',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
         preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
         light: {
@@ -120,8 +142,13 @@
       {
         id: 'ocean',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
         preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
         light: {
@@ -148,8 +175,13 @@
       {
         id: 'newsprint',
         shadow: 'none',
-        fontFamily: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
-        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          body: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          heading: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          sessionTitle: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
         preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
         light: {
@@ -176,8 +208,13 @@
       {
         id: 'claude',
         shadow: 'soft',
-        fontFamily: '"Anthropic Sans", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif',
-        codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
+        fonts: {
+          ui: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          body: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          heading: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Anthropic Serif", "Source Serif 4", "Noto Serif SC", serif',
+          code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
         preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
         light: {
@@ -213,8 +250,13 @@
       {
         id: 'opencode',
         shadow: 'soft',
-        fontFamily: '"Inter", system-ui, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          body: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          heading: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          sessionTitle: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
         preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
         light: {
@@ -249,8 +291,13 @@
       {
         id: 'jinan',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
         preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
         light: {
@@ -277,8 +324,13 @@
       {
         id: 'paris',
         shadow: 'soft',
-        fontFamily: '"Noto Serif SC", Georgia, "Songti SC", serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          body: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          heading: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          sessionTitle: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
         preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
         light: {
@@ -309,8 +361,13 @@
       {
         id: 'ibm',
         shadow: 'soft',
-        fontFamily: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
@@ -349,8 +406,13 @@
       {
         id: 'zcode',
         shadow: 'soft',
-        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
-        codeFontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Linux Biolinum", "Noto Serif SC", serif',
+          code: '"Sarasa Mono SC", monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
         preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
         light: {

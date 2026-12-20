@@ -1,7 +1,10 @@
     /* ------------------------------------------------------------------ *
      * The six base looks. Each carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
-     * are expanded into every alias token by modeTokens().                 *
+     * are expanded into every alias token by modeTokens(). A look's        *
+     * `fonts` object may define any of the five font slots independently:  *
+     * ui, body, heading, sessionTitle and code. A missing slot leaves the  *
+     * host baseline in charge.                                             *
      * ------------------------------------------------------------------ */
 
     const BASE_STYLES = [
@@ -61,8 +64,13 @@
       {
         id: 'pixel-core',
         shadow: 'hard',
-        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
-        codeFontFamily: '"Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          body: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          heading: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          sessionTitle: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          code: '"Fira Code", "Sarasa Mono SC", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
         light: {
@@ -87,7 +95,13 @@
       {
         id: 'github',
         shadow: 'soft',
-        codeFontFamily: '"Fira Code", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Times New Roman", "Liberation Serif", "Noto Serif SC", serif',
+          code: '"Fira Code", "Sarasa Mono SC", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
         preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
         light: {
@@ -121,8 +135,13 @@
       {
         id: 'vscode',
         shadow: 'soft',
-        fontFamily: '"Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif',
-        codeFontFamily: '"Cascadia Code", "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          sessionTitle: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          code: '"Cascadia Code", "Sarasa Mono SC", "Cascadia Mono", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
         preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
         light: {

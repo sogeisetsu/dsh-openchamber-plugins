@@ -27,7 +27,9 @@
         const element = document.createElement('style');
         element.dataset.plugin = SOURCE;
         element.dataset.pluginCss = SOURCE + '/style-switcher.css';
-        element.textContent = STYLESHEET + '\n' + FONT_CSS;
+        // @import rules must precede every other rule, so remote font imports
+        // come before the panel stylesheet and the local @font-face list.
+        element.textContent = REMOTE_FONT_IMPORTS + '\n' + STYLESHEET + '\n' + FONT_CSS;
         document.head.appendChild(element);
         return function () {
           element.remove();

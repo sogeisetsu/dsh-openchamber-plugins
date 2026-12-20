@@ -148,7 +148,10 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ *
      * The six base looks. Each carries a light and a dark palette so the   *
      * user's light/dark/system preference keeps working; the named roles   *
-     * are expanded into every alias token by modeTokens().                 *
+     * are expanded into every alias token by modeTokens(). A look's        *
+     * `fonts` object may define any of the five font slots independently:  *
+     * ui, body, heading, sessionTitle and code. A missing slot leaves the  *
+     * host baseline in charge.                                             *
      * ------------------------------------------------------------------ */
 
     const BASE_STYLES = [
@@ -208,8 +211,13 @@ window.__ModuleLoader__.load({
       {
         id: 'pixel-core',
         shadow: 'hard',
-        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
-        codeFontFamily: '"Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          body: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          heading: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          sessionTitle: '"Fusion Pixel 12px Mono zh-Hans", "SimSun", ui-monospace, monospace',
+          code: '"Fira Code", "Sarasa Mono SC", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
         light: {
@@ -234,7 +242,13 @@ window.__ModuleLoader__.load({
       {
         id: 'github',
         shadow: 'soft',
-        codeFontFamily: '"Fira Code", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Times New Roman", "Liberation Serif", "Noto Serif SC", serif',
+          code: '"Fira Code", "Sarasa Mono SC", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
         preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
         light: {
@@ -268,8 +282,13 @@ window.__ModuleLoader__.load({
       {
         id: 'vscode',
         shadow: 'soft',
-        fontFamily: '"Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif',
-        codeFontFamily: '"Cascadia Code", "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          sessionTitle: '"TeX Gyre Heros", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          code: '"Cascadia Code", "Sarasa Mono SC", "Cascadia Mono", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
         preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
         light: {
@@ -328,15 +347,22 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ *
      * The twelve added looks: one comfort palette, four playful ones, two  *
      * brand homages, two cities, a newsprint paper and two workspace       *
-     * palettes (IBM's Carbon, and Z.ai's ZCode).                           *
+     * palettes (IBM's Carbon, and Z.ai's ZCode). Each look may define any  *
+     * of the five font slots independently; a missing slot follows the     *
+     * host baseline.                                                       *
      * ------------------------------------------------------------------ */
 
     const ADDED_STYLES = [
       {
         id: 'eyecare',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
         preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
         light: {
@@ -363,8 +389,13 @@ window.__ModuleLoader__.load({
       {
         id: 'mario',
         shadow: 'hard',
-        fontFamily: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Fusion Pixel 12px Mono zh-Hans", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
         light: {
@@ -391,8 +422,13 @@ window.__ModuleLoader__.load({
       {
         id: 'gta',
         shadow: 'hard',
-        fontFamily: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          body: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          heading: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          sessionTitle: 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
         preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
         light: {
@@ -419,8 +455,13 @@ window.__ModuleLoader__.load({
       {
         id: 'sakura',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
         preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
         light: {
@@ -447,8 +488,13 @@ window.__ModuleLoader__.load({
       {
         id: 'ocean',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
         preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
         light: {
@@ -475,8 +521,13 @@ window.__ModuleLoader__.load({
       {
         id: 'newsprint',
         shadow: 'none',
-        fontFamily: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
-        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          body: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          heading: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          sessionTitle: '"Noto Serif SC", "Songti SC", SimSun, Georgia, serif',
+          code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, monospace',
+        },
         radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
         preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
         light: {
@@ -503,8 +554,13 @@ window.__ModuleLoader__.load({
       {
         id: 'claude',
         shadow: 'soft',
-        fontFamily: '"Anthropic Sans", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif',
-        codeFontFamily: '"SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace',
+        fonts: {
+          ui: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          body: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          heading: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Anthropic Serif", "Source Serif 4", "Noto Serif SC", serif',
+          code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
         preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
         light: {
@@ -540,8 +596,13 @@ window.__ModuleLoader__.load({
       {
         id: 'opencode',
         shadow: 'soft',
-        fontFamily: '"Inter", system-ui, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          body: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          heading: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          sessionTitle: '"Inter", "Noto Sans SC", system-ui, "Segoe UI", "Microsoft YaHei", sans-serif',
+          code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
         preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
         light: {
@@ -576,8 +637,13 @@ window.__ModuleLoader__.load({
       {
         id: 'jinan',
         shadow: 'soft',
-        fontFamily: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
         preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
         light: {
@@ -604,8 +670,13 @@ window.__ModuleLoader__.load({
       {
         id: 'paris',
         shadow: 'soft',
-        fontFamily: '"Noto Serif SC", Georgia, "Songti SC", serif',
-        codeFontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        fonts: {
+          ui: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          body: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          heading: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          sessionTitle: '"Noto Serif SC", Georgia, "Songti SC", serif',
+          code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
+        },
         radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
         preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
         light: {
@@ -636,8 +707,13 @@ window.__ModuleLoader__.load({
       {
         id: 'ibm',
         shadow: 'soft',
-        fontFamily: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-        codeFontFamily: '"IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace',
+        fonts: {
+          ui: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
+        },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
@@ -676,8 +752,13 @@ window.__ModuleLoader__.load({
       {
         id: 'zcode',
         shadow: 'soft',
-        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
-        codeFontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+        fonts: {
+          ui: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          body: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          heading: '"TeX Gyre Heros", "Noto Sans SC", sans-serif',
+          sessionTitle: '"Linux Biolinum", "Noto Serif SC", serif',
+          code: '"Sarasa Mono SC", monospace',
+        },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
         preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
         light: {
@@ -1210,7 +1291,10 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ *
      * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
      * them from /style-switcher/assets/fonts and lists installed fonts     *
-     * on this machine. One role stores exactly one of:                     *
+     * on this machine. Open-source families that are not bundled are       *
+     * declared from public CDNs instead of being downloaded into the       *
+     * plugin; closed-source families stay plain names in the look stacks.  *
+     * One role stores exactly one of:                                      *
      *   default          follow the selected look                          *
      *   builtin:<id>     one bundled family                                *
      *   system:<family>  an installed family, or a typed family name       *
@@ -1241,12 +1325,94 @@ window.__ModuleLoader__.load({
       { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
     ];
 
-    const FONT_CSS = FONT_FACES.map(function (face) {
+    const LOCAL_FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
         + ';font-display:swap;src:url("style-switcher/assets/fonts/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
-    /** Bundled families, plus three monospace families every desktop ships. */
+    /*
+     * Open-source families the plugin does not bundle. They are fetched at
+     * runtime from public CDNs and never copied into the package. Families
+     * already present in FONT_FACES (Noto Sans SC, Noto Serif SC, Fira Code,
+     * JetBrains Mono, Inter, IBM Plex Sans/Mono, Fusion Pixel) stay local and
+     * are not fetched a second time.
+     *
+     * The @import rules must come before every other rule in the stylesheet,
+     * so plugin.js prepends REMOTE_FONT_IMPORTS before STYLESHEET.
+     */
+    const REMOTE_FONT_IMPORTS = [
+      // Sarasa Mono SC, split into unicode-range woff2 slices.
+      'https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css',
+      // DM Sans and Source Serif 4, Latin subsets.
+      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/600.css',
+      // The bundled CJK families end at 400/500 (Noto Sans SC) and 400
+      // (Noto Serif SC); only their missing 600 face is fetched remotely.
+      'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
+      // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
+      'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
+    ].map(function (href) {
+      return '@import url("' + href + '");';
+    }).join('\n');
+
+    const REMOTE_FONT_FACES = [
+      // TeX Gyre Heros (GUST Font License), via Brick.
+      {
+        family: 'TeX Gyre Heros', weight: 400, format: 'woff',
+        url: 'https://brick.freetls.fastly.net/fonts/texgyreheros/400.woff',
+      },
+      // Linux Biolinum, via the TypoPRO npm package on jsDelivr.
+      {
+        family: 'Linux Biolinum', weight: 400, format: 'woff',
+        url: 'https://cdn.jsdelivr.net/npm/@typopro/web-linux-biolinum@3.7.5/TypoPRO-LinuxBiolinum-Regular.woff',
+      },
+      {
+        family: 'Linux Biolinum', weight: 700, format: 'woff',
+        url: 'https://cdn.jsdelivr.net/npm/@typopro/web-linux-biolinum@3.7.5/TypoPRO-LinuxBiolinum-RegularBold.woff',
+      },
+      // Liberation Serif (SIL OFL), via the @docx-editor.dev/fonts package.
+      {
+        family: 'Liberation Serif', weight: 400, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/npm/@docx-editor.dev/fonts@2.46.0/assets/LiberationSerif-Regular.ttf',
+      },
+      {
+        family: 'Liberation Serif', weight: 700, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/npm/@docx-editor.dev/fonts@2.46.0/assets/LiberationSerif-Bold.ttf',
+      },
+      // WenQuanYi Micro Hei (Apache-2.0 / GPL with font exception).
+      {
+        family: 'WenQuanYi Micro Hei', weight: 400, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/gh/lgnliu/wqy-microhei@main/wqy-microhei.ttf',
+      },
+    ];
+
+    const REMOTE_FONT_FAMILIES = [
+      'TeX Gyre Heros',
+      'Linux Biolinum',
+      'Liberation Serif',
+      'DM Sans',
+      'Source Serif 4',
+      'Sarasa Mono SC',
+      'WenQuanYi Micro Hei',
+      'PlemoCJK Term SC',
+    ];
+
+    const REMOTE_FONT_CSS = REMOTE_FONT_FACES.map(function (face) {
+      return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
+        + ';font-display:swap;src:url("' + face.url + '") format("' + face.format + '")}';
+    }).join('\n');
+
+    const FONT_CSS = LOCAL_FONT_CSS + '\n' + REMOTE_FONT_CSS;
+
+    /**
+     * Pickable families: bundled families, three monospace families every
+     * desktop ships, and the open-source families this plugin declares from
+     * remote CDNs (their faces are in REMOTE_FONT_IMPORTS / REMOTE_FONT_FACES
+     * above, so they are listed here without adding font files to the bundle).
+     */
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
@@ -1261,6 +1427,15 @@ window.__ModuleLoader__.load({
       { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
+      // Remote-declared open-source families, pickable from the custom font list.
+      { id: 'tex-gyre-heros', family: 'TeX Gyre Heros', kinds: ['text'] },
+      { id: 'linux-biolinum', family: 'Linux Biolinum', kinds: ['text'] },
+      { id: 'liberation-serif', family: 'Liberation Serif', kinds: ['text'] },
+      { id: 'dm-sans', family: 'DM Sans', kinds: ['text'] },
+      { id: 'source-serif-4', family: 'Source Serif 4', kinds: ['text'] },
+      { id: 'wenquanyi-micro-hei', family: 'WenQuanYi Micro Hei', kinds: ['text'], cjk: true },
+      { id: 'sarasa-mono-sc', family: 'Sarasa Mono SC', kinds: ['code', 'mono'], cjk: true },
+      { id: 'plemocjk-term-sc', family: 'PlemoCJK Term SC', kinds: ['code', 'mono'], cjk: true },
     ];
 
     /**
@@ -1275,13 +1450,14 @@ window.__ModuleLoader__.load({
      * Courier New both declare `calt`/`liga` for ordinary f‑i ligatures, so a
      * feature tag cannot separate them from a ligature-rich code face.
      *
-     * Every bundled family whose kinds include `code` must appear here;
+     * Every pickable family whose kinds include `code` must appear here;
      * `scripts/check-ligatures.mjs` fails otherwise.
      */
     const LIGATURE_KNOWN = {
       'fira code': true,
       'jetbrains mono': true,
       'cascadia code': true,
+      'sarasa mono sc': true,
       'ibm plex mono': false,
       'source code pro': false,
       'consolas': false,
@@ -1291,6 +1467,7 @@ window.__ModuleLoader__.load({
       'monaco': false,
       'sf mono': false,
       'noto sans mono': false,
+      'plemocjk term sc': false,
       'fusion pixel 12px mono zh-hans': false,
     };
 
@@ -1434,10 +1611,11 @@ window.__ModuleLoader__.load({
       return typeof list === 'string' && list !== '' ? list + ', ' + fallback : fallback;
     }
 
-    /** The CSS stack a look supplies for a slot, or null (including all terminal-less looks). */
+    /** The CSS stack a look supplies for a slot, or null when it has none. */
     function lookStack(slot, look) {
       if (look === null || look === undefined) return null;
-      const stack = slot === 'code' ? look.codeFontFamily : look.fontFamily;
+      const fonts = look.fonts;
+      const stack = fonts !== null && typeof fonts === 'object' ? fonts[slot] : null;
       return typeof stack === 'string' && stack !== '' ? stack : null;
     }
 
@@ -1589,6 +1767,9 @@ window.__ModuleLoader__.load({
       for (const bundled of BUILTIN_FONTS) {
         if (bundled.family === family) return true;
       }
+      // Families in REMOTE_FONT_FACES / REMOTE_FONT_IMPORTS are declared by
+      // the stylesheet as well, so they count as available without a probe.
+      if (REMOTE_FONT_FAMILIES.indexOf(family) !== -1) return true;
       if (familyProbe.has(family)) return familyProbe.get(family);
       let answer = true;
       try {
@@ -3531,6 +3712,8 @@ window.__ModuleLoader__.load({
       'noto-sans-sc': '思源黑体',
       'noto-serif-sc': '思源宋体',
       'atkinson-hyperlegible': 'Atkinson 易读体',
+      'wenquanyi-micro-hei': '文泉驿微米黑',
+      'sarasa-mono-sc': '更纱黑体等宽 SC',
     };
 
     let systemFontCache = null;
@@ -3627,7 +3810,6 @@ window.__ModuleLoader__.load({
         },
       };
     }
-
     /* ------------------------------------------------------------------ *
      * Font pickers. A native <datalist> is the wrong control here: it
      * cannot scroll, cannot be searched, and its arrow is drawn by the
@@ -4564,7 +4746,9 @@ window.__ModuleLoader__.load({
         const element = document.createElement('style');
         element.dataset.plugin = SOURCE;
         element.dataset.pluginCss = SOURCE + '/style-switcher.css';
-        element.textContent = STYLESHEET + '\n' + FONT_CSS;
+        // @import rules must precede every other rule, so remote font imports
+        // come before the panel stylesheet and the local @font-face list.
+        element.textContent = REMOTE_FONT_IMPORTS + '\n' + STYLESHEET + '\n' + FONT_CSS;
         document.head.appendChild(element);
         return function () {
           element.remove();

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "视觉风格",
-    "description": "在左侧栏提供「视觉风格」面板：十八种精调外观（含像素、护眼、蘑菇王国、洛圣都、樱花、深海、报纸、Claude、Open Code、济南、巴黎、IBM、ZCode 等），浅色与深色可分别选择；自带思源黑体/宋体、缝合像素、IBM Plex、JetBrains Mono 等 16 款 OFL 字体，也可改用本机已安装的字体以纯 CSS 覆盖界面、对话正文、标题与代码；侧栏终端字体仍由设置页管理。",
+    "description": "在左侧栏提供「视觉风格」面板：十八种精调外观（含像素、护眼、蘑菇王国、洛圣都、樱花、深海、报纸、Claude、Open Code、济南、巴黎、IBM、ZCode 等），浅色与深色可分别选择；自带思源黑体/宋体、缝合像素、IBM Plex、JetBrains Mono 等 16 款 OFL 字体，其余开源风格字体会按需从公共 CDN 加载，也可改用本机已安装的字体以纯 CSS 覆盖界面、对话正文、标题与代码；侧栏终端字体仍由设置页管理。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

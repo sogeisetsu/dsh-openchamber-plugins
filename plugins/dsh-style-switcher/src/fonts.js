@@ -1,7 +1,10 @@
     /* ------------------------------------------------------------------ *
      * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
      * them from /style-switcher/assets/fonts and lists installed fonts     *
-     * on this machine. One role stores exactly one of:                     *
+     * on this machine. Open-source families that are not bundled are       *
+     * declared from public CDNs instead of being downloaded into the       *
+     * plugin; closed-source families stay plain names in the look stacks.  *
+     * One role stores exactly one of:                                      *
      *   default          follow the selected look                          *
      *   builtin:<id>     one bundled family                                *
      *   system:<family>  an installed family, or a typed family name       *
@@ -32,12 +35,94 @@
       { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
     ];
 
-    const FONT_CSS = FONT_FACES.map(function (face) {
+    const LOCAL_FONT_CSS = FONT_FACES.map(function (face) {
       return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
         + ';font-display:swap;src:url("style-switcher/assets/fonts/' + face.file + '?v=' + FONT_FACE_VERSION + '") format("woff2")}';
     }).join('\n');
 
-    /** Bundled families, plus three monospace families every desktop ships. */
+    /*
+     * Open-source families the plugin does not bundle. They are fetched at
+     * runtime from public CDNs and never copied into the package. Families
+     * already present in FONT_FACES (Noto Sans SC, Noto Serif SC, Fira Code,
+     * JetBrains Mono, Inter, IBM Plex Sans/Mono, Fusion Pixel) stay local and
+     * are not fetched a second time.
+     *
+     * The @import rules must come before every other rule in the stylesheet,
+     * so plugin.js prepends REMOTE_FONT_IMPORTS before STYLESHEET.
+     */
+    const REMOTE_FONT_IMPORTS = [
+      // Sarasa Mono SC, split into unicode-range woff2 slices.
+      'https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css',
+      // DM Sans and Source Serif 4, Latin subsets.
+      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/600.css',
+      // The bundled CJK families end at 400/500 (Noto Sans SC) and 400
+      // (Noto Serif SC); only their missing 600 face is fetched remotely.
+      'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
+      // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
+      'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
+    ].map(function (href) {
+      return '@import url("' + href + '");';
+    }).join('\n');
+
+    const REMOTE_FONT_FACES = [
+      // TeX Gyre Heros (GUST Font License), via Brick.
+      {
+        family: 'TeX Gyre Heros', weight: 400, format: 'woff',
+        url: 'https://brick.freetls.fastly.net/fonts/texgyreheros/400.woff',
+      },
+      // Linux Biolinum, via the TypoPRO npm package on jsDelivr.
+      {
+        family: 'Linux Biolinum', weight: 400, format: 'woff',
+        url: 'https://cdn.jsdelivr.net/npm/@typopro/web-linux-biolinum@3.7.5/TypoPRO-LinuxBiolinum-Regular.woff',
+      },
+      {
+        family: 'Linux Biolinum', weight: 700, format: 'woff',
+        url: 'https://cdn.jsdelivr.net/npm/@typopro/web-linux-biolinum@3.7.5/TypoPRO-LinuxBiolinum-RegularBold.woff',
+      },
+      // Liberation Serif (SIL OFL), via the @docx-editor.dev/fonts package.
+      {
+        family: 'Liberation Serif', weight: 400, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/npm/@docx-editor.dev/fonts@2.46.0/assets/LiberationSerif-Regular.ttf',
+      },
+      {
+        family: 'Liberation Serif', weight: 700, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/npm/@docx-editor.dev/fonts@2.46.0/assets/LiberationSerif-Bold.ttf',
+      },
+      // WenQuanYi Micro Hei (Apache-2.0 / GPL with font exception).
+      {
+        family: 'WenQuanYi Micro Hei', weight: 400, format: 'truetype',
+        url: 'https://cdn.jsdelivr.net/gh/lgnliu/wqy-microhei@main/wqy-microhei.ttf',
+      },
+    ];
+
+    const REMOTE_FONT_FAMILIES = [
+      'TeX Gyre Heros',
+      'Linux Biolinum',
+      'Liberation Serif',
+      'DM Sans',
+      'Source Serif 4',
+      'Sarasa Mono SC',
+      'WenQuanYi Micro Hei',
+      'PlemoCJK Term SC',
+    ];
+
+    const REMOTE_FONT_CSS = REMOTE_FONT_FACES.map(function (face) {
+      return '@font-face{font-family:"' + face.family + '";font-style:normal;font-weight:' + face.weight
+        + ';font-display:swap;src:url("' + face.url + '") format("' + face.format + '")}';
+    }).join('\n');
+
+    const FONT_CSS = LOCAL_FONT_CSS + '\n' + REMOTE_FONT_CSS;
+
+    /**
+     * Pickable families: bundled families, three monospace families every
+     * desktop ships, and the open-source families this plugin declares from
+     * remote CDNs (their faces are in REMOTE_FONT_IMPORTS / REMOTE_FONT_FACES
+     * above, so they are listed here without adding font files to the bundle).
+     */
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
@@ -52,6 +137,15 @@
       { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
+      // Remote-declared open-source families, pickable from the custom font list.
+      { id: 'tex-gyre-heros', family: 'TeX Gyre Heros', kinds: ['text'] },
+      { id: 'linux-biolinum', family: 'Linux Biolinum', kinds: ['text'] },
+      { id: 'liberation-serif', family: 'Liberation Serif', kinds: ['text'] },
+      { id: 'dm-sans', family: 'DM Sans', kinds: ['text'] },
+      { id: 'source-serif-4', family: 'Source Serif 4', kinds: ['text'] },
+      { id: 'wenquanyi-micro-hei', family: 'WenQuanYi Micro Hei', kinds: ['text'], cjk: true },
+      { id: 'sarasa-mono-sc', family: 'Sarasa Mono SC', kinds: ['code', 'mono'], cjk: true },
+      { id: 'plemocjk-term-sc', family: 'PlemoCJK Term SC', kinds: ['code', 'mono'], cjk: true },
     ];
 
     /**
@@ -66,13 +160,14 @@
      * Courier New both declare `calt`/`liga` for ordinary f‑i ligatures, so a
      * feature tag cannot separate them from a ligature-rich code face.
      *
-     * Every bundled family whose kinds include `code` must appear here;
+     * Every pickable family whose kinds include `code` must appear here;
      * `scripts/check-ligatures.mjs` fails otherwise.
      */
     const LIGATURE_KNOWN = {
       'fira code': true,
       'jetbrains mono': true,
       'cascadia code': true,
+      'sarasa mono sc': true,
       'ibm plex mono': false,
       'source code pro': false,
       'consolas': false,
@@ -82,6 +177,7 @@
       'monaco': false,
       'sf mono': false,
       'noto sans mono': false,
+      'plemocjk term sc': false,
       'fusion pixel 12px mono zh-hans': false,
     };
 
@@ -225,10 +321,11 @@
       return typeof list === 'string' && list !== '' ? list + ', ' + fallback : fallback;
     }
 
-    /** The CSS stack a look supplies for a slot, or null (including all terminal-less looks). */
+    /** The CSS stack a look supplies for a slot, or null when it has none. */
     function lookStack(slot, look) {
       if (look === null || look === undefined) return null;
-      const stack = slot === 'code' ? look.codeFontFamily : look.fontFamily;
+      const fonts = look.fonts;
+      const stack = fonts !== null && typeof fonts === 'object' ? fonts[slot] : null;
       return typeof stack === 'string' && stack !== '' ? stack : null;
     }
 
@@ -380,6 +477,9 @@
       for (const bundled of BUILTIN_FONTS) {
         if (bundled.family === family) return true;
       }
+      // Families in REMOTE_FONT_FACES / REMOTE_FONT_IMPORTS are declared by
+      // the stylesheet as well, so they count as available without a probe.
+      if (REMOTE_FONT_FAMILIES.indexOf(family) !== -1) return true;
       if (familyProbe.has(family)) return familyProbe.get(family);
       let answer = true;
       try {
