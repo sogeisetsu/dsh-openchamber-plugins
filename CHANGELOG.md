@@ -23,7 +23,7 @@ Not in any `v*` tag yet.
 | Bundle | Version | Change |
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.16 | 0.1.15 → **0.1.16** |
+| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
 | `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
@@ -35,6 +35,11 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.14.2 | 1.14.1 → **1.14.2** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
+  Chat flow, both in an ordinary conversation and while a goal is active and
+  its continuation rounds are running. A dedicated DOM path reaches the
+  Goal-owned `command-input` view, which has neither the user chain seat nor
+  `data-message-bubble`, and clamps the shared `conversation.user.text` span.
 - All twelve plugins unify their icon visual language to the DSH plugin icon
   style: bundle icons use a 36×36 viewBox, transparent background, one linear
   gradient `#67C7FE → #4A65E8`, and 2.5px strokes; inline component glyphs use
