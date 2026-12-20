@@ -5,8 +5,9 @@
 // Sources (downloaded into .tmp/dict-sources/; git-ignored):
 //   - ECDICT  <https://github.com/skywind3000/ECDICT> ecdict.csv (MIT)
 //   - ipa-dict <https://github.com/open-dict-data/ipa-dict> data/en_US.txt, data/en_UK.txt
-//     (repo MIT; the UK data comes from ipacards and is GPL-3.0, so the merged
-//     IPA data is redistributed as GPL-3.0. See THIRD-PARTY-NOTICES.md.)
+//     (repo MIT; the UK data comes from ipacards and is GPL-3.0-only, so the
+//     merged IPA data shipped in client.dictionary.js is GPL-3.0-only. See
+//     THIRD-PARTY-NOTICES.md and LICENSE-GPL-3.0.txt.)
 //
 // Usage: node plugins/dsh-selection-tools/scripts/build-dict.mjs
 // Optional env: MAX_WORDS (default 40000), MAX_INFLECTIONS (default 8000),

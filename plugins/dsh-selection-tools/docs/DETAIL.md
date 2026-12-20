@@ -182,4 +182,9 @@ while AI translation is off.
 
 ## License
 
-MIT License — see the repository [LICENSE](../../../LICENSE).
+The plugin's own source code is MIT-licensed; see the repository
+[LICENSE](../../../LICENSE). The bundled generated dictionary data in
+`client.dictionary.js` contains UK IPA derived from GPL-3.0-only ipacards and
+is distributed under GPL-3.0-only; the full license text is bundled in
+[LICENSE-GPL-3.0.txt](../LICENSE-GPL-3.0.txt). See
+[THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) for sources and notices.

@@ -99,9 +99,9 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 
 ## 词典数据
 
-`client.dictionary.js` 是构建生成的离线词典 chunk，约 5.1 MB（40,000 词中文释义、
-36,181 词英美音标、680 条不规则变形反查）。`data/*.json` 是构建中间产物，已列入
-`.gitignore` 且不进入发布包。
+`client.dictionary.js` 是构建生成并随包发布的离线词典 chunk，约 5.1 MB（40,000 词
+中文释义、36,181 词英美音标、680 条不规则变形反查）。`data/*.json` 是构建中间产物，
+已列入 `.gitignore`，不随仓库或发布包分发；它们的内容已经嵌入 `client.dictionary.js`。
 
 重新生成（需要原始语料）：
 
@@ -143,6 +143,9 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs
 
 ## 许可与数据来源
 
-插件代码 MIT，见仓库 [LICENSE](../../LICENSE)。词典数据由构建脚本从 ECDICT（MIT）与
-ipa-dict 生成；其中英音 IPA 源自 ipacards、按 GPL-3.0 分发，因此随包的数据文件整体按
-GPL-3.0 提供。详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+插件代码 MIT，见 [LICENSE](../../LICENSE)。随包发布的 `client.dictionary.js` 词典数据
+由构建脚本从 ECDICT（MIT）与 ipa-dict 生成，其中英音 IPA 源自 ipacards（GPL-3.0-only），
+因此该数据文件整体按 **GPL-3.0-only** 分发；完整许可证文本见
+[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)，包元数据相应声明为
+`MIT AND GPL-3.0-only`。上游来源、署名与构建说明详见
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
