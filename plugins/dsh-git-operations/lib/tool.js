@@ -107,7 +107,8 @@ export function apply(ctx, config = {}) {
           + 'A clean-worktree release fits in one chain when it fits the limit: '
           + '`switch main`, `merge --no-ff <branch>`, `tag -a <name> -m <msg>`, then `push --follow-tags`. '
         : 'On this platform `queries` and `chain` are unavailable; use `args` with one command per call. ')
-      + 'All other network commands (clone/fetch/pull/push/ls-remote) use `args`, one command per call. '
+      + 'All other network commands (clone/fetch/pull/ls-remote) use `args`, one command per call; '
+      + '`push` uses `args` only when it stands alone. '
       + 'Read-only status/log/diff/show output is compacted by default '
       + '(plugin config `compactOutput` can disable this) with full output in a spill file; '
       + 'pass `compact: false` when you need the raw output.',
