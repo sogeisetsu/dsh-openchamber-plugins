@@ -8,7 +8,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. By default it does not change permissions; only the explicit opt-in label repair or the bundled skill after approval does.
 
-Current version: **2.3.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start
@@ -60,7 +60,7 @@ Compaction is on by default for `status` / `log` / `diff` / `show` in `args` and
 - `status`: at most 20 lines, with a count summary (`staged` / `unstaged` / `untracked` / `unmerged`) on the omitted line.
 - `log`: one line per commit (`<short-hash> <subject>`), capped at 10 commits; already one-line output is capped at 10 lines. Output with stat, patch, or name-only sections (`--stat`, `--numstat`, `--name-only`, `-p`, …) is kept up to 60 lines and truncated beyond that instead of being collapsed.
 - `diff` / `show`: over 60 lines is replaced by a per-file summary (`path | +A -D`) plus the first 15 lines as preview; `show` keeps at most 20 header lines before the diff.
-- The result ends with `[output compacted: stdout (full output: <path>)]`, and compacted text uses `[... 省略 N 行]` markers. Compaction never applies to stderr or to commands outside that read-only set. If writing the spill file fails, raw output is returned.
+- The result ends with `[output compacted: stdout (full output: <path>)]`, and compacted text uses `[... N lines omitted]` markers. Compaction never applies to stderr or to commands outside that read-only set. If writing the spill file fails, raw output is returned.
 
 Set plugin config `compactOutput: false` to turn compaction off globally, or pass `compact: false` / `compact: true` on one `args` or `queries` call. `chain` ignores `compact`.
 
@@ -80,7 +80,7 @@ The tool appends network, permission, and partial-push explanations in every per
 
 | Symptom | What it means | Appended explanation |
 |---|---|---|
-| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `目标路径对沙箱不可写`; by default the plugin detects and explains, while `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels |
+| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `the sandbox cannot write this path`; by default the plugin detects and explains, while `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels |
 | `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
 | `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
 | `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix with the detected proxy when available (credentials hidden), otherwise a labeled example such as `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`; `ls-remote` / `fetch` retry once automatically |

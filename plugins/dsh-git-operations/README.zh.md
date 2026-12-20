@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；默认不修改权限，只有显式开启的标签修复，或按随包技能走完审批后才会修复。
 
-当前版本：**2.3.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.4.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -60,7 +60,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `status`：最多 20 行；超长时在省略行附计数摘要（`staged` / `unstaged` / `untracked` / `unmerged`）。
 - `log`：每提交一行（`<短哈希> <主题>`），最多 10 个提交；已经是一行一条的输出最多 10 行。带 stat、patch 或 name-only 段（`--stat`、`--numstat`、`--name-only`、`-p` 等）的输出不会被压成纯标题：60 行以内保持原样，超过后按行截断。
 - `diff` / `show`：超过 60 行时替换为按文件摘要（`path | +A -D`）加原文前 15 行预览；`show` 在 diff 之前最多保留 20 行头部。
-- 结果末尾附 `[output compacted: stdout (full output: <path>)]`，压缩文本用 `[... 省略 N 行]` 标记。压缩不影响 stderr，也不作用于该只读集合之外的命令。spill 写入失败时返回原始输出。
+- 结果末尾附 `[output compacted: stdout (full output: <path>)]`，压缩文本用 `[... N lines omitted]` 标记。压缩不影响 stderr，也不作用于该只读集合之外的命令。spill 写入失败时返回原始输出。
 
 可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args` / `queries` 调用传 `compact: false` / `compact: true`。`chain` 忽略 `compact`。
 
@@ -80,7 +80,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 
 | 现象 | 含义 | 追加内容 |
 |---|---|---|
-| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `目标路径对沙箱不可写`；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可修复缺失标签 |
+| `<路径>: Permission denied` 或沙箱拦截 | 路径可能就在工作区内；低完整性子进程无法写入带较高完整性标签的目标（DSH 缺陷 #9559 / #9903 / #11154 / #8421 / #8383 / #10463） | `the sandbox cannot write this path`；默认只检测并说明，`workspaceLabelRepair: "auto"` 或经批准的随包修复技能可修复缺失标签 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
 | `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 检测到代理时给出可直接复制的带代理命令（凭据隐藏），否则给出明确标注为示例的地址，如 `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`；`ls-remote` / `fetch` 会自动重试一次 |
