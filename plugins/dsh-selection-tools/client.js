@@ -445,7 +445,7 @@ window.__ModuleLoader__.load({
 				const aiModule = await require.async('./client.ai.js');
 				const commentsModule = await require.async('./client.comments.js');
 				const shared = { ...ui.SHARED, TARGETS: ui.TARGETS };
-				const { SelectionAction, SettingsSection } = ui.createUI(api);
+				const { SelectionAction, LinkSelectionBar, SettingsSection } = ui.createUI(api);
 				const ai = aiModule.createAi(api, ui.SHARED);
 				const { ResultOverlay } = cardModule.createCard(api, cardStore, shared, ai);
 				const sessions = ctx.get('sessions');
@@ -494,6 +494,10 @@ window.__ModuleLoader__.load({
 					name: 'conversation.input.dock', id: 'selection-comments', order: 65,
 					label: () => i18n.t('comment.dockTitle'),
 				}, comments.CommentsDock));
+				ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+					name: 'conversation.input.dock', id: 'selection-tools.link-selection', order: 64,
+					label: () => i18n.t('card.title'),
+				}, LinkSelectionBar));
 				ctx.slots.inject('sidebar.right.tab.document.actions', () => ctx.slots.register({
 					name: 'sidebar.right.tab.document.actions', id: 'selection-tools.file-comment', order: 50,
 					label: () => i18n.t('comment.fileAction'),
