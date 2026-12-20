@@ -2047,6 +2047,28 @@ await testAsync('tool schema exposes the optional compact boolean', async () => 
   assert.match(tool.description, /compacted by default/)
 })
 
+test('routing prompt matches platform, limits, and config reality', () => {
+  let section
+  apply({
+    get: () => undefined,
+    systemPrompt: { section(value) { section = value } },
+    tools: { register() {} },
+  }, {})
+  assert.equal(section.name, 'tool:git')
+  assert.match(section.text, /instead of a shell/)
+  assert.match(section.text, /exactly one of `args`, `queries`, or `chain`/)
+  assert.match(section.text, /compactOutput/)
+  assert.doesNotMatch(section.text, /stash-list|reflog-show|combine all/)
+  if (process.platform === 'win32') {
+    assert.match(section.text, /up to 4 per call/)
+    assert.match(section.text, /up to 8 links in total/)
+    assert.match(section.text, /not rolled back/)
+    assert.match(section.text, /split them across further `queries` calls/)
+  } else {
+    assert.match(section.text, /`queries` and `chain` are unavailable/)
+  }
+})
+
 // --- L. chain with an optional trailing push --------------------------------
 
 test('isAllowedChainPushCommand accepts only a push with safe options', () => {
