@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
+| `dsh-selection-tools` | 0.5.31 | 0.5.30 → **0.5.31** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -54,6 +54,11 @@ Not in any `v*` tag yet.
   back to the snapshot timing when unavailable. The two indented sub-rows
   under model time now appear whenever every model Step of the turn carries
   stream timing.
+- `dsh-selection-tools` 0.5.31 fixes staged quote comments running together in
+  the sent message: each serialized comment block now ends with three
+  newlines instead of two, because DSH's transcript quote rule renders a
+  two-newline run beside a quote as an inline space and each further newline
+  as a line break, so the next comment starts on its own line.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
