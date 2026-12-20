@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Copy Markdown table">
-  <rect x="6" y="6" width="52" height="52" rx="14" fill="#25324a"/>
-  <path d="M38 15h-18a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v4" fill="none" stroke="#f4f1ea" stroke-width="3" stroke-linecap="round"/>
-  <rect x="16" y="20" width="30" height="26" rx="3" fill="none" stroke="#f4f1ea" stroke-width="3"/>
-  <path d="M16 28h30M16 37h30M26 20v26M36 20v26" stroke="#f4f1ea" stroke-width="2.4" opacity=".75"/>
-  <path d="M27 50.5l3.2 3.2L37 47" fill="none" stroke="#e8c46a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Copy Markdown table">
+  <rect x="7" y="7" width="22" height="15" rx="3" stroke="url(#markdown-table-to-clipboard-mark)" stroke-width="2.5"/>
+  <path d="M7 12h22M7 17h22M14.5 7v15M22 7v15" stroke="url(#markdown-table-to-clipboard-mark)" stroke-width="2"/>
+  <path d="M21 27.5 23.5 30 28.5 24.5" stroke="url(#markdown-table-to-clipboard-mark)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="markdown-table-to-clipboard-mark" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+  </defs>
 </svg>

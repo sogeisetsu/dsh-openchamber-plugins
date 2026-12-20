@@ -9,24 +9,24 @@
         {
           width: size,
           height: size,
-          viewBox: '0 0 24 24',
+          viewBox: '0 0 16 16',
           fill: 'none',
           'aria-hidden': 'true',
           focusable: 'false',
         },
         h('rect', {
-          x: 3.2,
-          y: 3.2,
-          width: 17.6,
-          height: 17.6,
-          rx: 4.4,
+          x: 2.2,
+          y: 2.2,
+          width: 11.6,
+          height: 11.6,
+          rx: 3,
           stroke: 'currentColor',
-          strokeWidth: 1.6,
+          strokeWidth: 1.5,
         }),
-        h('circle', { cx: 9.1, cy: 9.4, r: 1.9, fill: 'currentColor' }),
-        h('circle', { cx: 15.1, cy: 9.4, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
-        h('circle', { cx: 9.1, cy: 15, r: 1.9, fill: 'currentColor', opacity: 0.55 }),
-        h('circle', { cx: 15.1, cy: 15, r: 1.9, fill: 'currentColor' })
+        h('circle', { cx: 6, cy: 6.2, r: 1.4, fill: 'currentColor' }),
+        h('circle', { cx: 10, cy: 6.2, r: 1.4, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 6, cy: 10, r: 1.4, fill: 'currentColor', opacity: 0.55 }),
+        h('circle', { cx: 10, cy: 10, r: 1.4, fill: 'currentColor' })
       );
     }
 

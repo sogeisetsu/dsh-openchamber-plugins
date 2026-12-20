@@ -1,8 +1,9 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.5.3",
+  "version": "2.5.4",
   "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, and Windows workspace-label repair detection, with bundled git-usage-report and windows-workspace-write-repair skills.",
   "type": "module",
+  "icon": "icon.svg",
   "exports": {
     ".": "./index.js",
     "./git-usage-report-skill": "./git-usage-report-skill.js",

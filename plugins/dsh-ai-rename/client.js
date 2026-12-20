@@ -256,16 +256,16 @@ window.__ModuleLoader__.load({
 		 */
 		function SparkleGlyph({ size }) {
 			return h("svg", {
-				viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true", focusable: "false",
+				viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false",
 				style: { display: "block", width: size, height: size },
 			},
 				h("path", {
-					d: "M9.3 2.5 10.8 6.7 15 8.2 10.8 9.7 9.3 13.9 7.8 9.7 3.6 8.2 7.8 6.7Z",
-					stroke: "currentColor", "stroke-width": 1.25, "stroke-linejoin": "round",
+					d: "M8 1.6 9.4 5.4 13.2 6.8 9.4 8.2 8 12 6.6 8.2 2.8 6.8 6.6 5.4Z",
+					stroke: "currentColor", "stroke-width": 1.5, "stroke-linejoin": "round",
 				}),
 				h("path", {
-					d: "M15.1 12.2 15.7 14 17.5 14.6 15.7 15.2 15.1 17 14.5 15.2 12.7 14.6 14.5 14Z",
-					stroke: "currentColor", "stroke-width": 1.1, "stroke-linejoin": "round",
+					d: "M12.8 10.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z",
+					stroke: "currentColor", "stroke-width": 1.2, "stroke-linejoin": "round",
 				}));
 		}
 
@@ -280,8 +280,8 @@ window.__ModuleLoader__.load({
 			return h("svg", { viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false",
 				style: { display: "block", width: size, height: size } },
 			state === "success"
-				? h("path", { d: "M3.2 8.4l3 3 6.4-7", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })
-				: h("path", { d: "M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
+				? h("path", { d: "M3.2 8.4l3 3 6.4-7", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round" })
+				: h("path", { d: "M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round" }));
 		}
 
 		/**

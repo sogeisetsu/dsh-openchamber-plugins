@@ -1,7 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hide feedback buttons">
-  <rect x="6" y="6" width="52" height="52" rx="14" fill="#3a2f51"/>
-  <rect x="15" y="22" width="15" height="14" rx="4" fill="none" stroke="#f4f1ea" stroke-width="3"/>
-  <rect x="34" y="22" width="15" height="14" rx="4" fill="none" stroke="#f4f1ea" stroke-width="3"/>
-  <path d="M18 42h28" fill="none" stroke="#f4f1ea" stroke-width="3" stroke-linecap="round" opacity=".55"/>
-  <path d="M14 50L50 14" fill="none" stroke="#e8c46a" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Hide feedback buttons">
+  <mask id="hide-feedback-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+    <rect width="36" height="36" fill="#fff"/>
+    <path d="M8 8 28 28M28 8 8 28" stroke="#000" stroke-width="5.2" stroke-linecap="round"/>
+  </mask>
+  <g mask="url(#hide-feedback-cut)">
+    <g stroke="url(#hide-feedback-mark)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 15.5v5.5"/>
+      <path d="M7.5 21v-5.5l2.6-4.4a1.2 1.2 0 0 1 2.2.7V14h3.2a1.4 1.4 0 0 1 1.4 1.7l-.6 3.8a1.4 1.4 0 0 1-1.4 1.2H7.5Z"/>
+    </g>
+    <g transform="translate(16 36) scale(1 -1)" stroke="url(#hide-feedback-mark)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 15.5v5.5"/>
+      <path d="M7.5 21v-5.5l2.6-4.4a1.2 1.2 0 0 1 2.2.7V14h3.2a1.4 1.4 0 0 1 1.4 1.7l-.6 3.8a1.4 1.4 0 0 1-1.4 1.2H7.5Z"/>
+    </g>
+  </g>
+  <path d="M8 8 28 28M28 8 8 28" stroke="url(#hide-feedback-x)" stroke-width="2.6" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="hide-feedback-mark" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+    <linearGradient id="hide-feedback-x" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD666"/>
+      <stop offset="1" stop-color="#F2A93B"/>
+    </linearGradient>
+  </defs>
 </svg>

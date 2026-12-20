@@ -29,7 +29,7 @@
         h('path', {
           d: 'M4 6.2 8 10.2 12 6.2',
           stroke: 'currentColor',
-          strokeWidth: 1.6,
+          strokeWidth: 1.5,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         })

@@ -1,32 +1,32 @@
     // -------------------------------------------------------------------------
-    // Star glyph (inline SVG, inherits currentColor)
+    // Glyphs: inline SVG on one 16 grid, 1.5 stroke, inherits currentColor.
     // -------------------------------------------------------------------------
     function starPath() {
-      return 'M12 2.9l2.86 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17.5l-5.72 3.01 1.09-6.37L2.74 9.63l6.4-.93z';
+      return 'M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.7l-3.8 2 .7-4.3-3.1-3 4.3-.6z';
     }
 
     function StarIcon({ filled }) {
       return h('svg', {
-        viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
+        viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true,
         style: {
           display: 'block', flex: '0 0 auto',
           fill: filled ? 'currentColor' : 'none',
-          stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round'
+          stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round'
         }
       }, h('path', { d: starPath() }));
     }
 
     function CheckIcon() {
-      return h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } },
-      h('path', { d: 'M4.5 12.5l5 5 10-11' }));
+      return h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('path', { d: 'M3.2 8.4l3 3 6.6-7.2' }));
     }
 
     function ClockIcon() {
-      return h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } },
-      h('circle', { cx: 12, cy: 12, r: 8.5 }),
-      h('path', { d: 'M12 7.5v5l3.2 2' }));
+      return h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('circle', { cx: 8, cy: 8, r: 6.2 }),
+      h('path', { d: 'M8 4.6v3.8l2.8 1.7' }));
     }
 
     function DragHandleIcon() {
@@ -38,16 +38,16 @@
     }
 
     function ChevronIcon({ open }) {
-      return h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+      return h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
           transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 120ms ease' } },
-      h('path', { d: 'M6 9.5l6 6 6-6' }));
+      h('path', { d: 'M4 6.2 8 10.2 12 6.2' }));
     }
 
     function BackIcon() {
-      return h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } },
-      h('path', { d: 'M14.5 5.5L8 12l6.5 6.5' }));
+      return h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('path', { d: 'M9.8 3.8 5.6 8l4.2 4.2' }));
     }
 
     // The compact composer seat: DSH's shipped selector swaps the model text for
@@ -57,15 +57,14 @@
     // mistaken for a settings gear at 16px.
     function ModelIcon() {
       return h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true,
-        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } },
-      h('ellipse', { cx: 8, cy: 4.2, rx: 4.4, ry: 1.9 }),
-      h('path', { d: 'M3.6 4.2v7.6c0 1.05 1.97 1.9 4.4 1.9s4.4-.85 4.4-1.9V4.2' }),
-      h('path', { d: 'M3.6 8c0 1.05 1.97 1.9 4.4 1.9s4.4-.85 4.4-1.9' }));
+        style: { display: 'block', flex: '0 0 auto', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } },
+      h('ellipse', { cx: 8, cy: 4.4, rx: 4.6, ry: 1.9 }),
+      h('path', { d: 'M3.4 4.4v7.2c0 1.05 2.06 1.9 4.6 1.9s4.6-.85 4.6-1.9V4.4' }),
+      h('path', { d: 'M3.4 8c0 1.05 2.06 1.9 4.6 1.9s4.6-.85 4.6-1.9' }));
     }
 
     function CloseIcon() {
       return h('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': true,
-        style: { display: 'block', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' } },
-      h('path', { d: 'M4 4l8 8M12 4l-8 8' }));
+        style: { display: 'block', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' } },
+      h('path', { d: 'M4.5 4.5l7 7M11.5 4.5l-7 7' }));
     }
-

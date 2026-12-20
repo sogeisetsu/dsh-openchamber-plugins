@@ -19,19 +19,25 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.11 | 0.2.10 → **0.2.11** |
-| `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
-| `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
-| `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.5.3 | 2.5.2 → **2.5.3** |
-| `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
-| `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
-| `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
-| `dsh-style-switcher` | 1.14.1 | 1.14.0 → **1.14.1** |
-| `dsh-summary-command` | 2.1.6 | 2.1.5 → **2.1.6** |
+| `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
+| `dsh-collapse-long-user-messages` | 0.1.16 | 0.1.15 → **0.1.16** |
+| `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
+| `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
+| `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
+| `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
+| `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
+| `dsh-style-switcher` | 1.14.2 | 1.14.1 → **1.14.2** |
+| `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- 十二个插件统一图标视觉语言，对齐 DSH 插件图标风格：插件徽标使用
+  36×36 viewBox、透明背景、单一线性渐变 `#67C7FE → #4A65E8` 与 2.5px
+  线宽；组件内联字形使用 16×16 viewBox、`currentColor` 与 1.5px 线宽。
+  `dsh-git-operations` 与 `@sogeisetsu/dsh-mermaid` 的 `package.json`
+  补齐 `icon` 字段；`dsh-collapse-long-user-messages` 与 `hide-feedback`
+  为语义更清晰而重绘。运行行为不变。
 - 十二个插件统一升一个 patch 版本，用于发布 README 末尾新增的 MIT 许可链接
   （指向仓库 `LICENSE`）；无运行行为变化。
 - `dsh-markdown-table-to-clipboard` 0.2.0 也给侧边栏文件预览里的 Markdown
