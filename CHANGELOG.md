@@ -22,19 +22,26 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.11 | 0.2.10 → **0.2.11** |
-| `dsh-collapse-long-user-messages` | 0.1.15 | 0.1.14 → **0.1.15** |
-| `dsh-composer-draft-refine` | 0.1.4 | 0.1.3 → **0.1.4** |
-| `dsh-files-show-hidden` | 0.1.8 | 0.1.7 → **0.1.8** |
-| `dsh-git-operations` | 2.5.3 | 2.5.2 → **2.5.3** |
-| `dsh-large-text-paste` | 0.4.10 | 0.4.9 → **0.4.10** |
-| `dsh-markdown-table-to-clipboard` | 0.5.3 | 0.5.2 → **0.5.3** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.6 | 1.0.5 → **1.0.6** |
-| `dsh-model-favorites` | 2.4.14 | 2.4.13 → **2.4.14** |
-| `dsh-selection-tools` | 0.5.29 | 0.5.28 → **0.5.29** |
-| `dsh-style-switcher` | 1.14.1 | 1.14.0 → **1.14.1** |
-| `dsh-summary-command` | 2.1.6 | 2.1.5 → **2.1.6** |
+| `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
+| `dsh-collapse-long-user-messages` | 0.1.16 | 0.1.15 → **0.1.16** |
+| `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
+| `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
+| `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
+| `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
+| `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
+| `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
+| `dsh-style-switcher` | 1.14.2 | 1.14.1 → **1.14.2** |
+| `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- All twelve plugins unify their icon visual language to the DSH plugin icon
+  style: bundle icons use a 36×36 viewBox, transparent background, one linear
+  gradient `#67C7FE → #4A65E8`, and 2.5px strokes; inline component glyphs use
+  a 16×16 viewBox, `currentColor`, and 1.5px strokes. `dsh-git-operations` and
+  `@sogeisetsu/dsh-mermaid` now declare the `icon` field in `package.json`;
+  `dsh-collapse-long-user-messages` and `hide-feedback` were redrawn for
+  clearer semantics. No runtime behavior changed.
 - All twelve plugins bump a patch version to ship the new README MIT license
   footer linking to the repository `LICENSE`; no runtime behavior changed.
 - `dsh-markdown-table-to-clipboard` 0.2.0 also decorates Markdown tables in
