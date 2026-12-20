@@ -29,7 +29,10 @@ draft and appear in the **Comments** list above the input:
 
 On send, the plugin turns each comment into a Markdown quote block (every line
 prefixed with `>`), a blank line, and the comment text, then puts them in draft
-order; your own typed text is left as it is. The host clears the draft only after
+order; your own typed text is left as it is. Each block ends with three newlines:
+DSH's transcript quote rule displays the blank line beside a quote as an inline
+space and each further newline as a line break, so the third newline puts the
+next comment on its own line in the sent message. The host clears the draft only after
 the message is accepted, so a refused or failed send keeps every staged comment.
 Once sent, the quote renders as a DSH quote card and the comment as ordinary
 text.

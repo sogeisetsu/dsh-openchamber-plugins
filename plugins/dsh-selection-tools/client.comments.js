@@ -102,10 +102,14 @@ window.__ModuleLoader__.load({
 
 		/**
 		 * Model-visible text of one comment: every quote line prefixed, one blank
-		 * line, then the comment, then one blank line so following text starts a
-		 * new paragraph instead of joining the last quoted line. A comment that
-		 * was staged from a file preview carries a provenance line naming the
-		 * file, so the model never has to guess where the quote came from.
+		 * line, then the comment, then three newlines. The transcript's quote
+		 * rule displays a two-newline run beside a quote as an inline space and
+		 * every further newline as a line break, so the third newline keeps the
+		 * next staged comment's quote on its own line instead of running all
+		 * comments together in one paragraph (the send trims the final block's
+		 * trailing newlines). A comment that was staged from a file preview
+		 * carries a provenance line naming the file, so the model never has to
+		 * guess where the quote came from.
 		 */
 		function blockFor(ref) {
 			const decoded = decodeRef(ref);
@@ -116,7 +120,7 @@ window.__ModuleLoader__.load({
 			const provenance = typeof decoded.file === 'string' && decoded.file !== ''
 				? '[评论位置: ' + decoded.file + ']\n'
 				: '';
-			return body + '\n\n' + provenance + comment + '\n\n';
+			return body + '\n\n' + provenance + comment + '\n\n\n';
 		}
 
 		/**

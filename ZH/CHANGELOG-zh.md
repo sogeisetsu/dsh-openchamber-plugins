@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
+| `dsh-selection-tools` | 0.5.31 | 0.5.30 → **0.5.31** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -46,6 +46,10 @@
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流
   （与官方统计页同一来源），不可用时回退到快照计时。模型用时下两个缩进子项
   在该轮每个模型步骤都有流计时时显示。
+- `dsh-selection-tools` 0.5.31 修复暂存的引用评论在已发送消息里挤成一段的问题：
+  每条评论序列化后的文本末尾改为三个换行（原先两个）。DSH 的消息引用规则会把
+  引用旁的两个换行显示为行内空格、把更多换行显示为换行，因此下一条评论会另起
+  一行。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
