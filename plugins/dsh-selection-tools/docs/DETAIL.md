@@ -6,17 +6,11 @@ you can change the quote button to **Quote text** (the same action as DSH's own
 quote) or turn the Translate button off. Nothing is sent for translation until
 you click Translate.
 
-Local file links in assistant messages are rendered by DSH as buttons, which
-its built-in text-selection interaction skips. The plugin watches for
-selections inside those link buttons itself and shows the same Comment and
-Translate actions beside the selection; plain HTTP(S) links keep using DSH's
-own floating bar.
-
 ## Quote comments
 
-Click **Comment** to open an editor above the selection; the quoted excerpt is
-shown inside it. Press Enter to add, Shift+Enter for a new line, or Escape to
-cancel; pressing Enter while an input method is composing text will not submit.
+Click **Comment** to open the comment editor; the quoted excerpt is shown
+inside it. Press Enter to add, Shift+Enter for a new line, or Escape to cancel;
+pressing Enter while an input method is composing text will not submit.
 
 When you confirm, the quote and comment become one record staged in the current
 draft and appear in the **Comments** list above the input:
@@ -38,10 +32,10 @@ prefixed with `>`), a blank line, and the comment text, then puts them in draft
 order; your own typed text is left as it is. Each block ends with three newlines:
 DSH's transcript quote rule displays the blank line beside a quote as an inline
 space and each further newline as a line break, so the third newline puts the
-next comment on its own line in the sent message. The host clears the draft only after
-the message is accepted, so a refused or failed send keeps every staged comment.
-Once sent, the quote renders as a DSH quote card and the comment as ordinary
-text.
+next comment on its own line in the sent message. The host clears the draft
+only after the message is accepted, so a refused or failed send keeps every
+staged comment. Once sent, the quote renders as a DSH quote card and the
+comment as ordinary text.
 
 If the plugin is removed while comments are still staged, those records can no
 longer be read and the send is blocked to protect the draft. Delete the records
@@ -60,6 +54,15 @@ preview records the previewed file's path, so on send it adds a
 quote came from. Line numbers are not included because rendered Markdown has
 no reliable line mapping to the source file; the quoted text is enough to
 locate it.
+
+## Link text in assistant messages
+
+DSH renders local file links in assistant messages as buttons, and its built-in
+text-selection interaction skips buttons. When you select text inside one of
+those links, the plugin detects the selection itself and shows its own
+**Comment** and **Translate** bar beside it (Translate follows the Settings
+switch); plain HTTP(S) links and ordinary prose keep using DSH's own floating
+bar.
 
 ## Steering the queue with Enter
 

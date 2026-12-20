@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.33 | 0.5.32 → **0.5.33** |
+| `dsh-selection-tools` | 0.5.34 | 0.5.33 → **0.5.34** |
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -58,6 +58,9 @@
 - `dsh-selection-tools` 0.5.33 在右侧 Markdown 文件预览的划词浮条里，为「评论」
   增加「翻译」按钮：点击打开共享的单词卡或句子翻译卡，位置取自选区矩形，遵守
   翻译开关设置，并沿用原有预览浮条的关闭规则。
+- `dsh-selection-tools` 0.5.34 刷新用户文档与元数据：README 与中英文详情文档
+  补充了文件预览翻译、链接文字选区、当前验证状态与模块职责，包简介与本地化简介
+  同步润色；运行行为不变。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），

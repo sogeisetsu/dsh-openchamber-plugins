@@ -4,6 +4,9 @@
 「评论」「翻译」两颗按钮；在设置里可以把引用按钮改成与 DSH 一致的「引用文本」，
 也可以关闭翻译。
 
+中文说明见下；English reference: [`docs/DETAIL.md`](docs/DETAIL.md)，中文详解：
+[`docs/DETAIL.zh.md`](docs/DETAIL.zh.md)。
+
 - **评论**：在选区上方打开编辑器，把引用和评论暂存到当前草稿。输入框上方的
   评论列表按草稿顺序显示每条评论，可编辑、删除；在输入框里按 Backspace 删掉
   隐藏的草稿记录时，评论行会变成可恢复的灰色提示。发送时，引用和评论会展开成
@@ -51,10 +54,10 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 | `client.net.js` | 同源 HTTP 与音频播放 | 路由路径由调用方传入，**不写死**任何 URL |
 | `client.dictionary.js` | 生成的数据（词条/音标/变形），唯一的知识是数据结构 | 无 |
 | `client.js` | 组合：样式、i18n、设置、词典查询、卡片状态、slot 注册 | 上述三者 |
-| `client.ui.js` | 选区浮条与设置页 | `api`（t / settings / openCard） |
+| `client.ui.js` | 选区浮条、链接按钮选区回落、共享选区语境与设置页 | `api`（t / settings / openCard）、可选 `react-dom` portal |
 | `client.card.js` | 结果卡：单词卡、翻译卡、overlay 定位与关闭 | `api`、`cardStore`、共享样式、`client.ai.js` 的三个组件 |
 | `client.ai.js` | AI 翻译：请求状态、三条带的渲染、token 用量 | `api`、共享样式 |
-| `client.comments.js` | 划词评论：草稿记录（chip）编解码、发送时展开、输入框上方评论行、编辑器、Markdown 预览评论/翻译入口与队列整队插话 | `api`、共享样式、`sessions`（每会话输入门面）、`commentStore` |
+| `client.comments.js` | 划词评论：草稿记录（chip）编解码、发送时展开、输入框上方评论行、编辑器、Markdown 预览评论/翻译浮条与队列整队插话 | `api`、共享样式与选区语境、`sessions`（每会话输入门面）、`commentStore` |
 
 解耦上的几个具体决定：
 
@@ -83,6 +86,15 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
   放在里面会导致文字选不中、点非按钮处就消失。overlay 里的卡片自己管定位（按选区矩形、
   视口翻转）与 Esc／点外部关闭，并设 `user-select: text`。卸载时两个槽位 effect 释放，
   内置引用按钮恢复。
+- **链接文字选区**：助手消息里的本地文件链接会被 DSH 的 Markdown 渲染成 `<button>`，而
+  宿主的划词投影会跳过父元素不是 `CODE` 的按钮，所以选中这类链接文字时宿主不会派发
+  交互。插件在 `conversation.input.dock` 中挂一个按会话隔离的监听组件，识别单个链接
+  按钮内的选区，并通过 portal 复用 `SelectionAction` 显示「评论」「翻译」；普通 `<a>`
+  链接和非链接选区仍由宿主浮条处理。
+- **文件预览浮条**：Markdown 文件预览没有宿主的划词管线，`client.comments.js` 自行捕获
+  `data-document-markdown` 选区，浮条同时提供评论和翻译；翻译复用与对话划词相同的
+  单词卡/翻译卡，评论沿用暂存与文件路径记录。按钮实际渲染后再测量宽度定位，翻译后
+  抑制同一选区的浮条在滚动时重新弹出。
 - **翻译路线**：静态 Client bundle 不能直接调用 Host service，因此插件 Host 半注册同源路由
   `POST selection-tools/translate` 与 `GET selection-tools/limits`，模型列表与 AI 翻译另走
   `GET selection-tools/models`、`POST selection-tools/ai-translate` 与流式版
@@ -136,10 +148,6 @@ dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
 `> 引用行` + 空行 + `评论`，多条按草稿顺序排列；每条记录末尾带三个换行，让下一条
 评论在已发送消息里另起一行，而不是与上一条挤在同一段；你手动输入的文字保持原样。
 
-在助手消息里选中本地文件链接的文字时，DSH 会把这类链接渲染成 `<button>`，内置划词交互
-会跳过按钮，因此插件会自行识别这个选区并在选区旁显示同一组「评论」「翻译」按钮；
-普通 HTTP(S) 链接仍由 DSH 内置浮条处理。
-
 - **草稿是唯一的数据来源**：评论行直接读取草稿里的记录，每条记录自身保存了引用、
   评论和文件路径，所以不需要插件另存一份数据；重载页面后评论行会随草稿自动恢复。
   chip 在输入框里**彻底隐藏**（`display:none`，OpenChamber 形态：输入框里看不到、
@@ -186,12 +194,6 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
 ```
 
 
-## 许可与数据来源
-
-插件代码 MIT。词典数据由构建脚本从 ECDICT（MIT）与 ipa-dict 生成；其中英音 IPA
-源自 ipacards、按 GPL-3.0 分发，因此随包的数据文件整体按 GPL-3.0 提供。
-详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
-
 ## 已知限制
 
 - 离线词典只覆盖构建脚本选入的常用词；未收录的词会改走翻译服务。
@@ -202,77 +204,29 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs   # 折叠成 client.di
   更碎片的结构，上下文可能只是半句；取不到时就不发上下文，AI 只按单词本身翻译。
 - **新增或修改 Host 路由后必须重启 DSH**；只重载页面只会加载新的 Client 代码，
   旧 Host 实例仍没有该路由，此时会看到 `ROUTE_UNAVAILABLE`。
-- 对话里的划词手势由 DSH 的 Chat 提供，当前只对 DSH 标记为可划词的消息正文和推理内容生效，
-  输入框内选字不会出现按钮。Markdown 文件预览由插件自行捕获选区（只识别
-  `data-document-markdown` 区域），不依赖宿主的选区手势；其他文件预览类型暂不支持评论。
-- 草稿里出现引用样式的文本（内置引用 chip 或手打的 `> ` 行）时，评论行的就地编辑/删除
-  会停用并提示，以免改错内容，见[划词评论](#划词评论)。
+- 对话里的划词手势主要由 DSH 的 Chat 提供：普通正文和 HTTP(S) 链接走宿主浮条，本地
+  文件链接按钮由插件补充识别；输入框内选字不会出现按钮。Markdown 文件预览由插件自行
+  捕获选区（只识别 `data-document-markdown` 区域），不依赖宿主的选区手势；其他文件
+  预览类型暂不支持评论和翻译。
 
 ## 验证状态
 
-已验证（真实输出）：
+当前已核对：
 
-- `node --check` 通过：`index.js`、`client.js`、`client.ui.js`、`client.card.js`、
-  `client.ai.js`、`client.comments.js`、`client.net.js`、
-  `client.dictionary.js`、`scripts/build-dict.mjs`、`scripts/build-chunk.mjs`；全部 JSON 可解析。
-- `plugin_manager install_bundle` → `application: applied`，无 warning；插件行
-  `include:selection-reader`（改名前的旧名，包现名 `dsh-selection-tools`）处于
-  `enabled: true / fiberPhase: active`。
-- 词典构建：ECDICT 77 万行中选取 40,000 词（3,081,990 B），IPA 36,181 词
-  （1,977,309 B），不规则反查 680 条（13,166 B）；`ran→run`、`mice→mouse`、
-  `went→go`、`children→child`、`better→good` 均实际命中。
-- 单文件行数（2026-12-14 实测）：`client.comments.js` 818、`index.js` 561、`client.js` 530、
-  `client.ui.js` 454、`client.card.js` 324、`client.net.js` 321、`client.ai.js` 285
-  （生成文件 `client.dictionary.js` 8 行不计）。
-- `client.net.js` 用桩跑过：`splitText` 在段落/句子/码元边界切分结果与重构前一致，
-  空 `fetch` 环境下 `getLimits` 回落 4000 而不抛错，`createNet`/`speak` 导出完整。
-- `postRoute` 用桩跑过四种响应：空 body 404 → `ROUTE_UNAVAILABLE` 且提示重启；
-  JSON 错误体 → 透传 `AI_NO_MODEL`；正常 JSON → 返回 `{ text, model }`；
-  非 JSON 200 → `AI_FAILED`。请求体确认携带 `text/targetLanguage/sessionId/context`。
-- 中英字典键完全对齐（各 42 项，无缺失、无未使用键）；`fromDict`、`word.noDict`、
-  `settings.note`、`locale.bind()` 回退链、字符串前缀解析等死路径已删除。
-- 分块与清洗用桩验证过：`OUT:`/`NOTE:` 两行、标签同在一行、全角冒号标签、无标签两行、
-  无标签一行、标签叠加 Markdown 六种输入，前五种都归一成「译文 + 语境说明」，最后一种
-  （无标签且只有一行）无法区分，属预期的降级；星号与反引号在任何一种下都不再出现。
-- 用量透传用桩验证过：`{inputTokens:812, outputTokens:96, cacheReadTokens:700}`
-  经 `aiTranslate` 原样返回，渲染为「输入 812 · 输出 96 · 缓存 700」。
-- 设置页与卡片文字跟随宿主界面语言。
-- `data/*.json` 已从版本控制与发布清单移除，包内只剩 5.1 MB 的生成 chunk（原为 9.7 MB）。
-- 界面文字不再依赖 `locale` 命名空间是否注册成功：`api.t()` 先按活动语言查本地字典，
-  只有本地缺键时才问 `ctx.locale`，避免陈旧注册把标签退化成原始 key（如 `card.translation`）。
-- 发音按钮已从卡片标题栏移到音标行右侧，不再与右上角关闭按钮重叠。
+- 包内全部 Host / Client JS 与构建脚本通过 `node --check`，`package.json` 与 locale JSON
+  可解析，仓库 `zh-doc-sync` 校验通过。
+- 通过 `pnpm pack` 生成 tarball 并用 `plugin_manager` 安装：`application: applied`，
+  profile 依赖为 `file:` tarball，`node_modules` 为实际解包目录而非链接；Client 端注册的
+  occupant 经 `cordis_inspect` 确认 active。
+- 组件级脚本测试覆盖：评论 chip 编解码与发送展开（多条评论分行）、链接按钮选区识别与
+  会话隔离、Markdown 预览浮条的评论/翻译按钮、翻译开关与翻译后不重现。
+- 用户在真实界面实测通过：引用评论发送后分行（0.5.31）、选中助手消息本地文件链接文字
+  出现评论/翻译浮条（0.5.32）、Markdown 文件预览浮条的评论与翻译（0.5.33）。
+- 尚未在本次迭代中做真实界面端到端回归：AI 翻译的完整模型调用链路与发音回落链路
+  （依赖外部模型与语音端点）。
 
-已确认（DSH `0.2.2-rc.5` 界面，用户目测）：信息按钮（ⓘ）的形态、悬停/键盘焦点
-表现与可见焦点轮廓正常。
+## 许可与数据来源
 
-已确认（0.5.x 迭代期间，用户在真实界面实测）：划词浮条出现评论/翻译按钮；评论
-编辑器、输入框上方评论行、chip 隐藏（输入框无可占位）与幽灵恢复规则；**发送时
-序列化在真实消息里跑通**（引用卡片 + 评论完整呈现）；Markdown 预览划词浮标出现
-并可打开编辑器，文件评论发送时携带 `[评论位置: <路径>]`；重载后草稿 chip 恢复；
-**队列 Enter 手势**（空输入 + 会话运行 + 存在排队 → 整队 steer）——根因是
-`event.nativeEvent` 在原生 KeyboardEvent 上不存在导致过滤器每轮抛错，0.5.23 修复、
-用户实测通过（steered 队列消息到达运行中的 turn）。
-
-未验证（不冒充通过）：
-
-- **AI 翻译整条链路（开关 → 按钮 → `/ai-translate` → `ctx.llm.stream` → 卡片展示）**
-  **尚未在真实界面跑通过任何一次**。首次实测暴露的是路由问题：Host 半新增
-  `/selection-reader/ai-translate`（改名前的旧路由名，现为 `/selection-tools/ai-translate`）
-  后未重启，客户端拿到空 404 才报解析错误；此后
-  客户端改为先读文本再解析，并把该情形报成 `ROUTE_UNAVAILABLE`。重启后的模型调用
-  本身仍未经实测。
-- 8 条界面验收仍未在真实界面逐条跑通。已实测：设置页出现且选项正常（截图确认）；浮条按钮
-  此前因 keyed slot 只渲染首个获胜 interaction 而不显示，已改为占用 `quote` key 渲染双按钮。
-- 发音：上一版在媒体 `canplaythrough` 后立刻 `pause()` 并清空 `src`，等于刚就绪就静音；
-  已改为「`play()` 成功即保留播放」。**该修复与整轮 UI 重排都尚未经重启后的界面验证。**
-- 同源路由 `selection-tools/limits`（当时的旧名 `selection-reader/limits`）在沙箱外用匿名 HTTP 请求得到 401（需要宿主登录 cookie），
-  未做端到端翻译请求验证。
-- `cordis_inspect_query` 的带 `input` 调用在本会话统一报 `"input" must be an object`，
-  无法按原计划用 `Slots.listSubTree({root})` 单独确认 occupant；完整树中该插槽仍显示只有
-  `quote`，与「页面未重载」的判断一致。
-
-要完成剩余验收，需要在重载后的 DSH 页面里手动/通过可用浏览器控制逐条操作。
-
-## 许可证
-
-MIT — 见仓库 [LICENSE](../../LICENSE)。
+插件代码 MIT，见仓库 [LICENSE](../../LICENSE)。词典数据由构建脚本从 ECDICT（MIT）与
+ipa-dict 生成；其中英音 IPA 源自 ipacards、按 GPL-3.0 分发，因此随包的数据文件整体按
+GPL-3.0 提供。详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
