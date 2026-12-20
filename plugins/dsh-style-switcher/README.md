@@ -3,9 +3,10 @@
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, sixteen bundled SIL OFL 1.1 webfont files across eleven
-families, and a five-slot CSS-only font override (interface chrome, conversation
-body, body headings, session title, and code and tools) that takes a single
-family per slot, with a legacy saved CJK partner still honoured. DSH's own
+families, open-source look fonts fetched from public CDNs on demand, and a
+five-slot CSS-only font override (interface chrome, conversation body, body
+headings, session title, and code and tools) that takes a single family per
+slot, with a legacy saved CJK partner still honoured. DSH's own
 **Settings → General** fonts stay the baseline: the plugin reads them and writes
 them only once, to undo the old versions' mirrored values during the upgrade;
 the sidebar terminal remains theirs.
@@ -62,10 +63,13 @@ the sidebar terminal remains theirs.
     warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
     now uses VS Code's real `editorWarning` gold `#cca700`.
   - Resolves every slot through one read-only ladder: the slot's own pick, the
-    look's face, DSH's current **Settings → General** list, then DSH's built-in
-    stack. A look that ships no font for a slot (GitHub defines only a code
-    family) therefore falls through to the host baseline instead of inventing a
-    family, and the panel prints the same chain the stylesheet applies.
+    look's per-slot stack, DSH's current **Settings → General** list, then DSH's
+    built-in stack. Each look stores `ui`, `body`, `heading`, `sessionTitle` and
+    `code` separately, so a look can give the session title its own face (GitHub,
+    Claude and ZCode do). A look with no font for a slot (minimal, neon and blue
+    define none) therefore falls through to the host baseline instead of
+    inventing a family, and the panel prints the same chain the stylesheet
+    applies.
   - **Never writes DSH's font settings.** The plugin used to mirror the
     interface, code and terminal slots into `ui-theme` through
     `ctx.theme.setFontFamily`, which made the panel's "interface" slot change
@@ -186,6 +190,28 @@ the sidebar terminal remains theirs.
     - The code slot writes `--ds-font-family-code` on `body`; that reaches
       Markdown code, inline code and tool output without changing the host's
       persisted code-font setting.
+    - Each look supplies its own five-slot stack and ends with the matching
+      generic fallback (`serif`, `sans-serif` or `monospace`). Open-source
+      families already bundled with the plugin stay local; open-source families
+      that are not bundled (TeX Gyre Heros, Linux Biolinum, Liberation Serif,
+      DM Sans, Source Serif 4, Sarasa Mono SC and WenQuanYi Micro Hei, plus
+      PlemoCJK Term SC for the Claude code stack) are
+      declared from public CDNs (`@import` / remote
+      `@font-face`) and are not downloaded into the package. The bundled CJK
+      families also fetch their missing 600 face remotely: Noto Sans SC gets
+      400/500 locally plus 600 from the CDN, and Noto Serif SC gets 400 locally
+      plus 600 from the CDN. Closed-source
+      families such as Times New Roman, Anthropic Sans/Serif/Mono, Segoe UI or
+      Cascadia Code appear as plain names in the stacks only.
+    - The remote-declared families are also listed in `BUILTIN_FONTS`, so the
+      custom font picker offers and searches them (TeX Gyre Heros, Linux
+      Biolinum, Liberation Serif, DM Sans, Source Serif 4, WenQuanYi Micro Hei,
+      Sarasa Mono SC, PlemoCJK Term SC) instead of only making them
+      available inside the looks that name them. Sarasa Mono SC is marked as
+      ligature-capable in `LIGATURE_KNOWN` (it is built on Iosevka), while
+      PlemoCJK Term SC is marked as not supporting programming ligatures. Every
+      Chinese monospace slot uses Sarasa Mono SC; Anthropic Mono remains a plain
+      name only because it is proprietary, not an open-source webfont.
     - The sidebar terminal is **not** a slot. DSH's xterm reads
       `theme.fontFamilies.terminal` in JavaScript and cannot be styled by a CSS
       contract, so its font stays under **Settings → General**. No look declared
@@ -373,7 +399,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.14.1
+dsh plugin --profile <profile> add dsh-style-switcher@1.18.2
 ```
 
 Or install the release tarball from

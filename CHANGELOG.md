@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
+| `dsh-style-switcher` | 1.18.2 | 1.15.0 → **1.18.2** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 adds a "Collapse all folders" button matching
@@ -124,6 +124,14 @@ Not in any `v*` tag yet.
   weight selector for the session title that updates its live preview and
   overrides the host's current-crumb weight. Existing v5 heading picks migrate
   into the new session-title slot so saved appearances stay unchanged.
+- `dsh-style-switcher` 1.18.2 moves every look to per-slot font stacks with
+  generic fallbacks (GitHub, Claude and ZCode give the session title its own
+  serif stack), switches all Chinese monospace slots to Sarasa Mono SC, loads
+  unbundled open-source families and the missing 600 faces of Noto Sans SC and
+  Noto Serif SC from public CDNs, exposes the remote families in the custom
+  font picker with ligature verdicts (Sarasa Mono SC capable, PlemoCJK Term SC
+  not), gives Claude's code stack PlemoCJK Term SC, and keeps ZCode's Chinese
+  session title on Noto Serif SC.
 - `dsh-style-switcher` 1.14.3 organizes its bundled fonts into `fonts/`
   (`.woff2`) and its artwork into `artwork/` (`.svg`) alongside the existing
   `licenses/`, and updates the Host asset route, stylesheet URLs, and docs to

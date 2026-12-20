@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
+| `dsh-style-switcher` | 1.18.2 | 1.15.0 → **1.18.2** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
@@ -100,6 +100,12 @@
   独立设置，并为会话标题增加粗细选项：改动会实时反映在预览里，并覆盖
   宿主当前面包屑默认的 500 字重。旧的 v5 标题字体选择会迁移到新的会话
   标题槽位，保存过的外观保持不变。
+- `dsh-style-switcher` 1.18.2 为每个外观配置按槽位独立的字体链和通用兜底
+  （GitHub、Claude、ZCode 的会话标题各有自己的衬线字体链），把所有中文等宽
+  槽位统一为 Sarasa Mono SC，未随包的开源字体以及 Noto Sans SC、Noto Serif SC
+  缺失的 600 字重改为从公共 CDN 加载，在自定义字体候选列表中列出这些远程字体
+  并标注连字支持（Sarasa Mono SC 支持，PlemoCJK Term SC 不支持），Claude 的
+  代码字体链加入 PlemoCJK Term SC，ZCode 会话标题的中文字体使用 Noto Serif SC。
 - `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
   插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
   Host 资源路由、样式表 URL 与文档；资源文件内容不变。
