@@ -12,6 +12,7 @@ import {
   isInside,
 } from './shell.js'
 import { localPathTargets, splitGlobalOptions } from './args.js'
+import { isAllowedBatchQuery } from './batch.js'
 import { isAllowedChainCommand, isAllowedChainPushCommand } from './chain.js'
 import { credentialConfig } from './credentials.js'
 import {
@@ -19,6 +20,7 @@ import {
   resolveBatchLimits,
   resolveWorkdir,
   resolveWorkspaceLabelRepair,
+  resolveWorkspaceProvisioning,
 } from './config.js'
 import { validateArgs } from './validate.js'
 import {
@@ -43,6 +45,11 @@ import { compactResultForCommand } from './compaction.js'
 import { finalizeToolText, renderGitResult } from './render.js'
 import { abortError, wrapFailure } from './errors.js'
 import { createRemoteUrlCache } from './urls.js'
+import { ESCALATION_TARGETS, approveGitEscalation } from './escalation.js'
+import {
+  provisionLinkedWorktreeAccess,
+  provisionWorkspaceRootAccess,
+} from './windows-access.js'
 
 const TOOL_NAME = 'git'
 const PROMPT_SECTION = 'tool:git'
@@ -75,7 +82,9 @@ export function apply(ctx, config = {}) {
   const limits = resolveBatchLimits(config)
   const compactDefault = typeof config?.compactOutput === 'boolean' ? config.compactOutput : true
   const workspaceLabelRepair = resolveWorkspaceLabelRepair(config)
+  const workspaceProvisioning = resolveWorkspaceProvisioning(config)
   const labelRepairCache = new Map()
+  const accessCache = new Map()
   const fallbackProxy = normalizeFallbackProxy(config?.fallbackProxy)
     ?? normalizeFallbackProxy(process.env.DSH_GIT_FALLBACK_PROXY)
   let systemProxyResolved = false
@@ -123,6 +132,8 @@ export function apply(ctx, config = {}) {
       + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
       + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
       + 'because global/system config writes are outside the sandbox. '
+      + 'A sandbox-denied call may be retried once with `sandbox_permissions` ("danger-full-access") and '
+      + '`justification`; the approval prompt asks the user and the wider mode applies only to that call. '
       + 'status/log/diff/show output in args and queries is compacted by default (full output goes to a spill file); '
       + 'pass compact: false for raw output.',
     parameters: {
@@ -185,6 +196,17 @@ export function apply(ctx, config = {}) {
             + 'to a spill file. Omit to use the plugin config compactOutput (default true); '
             + 'false forces raw output, true forces compaction. Ignored for chain.',
         },
+        sandbox_permissions: {
+          type: 'string',
+          enum: [...ESCALATION_TARGETS],
+          description: 'The narrowest wider sandbox mode for a one-shot retry of the exact Git operation '
+            + 'the sandbox just denied; the retry asks the user for approval.',
+        },
+        justification: {
+          type: 'string',
+          description: 'Required with sandbox_permissions: one sentence for the user explaining why this '
+            + 'exact Git operation needs the wider access. Use the language of the user\'s current request.',
+        },
       },
       additionalProperties: false,
     },
@@ -202,9 +224,21 @@ export function apply(ctx, config = {}) {
         ? undefined
         : await ctx.workingDirectory.ensure(exec.agent, signal)
       const workdir = resolveWorkdir(args.cwd, sessionCwd)
-      const policy = sandboxPolicy === undefined
+      let policy = sandboxPolicy === undefined
         ? undefined
         : sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+      if (args.sandbox_permissions !== undefined) {
+        const approvedMode = await approveGitEscalation({
+          sandboxPermissions: args.sandbox_permissions,
+          justification: args.justification,
+          effectiveMode: policy?.mode,
+          ctx,
+          exec,
+        })
+        if (policy !== undefined && approvedMode !== policy.mode) {
+          policy = { ...policy, mode: approvedMode }
+        }
+      }
       checkWorkdir(workdir, policy)
 
       const mode = policy === undefined ? undefined : policy.mode
@@ -289,6 +323,42 @@ export function apply(ctx, config = {}) {
               labelRepairNote = `\n[note: automatic workspace sandbox write-label repair failed for ${prepared.failed} item(s); if the command fails, run the windows-workspace-write-repair skill.]`
             }
           } catch {}
+        }
+      }
+
+      let provisioningNote = ''
+      if (workspaceProvisioning !== 'off' && process.platform === 'win32'
+        && mode === 'workspace-write' && confined && typeof policy?.workspaceRoot === 'string') {
+        // A linked worktree's index/objects/refs live outside the workspace root.
+        // Only commands that may write the Git directory need the capability grant.
+        const needsGitDirs = chained || (!batched && !isAllowedBatchQuery(args.args))
+        try {
+          const root = await provisionWorkspaceRootAccess({
+            workspaceRoot: policy.workspaceRoot,
+            cache: accessCache,
+          })
+          if (!root.ok && root.error) {
+            provisioningNote += `\n[note: automatic Windows sandbox access preparation failed for the workspace root: ${root.error}; if Git cannot write, run the windows-workspace-write-repair skill or switch the session to a full-access mode.]`
+          } else if (root.changed) {
+            provisioningNote += `\n[note: granted the current user full control on the workspace root so the Windows sandbox can provision its workspace grant (${root.path}).]`
+          }
+          if (needsGitDirs) {
+            const linked = await provisionLinkedWorktreeAccess({
+              workspaceRoot: policy.workspaceRoot,
+              workdir,
+              cache: accessCache,
+            })
+            if (linked.applicable) {
+              if (!linked.ok) {
+                provisioningNote += `\n[note: automatic Windows sandbox preparation failed for the linked-worktree Git directory: ${linked.error}; if Git reports Permission denied on index.lock or .git paths, run the windows-workspace-write-repair skill or switch the session to a full-access mode.]`
+              } else if (linked.changed) {
+                const dirs = linked.directories.map((dir) => JSON.stringify(dir)).join(', ')
+                provisioningNote += `\n[note: extended the workspace sandbox write grant to the linked-worktree Git directories (${dirs}).]`
+              }
+            }
+          }
+        } catch (error) {
+          provisioningNote += `\n[note: automatic Windows sandbox access preparation failed: ${error instanceof Error ? error.message : String(error)}.]`
         }
       }
 
@@ -463,7 +533,32 @@ export function apply(ctx, config = {}) {
           + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
       }
 
-      let result = await runOnce()
+      let result
+      try {
+        result = await runOnce()
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (workspaceProvisioning !== 'off' && process.platform === 'win32' && mode === 'workspace-write'
+          && confined && typeof policy?.workspaceRoot === 'string'
+          && /windows-acl .*workspace grant failed|SetNamedSecurityInfoW failed/i.test(message)) {
+          let repaired
+          try {
+            repaired = await provisionWorkspaceRootAccess({
+              workspaceRoot: policy.workspaceRoot,
+              force: true,
+              cache: new Map(),
+            })
+          } catch {}
+          if (repaired?.ok && repaired.changed) {
+            provisioningNote += `\n[note: granted the current user full control on the workspace root after the sandbox grant failed; retrying the Git command once (${repaired.path}).]`
+            result = await runOnce()
+          } else {
+            throw error
+          }
+        } else {
+          throw error
+        }
+      }
       const workspaceLabelHint = workspaceLabelRepair !== 'off'
         && isWorkspaceLabelFailure(result, { mode, platform: process.platform })
         ? buildWorkspaceLabelHint({ auto: workspaceLabelRepair === 'auto' })
@@ -474,12 +569,12 @@ export function apply(ctx, config = {}) {
           : parseBatchResult(result, args.chain, nonce, {
             mode, platform: process.platform, kind: 'chain', compact: false,
           })
-        return finalizeToolText(text + workspaceLabelHint + labelRepairNote)
+        return finalizeToolText(text + workspaceLabelHint + labelRepairNote + provisioningNote)
       }
       if (batched) {
         return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
           mode, platform: process.platform, compact,
-        }) + labelRepairNote)
+        }) + labelRepairNote + provisioningNote)
       }
       let retried = false
       let proxyRetried = false
@@ -520,7 +615,7 @@ export function apply(ctx, config = {}) {
         mode, assist, command, retried, proxyRetried, proxySource: proxyInfo?.source,
         proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
-      }) + workspaceLabelHint + labelRepairNote)
+      }) + workspaceLabelHint + labelRepairNote + provisioningNote)
     },
   })
 }

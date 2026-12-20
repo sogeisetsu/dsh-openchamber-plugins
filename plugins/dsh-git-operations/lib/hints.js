@@ -112,7 +112,7 @@ export function buildSandboxPathHint(text, denied = false) {
   const line = sandboxDeniedPath(text)
   if (line === undefined && !denied) return undefined
   const evidence = line !== undefined ? ` (${line})` : ''
-  return `[hint: the sandbox cannot write this path${evidence}: the Low-integrity child cannot write a target whose existing directory has a higher integrity label (a known DSH upstream issue, not a "repo must be inside the workspace" problem). Retry in a danger-full-access session, or repair the path's integrity label and DACL with the bundled windows-workspace-write-repair skill; this plugin only explains and does not change permissions.]`
+  return `[hint: the sandbox cannot write this path${evidence}: the containing directory may lack the Low integrity label and DACL write grant the Windows sandbox requires, or — for a linked worktree — Git's shared directory (index, objects, refs) lies outside the workspace root and has no workspace write grant. Run the bundled windows-workspace-write-repair skill to check the path and DACL, or set workspaceLabelRepair: "auto" (labels) and workspaceProvisioning: "auto" (workspace and linked-worktree grants) and retry; if the repair is not possible, retry this exact call once with sandbox_permissions: "danger-full-access" + justification (the approval prompt asks the user) or use a danger-full-access session. This plugin only explains; its explicit repair paths change permissions.]`
 }
 
 export function buildLocalTransportHint(localPaths = []) {

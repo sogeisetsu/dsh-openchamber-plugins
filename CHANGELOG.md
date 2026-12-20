@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
-| `dsh-git-operations` | 2.5.4 | 2.5.3 → **2.5.4** |
+| `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -35,6 +35,17 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.15.0 | 1.14.3 → **1.15.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-git-operations` 2.6.0 adds Windows sandbox access provisioning
+  (`workspaceProvisioning`, default `"auto"`): before confined Git commands it
+  checks effective `WRITE_DAC`/`WRITE_OWNER` on the workspace root and grants
+  the current user FullControl there when only those rights block DSH's
+  workspace grant; for linked worktrees it extends the workspace capability
+  ACE, ambient-delete deny, and Low label to the external Git directories and
+  their existing non-object children (DSH #9559). The bundled repair engine and
+  skill now check directory write rights too through the shared PowerShell
+  helper, and the sandbox-path hint names linked-worktree Git directories and
+  the effective-rights precondition. The tool schema also supports one-shot
+  `sandbox_permissions` + `justification` escalation through Host approval.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

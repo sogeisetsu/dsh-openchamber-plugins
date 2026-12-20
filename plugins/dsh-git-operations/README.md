@@ -4,11 +4,11 @@
 
 - **Use Git inside the current workspace permission.** The agent can run clone / fetch / pull / push and local Git in a `workspace-write` session instead of switching the session to full access — no repeated escalation prompts just to use Git.
 - **Save time and Tokens on some Git work.** Batched read-only checks (`queries`) share one shell process, dependent local writes can fail fast in one `chain` (with an optional trailing `push`), and `status` / `log` / `diff` / `show` output is compacted by default with the full text written to a spill file; compaction also reduces context Token use. On Windows, single commands use a direct argv fast path when available.
-- **Get Windows workspace write-label issues handled too.** If Git fails to replace an existing workspace file with `Permission denied` or `unable to unlink old ...: Invalid argument`, the cause is often a missing Windows sandbox integrity label or write grant. The plugin recognizes and explains it and bundles the `windows-workspace-write-repair` skill; with the explicit opt-in `workspaceLabelRepair: "auto"`, it repairs missing labels before worktree-mutating Git commands.
+- **Get Windows workspace write-access issues handled too.** On Windows `workspace-write`, `workspaceProvisioning: "auto"` (default) prepares the Windows sandbox grant before Git runs: it makes sure the current user can install the workspace grant (`WRITE_DAC` and `WRITE_OWNER`) and extends the workspace capability grant to a linked worktree's Git directories outside the workspace root. If Git still fails to replace an existing workspace file with `Permission denied` or `unable to unlink old ...: Invalid argument`, the plugin recognizes and explains it and bundles the `windows-workspace-write-repair` skill; with `workspaceLabelRepair: "auto"`, it repairs missing labels before worktree-mutating Git commands.
 
-It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. By default it does not change permissions; only the explicit opt-in label repair or the bundled skill after approval does.
+It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
-Current version: **2.5.3** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start
@@ -28,8 +28,10 @@ Ask the agent to use Git; arguments are everything after `git`:
 | `timeoutMs` | Command timeout; the shell executor applies its default and cap. |
 | `stdin` | Text written to Git's stdin, then closed; not allowed with `queries`. |
 | `compact` | Optional boolean for `args` / `queries`: `true` compacts `status` / `log` / `diff` / `show` (full text goes to a spill file), `false` returns raw output; omitted uses plugin config `compactOutput` (default `true`). Ignored for `chain`. |
+| `sandbox_permissions` | Optional one-shot escalation target (`"workspace-write"` or `"danger-full-access"`) for retrying a sandbox-denied Git operation; requires `justification` and asks the user for approval before the call runs with the wider mode. A request for the current mode or a narrower mode is a no-op. |
+| `justification` | Required with `sandbox_permissions`: one sentence for the user explaining why this exact Git operation needs the wider access. |
 
-`args` is for one command, `queries` for several independent read-only checks, and `chain` for dependent local writes. `queries` and the local part of `chain` share one shell; a trailing `push` in `chain` runs as its own sandboxed invocation with credentials scoped to that call. Results are labeled per command with exit codes; unrun or timed-out commands are marked explicitly, and a marker parse failure returns raw output plus a desync marker instead of inventing an exit code. Non-Windows sessions use `args`.
+`args` is for one command, `queries` for several independent read-only checks, and `chain` for dependent local writes. `queries` and the local part of `chain` share one shell; a trailing `push` in `chain` runs as its own sandboxed invocation with credentials scoped to that call. Results are labeled per command with exit codes; unrun or timed-out commands are marked explicitly, and a marker parse failure returns raw output plus a desync marker instead of inventing an exit code. Non-Windows sessions use `args`. `sandbox_permissions` + `justification` resolve through the Host approval service before policy resolution; only an `allowed-once` approval widens that one call, while rejected, cancelled, unavailable, or unpaired requests run nothing (no approval service means the escalated retry fails closed).
 
 On Windows, single `args` calls (and a trailing `chain` `push`) use a direct argv fast path when the host provides its sandbox and subprocess services: `git` is spawned directly under the same sandbox policy, timeout, output cap and denial classification, without starting a fresh PowerShell for each call. Otherwise the tool falls back to the mounted shell executor. Measured on the same host/repo: 4 read-only commands took 1746 ms batched in one shell versus 3418 ms as 4 separate calls (about 1.96×).
 
@@ -72,7 +74,20 @@ On Windows `workspace-write`, existing workspace files may predate the sandbox L
 - `"auto"`: before a worktree-mutating Git command (`switch`, `merge`, `checkout`, `restore`, `rebase`, `pull`, …) or any `chain`, inspect the repository's tracked and non-ignored untracked paths once per workspace/repository and repair missing Low labels with the shared engine; then continue and append a `[note: ...]` with the repaired count.
 - `"off"`: disable both the hint and automatic repair.
 
-The shared `assets/repair-workspace-labels.mjs` engine is also usable directly by the bundled skill. It only acts on Windows, only inside the given workspace root, skips symlinks, never deletes files or edits contents or owners, and verifies every label it sets.
+The shared `assets/repair-workspace-labels.mjs` engine is also usable directly by the bundled skill. It only acts on Windows, only inside the given workspace root, skips symlinks, never deletes files or edits contents or owners, and verifies every label it sets. It also checks each directory's effective `WRITE_DAC`/`WRITE_OWNER` (dry-run reports `Directory access`; apply grants the current user's FullControl on that directory first through the shared helper when `WRITE_DAC` is available).
+
+## Windows sandbox access provisioning
+
+On Windows `workspace-write`, DSH confines child processes with a capability SID derived from the workspace root and lowers them to Low integrity. Two sandbox-side gaps break Git in practice; `workspaceProvisioning` (default `"auto"`, `"off"` disables) addresses both from the plugin, without replacing the sandbox:
+
+1. **Workspace-root grant precondition.** The sandbox's `SetNamedSecurityInfoW` grant writes the Low label into the SACL, which requires the current user to hold effective `WRITE_DAC` **and** `WRITE_OWNER` on the workspace root. File ownership alone grants only `WRITE_DAC`. Before any confined Git command (`args`, `queries`, or `chain`), the plugin checks the root with `icacls`; if the current user lacks FullControl and has `WRITE_DAC`, it adds a FullControl allow ACE for the current user on that directory only, then re-checks effective access. This prevents the first Git call from failing with `sandbox-local: windows-acl workspace grant failed: ... SetNamedSecurityInfoW failed (Win32 5)`. If even `WRITE_DAC` is missing, the command still runs and a note explains the blocker.
+2. **Linked-worktree Git directories outside the workspace root.** In a linked worktree, the index, refs, logs, and object store live under the main repository's `.git/worktrees/<name>` and `.git`, outside the session workspace root, so the workspace capability ACE never covers them and `git add` / `commit` fail on `index.lock`. For commands that may write the Git directory (`args` not recognized as read-only, and `chain`), the plugin validates the linked-worktree layout from the `.git` pointer file (`commondir` / `gitdir` round-trip, `HEAD` / `objects` / `refs`) and then, for the external Git directories:
+   - adds the same inheritable workspace capability ACE DSH's sandbox uses (`S-1-4-<x>-<y>`, mask `0x110156`), the container-only ambient-delete deny for `Everyone`, and the Low mandatory label to every existing directory and non-object file;
+   - ensures each touched item's current user has FullControl before changing its label;
+   - skips loose object files under `objects/` (immutable; new objects inherit from their object directory) and reparse points;
+   - verifies the roots and one child directory with `icacls`, records a marker under the OS temp directory, and caches the result for the plugin process lifetime. A later process trusts the marker only after re-checking the roots' ACLs.
+
+The helper (`assets/windows-sandbox-access.ps1`, Windows PowerShell/.NET, no external modules) applies ACLs through `SetNamedSecurityInfoW` while preserving the owner and existing DACL entries, and is shared with the repair engine below. These grants are standing ACL edits on your own repository metadata; set `workspaceProvisioning: "off"` if you want to manage them yourself or via the skill.
 
 ## Failure messages you may see
 
@@ -80,7 +95,7 @@ The tool appends network, permission, and partial-push explanations in every per
 
 | Symptom | What it means | Appended explanation |
 |---|---|---|
-| `<path>: Permission denied`, or a sandbox denial | The path may already be in the workspace; the Low-integrity child cannot write a target with a higher integrity label (DSH defects #9559 / #9903 / #11154 / #8421 / #8383 / #10463) | `the sandbox cannot write this path`; by default the plugin detects and explains, while `workspaceLabelRepair: "auto"` or the bundled repair skill (after approval) can repair missing labels |
+| `<path>: Permission denied`, or a sandbox denial | The target directory may miss the Low integrity label or write grant; without `workspaceProvisioning` / `workspaceLabelRepair`, or where Windows did not propagate labels/ACEs to pre-existing children (DSH #9559 / #9903 / #11154 / #8421 / #8383 / #10463), existing files or a linked worktree's external Git directory stay read-only to the confined child | `the sandbox cannot write this path`; the default `workspaceProvisioning: "auto"` prepares the workspace root and linked-worktree Git directories, `workspaceLabelRepair: "auto"` repairs missing labels on workspace files, and the bundled repair skill (after approval) handles the rest |
 | `403 ... denied to <user>` | Credential accepted, account lacks rights | Ask for repository access or use another account; this is not a login failure |
 | `could not read Username`, `sh.exe: couldn't create signal pipe`, `401`, `Authentication failed` | The sandboxed helper could not run, or the token was rejected | Save/refresh the credential in a full-access session and use an HTTPS remote |
 | `Could not connect to server`, `RPC failed; curl 28`, `Connection was reset`, `Failed to connect ... port 443` | Transient network failure | A copyable prefix with the detected proxy when available (credentials hidden), otherwise a labeled example such as `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`; `ls-remote` / `fetch` retry once automatically |
@@ -89,6 +104,8 @@ The tool appends network, permission, and partial-push explanations in every per
 ## Limits and safety
 
 - Under `workspace-write` or `read-only`, repositories and clone targets must be inside the session workspace; other paths are rejected before Git runs or denied by the sandbox. Writes need `workspace-write`; `read-only` allows only read-only commands. `git config --global` / `--system` writes are outside the sandbox and fail; use `-c` for per-command settings.
+- `workspaceProvisioning: "auto"` only manages ACLs the Windows sandbox grant needs: the workspace root's current-user FullControl precondition (only when effective `WRITE_DAC`/`WRITE_OWNER` is missing) and linked-worktree Git directories outside the workspace root. It never changes owners, file contents, or workspace files outside that tree; the workspace-root check runs before every confined Git command, the linked-worktree Git-directory grant is skipped for `queries` and read-only `args`, and `workspaceProvisioning: "off"` turns all of it off. Workspace-wide Low-label repair remains separate (`workspaceLabelRepair`, default `"detect"`). The first provisioning on a large Git directory touches every existing directory and non-object file once (because Windows does not propagate `SetNamedSecurityInfoW` changes to existing descendants), so it can take longer than later cached calls; loose object files under `objects/` are skipped as immutable, so commands that rewrite existing object files (for example `git gc`) may still need full access.
+- `sandbox_permissions` + `justification` on one call resolve through the Host approval service (`ctx.approval.request`) before policy resolution; only `allowed-once` widens that single call, and rejected/cancelled/unavailable/unpaired requests run nothing (without an approval service an escalated retry fails closed). Requesting the current or a narrower mode is a no-op.
 - On Windows, the OpenSSL backend is always used; environments that need Schannel-specific TLS inspection can use shell Git under full access. Local paths and `file://` remotes do not work in the Windows sandbox because Git for Windows runs those transports through `sh.exe`; use an HTTPS remote.
 - `push` / `pull` without an explicit remote use the current branch's upstream name, which the Host resolves first.
 - `queries` accepts only read-only forms of `status`, `log`, `diff`, `show`, `branch`, `remote`, `tag`, `stash`, `rev-list`, `rev-parse`, `worktree`, `config`, `ls-files`, `check-ignore`, `merge-base`, `for-each-ref`, `ls-tree`, `show-ref`, `describe`, `shortlog`, `name-rev`, `blame`, `symbolic-ref`, `reflog`, and `cat-file`. Write/edit/network modes, stdin, and options that read files outside the repository are rejected; `tag` / `stash` / `worktree` / `branch` allow only their read/list forms (for `branch`, the listing filters `--merged`, `--no-merged`, `--contains`, and `--points-at` are accepted with their commit/object value written either as `--flag=<value>` or as the next argument), and `config` requires an explicit read flag.
@@ -111,13 +128,14 @@ export surface. The implementation lives in focused modules under `lib/`:
 | `lib/urls.js`, `lib/credentials.js` | URL helpers, Host credential lookup, scoped auth config |
 | `lib/hints.js`, `lib/proxy.js` | failure explanations and best-effort proxy discovery |
 | `lib/labels.js` | Windows workspace write-label detection and repair |
+| `lib/windows-access.js` | Windows sandbox access provisioning (workspace root rights, linked-worktree Git directory grants) |
 | `lib/direct.js` | Windows direct argv fast path |
 | `lib/compaction.js`, `lib/render.js`, `lib/batch-output.js` | output compaction, rendering/redaction, marker output |
 | `lib/errors.js` | abort and wrapped-failure errors |
 
 Modules import only Node built-ins, sibling modules, and the bundled repair
-engine in `assets/`; none import the plugin entry or external `@deepseek-ai/*`
-packages.
+engine and PowerShell helper in `assets/`; none import the plugin entry or
+external `@deepseek-ai/*` packages.
 
 ## Bundled skill: `git-usage-report`
 
@@ -141,14 +159,15 @@ The report covers call volume, the `args` / `queries` / `chain` split, command m
 
 ## Bundled skill: `windows-workspace-write-repair`
 
-The package also bundles a general Windows repair skill, independent from the git tool. It applies when any command in a Windows `workspace-write` session — git, shell, build tools, package managers, editors — cannot write or replace an existing workspace file with `Access is denied`, `Permission denied`, or `unable to unlink old ...: Invalid argument`.
+The package also bundles a general Windows repair skill, independent from the git tool. It applies when any command in a Windows `workspace-write` session — git, shell, build tools, package managers, editors — cannot write or replace an existing workspace file with `Access is denied`, `Permission denied`, or `unable to unlink old ...: Invalid argument`, or when the first sandboxed command fails installing the workspace grant (`SetNamedSecurityInfoW failed (Win32 5)`).
 
-It diagnoses missing Low mandatory integrity labels with a read-only dry run of `assets/repair-workspace-labels.mjs`, then applies the repair only after one explicit full-access approval: grant the current user's full-control entry only where needed and set `(OI)(CI)L` on missing directories / `L` on missing files, verifying each change. Its description covers non-Git symptoms too, so it remains discoverable when the git tool is not in use.
+It diagnoses missing Low mandatory integrity labels and directories lacking effective `WRITE_DAC`/`WRITE_OWNER` with a read-only dry run of `assets/repair-workspace-labels.mjs`, then applies the repair only after one explicit full-access approval: grant the current user's full-control entry only where needed (directory rights first, through the shared PowerShell helper), and set `(OI)(CI)L` on missing directories / `L` on missing files, verifying each change. Its description covers non-Git symptoms too, so it remains discoverable when the git tool is not in use.
 
 | Item | Where |
 |---|---|
 | Skill body | `assets/windows-workspace-write-repair.md` |
 | Repair script | `assets/repair-workspace-labels.mjs` (no dependencies; Windows only) |
+| Access helper | `assets/windows-sandbox-access.ps1` (shared with sandbox provisioning; Windows PowerShell/.NET) |
 | Provider | `workspace-repair-skill.js` — registers through `ctx.skills.registerProvider()` |
 
 ## Install / uninstall

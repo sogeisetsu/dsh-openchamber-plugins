@@ -28,6 +28,12 @@ export function resolveWorkspaceLabelRepair(config = {}) {
   return value === 'auto' || value === 'off' ? value : 'detect'
 }
 
+/** Resolve the Windows sandbox access provisioning mode; default is auto. */
+export function resolveWorkspaceProvisioning(config = {}) {
+  const value = config?.workspaceProvisioning
+  return value === 'off' ? 'off' : 'auto'
+}
+
 /** Resolve a model-provided cwd against the session workspace. */
 export function resolveWorkdir(cwd, sessionCwd) {
   if (cwd === undefined) return sessionCwd
