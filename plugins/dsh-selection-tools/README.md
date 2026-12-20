@@ -143,9 +143,10 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs
 
 ## 许可与数据来源
 
-插件代码 MIT，见 [LICENSE](../../LICENSE)。随包发布的 `client.dictionary.js` 词典数据
-由构建脚本从 ECDICT（MIT）与 ipa-dict 生成，其中英音 IPA 源自 ipacards（GPL-3.0-only），
-因此该数据文件整体按 **GPL-3.0-only** 分发；完整许可证文本见
-[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)，包元数据相应声明为
-`MIT AND GPL-3.0-only`。上游来源、署名与构建说明详见
+除随包的 [client.dictionary.js](client.dictionary.js) 词典数据文件外，插件自身源码采用
+MIT 许可，见仓库 [LICENSE](../../LICENSE)。`client.dictionary.js` 包含由 ECDICT（MIT）、
+ipa-dict（MIT）生成的词典数据，其中英音 IPA 源自 GPL-3.0-only 的 ipacards，因此该文件
+整体按 **GPL-3.0-only** 分发，完整许可证文本见
+[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)；该文件之外的插件源码仍按 MIT 分发，包元数据
+`MIT AND GPL-3.0-only` 反映这一按文件的混合许可。上游来源与声明见
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

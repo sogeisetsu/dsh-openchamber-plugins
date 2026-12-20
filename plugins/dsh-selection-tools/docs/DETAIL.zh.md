@@ -141,8 +141,10 @@
 
 ## 许可证
 
-插件自身源码采用 MIT 许可，见仓库 [LICENSE](../../../LICENSE)。随包发布的
-`client.dictionary.js` 生成的词典数据包含源自 GPL-3.0-only ipacards 的英音 IPA，
-整体按 GPL-3.0-only 分发；完整许可证文本见
-[LICENSE-GPL-3.0.txt](../LICENSE-GPL-3.0.txt)，上游来源与声明见
+除随包的 `client.dictionary.js` 词典数据文件外，插件自身源码采用 MIT 许可，见仓库
+[LICENSE](../../../LICENSE)。`client.dictionary.js` 包含由 ECDICT（MIT）、ipa-dict
+（MIT）生成的词典数据，其中英音 IPA 源自 GPL-3.0-only 的 ipacards，因此该文件整体
+按 GPL-3.0-only 分发，完整许可证文本见
+[LICENSE-GPL-3.0.txt](../LICENSE-GPL-3.0.txt)；该文件之外的插件源码仍按 MIT 分发，
+包元数据 `MIT AND GPL-3.0-only` 反映这一按文件的混合许可。上游来源与声明见
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
