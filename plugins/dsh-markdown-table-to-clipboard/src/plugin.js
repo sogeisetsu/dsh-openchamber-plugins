@@ -40,6 +40,7 @@
 		return {
 			inject: ["locale", "slots"],
 			apply(ctx) {
+				services.ctx = ctx;
 				services.locale = ctx.locale ?? null;
 				try {
 					ctx.effect(() => ctx.locale.register(NS, DICTS));

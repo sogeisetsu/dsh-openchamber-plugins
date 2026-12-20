@@ -122,6 +122,7 @@ window.__ModuleLoader__.load({
 
 		/** Locale face captured in `apply`; DOM controls are created outside React. */
 		const services = {
+			ctx: null,
 			locale: null,
 			translate: fallbackTranslate
 		};

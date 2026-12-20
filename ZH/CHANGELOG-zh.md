@@ -25,7 +25,7 @@
 | `dsh-files-show-hidden` | 0.1.9 | 0.1.8 → **0.1.9** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.4 | 0.5.3 → **0.5.4** |
+| `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.30 | 0.5.29 → **0.5.30** |
@@ -41,6 +41,11 @@
   写入权限，沙箱路径提示也会指出 linked-worktree Git 目录与有效权限前提；
   工具 schema 也支持经 Host 审批的一次性 `sandbox_permissions` +
   `justification` 提权重试。
+- `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
+  等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
+  会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流
+  （与官方统计页同一来源），不可用时回退到快照计时。模型用时下两个缩进子项
+  在该轮每个模型步骤都有流计时时显示。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
