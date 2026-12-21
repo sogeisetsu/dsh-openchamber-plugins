@@ -62,9 +62,11 @@ the sidebar terminal remains theirs.
     on dark) instead of letting one fall below the UI floor. Open Code's light
     warning and VS Code's pale `#dcdcaa` were the two that needed it; the latter
     now uses VS Code's real `editorWarning` gold `#cca700`.
-  - Resolves every slot through one read-only ladder: the slot's own pick, the
-    look's per-slot stack, DSH's current **Settings → General** list, then DSH's
-    built-in stack. Each look stores `ui`, `body`, `heading`, `sessionTitle` and
+  - Resolves every slot through one read-only ladder: the look's per-slot stack,
+    DSH's current **Settings → General** list, then DSH's built-in stack; a
+    custom pick is prepended to that base stack instead of replacing it, so the
+    look's families stay as fallbacks behind the custom font. Each look stores
+    `ui`, `body`, `heading`, `sessionTitle` and
     `code` separately, so a look can give the session title its own face (GitHub,
     Claude and ZCode do). A look with no font for a slot (minimal, neon and blue
     define none) therefore falls through to the host baseline instead of
@@ -166,9 +168,10 @@ the sidebar terminal remains theirs.
     shared renderer's plain `.markdown`.
   - **Fonts (`v1.4`, decoupled in `v1.14`)**:
     - Five independent slots — interface chrome, conversation body, body
-      headings, session title, and code & tools. Each takes **one** family and
-      composes `"Family", fallbacks`, so the chosen family serves every glyph it
-      has and Chinese text falls through the chain. The separate CJK picker was
+       headings, session title, and code & tools. Each takes **one** family and
+       prepends it to the active look/host chain, so the chosen family serves
+       every glyph it has and Chinese text falls through the unchanged fallback
+       chain. The separate CJK picker was
       removed: it was the second entry of the same chain but read as a second,
       independent setting, and it is redundant because the text pickers already
       list Chinese families. A `cjk` value stored by an older version still
@@ -193,7 +196,7 @@ the sidebar terminal remains theirs.
     - Each look supplies its own five-slot stack and ends with the matching
       generic fallback (`serif`, `sans-serif` or `monospace`). Open-source
       families already bundled with the plugin stay local; open-source families
-      that are not bundled (Nimbus Sans L, Linux Biolinum, Liberation Serif,
+      that are not bundled (Linux Biolinum, Liberation Serif,
       DM Sans, Source Serif 4, Sarasa Mono SC and WenQuanYi Micro Hei, plus
       PlemoCJK Term SC for the Claude code stack) are
       declared from public CDNs (`@import` / remote
@@ -204,7 +207,7 @@ the sidebar terminal remains theirs.
       families such as Times New Roman, Anthropic Sans/Serif/Mono, Segoe UI or
       Cascadia Code appear as plain names in the stacks only.
     - The remote-declared families are also listed in `BUILTIN_FONTS`, so the
-      custom font picker offers and searches them (Nimbus Sans L, Linux
+      custom font picker offers and searches them (Linux
       Biolinum, Liberation Serif, DM Sans, Source Serif 4, WenQuanYi Micro Hei,
       Sarasa Mono SC, PlemoCJK Term SC) instead of only making them
       available inside the looks that name them. Sarasa Mono SC is marked as
@@ -399,7 +402,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.18.3
+dsh plugin --profile <profile> add dsh-style-switcher@1.18.5
 ```
 
 Or install the release tarball from

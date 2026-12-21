@@ -407,9 +407,9 @@
         id: 'zcode',
         shadow: 'soft',
         fonts: {
-          ui: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          body: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          heading: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
+          ui: '"Noto Sans SC", sans-serif',
+          body: '"Noto Sans SC", sans-serif',
+          heading: '"Noto Sans SC", sans-serif',
           sessionTitle: '"Linux Biolinum", "Noto Serif SC", serif',
           code: '"Sarasa Mono SC", monospace',
         },

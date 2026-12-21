@@ -243,9 +243,9 @@ window.__ModuleLoader__.load({
         id: 'github',
         shadow: 'soft',
         fonts: {
-          ui: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          body: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          heading: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
+          ui: '"Noto Sans SC", sans-serif',
+          body: '"Noto Sans SC", sans-serif',
+          heading: '"Noto Sans SC", sans-serif',
           sessionTitle: '"Times New Roman", "Liberation Serif", "Noto Serif SC", serif',
           code: '"Fira Code", "Sarasa Mono SC", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
         },
@@ -283,10 +283,10 @@ window.__ModuleLoader__.load({
         id: 'vscode',
         shadow: 'soft',
         fonts: {
-          ui: '"Nimbus Sans L", "Noto Sans SC", system-ui, -apple-system, sans-serif',
-          body: '"Nimbus Sans L", "Noto Sans SC", system-ui, -apple-system, sans-serif',
-          heading: '"Nimbus Sans L", "Noto Sans SC", system-ui, -apple-system, sans-serif',
-          sessionTitle: '"Nimbus Sans L", "Noto Sans SC", system-ui, -apple-system, sans-serif',
+          ui: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
+          body: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
+          heading: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
+          sessionTitle: '"Noto Sans SC", system-ui, -apple-system, sans-serif',
           code: '"Cascadia Code", "Sarasa Mono SC", "Cascadia Mono", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
@@ -753,9 +753,9 @@ window.__ModuleLoader__.load({
         id: 'zcode',
         shadow: 'soft',
         fonts: {
-          ui: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          body: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
-          heading: '"Nimbus Sans L", "Noto Sans SC", sans-serif',
+          ui: '"Noto Sans SC", sans-serif',
+          body: '"Noto Sans SC", sans-serif',
+          heading: '"Noto Sans SC", sans-serif',
           sessionTitle: '"Linux Biolinum", "Noto Serif SC", serif',
           code: '"Sarasa Mono SC", monospace',
         },
@@ -1359,15 +1359,6 @@ window.__ModuleLoader__.load({
     }).join('\n');
 
     const REMOTE_FONT_FACES = [
-      // Nimbus Sans L (URW Ghostscript fonts), via cdnfonts.
-      {
-        family: 'Nimbus Sans L', weight: 400, format: 'woff',
-        url: 'https://fonts.cdnfonts.com/s/27440/NimbusSanL-Reg.woff',
-      },
-      {
-        family: 'Nimbus Sans L', weight: 700, format: 'woff',
-        url: 'https://fonts.cdnfonts.com/s/27440/NimbusSanL-Bol.woff',
-      },
       // Linux Biolinum, via the TypoPRO npm package on jsDelivr.
       {
         family: 'Linux Biolinum', weight: 400, format: 'woff',
@@ -1394,7 +1385,6 @@ window.__ModuleLoader__.load({
     ];
 
     const REMOTE_FONT_FAMILIES = [
-      'Nimbus Sans L',
       'Linux Biolinum',
       'Liberation Serif',
       'DM Sans',
@@ -1432,7 +1422,6 @@ window.__ModuleLoader__.load({
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
       // Remote-declared open-source families, pickable from the custom font list.
-      { id: 'nimbus-sans-l', family: 'Nimbus Sans L', kinds: ['text'] },
       { id: 'linux-biolinum', family: 'Linux Biolinum', kinds: ['text'] },
       { id: 'liberation-serif', family: 'Liberation Serif', kinds: ['text'] },
       { id: 'dm-sans', family: 'DM Sans', kinds: ['text'] },
@@ -1626,17 +1615,27 @@ window.__ModuleLoader__.load({
     /**
      * Resolve one slot to the stack that is actually in charge, plus its owner.
      *
-     * Precedence is one-directional and shared by the stylesheet and the panel:
-     * an explicit pick, then the look's own face, then the host setting, then
-     * the host's built-in stack. The panel must never invent a second answer.
+     * The base stack follows one direction shared by the stylesheet and the
+     * panel: the look's own stack, then the host setting, then the host's
+     * built-in stack. A custom pick does not replace that base stack; its
+     * families are prepended to it, so the configured font leads the chain and
+     * the look's (or host's) families remain as fallbacks.
      */
     function resolveSlot(slot, font, look) {
       const source = font !== null && typeof font === 'object' ? font : DEFAULT_FONT;
       const pick = source.on === true && source.slots !== null && typeof source.slots === 'object'
         ? source.slots[slot]
         : null;
-      const custom = pick !== null && pick !== undefined ? fontStack(slot, pick) : null;
-      if (custom !== null) return { stack: custom, source: 'custom' };
+      const base = baseSlot(slot, look);
+      const custom = pick !== null && pick !== undefined ? customFamilies(pick) : [];
+      if (custom.length > 0) {
+        return { stack: custom.join(', ') + ', ' + base.stack, source: 'custom' };
+      }
+      return base;
+    }
+
+    /** The stack a slot would use without a custom pick. */
+    function baseSlot(slot, look) {
       const fromLook = lookStack(slot, look);
       if (fromLook !== null) return { stack: fromLook, source: 'look' };
       if (hostFontFamilies[FONT_HOST_ROLES[slot] || 'text'] !== '') {
@@ -1729,17 +1728,15 @@ window.__ModuleLoader__.load({
       return null;
     }
 
-    /** CSS font-family stack for one slot pick, or null for "follow the look". */
-    function fontStack(slot, pick) {
+    /** Custom families for one pick, quoted for CSS, in priority order. */
+    function customFamilies(pick) {
       const value = pick !== null && typeof pick === 'object' ? pick : {};
       const families = [];
       for (const family of [familyOfValue(value.latin), familyOfValue(value.cjk)]) {
         if (family === null || families.indexOf(family) !== -1) continue;
         families.push(family);
       }
-      if (families.length === 0) return null;
-      const fallback = FONT_FALLBACKS[FONT_SLOT_KINDS[slot] || 'text'];
-      return families.map(function (family) { return '"' + family.replace(/"/g, '') + '"'; }).join(', ') + ', ' + fallback;
+      return families.map(function (family) { return '"' + family.replace(/"/g, '') + '"'; });
     }
 
     /** True when an installed family name looks like a CJK face. */
