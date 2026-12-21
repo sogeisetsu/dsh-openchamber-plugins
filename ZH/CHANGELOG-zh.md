@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.18.3 | 1.18.2 → **1.18.3** |
+| `dsh-style-switcher` | 1.18.5 | 1.18.4 → **1.18.5** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
@@ -109,6 +109,12 @@
 - `dsh-style-switcher` 1.18.3 把插件内所有 TeX Gyre Heros 引用替换为
   Nimbus Sans L，包括 GitHub、VS Code、ZCode 的字体链、远程字体声明和自定义
   字体候选条目。
+- `dsh-style-switcher` 1.18.4 彻底移除 Nimbus Sans L：GitHub、VS Code、ZCode
+  的文本字体链改为以 Noto Sans SC 开头，并删除远程字体声明、自定义字体候选
+  条目和相关文档引用。
+- `dsh-style-switcher` 1.18.5 修复自定义字体把整个字体链替换成内置兜底链的
+  问题：自定义字体现在排在当前外观或宿主的字体链最前面，原风格字体保留在
+  后面继续作为回退。
 - `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
   插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
   Host 资源路由、样式表 URL 与文档；资源文件内容不变。
