@@ -180,8 +180,6 @@
       'fusion-pixel': '缝合像素 12px',
       'noto-sans-sc': '思源黑体',
       'noto-serif-sc': '思源宋体',
-      'atkinson-hyperlegible': 'Atkinson 易读体',
-      'wenquanyi-micro-hei': '文泉驿微米黑',
       'sarasa-mono-sc': '更纱黑体等宽 SC',
     };
 

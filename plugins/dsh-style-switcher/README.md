@@ -2,7 +2,7 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, sixteen bundled SIL OFL 1.1 webfont files across eleven
+and dark picks, thirteen bundled SIL OFL 1.1 webfont files across eight
 families, open-source look fonts fetched from public CDNs on demand, and a
 five-slot CSS-only font override (interface chrome, conversation body, body
 headings, session title, and code and tools) that takes a single family per
@@ -197,19 +197,21 @@ the sidebar terminal remains theirs.
       generic fallback (`serif`, `sans-serif` or `monospace`). Open-source
       families already bundled with the plugin stay local; open-source families
       that are not bundled (Linux Biolinum, Liberation Serif,
-      DM Sans, Source Serif 4, Sarasa Mono SC and WenQuanYi Micro Hei, plus
+      Source Serif 4, Sarasa Mono SC, plus
       PlemoCJK Term SC for the Claude code stack) are
       declared from public CDNs (`@import` / remote
       `@font-face`) and are not downloaded into the package. The bundled CJK
-      families also fetch their missing 600 face remotely: Noto Sans SC gets
+      families also fetch their missing faces remotely: Noto Sans SC gets
       400/500 locally plus 600 from the CDN, and Noto Serif SC gets 400 locally
-      plus 600 from the CDN. Closed-source
+      plus 500/600 from the CDN; Source Serif 4 ships 400/500/600 from the CDN.
+      Claude's fallback stack uses Inter in place of the removed DM Sans.
+      Closed-source
       families such as Times New Roman, Anthropic Sans/Serif/Mono, Segoe UI or
       Cascadia Code appear as plain names in the stacks only.
     - The remote-declared families are also listed in `BUILTIN_FONTS`, so the
       custom font picker offers and searches them (Linux
-      Biolinum, Liberation Serif, DM Sans, Source Serif 4, WenQuanYi Micro Hei,
-      Sarasa Mono SC, PlemoCJK Term SC) instead of only making them
+      Biolinum, Liberation Serif, Source Serif 4, Sarasa Mono SC, PlemoCJK Term SC)
+      instead of only making them
       available inside the looks that name them. Sarasa Mono SC is marked as
       ligature-capable in `LIGATURE_KNOWN` (it is built on Iosevka), while
       PlemoCJK Term SC is marked as not supporting programming ligatures. Every
@@ -402,7 +404,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.18.5
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.0
 ```
 
 Or install the release tarball from

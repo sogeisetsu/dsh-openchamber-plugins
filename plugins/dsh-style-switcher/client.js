@@ -555,9 +555,9 @@ window.__ModuleLoader__.load({
         id: 'claude',
         shadow: 'soft',
         fonts: {
-          ui: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
-          body: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
-          heading: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          ui: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
+          body: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
+          heading: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
           sessionTitle: '"Anthropic Serif", "Source Serif 4", "Noto Serif SC", serif',
           code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
         },
@@ -1289,7 +1289,7 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
-     * Fonts. Eleven OFL families ship with the plugin; the Host serves     *
+     * Fonts. Eight OFL families ship with the plugin; the Host serves      *
      * them from /style-switcher/assets/fonts and lists installed fonts     *
      * on this machine. Open-source families that are not bundled are       *
      * declared from public CDNs instead of being downloaded into the       *
@@ -1300,7 +1300,7 @@ window.__ModuleLoader__.load({
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.7.0';
+    const FONT_FACE_VERSION = '1.8.0';
     const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
@@ -1317,12 +1317,9 @@ window.__ModuleLoader__.load({
       // so it carries the real SemiBold steps instead.
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
-      { family: 'Lexend', file: 'lexend-400.woff2', weight: 400 },
-      { family: 'Atkinson Hyperlegible', file: 'atkinson-hyperlegible-400.woff2', weight: 400 },
       { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
       { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
       { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
-      { family: 'Source Code Pro', file: 'source-code-pro-400.woff2', weight: 400 },
     ];
 
     const LOCAL_FONT_CSS = FONT_FACES.map(function (face) {
@@ -1343,14 +1340,14 @@ window.__ModuleLoader__.load({
     const REMOTE_FONT_IMPORTS = [
       // Sarasa Mono SC, split into unicode-range woff2 slices.
       'https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css',
-      // DM Sans and Source Serif 4, Latin subsets.
-      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/400.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.1/600.css',
+      // Source Serif 4, Latin subsets.
       'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/500.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.3.2/600.css',
       // The bundled CJK families end at 400/500 (Noto Sans SC) and 400
-      // (Noto Serif SC); only their missing 600 face is fetched remotely.
+      // (Noto Serif SC); only their missing 600 or 500 faces are fetched.
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/500.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
       // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
       'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
@@ -1377,20 +1374,13 @@ window.__ModuleLoader__.load({
         family: 'Liberation Serif', weight: 700, format: 'truetype',
         url: 'https://cdn.jsdelivr.net/npm/@docx-editor.dev/fonts@2.46.0/assets/LiberationSerif-Bold.ttf',
       },
-      // WenQuanYi Micro Hei (Apache-2.0 / GPL with font exception).
-      {
-        family: 'WenQuanYi Micro Hei', weight: 400, format: 'truetype',
-        url: 'https://cdn.jsdelivr.net/gh/lgnliu/wqy-microhei@main/wqy-microhei.ttf',
-      },
     ];
 
     const REMOTE_FONT_FAMILIES = [
       'Linux Biolinum',
       'Liberation Serif',
-      'DM Sans',
       'Source Serif 4',
       'Sarasa Mono SC',
-      'WenQuanYi Micro Hei',
       'PlemoCJK Term SC',
     ];
 
@@ -1410,23 +1400,18 @@ window.__ModuleLoader__.load({
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
-      { id: 'lexend', family: 'Lexend', kinds: ['text'] },
-      { id: 'atkinson-hyperlegible', family: 'Atkinson Hyperlegible', kinds: ['text'] },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
       { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
       { id: 'jetbrains-mono', family: 'JetBrains Mono', kinds: ['code', 'mono'] },
       { id: 'fira-code', family: 'Fira Code', kinds: ['code', 'mono'] },
       { id: 'ibm-plex-mono', family: 'IBM Plex Mono', kinds: ['code', 'mono'] },
-      { id: 'source-code-pro', family: 'Source Code Pro', kinds: ['code', 'mono'] },
       { id: 'cascadia-code', family: 'Cascadia Code', kinds: ['code', 'mono'] },
       { id: 'consolas', family: 'Consolas', kinds: ['code', 'mono'] },
       // Remote-declared open-source families, pickable from the custom font list.
       { id: 'linux-biolinum', family: 'Linux Biolinum', kinds: ['text'] },
       { id: 'liberation-serif', family: 'Liberation Serif', kinds: ['text'] },
-      { id: 'dm-sans', family: 'DM Sans', kinds: ['text'] },
       { id: 'source-serif-4', family: 'Source Serif 4', kinds: ['text'] },
-      { id: 'wenquanyi-micro-hei', family: 'WenQuanYi Micro Hei', kinds: ['text'], cjk: true },
       { id: 'sarasa-mono-sc', family: 'Sarasa Mono SC', kinds: ['code', 'mono'], cjk: true },
       { id: 'plemocjk-term-sc', family: 'PlemoCJK Term SC', kinds: ['code', 'mono'], cjk: true },
     ];
@@ -3712,8 +3697,6 @@ window.__ModuleLoader__.load({
       'fusion-pixel': '缝合像素 12px',
       'noto-sans-sc': '思源黑体',
       'noto-serif-sc': '思源宋体',
-      'atkinson-hyperlegible': 'Atkinson 易读体',
-      'wenquanyi-micro-hei': '文泉驿微米黑',
       'sarasa-mono-sc': '更纱黑体等宽 SC',
     };
 

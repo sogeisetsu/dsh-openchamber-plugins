@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.18.5 | 1.18.4 → **1.18.5** |
+| `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 adds a "Collapse all folders" button matching
@@ -141,6 +141,11 @@ Not in any `v*` tag yet.
 - `dsh-style-switcher` 1.18.5 prepends a custom font to the slot's active
   look-or-host chain instead of replacing it with a built-in fallback stack, so
   the original style fonts remain behind the custom pick as fallbacks.
+- `dsh-style-switcher` 1.19.0 adds the missing 500 faces for Noto Serif SC and
+  Source Serif 4, replaces DM Sans with Inter in the Claude look, and removes
+  fonts that no look used and no longer serve a purpose: bundled Lexend,
+  Atkinson Hyperlegible and Source Code Pro, plus CDN-loaded DM Sans and
+  WenQuanYi Micro Hei.
 - `dsh-style-switcher` 1.14.3 organizes its bundled fonts into `fonts/`
   (`.woff2`) and its artwork into `artwork/` (`.svg`) alongside the existing
   `licenses/`, and updates the Host asset route, stylesheet URLs, and docs to
