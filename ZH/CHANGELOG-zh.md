@@ -29,7 +29,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
-| `dsh-style-switcher` | 1.18.5 | 1.18.4 → **1.18.5** |
+| `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
 - `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
@@ -115,6 +115,10 @@
 - `dsh-style-switcher` 1.18.5 修复自定义字体把整个字体链替换成内置兜底链的
   问题：自定义字体现在排在当前外观或宿主的字体链最前面，原风格字体保留在
   后面继续作为回退。
+- `dsh-style-switcher` 1.19.0 为 Noto Serif SC 和 Source Serif 4 补齐缺失的
+  500 字重，把 Claude 的 DM Sans 换成 Inter，并移除没有任何外观使用、也已无
+  用途的字体：随包的 Lexend、Atkinson Hyperlegible、Source Code Pro，以及从
+  CDN 加载的 DM Sans、文泉驿微米黑。
 - `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
   插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
   Host 资源路由、样式表 URL 与文档；资源文件内容不变。

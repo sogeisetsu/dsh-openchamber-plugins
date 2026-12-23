@@ -19,12 +19,9 @@ served (to the page only) by the Host half at
 | `fonts/ibm-plex-sans-400.woff2` | IBM Plex Sans 400 | `@fontsource/ibm-plex-sans@5.2.5` | 22,588 |
 | `fonts/ibm-plex-sans-500.woff2` | IBM Plex Sans 500 | `@fontsource/ibm-plex-sans@5.2.5` | 24,184 |
 | `fonts/ibm-plex-sans-600.woff2` | IBM Plex Sans 600 | `@fontsource/ibm-plex-sans@5.2.5` | 24,252 |
-| `fonts/lexend-400.woff2` | Lexend 400 | `@fontsource/lexend@5.2.5` | 14,476 |
-| `fonts/atkinson-hyperlegible-400.woff2` | Atkinson Hyperlegible 400 | `@fontsource/atkinson-hyperlegible@5.2.5` | 17,184 |
 | `fonts/jetbrains-mono-400.woff2` | JetBrains Mono 400 | `@fontsource/jetbrains-mono@5.2.5` | 21,168 |
 | `fonts/fira-code-400.woff2` | Fira Code 400 | `@fontsource/fira-code@5.2.5` | 23,352 |
 | `fonts/ibm-plex-mono-400.woff2` | IBM Plex Mono 400 | `@fontsource/ibm-plex-mono@5.2.5` | 14,812 |
-| `fonts/source-code-pro-400.woff2` | Source Code Pro 400 | `@fontsource/source-code-pro@5.2.5` | 11,048 |
 
 The licence texts are in `licenses/<package>-OFL.txt`. `Cascadia Code` and
 `Consolas` are offered by the picker through the system font family name; they

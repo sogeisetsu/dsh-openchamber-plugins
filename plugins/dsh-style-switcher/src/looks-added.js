@@ -209,9 +209,9 @@
         id: 'claude',
         shadow: 'soft',
         fonts: {
-          ui: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
-          body: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
-          heading: '"Anthropic Sans", "DM Sans", "Noto Sans SC", sans-serif',
+          ui: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
+          body: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
+          heading: '"Anthropic Sans", "Inter", "Noto Sans SC", sans-serif',
           sessionTitle: '"Anthropic Serif", "Source Serif 4", "Noto Serif SC", serif',
           code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
         },

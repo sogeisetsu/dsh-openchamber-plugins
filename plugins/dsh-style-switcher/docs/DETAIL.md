@@ -22,8 +22,8 @@ and is saved on this device.
   falls through the chain, with a specimen that renders all five at once. The
   session title has its own weight picker whose value shows up live in the
   preview.
-- **Sixteen bundled OFL font files across eleven families** (Noto Sans/Serif SC,
-  Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code, Inter and others)
+- **Thirteen bundled OFL font files across eight families** (Noto Sans/Serif SC,
+  Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code and Inter)
   plus open-source style families fetched on demand from public CDNs and
   everything installed on this machine.
 - **Settings stay in charge of their own fonts**: **Settings → General** is the

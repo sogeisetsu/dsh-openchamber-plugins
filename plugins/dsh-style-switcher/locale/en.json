@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Visual styles",
-    "description": "Adds a Visual styles panel to the left sidebar with eighteen curated looks (pixel, eye comfort, Mushroom Kingdom, Los Santos, sakura, deep sea, newsprint, Claude, Open Code, Jinan, Paris, IBM, ZCode and more), separate light and dark picks, sixteen bundled OFL fonts (Noto Sans/Serif SC, Fusion Pixel, IBM Plex, JetBrains Mono and others), open-source style fonts loaded on demand from public CDNs, and a CSS-only custom-font override for the interface, conversation body, headings and code, which can also use fonts installed on this machine. The sidebar terminal keeps its font in Settings.",
+    "description": "Adds a Visual styles panel to the left sidebar with eighteen curated looks (pixel, eye comfort, Mushroom Kingdom, Los Santos, sakura, deep sea, newsprint, Claude, Open Code, Jinan, Paris, IBM, ZCode and more), separate light and dark picks, thirteen bundled OFL fonts (Noto Sans/Serif SC, Fusion Pixel, IBM Plex, JetBrains Mono, Fira Code, Inter and IBM Plex Mono), open-source style fonts loaded on demand from public CDNs, and a CSS-only custom-font override for the interface, conversation body, headings and code, which can also use fonts installed on this machine. The sidebar terminal keeps its font in Settings.",
     "detail": "docs/DETAIL.md"
   }
 }
