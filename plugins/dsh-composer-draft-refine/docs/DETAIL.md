@@ -7,6 +7,10 @@ place and the button becomes Undo.
 
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
+- The model route is read only from the session's `assistant/message` and
+  `request/header` events (or the configured default model), and uses that
+  model's lowest advertised reasoning effort when there is one; otherwise
+  it lets the adapter default apply.
 - The rewrite preserves intent, scope, facts and the draft's own language.
   It may only clarify from the draft or recent conversation (restoring the
   explicit topic and existing constraints), never expanding scope by

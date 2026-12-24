@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-composer-draft-refine` | 0.2.0 | 0.1.5 → **0.2.0** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -32,6 +32,16 @@
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.2.0 让改写严格锚定草稿与近期对话：中英文
+  系统提示词禁止按「最佳实践」扩展范围（不新增技术栈、框架、非功能需求、
+  测试类型或覆盖面），并附正反例。模型路由只取自 `assistant/message` 与
+  `request/header`，仅当该模型公布推理档位时显式传入最低一档，否则省略该字段
+  以沿用适配器默认值。会话折叠保留正在进行的一轮与已完成轮（只有
+  `turn/end` 的 `reason.kind === 'completed'` 才归档），只读取最终助手消息里的
+  文本块并跳过影子替换事件，按新到旧分配 6,000 字符预算并做确定性的线索保留
+  摘录，另加独立上限的脱敏工具/命令输出摘要。成功响应返回 `contextUsed`、
+  `contextTruncated` 与 `contextError`；非 `NOT_FOUND` 的读取失败返回可重试的
+  `context-error` 与对应中英文状态提示，上下文被裁剪时显示短暂状态提示。
 - `dsh-files-show-hidden` 0.2.0 新增「折叠所有文件夹」按钮，对齐 OpenChamber
   文件树唯一的折叠全部动作（没有展开全部）：文件页里位于头部眼睛开关之后，
   文件预览旁则通过 portal 注入文件树搜索栏。按钮先按文档顺序折叠最后一个

@@ -22,8 +22,10 @@ repository's one-capability rule and the backlog idea in
 - If you edit, send, or switch sessions while a rewrite is in flight,
   the result is discarded with a short status note; your newer input is
   never overwritten.
-- Failures (no model, timeout, provider error, …) show a one-line status
-  beside the button and leave the draft untouched.
+- Failures (no model, timeout, provider error, `context-error`, …) show a
+  one-line status beside the button and leave the draft untouched. When a
+  successful rewrite had to trim older context, a transient status says
+  older context was trimmed.
 
 ## Boundaries of this version
 
@@ -34,8 +36,14 @@ repository's one-capability rule and the backlog idea in
   range; masking chips for the model is future work, not this version.
 - **Attachments are untouched.** Only draft text is replaced.
 - **Model follows the session.** There is no separate auxiliary-model
-  setting yet: the rewrite uses the route of the most recent
-  request/assistant in the session log, else the configured default model.
+  setting: the route is read only from main-conversation
+  `assistant/message` (`message.source`) and `request/header`
+  (`header.config`), latest wins, else `agentDefaultModel.currentSelection()`.
+  Tool results and other events cannot hijack the route. When that model
+  advertises reasoning efforts, the lowest `efforts[0].id` is passed
+  explicitly; if the metadata lookup fails, reasoning is absent or the
+  effort list is empty, `reasoningEffort` is omitted and the adapter
+  default applies (no invented "off" value, no cross-model effort).
 - **Long drafts are refused** past 12,000 characters rather than risk a
   truncated rewrite replacing them.
 - **Privacy:** the draft text plus up to 6,000 characters of reference-only
@@ -66,13 +74,21 @@ repository's one-capability rule and the backlog idea in
 - **Host** registers one same-origin route,
   `POST /api/dsh-composer-draft-refine/enhance`
   (`ctx.connection.fetch.register`, the same carrier pattern as
-  `dsh-ai-rename`). It folds the session log for the latest model route
-  and last completed turn, then runs one auxiliary call through
-  `ctx.llm.prepareCall(...).stream(...)` at the route's lowest reasoning
-  effort, collecting `text-delta` chunks only. Output budgets ladder
-  2048 → 4096; a `max-tokens` finish is never applied as a truncated
-  draft. Optional services are read with `ctx.get`, so a missing `llm`
-  yields an explicit `ai-unavailable` reason instead of a dead bundle.
+  `dsh-ai-rename`). It folds session events into the current in-progress
+  turn and recent completed turns (only `turn/end` with
+  `reason.kind === 'completed'` archives; shadow replacement events are
+  skipped), allocates a 6,000-character budget newest to oldest with
+  deterministic clue-preserving excerpts, and adds a separate capped
+  (1,200-character) redacted summary of the most recent turn's
+  tool/command outputs. It then runs one auxiliary call through
+  `ctx.llm.prepareCall(...).stream(...)`, collecting `text-delta` chunks
+  only. Output budgets ladder 2048 → 4096; a `max-tokens` finish is never
+  applied as a truncated draft. Success reports `contextUsed`,
+  `contextTruncated` and `contextError`; a non-`NOT_FOUND` session read
+  throw returns an explicit retryable `context-error` instead of silently
+  falling back. Optional services are read with `ctx.get`, so a missing
+  `llm` yields `ai-unavailable` and a missing `sessionQuery` yields zero
+  context rather than a dead bundle.
 - **Rewrite rules** (system prompt, zh/en by UI locale; output language
   always follows the draft): same request, never answered or executed;
   preserve intent, facts, negations, quantities, order, paths, code and
@@ -119,11 +135,14 @@ node plugins/dsh-composer-draft-refine/scripts/test-host.mjs
 node plugins/dsh-composer-draft-refine/scripts/test-client.mjs
 ```
 
-`test-host.mjs` exercises the Host pure functions (prompt building,
-output cleaning, session folding, mutation-free). `test-client.mjs`
-lifts the `BEGIN/END PURE REFINE` section out of `client.js` and checks
-the span/discard rules, plus en/zh dictionary completeness against every
-key the Client uses.
+`test-host.mjs` exercises the Host pure functions and the real `enhance`
+call path (prompt scope rules, text extraction, clue-aware excerpts,
+multi-turn folding and budget truncation, redacted tool summaries,
+main-event-only routing, lowest-effort selection and omission,
+context metadata and read failures). `test-client.mjs` lifts the
+`BEGIN/END PURE REFINE` section out of `client.js` and checks the
+span/discard rules, reason-to-hint mapping, plus en/zh dictionary
+completeness against every key the Client uses.
 
 ## Uninstall
 

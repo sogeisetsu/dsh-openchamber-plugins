@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
+| `dsh-composer-draft-refine` | 0.2.0 | 0.1.5 → **0.2.0** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,22 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.2.0 keeps rewrites anchored to the draft and
+  recent conversation: the zh/en system prompts forbid expanding scope by
+  "best practice" (no new tech stack, framework, non-functional requirement,
+  test type or coverage) and carry positive/negative examples. The model
+  route now comes only from `assistant/message` and `request/header`, and
+  the lowest advertised reasoning effort is passed explicitly only when the
+  route advertises one (otherwise omitted so the adapter default applies).
+  Session folding keeps the current turn plus completed turns (only
+  `turn/end` with `reason.kind === 'completed'` archives), reads only text
+  blocks from final assistant messages while skipping shadow replacements,
+  allocates a 6,000-character budget newest-to-oldest with deterministic
+  clue-aware excerpts, and adds a separate capped redacted summary of the
+  most recent turn's tool/command output. Success reports `contextUsed`,
+  `contextTruncated` and `contextError`; a non-`NOT_FOUND` read failure
+  returns a retryable `context-error` with a matching zh/en status hint,
+  and trimmed context shows a transient status note.
 - `dsh-files-show-hidden` 0.2.0 adds a "Collapse all folders" button matching
   OpenChamber's single collapse-all file-tree action (there is no expand-all):
   it sits in the files page header after the hidden-files eye and is portaled
