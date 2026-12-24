@@ -149,26 +149,30 @@ function isHumanMessage(data) {
   return kind === 'human' || kind === 'user' || kind === 'direct' || kind === 'prompt';
 }
 
-/** Read `provider`/`model` from any of the shapes used by session events. */
-function routeOf(data) {
-  if (data === null || typeof data !== 'object') return undefined;
-  const candidates = [
-    data, data.message, data.message?.source, data.source,
-    data.header, data.header?.config, data.model, data.selection, data.modelSelection,
-  ];
-  for (const item of candidates) {
-    if (item === null || typeof item !== 'object') continue;
-    const provider = item.provider;
-    const model = item.model;
-    if (typeof provider === 'string' && provider.length > 0
-      && typeof model === 'string' && model.length > 0) return { provider, model };
-  }
+/** Read `provider`/`model` from one exact route object. */
+function pickRoute(value) {
+  if (value === null || typeof value !== 'object') return undefined;
+  const provider = value.provider;
+  const model = value.model;
+  if (typeof provider === 'string' && provider.length > 0
+    && typeof model === 'string' && model.length > 0) return { provider, model };
   return undefined;
 }
 
 /**
- * Fold raw session events into what the rewrite needs: the most recent
- * model route seen anywhere, and the last completed turn's texts.
+ * Only main-conversation route sources count: the committed assistant
+ * message's `message.source`, and `request/header`'s `header.config`.
+ * Tool results, attempts and arbitrary event fields can never hijack the route.
+ */
+function routeFromEvent(event, data) {
+  if (event.type === 'assistant/message') return pickRoute(data.message?.source);
+  if (event.type === 'request/header') return pickRoute(data.header?.config);
+  return undefined;
+}
+
+/**
+ * Fold raw session events into what the rewrite needs: the latest
+ * main-conversation model route, and the last completed turn's texts.
  * Pure and exported for direct unit testing.
  */
 export function foldSession(events) {
@@ -180,7 +184,7 @@ export function foldSession(events) {
     const event = envelope?.event ?? envelope;
     if (event === null || typeof event !== 'object') continue;
     const data = event.data ?? {};
-    const found = routeOf(data) ?? routeOf(event);
+    const found = routeFromEvent(event, data);
     if (found !== undefined) route = found;
     if (event.type === 'turn/start') {
       current = { user: '', assistant: '' };
@@ -210,18 +214,32 @@ function eventsOf(logSnapshot) {
   return [];
 }
 
+/**
+ * Build one auxiliary call config: pass the lowest advertised reasoning
+ * effort explicitly when the model advertises one, and omit the field
+ * otherwise (query failure, no reasoning metadata, empty efforts) so the
+ * adapter default applies. Never invents an "off"/false effort and never
+ * forwards an effort chosen for a different model.
+ */
+export async function prepareCallConfig(llm, route, maxTokens, signal) {
+  const config = { provider: route.provider, model: route.model, maxTokens };
+  if (typeof llm?.resolveModelInfo !== 'function') return config;
+  let info;
+  try {
+    info = await llm.resolveModelInfo(route.provider, route.model, signal);
+  } catch {
+    return config;
+  }
+  const effort = info?.reasoning?.efforts?.[0]?.id;
+  return typeof effort === 'string' && effort.length > 0
+    ? { ...config, reasoningEffort: effort }
+    : config;
+}
+
 /** Run one auxiliary rewrite call and report text plus finish kind. */
 async function runRewriteCall(llm, route, system, userText, sessionId, maxTokens, signal) {
-  const call = await llm.prepareCall(
-    { provider: route.provider, model: route.model, maxTokens },
-    signal,
-    // Auxiliary rewrites ask for the least reasoning effort when the route
-    // advertises one, so the budget goes to visible text.
-    (controls, model) => {
-      const effort = model?.reasoning?.efforts?.[0]?.id;
-      return effort === undefined ? controls : { ...controls, reasoningEffort: effort };
-    },
-  );
+  const config = await prepareCallConfig(llm, route, maxTokens, signal);
+  const call = await llm.prepareCall(config, signal);
   let text = '';
   let finishKind = 'unknown';
   for await (const chunk of call.stream({
@@ -239,7 +257,7 @@ async function runRewriteCall(llm, route, system, userText, sessionId, maxTokens
 }
 
 /** Validate the request and run the rewrite; always returns a reason-coded result. */
-async function enhance(ctx, payload) {
+export async function enhance(ctx, payload) {
   const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : '';
   const draft = typeof payload?.draft === 'string' ? payload.draft : '';
   if (sessionId === '' || typeof payload?.draft !== 'string') return { ok: false, error: REASON.BAD_REQUEST };
