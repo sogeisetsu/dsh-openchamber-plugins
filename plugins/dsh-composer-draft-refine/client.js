@@ -50,6 +50,8 @@ window.__ModuleLoader__.load({
 				hintTokenLimit: "The model ran out of output budget; try again.",
 				hintTimeout: "Refinement timed out; try again.",
 				hintProviderError: "The model request failed; try again.",
+				hintContextError: "Could not read session context; try again.",
+				contextTruncated: "Older context was trimmed for this refinement.",
 			},
 			zh: {
 				optimize: "优化草稿",
@@ -70,6 +72,8 @@ window.__ModuleLoader__.load({
 				hintTokenLimit: "模型输出额度不足，请重试。",
 				hintTimeout: "优化超时，请重试。",
 				hintProviderError: "模型请求失败，请重试。",
+				hintContextError: "读取会话上下文失败，请重试。",
+				contextTruncated: "本次优化已裁剪较早的上下文。",
 			},
 		};
 
@@ -136,6 +140,7 @@ window.__ModuleLoader__.load({
 				case "token-limit": return "hintTokenLimit";
 				case "timeout": return "hintTimeout";
 				case "provider-error": return "hintProviderError";
+				case "context-error": return "hintContextError";
 				default: return "failed";
 			}
 		}
@@ -286,6 +291,7 @@ window.__ModuleLoader__.load({
 					}
 					cacheRef.current = { sessionId: snapshot.sessionId, original, enhanced };
 					setMode("undo");
+					if (data.contextTruncated === true) showStatus("contextTruncated");
 				} catch {
 					if (!mountedRef.current) return;
 					setMode("optimize");

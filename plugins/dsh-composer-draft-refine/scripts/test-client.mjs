@@ -56,9 +56,10 @@ check('discard reasons: session switch and any draft/rev change discard', () => 
 });
 
 check('every host reason maps to a hint key, unknown falls back to failed', () => {
-  for (const code of ['bad-request', 'empty-draft', 'too-long', 'not-found', 'no-model', 'ai-unavailable', 'empty-output', 'token-limit', 'timeout', 'provider-error']) {
+  for (const code of ['bad-request', 'empty-draft', 'too-long', 'not-found', 'no-model', 'ai-unavailable', 'empty-output', 'token-limit', 'timeout', 'provider-error', 'context-error']) {
     assert.match(hintKeyFor(code), /^hint[A-Z]/, code);
   }
+  assert.equal(hintKeyFor('context-error'), 'hintContextError');
   assert.equal(hintKeyFor(undefined), 'failed');
   assert.equal(hintKeyFor('whatever'), 'failed');
 });
@@ -74,6 +75,7 @@ check('en and zh dictionaries carry identical keys and cover every used key', ()
   const enKeys = keysOf(enBlock);
   const zhKeys = keysOf(zhBlock);
   assert.deepEqual(enKeys, zhKeys);
+  assert.ok(enKeys.includes('hintContextError') && enKeys.includes('contextTruncated'));
   const used = new Set([...source.matchAll(/(?:translate|showStatus)\("(\w+)"/g)].map((m) => m[1]));
   for (const key of used) assert.ok(enKeys.includes(key), `missing locale key: ${key}`);
   for (const key of enKeys) {

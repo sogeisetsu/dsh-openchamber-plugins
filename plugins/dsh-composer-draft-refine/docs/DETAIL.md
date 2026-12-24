@@ -7,11 +7,26 @@ place and the button becomes Undo.
 
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
+- The model route is read only from the session's `assistant/message` and
+  `request/header` events (or the configured default model), and uses that
+  model's lowest advertised reasoning effort when there is one; otherwise
+  it lets the adapter default apply.
 - The rewrite preserves intent, scope, facts and the draft's own language.
-  It may add execution steps, coverage and output shape where the request
-  implies them, but invents no facts the user did not state.
-- The most recent completed turn is passed as reference-only context so
-  pronouns and pointers in the draft resolve correctly.
+  It may only clarify from the draft or recent conversation (restoring the
+  explicit topic and existing constraints), never expanding scope by
+  "best practice" with a tech stack, framework, non-functional requirement
+  or test type, and invents no facts the user did not state.
+- Recent turns (the current in-progress turn plus completed turns, newest
+  first, within a 6,000-character budget) are passed as reference-only
+  context so pronouns and pointers in the draft resolve correctly. Older
+  text is dropped or clue-preserving-excerpted; hint text reports when
+  context was trimmed.
+- A redacted summary of the most recent turn's tool/command output (errors,
+  failed tests, exit codes, key diff lines and file lists only) rides along
+  as tool data, reference-only; binary, base64 and oversized logs are
+  skipped, and URL userinfo and token/credential patterns are redacted.
+- A session read failure (other than "not found") stops the rewrite with a
+  retryable `context-error` rather than sending partial context.
 - Drafts containing reference chips (files, skills, quotes) are not
   rewritten in this version, so no chip can be mangled by the model.
 - Attachments are untouched: only the draft text is replaced.
