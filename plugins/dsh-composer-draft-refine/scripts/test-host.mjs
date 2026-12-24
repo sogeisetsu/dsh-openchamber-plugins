@@ -13,7 +13,9 @@ import {
   buildUserText,
   cleanEnhanced,
   enhance,
+  excerpt,
   foldSession,
+  textOf,
 } from '../index.js';
 
 let passed = 0;
@@ -83,7 +85,7 @@ check('cleaning drops reasoning tags and a whole-text fence, keeps quotes', () =
   assert.equal(cleanEnhanced('  plain  '), 'plain');
 });
 
-check('folding keeps the latest main-conversation route and the last completed turn only', () => {
+check('folding keeps the latest route, current turn and completed turns newest-first', () => {
   const events = [
     { type: 'turn/start', data: { turn: 1 } },
     { type: 'user/message', data: { content: [{ type: 'text', text: 'first ask' }] } },
@@ -98,8 +100,20 @@ check('folding keeps the latest main-conversation route and the last completed t
   ];
   const folded = foldSession(events);
   assert.deepEqual(folded.route, { provider: 'p2', model: 'm2' });
-  assert.equal(folded.lastTurn.user, 'second ask from text');
-  assert.equal(folded.lastTurn.assistant, 'second answer');
+  assert.equal(folded.current.user, 'unfinished ask');
+  assert.equal(folded.turns.length, 3);
+  assert.equal(folded.turns[0].current, true);
+  assert.equal(folded.turns[0].user, 'unfinished ask');
+  assert.equal(folded.turns[1].user, 'second ask from text');
+  assert.equal(folded.turns[1].assistant, 'second answer');
+  assert.equal(folded.turns[2].user, 'first ask');
+  assert.equal(folded.contextTruncated, false);
+  assert.equal(folded.contextUsed, 'unfinished ask'.length + 'second ask from text'.length + 'second answer'.length + 'first ask'.length + 'first answer'.length);
+  const text = buildUserText(folded, 'my draft');
+  assert.ok(text.indexOf('--- Current turn ---') < text.indexOf('--- Completed turn 2 ---'));
+  assert.ok(text.indexOf('--- Completed turn 2 ---') < text.indexOf('--- Completed turn 1 ---'));
+  assert.match(text, /User: unfinished ask/);
+  assert.match(text, /Assistant: second answer/);
 });
 
 check('route reads assistant/message.message.source and request/header.header.config, latest wins', () => {
@@ -123,12 +137,119 @@ check('forged tool/result or legacy data.source cannot hijack the route', () => 
 
 check('folding ignores non-human user messages for context text', () => {
   const events = [
-    { type: 'turn/start', data: {} },
+    { type: 'turn/start', data: { turn: 1 } },
     { type: 'user/message', data: { content: 'injected context', source: { kind: 'system-prompt' } } },
     { type: 'user/message', data: { content: 'real ask' } },
-    { type: 'turn/end', data: {} },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
   ];
-  assert.equal(foldSession(events).lastTurn.user, 'real ask');
+  const folded = foldSession(events);
+  assert.equal(folded.turns.length, 1);
+  assert.equal(folded.turns[0].user, 'real ask');
+});
+
+check('only completed turn/end archives a turn; other end reasons are skipped', () => {
+  for (const kind of ['aborted', 'error', 'blocked', 'max-tokens', 'interrupted', 'forked']) {
+    const events = [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'user/message', data: { content: 'keep me' } },
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'keep answer' }] } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      { type: 'turn/start', data: { turn: 2 } },
+      { type: 'user/message', data: { content: 'drop me' } },
+      { type: 'turn/end', data: { turn: 2, reason: { kind } } },
+    ];
+    const folded = foldSession(events);
+    assert.equal(folded.turns.length, 1, kind);
+    assert.equal(folded.turns[0].user, 'keep me', kind);
+    assert.equal(folded.current, undefined, kind);
+    assert.ok(!buildUserText(folded, 'draft').includes('drop me'), kind);
+  }
+});
+
+check('context budget allocates newest to oldest and exposes truncation', () => {
+  const events = [];
+  for (let turn = 1; turn <= 8; turn += 1) {
+    events.push({ type: 'turn/start', data: { turn } });
+    events.push({ type: 'user/message', data: { content: `U${turn} ` + 'x'.repeat(1100) } });
+    events.push({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: `A${turn} ` + 'y'.repeat(1100) }] } } });
+    events.push({ type: 'turn/end', data: { turn, reason: { kind: 'completed' } } });
+  }
+  const folded = foldSession(events);
+  assert.equal(folded.contextTruncated, true);
+  assert.ok(folded.contextUsed <= 6000, `used ${folded.contextUsed}`);
+  assert.ok(folded.turns.length < 8);
+  assert.ok(folded.turns[0].user.startsWith('U8 '));
+  assert.ok(!buildUserText(folded, 'draft').includes('U1 '));
+});
+
+check('shadow replacement events are skipped for the human-visible transcript', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', surfaceOp: { op: 'replace', startSeq: 0, endSeq: 0 }, data: { content: 'COMPACTION_SUMMARY' } },
+    { type: 'user/message', surfaceOp: 'append', data: { content: 'real human ask' } },
+    { type: 'assistant/message', surfaceOp: { op: 'replace', startSeq: 1, endSeq: 2 }, data: { message: { content: [{ type: 'text', text: 'SHADOW_ANSWER' }] } } },
+    { type: 'assistant/message', surfaceOp: 'append', data: { message: { content: [{ type: 'text', text: 'real answer' }] } } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const text = buildUserText(foldSession(events), 'draft');
+  assert.ok(text.includes('real human ask'));
+  assert.ok(text.includes('real answer'));
+  assert.ok(!text.includes('COMPACTION_SUMMARY'));
+  assert.ok(!text.includes('SHADOW_ANSWER'));
+});
+
+check('textOf accepts only strings and text blocks', () => {
+  assert.equal(textOf('  hi  '), 'hi');
+  assert.equal(textOf([{ type: 'text', text: 'a' }, { type: 'reasoning', text: 'secret' }, { type: 'tool_use', name: 'x' }, { type: 'text', text: 'b' }]), 'a\nb');
+  assert.equal(textOf([{ type: 'reasoning', text: 'secret' }]), '');
+  assert.equal(textOf({ text: 'not a block list' }), '');
+});
+
+check('final assistant answer wins; reasoning blocks, streams and attempts never leak', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: 'ask' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'intermediate draft' }] } } },
+    { type: 'assistant/attempt', data: { stream: [{ type: 'text-delta', text: 'ATTEMPT_LEAK' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'REASONING_LEAK' }, { type: 'text', text: 'FINAL_ANSWER' }] }, stream: [{ type: 'text-delta', text: 'STREAM_LEAK' }] } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const folded = foldSession(events);
+  assert.equal(folded.turns[0].assistant, 'FINAL_ANSWER');
+  const text = buildUserText(folded, 'draft');
+  assert.ok(text.includes('FINAL_ANSWER'));
+  for (const leak of ['intermediate draft', 'ATTEMPT_LEAK', 'REASONING_LEAK', 'STREAM_LEAK']) {
+    assert.ok(!text.includes(leak), `leaked ${leak}`);
+  }
+});
+
+check('excerpt keeps clues deterministically with head/tail fallback and truncated flag', () => {
+  const long = 'HEAD_START ' + 'padding '.repeat(120) + '方案三 的第 2 点 对应错误码 E42 位于 src/test-host.mjs 的 foldSession() 中 ' + 'padding '.repeat(120) + 'TAIL_END';
+  const a = excerpt(long, 400);
+  const b = excerpt(long, 400);
+  assert.deepEqual(a, b);
+  assert.equal(a.truncated, true);
+  assert.ok(a.text.length <= 400);
+  for (const clue of ['HEAD_START', 'TAIL_END', '方案三', '第 2 点', '错误码 E42', 'src/test-host.mjs', 'foldSession()']) {
+    assert.ok(a.text.includes(clue), `missing clue: ${clue}`);
+  }
+  assert.deepEqual(excerpt('short', 400), { text: 'short', truncated: false });
+});
+
+check('long reply clues survive into the model context', () => {
+  const answer = 'filler '.repeat(300) + '按方案三执行，第 2 点失败，错误码 E42，详见 src/test-host.mjs' + ' filler '.repeat(300);
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: 'what failed?' } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: answer }] } } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const folded = foldSession(events);
+  assert.equal(folded.contextTruncated, true);
+  const text = buildUserText(folded, 'draft');
+  for (const clue of ['方案三', '第 2 点', '错误码 E42', 'src/test-host.mjs']) {
+    assert.ok(text.includes(clue), `missing clue: ${clue}`);
+  }
 });
 
 check('draft cap is a sane positive bound', () => {
