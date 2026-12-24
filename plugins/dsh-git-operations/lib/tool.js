@@ -32,6 +32,8 @@ import {
 import {
   buildCredentialHint,
   buildFailureHints,
+  isNetworkFailure,
+  isSuccessfulResult,
   isTransientNetworkFailure,
 } from './hints.js'
 import {
@@ -479,11 +481,7 @@ export function apply(ctx, config = {}) {
         let notRunCount = parts.notRunCount
         const localSucceeded = failedCount === 0
           && notRunCount === 0
-          && localResult.exitCode === 0
-          && localResult.timedOut !== true
-          && localResult.aborted !== true
-          && localResult.sandbox?.denied !== true
-          && localResult.sandbox?.runnerFailed !== true
+          && isSuccessfulResult(localResult)
         if (!localSucceeded) {
           notRunCount += 1
           blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
@@ -507,8 +505,10 @@ export function apply(ctx, config = {}) {
             const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
               localPath: pushLocalPaths.length > 0,
             })
-            const pushText = `${pushResult.stdout?.text ?? ''}\n${pushResult.stderr?.text ?? ''}`
-            const pushProxyInfo = isTransientNetworkFailure(pushText)
+            const pushProxyInfo = isNetworkFailure(pushResult, {
+              command: 'push',
+              localPath: pushLocalPaths.length > 0,
+            })
               ? await resolveNetworkProxy()
               : undefined
             const pushHints = buildFailureHints(pushResult, {
@@ -519,6 +519,7 @@ export function apply(ctx, config = {}) {
               localPath: pushLocalPaths.length > 0,
               localPaths: pushLocalPaths,
               credentialHintAdded: pushWithCredential !== pushBase,
+              proxySource: pushProxyInfo?.source,
               proxy: pushProxyInfo?.proxy,
             })
             blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
@@ -607,12 +608,12 @@ export function apply(ctx, config = {}) {
       const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       let hintProxyInfo = proxyInfo
-      if (hintProxyInfo === undefined) {
-        const finalText = `${result.stdout?.text ?? ''}\n${result.stderr?.text ?? ''}`
-        if (isTransientNetworkFailure(finalText)) hintProxyInfo = await resolveNetworkProxy()
+      if (hintProxyInfo === undefined
+        && isNetworkFailure(result, { command, localPath: localPaths.length > 0 })) {
+        hintProxyInfo = await resolveNetworkProxy()
       }
       return finalizeToolText(withCredential + buildFailureHints(result, {
-        mode, assist, command, retried, proxyRetried, proxySource: proxyInfo?.source,
+        mode, assist, command, retried, proxyRetried, proxySource: hintProxyInfo?.source,
         proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
       }) + workspaceLabelHint + labelRepairNote + provisioningNote)

@@ -36,6 +36,8 @@ import {
   isAllowedChainPushCommand,
   isWorkspaceLabelFailure,
   isPartialPushFailure,
+  isNetworkFailure,
+  isSuccessfulResult,
   classifySandboxRunnerFailure,
   compactGitStdout,
   compactResultForCommand,
@@ -409,6 +411,63 @@ test('isTransientNetworkFailure matches the four known signatures', () => {
   assert.equal(isTransientNetworkFailure('fatal: not a git repository'), false)
 })
 
+test('isTransientNetworkFailure matches TLS, EOF, curl 35/56 but excludes certificate verification errors', () => {
+  for (const line of [
+    'fatal: unable to access https://github.com/a/b.git/: TLS connect error: connection reset',
+    'error: RPC failed; curl 35 SSL connect error',
+    'error: RPC failed; curl 56 OpenSSL SSL_read: SSL_ERROR_SYSCALL',
+    'fatal: unexpected eof while reading',
+  ]) {
+    assert.equal(isTransientNetworkFailure(line), true, line)
+    assert.match(buildFailureHints({
+      stdout: { text: '' }, stderr: { text: line }, exitCode: 128,
+    }, { mode: 'danger-full-access', command: 'fetch' }), /network connection failed/, line)
+  }
+  for (const line of [
+    'fatal: unable to access https://github.com/a/b.git/: SSL certificate problem: unable to get local issuer certificate',
+    'fatal: unable to access https://github.com/a/b.git/: self-signed certificate',
+    'fatal: unable to access https://github.com/a/b.git/: certificate verify failed',
+    'error: RPC failed; curl 35 OpenSSL SSL_connect: certificate verify failed',
+  ]) {
+    assert.equal(isTransientNetworkFailure(line), false, line)
+    assert.equal(buildFailureHints({
+      stdout: { text: '' }, stderr: { text: line }, exitCode: 128,
+    }, { mode: 'danger-full-access', command: 'fetch' }), '', line)
+  }
+})
+
+test('isNetworkFailure includes timed-out network commands but excludes local and non-network commands', () => {
+  const timedOut = { stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true }
+  assert.equal(isNetworkFailure(timedOut, { command: 'push' }), true)
+  assert.equal(isNetworkFailure(timedOut, { command: 'fetch' }), true)
+  assert.equal(isNetworkFailure(timedOut, { command: 'push', localPath: true }), false)
+  assert.equal(isNetworkFailure(timedOut, { command: 'commit' }), false)
+  assert.equal(isNetworkFailure({
+    stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
+  }, { command: 'fetch', localPath: true }), false)
+  assert.equal(isSuccessfulResult(timedOut), false)
+  assert.equal(isSuccessfulResult({ ...timedOut, exitCode: 0 }), false)
+  assert.equal(isSuccessfulResult({ stdout: { text: '' }, stderr: { text: '' }, exitCode: 0 }), true)
+})
+
+test('buildFailureHints retry notes follow the final result state, not the output text', () => {
+  const succeededWithNetworkText = {
+    stdout: { text: 'fatal: Could not connect to server\n' }, stderr: { text: '' }, exitCode: 0,
+  }
+  assert.match(buildFailureHints(succeededWithNetworkText, { command: 'fetch', retried: true }),
+    /retried once and succeeded/)
+  const timedOut = { stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true }
+  assert.match(buildFailureHints(timedOut, { command: 'fetch', retried: true }),
+    /retried once, still failing/)
+  assert.match(buildFailureHints(timedOut, {
+    command: 'fetch', retried: true, proxyRetried: true, proxySource: 'configured',
+  }), /retried once via the configured fallback proxy, still failing/)
+  assert.match(buildFailureHints(timedOut, {
+    command: 'fetch', retried: true, proxyRetried: true, proxySource: 'system',
+  }),
+    /retried once via the detected proxy, still failing/)
+})
+
 test('buildNetworkHint labels the placeholder as an example when no proxy is known', () => {
   const hint = buildNetworkHint()
   assert.match(hint, /"-c", "http\.proxy=<proxy-url>"/)
@@ -610,6 +669,70 @@ await testAsync('apply shows network hints under full access when the retry stil
   assert.match(text, /network connection failed/)
   assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
   assert.doesNotMatch(text, /the sandbox cannot write this path/)
+})
+
+await testAsync('apply shows the configured proxy hint when a push args call times out', async () => {
+  const timedOut = () => ({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
+  })
+  const { tool, state } = fakeSandboxContext(
+    [timedOut(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
+  assert.equal(state.executions, 1)
+  assert.match(text, /timed out after 30000ms/)
+  assert.match(text, /network connection failed/)
+  assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
+  assert.doesNotMatch(text, /only an example address/)
+})
+
+await testAsync('apply shows no network hint when a local args command times out', async () => {
+  const timedOut = () => ({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
+  })
+  const { tool, state } = fakeSandboxContext(
+    [timedOut(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['add', 'README.md'] }, {})
+  assert.equal(state.executions, 1)
+  assert.match(text, /timed out after 30000ms/)
+  assert.doesNotMatch(text, /network connection failed|http\.proxy=/)
+})
+
+await testAsync('apply retry note says still failing when the final result timed out', async () => {
+  const timedOut = () => ({
+    stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
+  })
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), timedOut(), networkSuccess()],
+    'danger-full-access',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['fetch', 'origin'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /retried once via the configured fallback proxy, still failing/)
+  assert.doesNotMatch(text, /and succeeded/)
+  assert.match(text, /network connection failed/)
+})
+
+await testAsync('apply does not retry certificate verification failures', async () => {
+  const certFailure = () => ({
+    stdout: { text: '' },
+    stderr: { text: 'fatal: unable to access https://github.com/a/b.git/: SSL certificate problem: unable to get local issuer certificate\n' },
+    exitCode: 128,
+  })
+  const { tool, state } = fakeSandboxContext(
+    [certFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['fetch', 'origin'] }, {})
+  assert.equal(state.executions, 1)
+  assert.doesNotMatch(text, /network connection failed|http\.proxy=|retried once/)
 })
 
 await testAsync('apply retries fetch through the configured proxy under full access', async () => {
@@ -2183,7 +2306,7 @@ if (process.platform === 'win32') {
           },
         }),
       },
-    }, { workspaceProvisioning: 'off' })
+    }, { workspaceProvisioning: 'off', ...options.config })
     return { tool: state.tool, state }
   }
 
@@ -2242,6 +2365,51 @@ if (process.platform === 'win32') {
     assert.match(text, /failed to push some refs/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
     assert.match(text, /commands before the failure already took effect/)
+  })
+
+  await testAsync('apply shows the configured proxy hint when a chain trailing push times out', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      config: { fallbackProxy: 'http://proxy.example:8080' },
+      pushResult: {
+        stdout: { text: '' },
+        stderr: { text: '' },
+        exitCode: null,
+        timedOut: true,
+        timeoutMs: 30000,
+      },
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.match(text, /\[2\/2\] git push origin main/)
+    assert.match(text, /timed out after 30000ms/)
+    assert.match(text, /network connection failed/)
+    assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
+    assert.doesNotMatch(text, /only an example address/)
+  })
+
+  await testAsync('apply shows no network hint when a local chain times out', async () => {
+    const { tool, state } = fakeChainPushContext({
+      config: { fallbackProxy: 'http://proxy.example:8080' },
+      localResultFactory: (command) => {
+        const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(command)?.[1] ?? ''
+        return {
+          stdout: { text: `${nonce}_S_0_O\n${nonce}_O_0_partial\n${nonce}_X_0_0` },
+          stderr: { text: `${nonce}_S_0_E` },
+          exitCode: null,
+          timedOut: true,
+          timeoutMs: 30000,
+        }
+      },
+    })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push']],
+    }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /timed out after 30000ms/)
+    assert.doesNotMatch(text, /network connection failed|http\.proxy=/)
   })
 
   await testAsync('apply reports a partial push success on a chain trailing push', async () => {
