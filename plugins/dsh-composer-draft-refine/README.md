@@ -70,9 +70,11 @@ repository's one-capability rule and the backlog idea in
 - **Rewrite rules** (system prompt, zh/en by UI locale; output language
   always follows the draft): same request, never answered or executed;
   preserve intent, facts, negations, quantities, order, paths, code and
-  identifiers; invent nothing the user did not say; add steps, coverage
-  and output shape only where a vague request implies them; minimal
-  edits when the draft is already clear; output replacement text only.
+  identifiers; invent nothing the user did not say; clarify only from the
+  draft or recent conversation (restoring the explicit topic and existing
+  constraints), never expanding scope by "best practice" with a tech stack,
+  framework, non-functional requirement or test type; minimal edits when
+  the draft is already clear; output replacement text only.
 - **Uninstall** removes the button, the route and the stylesheet; drafts
   and sessions are never modified on disk by this plugin.
 

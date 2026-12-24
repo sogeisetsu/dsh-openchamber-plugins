@@ -33,6 +33,30 @@ check('en system prompt mirrors the rules and defaults from unknown locales', ()
   assert.match(buildSystemPrompt('en'), /SAME request/);
 });
 
+check('zh prompt forbids scope expansion by best practice and gives positive/negative examples', () => {
+  const prompt = buildSystemPrompt('zh');
+  assert.match(prompt, /只允许根据草稿或近期对话中已有的信息做澄清/);
+  assert.match(prompt, /最佳实践/);
+  for (const term of ['技术栈', '框架', '非功能需求', '测试类型', '新范围']) {
+    assert.ok(prompt.includes(term), `missing zh rule term: ${term}`);
+  }
+  assert.match(prompt, /正例：/);
+  assert.equal((prompt.match(/反例：/g) ?? []).length >= 2, true);
+  assert.ok(!prompt.includes('补齐执行者需要的信息'));
+});
+
+check('en prompt forbids scope expansion by best practice and gives positive/negative examples', () => {
+  const prompt = buildSystemPrompt('en');
+  assert.match(prompt, /Only clarify from what is already stated/);
+  assert.match(prompt, /best practice/);
+  for (const term of ['tech stack', 'framework', 'non-functional requirement', 'test type', 'new scope']) {
+    assert.ok(prompt.includes(term), `missing en rule term: ${term}`);
+  }
+  assert.match(prompt, /Example \(good\):/);
+  assert.equal((prompt.match(/Example \(bad\):/g) ?? []).length >= 2, true);
+  assert.ok(!prompt.includes('fill in what a good executor needs'));
+});
+
 check('user text wraps the draft as data after the context block', () => {
   const text = buildUserText({ user: 'earlier question', assistant: 'earlier answer' }, 'my draft');
   assert.ok(text.indexOf('earlier question') < text.indexOf('<<<DRAFT>>>'));

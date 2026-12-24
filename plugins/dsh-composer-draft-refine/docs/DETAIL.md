@@ -8,8 +8,10 @@ place and the button becomes Undo.
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
 - The rewrite preserves intent, scope, facts and the draft's own language.
-  It may add execution steps, coverage and output shape where the request
-  implies them, but invents no facts the user did not state.
+  It may only clarify from the draft or recent conversation (restoring the
+  explicit topic and existing constraints), never expanding scope by
+  "best practice" with a tech stack, framework, non-functional requirement
+  or test type, and invents no facts the user did not state.
 - The most recent completed turn is passed as reference-only context so
   pronouns and pointers in the draft resolve correctly.
 - Drafts containing reference chips (files, skills, quotes) are not
