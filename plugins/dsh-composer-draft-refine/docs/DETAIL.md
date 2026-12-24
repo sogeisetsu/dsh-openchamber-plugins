@@ -11,8 +11,9 @@ place and the button becomes Undo.
   a separate fixed popup anchored just above the refine button, never
   inline beside it, so the feedback lands where the user clicked and the
   composer toolbar keeps its width. The popup uses the host menu's frosted
-  translucent surface and dismisses itself after 3 seconds, keeping the
-  draft underneath readable.
+  material at reduced opacity (about 37% dark / 41% light) with a lighter
+  14px blur, so the draft underneath stays visible and readable, and it
+  dismisses itself after 3 seconds.
 - The model route is read only from the session's `assistant/message` and
   `request/header` events (or the configured default model), and uses that
   model's lowest advertised reasoning effort when there is one; otherwise

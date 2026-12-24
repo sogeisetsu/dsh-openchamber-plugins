@@ -107,7 +107,9 @@ check('status feedback renders in a button-anchored body portal, not inline in t
   assert.match(source, /max-width:min\(360px,calc\(100vw - 16px\)\)/);
   assert.match(source, /const STATUS_MS = 3000;/);
   assert.match(source, /background:var\(--dsw-menu-surface-fill/);
-  assert.match(source, /backdrop-filter:var\(--dsw-menu-backdrop-filter/);
+  assert.match(source, /background:color-mix\(in srgb,var\(--dsw-menu-surface-fill/);
+  assert.match(source, /\) 58%,transparent\)/);
+  assert.match(source, /backdrop-filter:blur\(14px\) saturate\(150%\)/);
   assert.ok(!source.includes('background:var(--dsw-alias-toast-bg)'), 'toast must not be an opaque toast fill');
 });
 
