@@ -49,6 +49,9 @@ Language: write `AGENTS.md` in the language of the repository's existing docs
 (README, CONTRIBUTING, an existing `AGENTS.md`). Default to English when the repo
 is mixed or silent.
 
+The chat report's language always follows the language the user is currently
+using.
+
 ## Phase 1 — scan (read-only)
 
 Work from the project root. Read heads and let globs narrow the list; never scan
@@ -161,6 +164,9 @@ Before reporting:
 3. check no secret, environment value, or absolute host path leaked in;
 4. check the file stays focused — no file inventory, no generic advice;
 5. if nothing needed changing, report "no change needed" instead of editing.
+
+Before sending the report, check that the reply language matches the user's
+current message; if not, translate it first.
 
 Report:
 
