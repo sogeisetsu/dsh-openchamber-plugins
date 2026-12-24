@@ -282,14 +282,13 @@ function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'sto
   };
 }
 
-function fakeCtx(llm, sessionEvents) {
+function fakeCtx(llm, sessionEvents, readSession) {
   const services = {
     llm,
     agentDefaultModel: { currentSelection: () => ({ provider: 'default', model: 'fallback' }) },
   };
-  if (sessionEvents !== undefined) {
-    services.sessionQuery = { readSession: async () => ({ events: sessionEvents }) };
-  }
+  if (readSession !== undefined) services.sessionQuery = { readSession };
+  else if (sessionEvents !== undefined) services.sessionQuery = { readSession: async () => ({ events: sessionEvents }) };
   return { get: (key) => services[key] };
 }
 
@@ -390,6 +389,66 @@ check('tool summary has its own cap and is counted in the total context budget',
   assert.equal(folded.contextTruncated, true);
   assert.ok(folded.contextUsed <= 6000);
   assert.equal(folded.contextUsed, folded.toolSummary.length + folded.turns.reduce((sum, t) => sum + t.user.length + t.assistant.length, 0));
+});
+
+await asyncCheck('enhance reports zero context for a successful read with no history', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm, []), { sessionId: 's1', draft: 'my draft' });
+  assert.equal(result.ok, true);
+  assert.equal(result.contextUsed, 0);
+  assert.equal(result.contextTruncated, false);
+  assert.equal(result.contextError, null);
+});
+
+await asyncCheck('enhance reports contextUsed and contextTruncated on success', async () => {
+  const llm = fakeLlm({ info: {} });
+  const events = [];
+  for (let turn = 1; turn <= 6; turn += 1) {
+    events.push({ type: 'turn/start', data: { turn } });
+    events.push({ type: 'user/message', data: { content: `U${turn} ` + 'x'.repeat(1200) } });
+    events.push({ type: 'turn/end', data: { turn, reason: { kind: 'completed' } } });
+  }
+  const result = await enhance(fakeCtx(llm, events), { sessionId: 's1', draft: 'my draft' });
+  assert.equal(result.ok, true);
+  assert.ok(result.contextUsed > 0 && result.contextUsed <= 6000);
+  assert.equal(result.contextTruncated, true);
+  assert.equal(result.contextError, null);
+});
+
+await asyncCheck('non-NOT_FOUND session read failure returns retryable context-error without calling the model', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(
+    fakeCtx(llm, undefined, async () => { throw new Error('disk I/O unavailable'); }),
+    { sessionId: 's1', draft: 'my draft' },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'context-error');
+  assert.match(result.contextError, /disk I\/O unavailable/);
+  assert.equal(result.contextUsed, 0);
+  assert.equal(result.contextTruncated, false);
+  assert.equal(llm.configs.length, 0);
+});
+
+await asyncCheck('NOT_FOUND session read still returns not-found', async () => {
+  const llm = fakeLlm({ info: {} });
+  for (const readSession of [
+    async () => undefined,
+    async () => { const error = new Error('session missing'); error.code = 'SESSION_QUERY_SESSION_NOT_FOUND'; throw error; },
+  ]) {
+    const result = await enhance(fakeCtx(llm, undefined, readSession), { sessionId: 's1', draft: 'my draft' });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'not-found');
+  }
+  assert.equal(llm.configs.length, 0);
+});
+
+await asyncCheck('missing sessionQuery service yields zero context without swallowing read throws', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'my draft' });
+  assert.equal(result.ok, true);
+  assert.equal(result.contextUsed, 0);
+  assert.equal(result.contextTruncated, false);
+  assert.equal(result.contextError, null);
 });
 
 console.log(`\n${passed} host checks passed`);

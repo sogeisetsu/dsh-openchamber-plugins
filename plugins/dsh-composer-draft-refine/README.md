@@ -38,9 +38,15 @@ repository's one-capability rule and the backlog idea in
   request/assistant in the session log, else the configured default model.
 - **Long drafts are refused** past 12,000 characters rather than risk a
   truncated rewrite replacing them.
-- **Privacy:** the draft text — plus the last completed turn, as
-  reference-only context for resolving pronouns — is sent to the model
-  provider of that route. Nothing else leaves the machine.
+- **Privacy:** the draft text plus up to 6,000 characters of reference-only
+  context (the current in-progress turn and recent completed turns, with
+  clue-preserving excerpts, plus a capped, redacted summary of the most
+  recent turn's tool/command error lines, failed tests, exit codes, diff
+  lines and file lists) is sent to the model provider of that route. Binary,
+  base64 and oversized tool outputs are skipped, and URL userinfo and common
+  token/credential patterns are redacted before dispatch. Nothing else
+  leaves the machine. A failed session read returns an explicit retryable
+  `context-error` instead of sending a partial context.
 
 ## How it works
 

@@ -54,6 +54,7 @@ export const REASON = {
   TOKEN_LIMIT: 'token-limit',
   TIMEOUT: 'timeout',
   PROVIDER_ERROR: 'provider-error',
+  CONTEXT_ERROR: 'context-error',
 };
 
 /**
@@ -483,24 +484,36 @@ export async function enhance(ctx, payload) {
 
   let route;
   let context;
+  let contextUsed = 0;
+  let contextTruncated = false;
+  // A missing sessionQuery service means "no context available" (not a read
+  // failure): the route falls back to agentDefaultModel. A real read throw is
+  // never swallowed and returns an explicit retryable context-error.
   const sessionQuery = ctx.get?.('sessionQuery');
   if (sessionQuery && typeof sessionQuery.readSession === 'function') {
+    let log;
     try {
-      const log = await sessionQuery.readSession(sessionId);
-      const folded = foldSession(eventsOf(log));
-      route = folded.route;
-      context = folded;
-      if (log === undefined) {
-        return { ok: false, error: REASON.NOT_FOUND };
-      }
+      log = await sessionQuery.readSession(sessionId);
     } catch (error) {
       const code = error?.code ?? error?.data?.code;
-      if (code === 'SESSION_QUERY_SESSION_NOT_FOUND' || /not found/i.test(String(error?.message))) {
+      if (code === 'SESSION_QUERY_SESSION_NOT_FOUND' || code === 'session/not-found'
+        || /not found/i.test(String(error?.message))) {
         return { ok: false, error: REASON.NOT_FOUND };
       }
-      // A failed context read must not block the rewrite; the default
-      // model below still gives the call a route.
+      return {
+        ok: false,
+        error: REASON.CONTEXT_ERROR,
+        contextError: String(error?.message ?? error),
+        contextUsed: 0,
+        contextTruncated: false,
+      };
     }
+    if (log === undefined) return { ok: false, error: REASON.NOT_FOUND };
+    const folded = foldSession(eventsOf(log));
+    route = folded.route;
+    context = folded;
+    contextUsed = folded.contextUsed;
+    contextTruncated = folded.contextTruncated === true;
   }
   if (route === undefined) {
     const selection = ctx.get?.('agentDefaultModel')?.currentSelection?.();
@@ -528,7 +541,14 @@ export async function enhance(ctx, payload) {
         return { ok: false, error: controller.signal.aborted ? REASON.TIMEOUT : REASON.PROVIDER_ERROR };
       }
       if (text === '') return { ok: false, error: REASON.EMPTY_OUTPUT };
-      return { ok: true, text, model: `${route.provider}/${route.model}` };
+      return {
+        ok: true,
+        text,
+        model: `${route.provider}/${route.model}`,
+        contextUsed,
+        contextTruncated,
+        contextError: null,
+      };
     }
   } catch (error) {
     if (controller.signal.aborted) return { ok: false, error: REASON.TIMEOUT };
