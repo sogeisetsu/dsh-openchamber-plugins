@@ -94,13 +94,17 @@ check('factory inject declares every ctx service apply touches (slots, locale)',
   }
 });
 
-check('status feedback renders in a body-level fixed toast, not an inline composer span', () => {
+check('status feedback renders in a button-anchored body portal, not inline in the composer toolbar', () => {
   assert.ok(!source.includes('dsh-cdr-status'), 'inline status class should be gone');
   assert.match(source, /function StatusToast\(/);
-  assert.match(source, /className: "dsh-cdr-toast", role: "status", "aria-live": "polite"/);
+  assert.match(source, /className: "dsh-cdr-toast"/);
+  assert.match(source, /role: "status",\s*"aria-live": "polite"/);
   assert.match(source, /createPortal\(node, document\.body\)/);
   assert.match(source, /\.dsh-cdr-toast\{position:fixed;/);
-  assert.match(source, /max-width:min\(640px,calc\(100vw - 48px\)\)/);
+  assert.match(source, /anchorRef/);
+  assert.match(source, /getBoundingClientRect\(\)/);
+  assert.ok(!source.includes('top:40px'), 'toast must not be pinned to the top of the window');
+  assert.match(source, /max-width:min\(360px,calc\(100vw - 16px\)\)/);
 });
 
 console.log(`\n${passed} client checks passed`);

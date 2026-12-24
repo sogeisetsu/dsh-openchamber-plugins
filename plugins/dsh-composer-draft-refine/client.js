@@ -166,8 +166,8 @@ window.__ModuleLoader__.load({
 			".dsh-cdr-btn svg{width:16px;height:16px;display:block}",
 			".dsh-cdr-spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-label-secondary);animation:dsh-cdr-rot .8s linear infinite}",
 			"@keyframes dsh-cdr-rot{to{transform:rotate(360deg)}}",
-			"@keyframes dsh-cdr-toast-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}",
-			".dsh-cdr-toast{position:fixed;top:40px;left:50%;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(640px,calc(100vw - 48px));padding:12px 16px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:14px;line-height:22px;box-shadow:var(--dsw-shadow-lv3);transform:translateX(-50%);animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
+			"@keyframes dsh-cdr-toast-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}",
+			".dsh-cdr-toast{position:fixed;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,calc(100vw - 16px));padding:10px 14px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:13px;line-height:20px;box-shadow:var(--dsw-shadow-lv3);animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
 			"@media (prefers-reduced-motion:reduce){.dsh-cdr-toast{animation:none}}",
 		].join("\n");
 
@@ -187,14 +187,55 @@ window.__ModuleLoader__.load({
 			return /^zh/i.test(activeLocaleName()) ? "zh" : "en";
 		}
 
+		const useIsoLayoutEffect = React.useLayoutEffect ?? React.useEffect;
+
 		/**
-		 * Transient feedback in a separate fixed toast using DSH's toast
-		 * surface, so status text never widens the composer toolbar. Portaled
-		 * to document.body when react-dom is available.
+		 * Transient feedback in a separate fixed popup anchored just above the
+		 * refine button, so it lands next to the action the user clicked and
+		 * never widens the composer toolbar. Portaled to document.body when
+		 * react-dom is available; clamped to the viewport, flipping below the
+		 * button if there is no room above.
 		 */
-		function StatusToast({ text }) {
+		function StatusToast({ text, anchorRef }) {
+			const toastRef = React.useRef(null);
+			const [coords, setCoords] = React.useState(null);
+			useIsoLayoutEffect(() => {
+				if (typeof window === "undefined" || typeof document === "undefined") return undefined;
+				const update = () => {
+					const anchor = anchorRef?.current;
+					const node = toastRef.current;
+					if (anchor === null || anchor === undefined || node === null) return;
+					const rect = anchor.getBoundingClientRect();
+					const box = node.getBoundingClientRect();
+					const margin = 8;
+					const gap = 8;
+					const vw = window.innerWidth || document.documentElement.clientWidth;
+					const vh = window.innerHeight || document.documentElement.clientHeight;
+					const maxLeft = Math.max(margin, vw - margin - box.width);
+					const left = Math.min(Math.max(rect.left + rect.width / 2 - box.width / 2, margin), maxLeft);
+					let top = rect.top - gap - box.height;
+					if (top < margin) top = Math.min(rect.bottom + gap, vh - margin - box.height);
+					top = Math.max(margin, top);
+					setCoords((prev) => (prev !== null && prev.left === left && prev.top === top ? prev : { left, top }));
+				};
+				update();
+				window.addEventListener("resize", update);
+				window.addEventListener("scroll", update, true);
+				return () => {
+					window.removeEventListener("resize", update);
+					window.removeEventListener("scroll", update, true);
+				};
+			}, [text, anchorRef]);
 			if (typeof text !== "string" || text === "") return null;
-			const node = h("div", { className: "dsh-cdr-toast", role: "status", "aria-live": "polite" }, text);
+			const node = h("div", {
+				ref: toastRef,
+				className: "dsh-cdr-toast",
+				role: "status",
+				"aria-live": "polite",
+				style: coords === null
+					? { visibility: "hidden", left: "8px", top: "8px" }
+					: { left: `${coords.left}px`, top: `${coords.top}px` },
+			}, text);
 			if (createPortal !== null && typeof document !== "undefined" && document.body) {
 				return createPortal(node, document.body);
 			}
@@ -208,6 +249,7 @@ window.__ModuleLoader__.load({
 			const cacheRef = React.useRef(null);
 			const abortRef = React.useRef(null);
 			const mountedRef = React.useRef(true);
+			const buttonRef = React.useRef(null);
 
 			const useInputHook = props.useInput;
 			const draft = useInputHook ? useInputHook((state) => state.draft) : "";
@@ -349,6 +391,7 @@ window.__ModuleLoader__.load({
 				h("span", { className: "dsh-cdr-wrap" },
 					h("button", {
 						type: "button",
+						ref: buttonRef,
 						className: "dsh-cdr-btn",
 						title: label,
 						"aria-label": label,
@@ -358,7 +401,7 @@ window.__ModuleLoader__.load({
 						mode === "pending"
 							? h("span", { className: "dsh-cdr-spin", "aria-hidden": true })
 							: isUndo ? h(UndoIcon) : h(SparkleIcon))),
-				status ? h(StatusToast, { text: status.text }) : null);
+				status ? h(StatusToast, { text: status.text, anchorRef: buttonRef }) : null);
 		}
 
 		return {
