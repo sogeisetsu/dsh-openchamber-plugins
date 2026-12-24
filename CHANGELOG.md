@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
+| `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -52,6 +52,17 @@ Not in any `v*` tag yet.
   helper, and the sandbox-path hint names linked-worktree Git directories and
   the effective-rights precondition. The tool schema also supports one-shot
   `sandbox_permissions` + `justification` escalation through Host approval.
+- `dsh-git-operations` 2.7.0 fixes network-timeout and chain tail push failure
+  reporting: timed-out network commands (non-local `NETWORK_COMMANDS`) now get
+  the proxy hint with its resolved source even without a retry, while local
+  command timeouts never do; `ls-remote` / `fetch` retry notes follow the final
+  result state rather than output text; `TLS connect error`, `unexpected eof
+  while reading`, and `curl 35` / `curl 56` are transient network signatures
+  while certificate verification errors are excluded and not retried; a chain
+  tail `push` that fails or times out counts as failed and explains that local
+  steps already took effect, remote state is unconfirmed, and remote refs
+  should be checked read-only before retrying, while a push that never started
+  leaves the remote unchanged.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds

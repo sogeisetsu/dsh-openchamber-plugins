@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.1.5 | 0.1.4 → **0.1.5** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.6.0 | 2.5.4 → **2.6.0** |
+| `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -46,6 +46,13 @@
   写入权限，沙箱路径提示也会指出 linked-worktree Git 目录与有效权限前提；
   工具 schema 也支持经 Host 审批的一次性 `sandbox_permissions` +
   `justification` 提权重试。
+- `dsh-git-operations` 2.7.0 修复网络超时与 chain 末尾 push 失败提示：超时的
+  网络命令（仅限非本地 `NETWORK_COMMANDS`）即使没有重试也会显示带代理来源的
+  代理提示，本地命令超时则不会；`ls-remote` / `fetch` 的重试说明按最终结果
+  状态而非输出文本生成；`TLS connect error`、`unexpected eof while reading`
+  与 `curl 35` / `curl 56` 归入瞬时网络失败，证书校验错误被排除且不会重试；
+  chain 末尾 `push` 失败或超时会计入失败，并说明本地步骤已生效、远端状态
+  未确认，重试前应先只读检查远端引用；若 push 根本没有启动，远端未改变。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流
