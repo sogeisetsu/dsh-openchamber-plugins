@@ -28,7 +28,9 @@ repository's one-capability rule and the backlog idea in
   toolbar never widens. When a successful rewrite had to trim older
   context, the same popup says older context was trimmed.
   The popup uses the host menu's translucent frosted material (so the
-  composer stays readable underneath) and disappears after 3 seconds.
+  composer stays readable underneath), with its tint reduced to about
+  37% dark / 41% light and a lighter 14px backdrop blur so the draft
+  underneath visibly shows through. It disappears after 3 seconds.
 
 ## Boundaries of this version
 
