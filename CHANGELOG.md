@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.2.0 | 0.1.5 → **0.2.0** |
+| `dsh-composer-draft-refine` | 0.2.1 | 0.2.0 → **0.2.1** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,10 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.2.1 moves its transient status and error
+  hints out of the composer toolbar into a separate body-level fixed toast
+  at the top of the window, so the input controls keep their width; the
+  trimmed-context notice uses the same toast.
 - `dsh-composer-draft-refine` 0.2.0 keeps rewrites anchored to the draft and
   recent conversation: the zh/en system prompts forbid expanding scope by
   "best practice" (no new tech stack, framework, non-functional requirement,

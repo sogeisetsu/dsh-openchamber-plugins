@@ -20,17 +20,18 @@ repository's one-capability rule and the backlog idea in
   refinement invalidates the undo offer — the button goes back to
   "refine" rather than overwriting your edit.
 - If you edit, send, or switch sessions while a rewrite is in flight,
-  the result is discarded with a short status note; your newer input is
+  the result is discarded with a short status toast; your newer input is
   never overwritten.
 - Failures (no model, timeout, provider error, `context-error`, …) show a
-  one-line status beside the button and leave the draft untouched. When a
-  successful rewrite had to trim older context, a transient status says
-  older context was trimmed.
+  separate fixed toast at the top of the window and leave the draft
+  untouched; nothing is added beside the button, so the composer toolbar
+  never widens. When a successful rewrite had to trim older context, the
+  same toast says older context was trimmed.
 
 ## Boundaries of this version
 
 - **Plain-text drafts only.** A draft carrying reference chips (files,
-  skills, staged quotes) is refused with a status hint. `InputState.draft`
+  skills, staged quotes) is refused with a status toast. `InputState.draft`
   is the clipboard projection while `insertText` spans use detect
   coordinates, so a whole-draft replace over chips could delete the wrong
   range; masking chips for the model is future work, not this version.
@@ -63,7 +64,9 @@ repository's one-capability rule and the backlog idea in
   (verified live against DSH 0.3.0-rc.1 via `cordis_inspect`) provide
   `useInput` (draft, draftRev, phase, occurrences), `inputActions` and
   `sessionId`. The button state machine is `optimize | pending | undo`
-  plus a transient status line.
+  plus a transient status toast: a body-level fixed overlay using DSH's
+  toast surface tokens, so the text never takes inline width in the
+  composer.
 - **Apply/undo** go through `inputActions.insertText(text, span)` with
   `span = { start: 0, end: draft.length, draftRev }` — valid because
   plain-text drafts have identical detect and projection offsets. Every
