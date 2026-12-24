@@ -1,5 +1,9 @@
 # dsh-openchamber-plugins
 
+[![powered by DSH | >= 0.3.0-rc.1](https://img.shields.io/badge/powered_by_DSH-%3E%3D%200.3.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
+[![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#license)
+
 Plugins and skills for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 (DSH): everyday conveniences DSH does not ship, ported from
 [OpenChamber](https://github.com/openchamber/openchamber) and selected from other
@@ -195,5 +199,3 @@ The generated dictionary bundle
 data and is distributed under GPL-3.0-only; see its
 [`THIRD-PARTY-NOTICES.md`](plugins/dsh-selection-tools/THIRD-PARTY-NOTICES.md)
 and [`LICENSE-GPL-3.0.txt`](plugins/dsh-selection-tools/LICENSE-GPL-3.0.txt).
-
-[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
