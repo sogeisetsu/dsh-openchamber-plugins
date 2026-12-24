@@ -13,11 +13,14 @@ Ports **OpenChamber** features (a desktop/web workspace for OpenCode) and select
 - `plugins/` — independent DSH bundle directories, each with `package.json` (`dsh.bundle.patch`; `dsh.client` if it renders UI), `cordis.patch.yml`, locales, icon, implementation.
 - `skills/` — user-level skills (`SKILL.md` with YAML `name` + `description`, optional zero-dependency `scripts/`, `references/`, `templates/`); install by copying into `<dshHome>/skills/` (rank 400), never packed or installed via `plugin_manager`. See [`skills/README.md`](skills/README.md).
 - `todo/` — Simplified Chinese idea backlog, one file per idea from [`todo/_TEMPLATE.md`](todo/_TEMPLATE.md); dedupe first; update the index ([`todo/README.md`](todo/README.md): status/staleness rules) in every change; record only when asked (not approval to implement); keep tracked; use placeholders for host paths (except `openchamber/...`), never machine-specific absolute paths.
-- `docs/` — English durable DSH-internals notes, one topic per file `docs/<kebab-case-topic>.md`; record mechanism and consequence with DSH version/source evidence, mark guesses, prefer extending over duplicating; index in [`docs/README.md`](docs/README.md); proposals go to `todo/`, never `docs/`.
 - `archive/` — paused work; move paused skills/plugins here intact, remove the cause of the pause and explain in the entry README with resume conditions; index in [`archive/README.md`](archive/README.md).
 - `ZH/` — Chinese translations; see the Chinese documentation section.
 
 Skills install independently: never assume a sibling skill or optional plugin exists. Name such capabilities conditionally or inline the fallback.
+
+## Docs — durable knowledge notes
+
+`docs/` holds English durable notes on DSH internals, one topic per file `docs/<kebab-case-topic>.md`; record mechanism and consequence with DSH version/source evidence, mark guesses, prefer extending over duplicating; index in [`docs/README.md`](docs/README.md); proposals go to `todo/`, never `docs/`.
 
 ## Development workflow
 
@@ -26,7 +29,7 @@ Skills install independently: never assume a sibling skill or optional plugin ex
 1. Branch from up-to-date `main`: `git switch -c <type>/<slug>` (`feature/`, `fix/`, `docs/`).
 2. One logical change at a time; commit when coherent with `<type>(<scope>): <summary>`.
 3. Stage explicit paths only (`git add <path>`); never `git add -A`/`git add .` while unrelated changes exist; leave others' uncommitted changes untouched.
-4. Run the slice's checks before committing (no root manifest/CI; zero-dependency scripts): `node scripts/check-skills.mjs` (touched `SKILL.md`), `node scripts/check-reference-guard.mjs` (`/summary` guard), `node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs` (EN↔ZH pairs), `node --check <file>.js` (touched JS). JSON manifests/locales must parse; docs need tables, links, and headings checked.
+4. Run the slice's checks before committing (no root manifest or push/PR CI; zero-dependency Node >= 22 scripts; the only workflow, `.github/workflows/publish-npm.yml`, publishes on release/workflow_dispatch): `node scripts/check-skills.mjs` (touched `SKILL.md`), `node scripts/check-reference-guard.mjs` (`/summary` guard), `node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs` (EN↔ZH pairs), `node --check <file>.js` (touched JS). JSON manifests/locales must parse; docs need tables, links, and headings checked.
 5. When complete: switch to `main`, `git merge --no-ff <branch>`, `git push origin main`, delete the branch. Pushing `main` deploys; plugin release installs follow *Install model*.
 6. Commit/push only when asked; never `reset --hard`, `clean -fd`, or force-push.
 7. Before reverting with `git checkout -- <path>` (or equivalent), read `git diff <path>`: a revert discards unrelated uncommitted edits. For a half-applied multi-file patch, commit or copy the whole change first.
