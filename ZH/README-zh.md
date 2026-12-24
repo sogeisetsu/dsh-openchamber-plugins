@@ -2,6 +2,10 @@
 
 [English](../README.md) | 中文
 
+[![powered by DSH | >= 0.3.0-rc.1](https://img.shields.io/badge/powered_by_DSH-%3E%3D%200.3.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
+[![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#许可)
+
 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的
 插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
 [OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，
@@ -182,5 +186,3 @@ MIT —— 见 [LICENSE](../LICENSE)。这覆盖仓库自身的源码、文档�
 IPA 数据，按 GPL-3.0-only 分发；详见其
 [`THIRD-PARTY-NOTICES.md`](../plugins/dsh-selection-tools/THIRD-PARTY-NOTICES.md)
 与 [`LICENSE-GPL-3.0.txt`](../plugins/dsh-selection-tools/LICENSE-GPL-3.0.txt)。
-
-[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
