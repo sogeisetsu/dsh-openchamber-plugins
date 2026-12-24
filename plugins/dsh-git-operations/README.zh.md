@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.6.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.7.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -53,7 +53,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `push` 时 Host 解析的是 **push** URL；定位命令时会跳过前置全局选项（`-c`、`-C`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
 - 该次调用中，沙箱 Git 进程及其子进程能看到凭据；请只在可信工作区使用。插件不缓存凭据。SSH 远端不走这条路径；额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现。
 - 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` 只把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`HEAD:main` 这样的 refspec 不会被当成远端名探测。
-- 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；重试成功会显示说明。`push` 与 `clone` 不会自动重试，`push` 会提示可重试。网络提示在检测到代理时直接给出准确地址（隐藏凭据），否则把占位地址明确标为示例地址。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
+- 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。网络命令超时也计为网络失败（仅限 `NETWORK_COMMANDS` 与非本地目标），因此 `args` 网络命令和 `chain` 末尾 `push` 即使没有重试也会解析代理并在提示中标明来源；本地命令超时不会出现网络提示。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；`[note: ... retried once ...]` 按最终结果状态写明「仍然失败」或「已成功」。`push` 与 `clone` 不会自动重试，`push` 会提示可重试。网络提示在检测到代理时直接给出准确地址（隐藏凭据），否则把占位地址明确标为示例地址。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
 
 ## 输出压缩
 
@@ -98,7 +98,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 | `<路径>: Permission denied` 或沙箱拦截 | 目标目录可能缺少低完整性标签或写入授权；没有 `workspaceProvisioning` / `workspaceLabelRepair` 时，或 Windows 没有把标签/ACE 传播到已有子项时（DSH #9559 / #9903 / #11154 / #8421 / #8383 / #10463），已有文件或 linked worktree 的外部 Git 目录对受限子进程仍是只读的 | `the sandbox cannot write this path`；默认的 `workspaceProvisioning: "auto"` 准备工作区根目录与 linked-worktree Git 目录，`workspaceLabelRepair: "auto"` 修复工作区文件的缺失标签，其余情况由随包修复技能在批准后处理 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
-| `Could not connect to server`、`RPC failed; curl 28`、`Connection was reset`、`Failed to connect ... port 443` | 瞬时网络失败 | 检测到代理时给出可直接复制的带代理命令（凭据隐藏），否则给出明确标注为示例的地址，如 `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`；`ls-remote` / `fetch` 会自动重试一次 |
+| `Could not connect to server`、`RPC failed; curl 28/35/56`、`Connection was reset`、`Failed to connect ... port 443`、`TLS connect error`、`unexpected eof while reading` 或网络命令超时 | 瞬时网络失败 | 检测到代理时给出可直接复制的带代理命令（凭据隐藏），否则给出明确标注为示例的地址，如 `["-c", "http.proxy=http://proxy.example:8080", "push", "origin", "main"]`；`ls-remote` / `fetch` 会自动重试一次；证书校验错误（`SSL certificate problem`、`unable to get local issuer certificate`、`self-signed certificate`、`certificate verify failed`）不属于此类 |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
 
 ## 限制与安全边界
@@ -109,10 +109,10 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - Windows 上始终使用 OpenSSL 后端；需要 Schannel 特定 TLS 检查的环境可在完全权限下使用 shell Git。Windows 沙箱里不能用本地路径或 `file://` 远端，因为 Git for Windows 的这类传输依赖 `sh.exe`；请改用 HTTPS 远端。
 - 不带显式远端的 `push` / `pull` 使用当前分支的上游远端名，由 Host 先解析。
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
-- `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。**Git 没有事务**：链中已成功的步骤不会回滚；失败后请自行检查暂存区和工作区。
+- `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
-- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效；`push` 与 `clone` 不会自动重试。`queries` / `chain` 批处理在任意 Windows 会话可用。
+- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；`push` 与 `clone` 不会自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
 ## 源码布局
 

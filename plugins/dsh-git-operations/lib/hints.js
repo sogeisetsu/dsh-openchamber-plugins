@@ -80,11 +80,16 @@ const PATH_PERMISSION_DENIED = /(?:^|\r?\n)([^\r\n]*:\s*Permission denied\b[^\r\
 /** Transient connection failures seen with the flaky direct route to GitHub. */
 const TRANSIENT_NETWORK = [
   /Could not connect to server/i,
-  /RPC failed;\s*curl\s*28\b/i,
-  /\bcurl\s+28\b/i,
+  /RPC failed;\s*curl\s*(?:28|35|56)\b/i,
+  /\bcurl\s+(?:28|35|56)\b/i,
   /Connection was reset/i,
   /Failed to connect[^\r\n]*\bport\s+443\b/i,
+  /TLS connect error/i,
+  /unexpected eof while reading/i,
 ]
+
+/** Certificate verification errors are configuration/trust failures, not transient network faults. */
+const CERTIFICATE_VERIFICATION_FAILURE = /SSL certificate problem|unable to get (?:the )?local issuer certificate|self[- ]signed certificate|certificate verify failed/i
 
 /** Return the concrete denial line, or undefined for an SSH publickey denial. */
 export function sandboxDeniedPath(text) {
@@ -97,7 +102,28 @@ export function sandboxDeniedPath(text) {
 
 export function isTransientNetworkFailure(text) {
   const value = String(text ?? '')
+  if (CERTIFICATE_VERIFICATION_FAILURE.test(value)) return false
   return TRANSIENT_NETWORK.some((pattern) => pattern.test(value))
+}
+
+/** True when a run finished cleanly; timeouts, aborts, and sandbox blocks are failures. */
+export function isSuccessfulResult(result) {
+  return result !== null && typeof result === 'object'
+    && result.exitCode === 0
+    && result.timedOut !== true
+    && result.aborted !== true
+    && result.sandbox?.denied !== true
+    && result.sandbox?.runnerFailed !== true
+}
+
+/** True when output names a transient network failure or a network command timed out. */
+export function isNetworkFailure(result, context = {}) {
+  const { command, localPath = false } = context
+  if (localPath === true || !NETWORK_COMMANDS.has(command)) return false
+  if (result?.timedOut === true) return true
+  const stdout = typeof result?.stdout?.text === 'string' ? result.stdout.text : ''
+  const stderr = typeof result?.stderr?.text === 'string' ? result.stderr.text : ''
+  return isTransientNetworkFailure(`${stdout}\n${stderr}`)
 }
 
 export function buildNoPermissionHint(text) {
@@ -151,7 +177,7 @@ export function buildFailureHints(result, context = {}) {
   const noPermissionHint = buildNoPermissionHint(text)
   if (noPermissionHint !== undefined) lines.push(noPermissionHint)
 
-  const networkFailed = isTransientNetworkFailure(text)
+  const networkFailed = isNetworkFailure(result, { command, localPath })
   if (networkFailed) {
     lines.push(buildNetworkHint(proxy))
     if (command === 'push') lines.push('[hint: push was not retried automatically; confirm this is a transient network failure, then rerun the same command.]')
@@ -169,13 +195,14 @@ export function buildFailureHints(result, context = {}) {
   }
 
   if (retried) {
+    const stillFailing = !isSuccessfulResult(result)
     if (proxyRetried) {
       const via = proxySource === 'configured' ? 'the configured fallback proxy' : 'the detected proxy'
-      lines.push(networkFailed
+      lines.push(stillFailing
         ? `[note: transient network failure; retried once via ${via}, still failing.]`
         : `[note: transient network failure on the first attempt; retried once via ${via} and succeeded.]`)
     } else {
-      lines.push(networkFailed
+      lines.push(stillFailing
         ? '[note: transient network failure; retried once, still failing.]'
         : '[note: transient network failure on the first attempt; retried once and succeeded.]')
     }

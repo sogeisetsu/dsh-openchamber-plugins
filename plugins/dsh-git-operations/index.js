@@ -76,6 +76,8 @@ export {
   buildNoPermissionHint,
   buildSandboxPathHint,
   isPartialPushFailure,
+  isNetworkFailure,
+  isSuccessfulResult,
   isTransientNetworkFailure,
   sandboxDeniedPath,
 } from './lib/hints.js'

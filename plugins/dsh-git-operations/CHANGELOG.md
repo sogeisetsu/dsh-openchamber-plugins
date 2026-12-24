@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.7.0 — 2026-12-25
+
+- **Network timeouts get proxy hints.** A timed-out network command now counts
+  as a network failure, but only for `NETWORK_COMMANDS` and non-local targets:
+  timed-out `args` network calls and trailing `chain` `push` calls resolve the
+  configured/system proxy and include its source in the hint even when no retry
+  happened. Local command timeouts never get a network hint.
+- **Retry results follow the final state, and more transport signatures are
+  recognized.** `ls-remote` / `fetch` retry notes now report "still failing" vs
+  "succeeded" from the final result (exit code, timeout, abort, sandbox denial
+  or runner failure) instead of matching text. `TLS connect error`, `unexpected
+  eof while reading`, and `curl 35` / `curl 56` are now transient network
+  signatures; certificate verification failures (`SSL certificate problem`,
+  unable to get local issuer certificate, self-signed certificate, `certificate
+  verify failed`) are never classified as transient and are not retried.
+- **Chain tail push failures explain the remote state.** A trailing `push` that
+  fails or times out now counts as failed and states that local steps already
+  took effect while remote state is unconfirmed, so remote refs should be
+  checked read-only (for example `["ls-remote","origin"]`) before retrying. A
+  push that never started says the remote is unchanged. Neither case prints the
+  local-chain "Inspect the index and worktree" footnote; local middle-step
+  failures keep it.
+
 ## 2.6.0 — 2026-12-20
 
 - **Windows sandbox access provisioning (`workspaceProvisioning`, default

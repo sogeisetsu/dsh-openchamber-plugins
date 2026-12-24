@@ -32,6 +32,8 @@ import {
 import {
   buildCredentialHint,
   buildFailureHints,
+  isNetworkFailure,
+  isSuccessfulResult,
   isTransientNetworkFailure,
 } from './hints.js'
 import {
@@ -477,13 +479,10 @@ export function apply(ctx, config = {}) {
         const notes = [...parts.notes]
         let failedCount = parts.failed.length
         let notRunCount = parts.notRunCount
+        let pushFailureNote
         const localSucceeded = failedCount === 0
           && notRunCount === 0
-          && localResult.exitCode === 0
-          && localResult.timedOut !== true
-          && localResult.aborted !== true
-          && localResult.sandbox?.denied !== true
-          && localResult.sandbox?.runnerFailed !== true
+          && isSuccessfulResult(localResult)
         if (!localSucceeded) {
           notRunCount += 1
           blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
@@ -501,14 +500,17 @@ export function apply(ctx, config = {}) {
           if (pushLaunchError !== undefined) {
             blocks.push(`${pushLabel}\n[push failed to run: ${pushLaunchError}]`)
             failedCount += 1
+            pushFailureNote = '[chain: the trailing push did not start, so the remote is unchanged; local steps above already took effect. Fix the launch error and retry the push.]'
           } else {
             const pushLocalPaths = localPathTargets(pushArgs)
             const pushBase = renderGitResult(pushResult)
             const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
               localPath: pushLocalPaths.length > 0,
             })
-            const pushText = `${pushResult.stdout?.text ?? ''}\n${pushResult.stderr?.text ?? ''}`
-            const pushProxyInfo = isTransientNetworkFailure(pushText)
+            const pushProxyInfo = isNetworkFailure(pushResult, {
+              command: 'push',
+              localPath: pushLocalPaths.length > 0,
+            })
               ? await resolveNetworkProxy()
               : undefined
             const pushHints = buildFailureHints(pushResult, {
@@ -519,13 +521,19 @@ export function apply(ctx, config = {}) {
               localPath: pushLocalPaths.length > 0,
               localPaths: pushLocalPaths,
               credentialHintAdded: pushWithCredential !== pushBase,
+              proxySource: pushProxyInfo?.source,
               proxy: pushProxyInfo?.proxy,
             })
             blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
-            if (pushResult.exitCode !== 0) failedCount += 1
+            if (pushResult.timedOut === true || pushResult.exitCode !== 0) {
+              failedCount += 1
+              pushFailureNote = `[chain: the trailing push ${pushResult.timedOut === true ? 'timed out' : 'failed'}; local steps above already took effect, remote state is unconfirmed. Check the remote refs read-only (for example ["ls-remote","origin"]) before retrying the push.]`
+            }
           }
         }
-        const footnote = flavor.footnote(failedCount)
+        const footnote = pushFailureNote !== undefined
+          ? pushFailureNote
+          : flavor.footnote(failedCount)
         if (footnote !== undefined) notes.push(footnote)
         const counts = `${total} commands, ${failedCount} failed`
           + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
@@ -607,12 +615,12 @@ export function apply(ctx, config = {}) {
       const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       let hintProxyInfo = proxyInfo
-      if (hintProxyInfo === undefined) {
-        const finalText = `${result.stdout?.text ?? ''}\n${result.stderr?.text ?? ''}`
-        if (isTransientNetworkFailure(finalText)) hintProxyInfo = await resolveNetworkProxy()
+      if (hintProxyInfo === undefined
+        && isNetworkFailure(result, { command, localPath: localPaths.length > 0 })) {
+        hintProxyInfo = await resolveNetworkProxy()
       }
       return finalizeToolText(withCredential + buildFailureHints(result, {
-        mode, assist, command, retried, proxyRetried, proxySource: proxyInfo?.source,
+        mode, assist, command, retried, proxyRetried, proxySource: hintProxyInfo?.source,
         proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
         localPath: localPaths.length > 0, localPaths,
       }) + workspaceLabelHint + labelRepairNote + provisioningNote)
