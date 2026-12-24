@@ -25,6 +25,16 @@ window.__ModuleLoader__.load({
 	factory(require) {
 		const React = require("react");
 		const h = React.createElement;
+		// A body-level portal keeps the fixed status toast outside the docked
+		// composer's overflow/transform context. Without react-dom, the toast
+		// still renders as a fixed node in the tree (out of flow).
+		let createPortal = null;
+		try {
+			const reactDom = require("react-dom");
+			if (reactDom && typeof reactDom.createPortal === "function") createPortal = reactDom.createPortal;
+		} catch {
+			// keep the fallback
+		}
 		const NS = "composerDraftRefine";
 		const PLUGIN = "dsh-composer-draft-refine";
 		const ENHANCE_PATH = "api/dsh-composer-draft-refine/enhance";
@@ -156,7 +166,9 @@ window.__ModuleLoader__.load({
 			".dsh-cdr-btn svg{width:16px;height:16px;display:block}",
 			".dsh-cdr-spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-label-secondary);animation:dsh-cdr-rot .8s linear infinite}",
 			"@keyframes dsh-cdr-rot{to{transform:rotate(360deg)}}",
-			".dsh-cdr-status{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}",
+			"@keyframes dsh-cdr-toast-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}",
+			".dsh-cdr-toast{position:fixed;top:40px;left:50%;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(640px,calc(100vw - 48px));padding:12px 16px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:14px;line-height:22px;box-shadow:var(--dsw-shadow-lv3);transform:translateX(-50%);animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
+			"@media (prefers-reduced-motion:reduce){.dsh-cdr-toast{animation:none}}",
 		].join("\n");
 
 		function SparkleIcon() {
@@ -173,6 +185,20 @@ window.__ModuleLoader__.load({
 
 		function currentLocale() {
 			return /^zh/i.test(activeLocaleName()) ? "zh" : "en";
+		}
+
+		/**
+		 * Transient feedback in a separate fixed toast using DSH's toast
+		 * surface, so status text never widens the composer toolbar. Portaled
+		 * to document.body when react-dom is available.
+		 */
+		function StatusToast({ text }) {
+			if (typeof text !== "string" || text === "") return null;
+			const node = h("div", { className: "dsh-cdr-toast", role: "status", "aria-live": "polite" }, text);
+			if (createPortal !== null && typeof document !== "undefined" && document.body) {
+				return createPortal(node, document.body);
+			}
+			return node;
 		}
 
 		function RefineButton(props) {
@@ -319,19 +345,20 @@ window.__ModuleLoader__.load({
 				|| (!isUndo && (typeof draft !== "string" || draft.trim() === ""))
 				|| (phase !== undefined && phase !== "plain" && !isUndo);
 
-			return h("span", { className: "dsh-cdr-wrap" },
-				h("button", {
-					type: "button",
-					className: "dsh-cdr-btn",
-					title: label,
-					"aria-label": label,
-					disabled,
-					onClick: isUndo ? runUndo : runOptimize,
-				},
-					mode === "pending"
-						? h("span", { className: "dsh-cdr-spin", "aria-hidden": true })
-						: isUndo ? h(UndoIcon) : h(SparkleIcon)),
-				status ? h("span", { className: "dsh-cdr-status", role: "status" }, status.text) : null);
+			return h(React.Fragment, null,
+				h("span", { className: "dsh-cdr-wrap" },
+					h("button", {
+						type: "button",
+						className: "dsh-cdr-btn",
+						title: label,
+						"aria-label": label,
+						disabled,
+						onClick: isUndo ? runUndo : runOptimize,
+					},
+						mode === "pending"
+							? h("span", { className: "dsh-cdr-spin", "aria-hidden": true })
+							: isUndo ? h(UndoIcon) : h(SparkleIcon))),
+				status ? h(StatusToast, { text: status.text }) : null);
 		}
 
 		return {
