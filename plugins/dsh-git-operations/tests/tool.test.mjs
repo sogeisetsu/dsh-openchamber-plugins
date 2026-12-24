@@ -1231,6 +1231,17 @@ if (process.platform === 'win32') {
     assert.doesNotMatch(text, /not run/)
   })
 
+  test('parseBatchResult with chain kind keeps the local-chain footnote on a failed local step', () => {
+    const result = {
+      stdout: { text: 'N_S_0_O\nN_O_0_Staged README\nN_X_0_0\nN_S_1_O\nN_X_1_1' },
+      stderr: { text: 'N_S_0_E\nN_S_1_E\nN_E_1_fatal: commit failed' },
+      exitCode: 1,
+    }
+    const text = parseBatchResult(result, chain, 'N', { platform: 'win32', kind: 'chain' })
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /\[chain: commands before the failure already took effect; Git has no rollback\. Inspect the index and worktree\.\]/)
+  })
+
   test('validateArgs accepts chain and enforces mutual exclusion', () => {
     validateArgs({ chain })
     assert.throws(() => validateArgs({}), /exactly one/)
@@ -2364,7 +2375,9 @@ if (process.platform === 'win32') {
     assert.match(text, /\[2\/2\] git push \(exit 128\)/)
     assert.match(text, /failed to push some refs/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
-    assert.match(text, /commands before the failure already took effect/)
+    assert.match(text, /the trailing push failed; local steps above already took effect, remote state is unconfirmed/)
+    assert.match(text, /Check the remote refs read-only \(for example \["ls-remote","origin"\]\)/)
+    assert.doesNotMatch(text, /Inspect the index and worktree/)
   })
 
   await testAsync('apply shows the configured proxy hint when a chain trailing push times out', async () => {
@@ -2388,6 +2401,10 @@ if (process.platform === 'win32') {
     assert.match(text, /network connection failed/)
     assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
     assert.doesNotMatch(text, /only an example address/)
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /the trailing push timed out; local steps above already took effect, remote state is unconfirmed/)
+    assert.match(text, /Check the remote refs read-only \(for example \["ls-remote","origin"\]\)/)
+    assert.doesNotMatch(text, /Inspect the index and worktree/)
   })
 
   await testAsync('apply shows no network hint when a local chain times out', async () => {
@@ -2456,7 +2473,8 @@ if (process.platform === 'win32') {
     assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
     assert.match(text, /\[2\/2\] git push\n\[push failed to run: git: spawn failed\]/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
-    assert.match(text, /commands before the failure already took effect/)
+    assert.match(text, /the trailing push did not start, so the remote is unchanged; local steps above already took effect/)
+    assert.doesNotMatch(text, /Inspect the index and worktree/)
   })
 
   await testAsync('apply marks a trailing push not run when the local chain desyncs', async () => {

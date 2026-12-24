@@ -479,6 +479,7 @@ export function apply(ctx, config = {}) {
         const notes = [...parts.notes]
         let failedCount = parts.failed.length
         let notRunCount = parts.notRunCount
+        let pushFailureNote
         const localSucceeded = failedCount === 0
           && notRunCount === 0
           && isSuccessfulResult(localResult)
@@ -499,6 +500,7 @@ export function apply(ctx, config = {}) {
           if (pushLaunchError !== undefined) {
             blocks.push(`${pushLabel}\n[push failed to run: ${pushLaunchError}]`)
             failedCount += 1
+            pushFailureNote = '[chain: the trailing push did not start, so the remote is unchanged; local steps above already took effect. Fix the launch error and retry the push.]'
           } else {
             const pushLocalPaths = localPathTargets(pushArgs)
             const pushBase = renderGitResult(pushResult)
@@ -523,10 +525,15 @@ export function apply(ctx, config = {}) {
               proxy: pushProxyInfo?.proxy,
             })
             blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
-            if (pushResult.exitCode !== 0) failedCount += 1
+            if (pushResult.timedOut === true || pushResult.exitCode !== 0) {
+              failedCount += 1
+              pushFailureNote = `[chain: the trailing push ${pushResult.timedOut === true ? 'timed out' : 'failed'}; local steps above already took effect, remote state is unconfirmed. Check the remote refs read-only (for example ["ls-remote","origin"]) before retrying the push.]`
+            }
           }
         }
-        const footnote = flavor.footnote(failedCount)
+        const footnote = pushFailureNote !== undefined
+          ? pushFailureNote
+          : flavor.footnote(failedCount)
         if (footnote !== undefined) notes.push(footnote)
         const counts = `${total} commands, ${failedCount} failed`
           + (notRunCount > 0 ? `, ${notRunCount} not run` : '')
