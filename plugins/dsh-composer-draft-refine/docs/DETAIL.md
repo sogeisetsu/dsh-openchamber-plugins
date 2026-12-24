@@ -8,8 +8,9 @@ place and the button becomes Undo.
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
 - Status and error hints (including the trimmed-context notice) appear in
-  a separate fixed toast at the top of the window, never inline beside the
-  button, so the composer toolbar keeps its width.
+  a separate fixed popup anchored just above the refine button, never
+  inline beside it, so the feedback lands where the user clicked and the
+  composer toolbar keeps its width.
 - The model route is read only from the session's `assistant/message` and
   `request/header` events (or the configured default model), and uses that
   model's lowest advertised reasoning effort when there is one; otherwise
@@ -22,7 +23,7 @@ place and the button becomes Undo.
 - Recent turns (the current in-progress turn plus completed turns, newest
   first, within a 6,000-character budget) are passed as reference-only
   context so pronouns and pointers in the draft resolve correctly. Older
-  text is dropped or clue-preserving-excerpted; the toast reports when
+  text is dropped or clue-preserving-excerpted; the popup reports when
   context was trimmed.
 - A redacted summary of the most recent turn's tool/command output (errors,
   failed tests, exit codes, key diff lines and file lists only) rides along

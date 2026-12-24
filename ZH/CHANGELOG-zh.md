@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.2.1 | 0.2.0 → **0.2.1** |
+| `dsh-composer-draft-refine` | 0.2.2 | 0.2.0 → **0.2.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -32,9 +32,9 @@
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
-- `dsh-composer-draft-refine` 0.2.1 将短暂的状态与错误提示从输入框工具栏移到
-  窗口顶部独立的固定 toast（挂到页面 body），避免挤占输入区宽度；上下文裁剪
-  提示也改用同一 toast。
+- `dsh-composer-draft-refine` 0.2.2 将短暂的状态与错误提示从输入框工具栏移到
+  星星/撤销按钮正上方的独立固定气泡（挂到页面 body），反馈出现在用户刚点击的
+  位置附近，同时避免挤占输入区宽度；上下文裁剪提示也改用同一气泡。
 - `dsh-composer-draft-refine` 0.2.0 让改写严格锚定草稿与近期对话：中英文
   系统提示词禁止按「最佳实践」扩展范围（不新增技术栈、框架、非功能需求、
   测试类型或覆盖面），并附正反例。模型路由只取自 `assistant/message` 与

@@ -23,10 +23,10 @@ repository's one-capability rule and the backlog idea in
   the result is discarded with a short status toast; your newer input is
   never overwritten.
 - Failures (no model, timeout, provider error, `context-error`, …) show a
-  separate fixed toast at the top of the window and leave the draft
-  untouched; nothing is added beside the button, so the composer toolbar
-  never widens. When a successful rewrite had to trim older context, the
-  same toast says older context was trimmed.
+  separate fixed popup anchored just above the refine button and leave the
+  draft untouched; nothing is added beside the button, so the composer
+  toolbar never widens. When a successful rewrite had to trim older
+  context, the same popup says older context was trimmed.
 
 ## Boundaries of this version
 
@@ -64,8 +64,9 @@ repository's one-capability rule and the backlog idea in
   (verified live against DSH 0.3.0-rc.1 via `cordis_inspect`) provide
   `useInput` (draft, draftRev, phase, occurrences), `inputActions` and
   `sessionId`. The button state machine is `optimize | pending | undo`
-  plus a transient status toast: a body-level fixed overlay using DSH's
-  toast surface tokens, so the text never takes inline width in the
+  plus a transient status popup: a body-level fixed overlay anchored just
+  above the refine button with DSH's toast surface tokens, so the feedback
+  appears where the user clicked and never takes inline width in the
   composer.
 - **Apply/undo** go through `inputActions.insertText(text, span)` with
   `span = { start: 0, end: draft.length, draftRev }` — valid because
