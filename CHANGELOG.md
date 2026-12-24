@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.2.2 | 0.2.0 → **0.2.2** |
+| `dsh-composer-draft-refine` | 0.2.3 | 0.2.0 → **0.2.3** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,11 +35,13 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
-- `dsh-composer-draft-refine` 0.2.2 moves its transient status and error
+- `dsh-composer-draft-refine` 0.2.3 moves its transient status and error
   hints out of the composer toolbar into a separate body-level fixed popup
   anchored just above the refine button, so the feedback appears where the
   user clicked and the input controls keep their width; the trimmed-context
-  notice uses the same popup.
+  notice uses the same popup. The popup wears the host menu's frosted
+  translucent material and dismisses itself after 3 seconds so the input
+  underneath stays readable.
 - `dsh-composer-draft-refine` 0.2.0 keeps rewrites anchored to the draft and
   recent conversation: the zh/en system prompts forbid expanding scope by
   "best practice" (no new tech stack, framework, non-functional requirement,

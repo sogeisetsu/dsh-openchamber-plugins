@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
 		const NS = "composerDraftRefine";
 		const PLUGIN = "dsh-composer-draft-refine";
 		const ENHANCE_PATH = "api/dsh-composer-draft-refine/enhance";
-		const STATUS_MS = 4000;
+		const STATUS_MS = 3000;
 
 		const DICTS = {
 			en: {
@@ -167,7 +167,7 @@ window.__ModuleLoader__.load({
 			".dsh-cdr-spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-label-secondary);animation:dsh-cdr-rot .8s linear infinite}",
 			"@keyframes dsh-cdr-rot{to{transform:rotate(360deg)}}",
 			"@keyframes dsh-cdr-toast-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}",
-			".dsh-cdr-toast{position:fixed;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,calc(100vw - 16px));padding:10px 14px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-toast-bg);color:var(--dsw-alias-toast-label);font-size:13px;line-height:20px;box-shadow:var(--dsw-shadow-lv3);animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
+			".dsh-cdr-toast{position:fixed;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,calc(100vw - 16px));padding:10px 14px;border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1)));color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
 			"@media (prefers-reduced-motion:reduce){.dsh-cdr-toast{animation:none}}",
 		].join("\n");
 
@@ -192,9 +192,11 @@ window.__ModuleLoader__.load({
 		/**
 		 * Transient feedback in a separate fixed popup anchored just above the
 		 * refine button, so it lands next to the action the user clicked and
-		 * never widens the composer toolbar. Portaled to document.body when
-		 * react-dom is available; clamped to the viewport, flipping below the
-		 * button if there is no room above.
+		 * never widens the composer toolbar. It uses the host menu's frosted
+		 * material (translucent fill + backdrop blur) so the composer stays
+		 * legible underneath during its 3-second life. Portaled to
+		 * document.body when react-dom is available; clamped to the viewport,
+		 * flipping below the button if there is no room above.
 		 */
 		function StatusToast({ text, anchorRef }) {
 			const toastRef = React.useRef(null);
