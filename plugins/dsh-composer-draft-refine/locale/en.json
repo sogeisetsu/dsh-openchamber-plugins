@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Composer draft refine",
-    "description": "Adds a small sparkle button beside the composer: one click asks the current session model to rewrite the draft into a clearer, more specific prompt for the same request without expanding scope, replaces the draft in place, and offers one-click undo. The draft is never sent; recent turns and a redacted tool-output summary ride along as bounded reference-only context; references/chips in the draft are left alone in this version.",
+    "description": "Adds a small sparkle button beside the composer: one click asks the current session model to rewrite the draft into a clearer prompt for the same request, replaces the draft in place, and offers one-click undo. The rewrite style is configurable under Settings → General: Conservative polish (default) only clarifies what the draft already says; Expand requirements fills in task-relevant scope, requirements and expected output without inventing a tech stack. No extra composer control is added. The draft is never sent; recent turns and a redacted tool-output summary ride along as bounded reference-only context; references/chips in the draft are left alone in this version.",
     "detail": "docs/DETAIL.md"
   }
 }

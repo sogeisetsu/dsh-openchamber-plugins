@@ -11,6 +11,24 @@ bundle `dsh-agent-enhancer`, rebuilt as a single-purpose bundle per this
 repository's one-capability rule and the backlog idea in
 [`todo/prompt-enhance-button.md`](../../todo/prompt-enhance-button.md).
 
+## Rewrite styles
+
+Choose the style under **Settings → General → Draft refinement style**:
+
+- **Conservative polish** (default) — keeps the draft's scope and only
+  clarifies what the draft already says; it adds no new steps, coverage,
+  dimensions, prerequisites or limits.
+- **Expand requirements** — fills in task-relevant scope, execution
+  requirements, expected output and completion criteria implied by the
+  request, and never returns the draft unchanged. It still introduces no
+  tech stack, framework, vendor, business facts or metrics the user did
+  not mention.
+
+The style applies to the next click and is sent with that request; the
+composer keeps its single sparkle button and gains no extra control. The
+button tooltip names the current style. The preference is stored in this
+browser (localStorage) and follows the browser profile.
+
 ## Usage
 
 - Type a draft, then click the sparkle (or Tab to it and press Enter).
@@ -97,14 +115,20 @@ repository's one-capability rule and the backlog idea in
   falling back. Optional services are read with `ctx.get`, so a missing
   `llm` yields `ai-unavailable` and a missing `sessionQuery` yields zero
   context rather than a dead bundle.
-- **Rewrite rules** (system prompt, zh/en by UI locale; output language
-  always follows the draft): same request, never answered or executed;
-  preserve intent, facts, negations, quantities, order, paths, code and
-  identifiers; invent nothing the user did not say; clarify only from the
-  draft or recent conversation (restoring the explicit topic and existing
-  constraints), never expanding scope by "best practice" with a tech stack,
-  framework, non-functional requirement or test type; minimal edits when
-  the draft is already clear; output replacement text only.
+- **Rewrite rules** (system prompt, zh/en by UI locale and by style; the
+  output language always follows the draft): both styles keep the same
+  request and never answer or execute it; preserve intent, facts,
+  negations, quantities, order, paths, code and identifiers; invent
+  nothing the user did not say; output replacement text only. Conservative
+  polish only clarifies from the draft or recent conversation (restoring
+  the explicit topic and existing constraints), never expands scope by
+  "best practice" with a tech stack, framework, non-functional requirement
+  or test type, and makes minimal edits when the draft is already clear.
+  Expand requirements adds task-relevant scope, execution requirements and
+  expected output with a target length (Chinese up to about 800
+  characters), while still refusing an unstated tech stack, framework,
+  vendor, business facts or metrics. A missing or unknown mode falls back
+  to polish; success echoes the applied `mode`.
 - **Uninstall** removes the button, the route and the stylesheet; drafts
   and sessions are never modified on disk by this plugin.
 
@@ -144,13 +168,15 @@ node plugins/dsh-composer-draft-refine/scripts/test-client.mjs
 ```
 
 `test-host.mjs` exercises the Host pure functions and the real `enhance`
-call path (prompt scope rules, text extraction, clue-aware excerpts,
-multi-turn folding and budget truncation, redacted tool summaries,
-main-event-only routing, lowest-effort selection and omission,
-context metadata and read failures). `test-client.mjs` lifts the
-`BEGIN/END PURE REFINE` section out of `client.js` and checks the
-span/discard rules, reason-to-hint mapping, plus en/zh dictionary
-completeness against every key the Client uses.
+  call path (both rewrite styles, mode fallback, prompt scope rules, text
+  extraction, clue-aware excerpts, multi-turn folding and budget
+  truncation, redacted tool summaries, main-event-only routing,
+  lowest-effort selection and omission, context metadata and read
+  failures). `test-client.mjs` lifts the `BEGIN/END PURE REFINE` section
+  out of `client.js` and checks the span/discard rules, mode
+  normalization, reason-to-hint mapping, settings-row registration, the
+  no-extra-composer-control rule, plus en/zh dictionary completeness
+  against every key the Client uses.
 
 ## Uninstall
 

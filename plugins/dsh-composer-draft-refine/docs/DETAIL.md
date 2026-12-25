@@ -7,6 +7,11 @@ place and the button becomes Undo.
 
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
+- Choose the rewrite style under **Settings → General → Draft refinement
+  style**: *Conservative polish* (default) only clarifies what the draft
+  already says; *Expand requirements* fills in task-relevant scope,
+  execution requirements and expected output. The style is sent with the
+  next request, and no extra composer control is added.
 - Status and error hints (including the trimmed-context notice) appear in
   a separate fixed popup anchored just above the refine button, never
   inline beside it, so the feedback lands where the user clicked and the
@@ -18,11 +23,14 @@ place and the button becomes Undo.
   `request/header` events (or the configured default model), and uses that
   model's lowest advertised reasoning effort when there is one; otherwise
   it lets the adapter default apply.
-- The rewrite preserves intent, scope, facts and the draft's own language.
-  It may only clarify from the draft or recent conversation (restoring the
-  explicit topic and existing constraints), never expanding scope by
-  "best practice" with a tech stack, framework, non-functional requirement
-  or test type, and invents no facts the user did not state.
+- The rewrite preserves intent, facts and the draft's own language. The
+  default polish style may only clarify from the draft or recent
+  conversation (restoring the explicit topic and existing constraints),
+  never expanding scope by "best practice" with a tech stack, framework,
+  non-functional requirement or test type. The expand style fills in
+  task-relevant scope, execution requirements and expected output, while
+  still introducing no tech stack, framework, vendor, business facts or
+  metrics the user did not mention.
 - Recent turns (the current in-progress turn plus completed turns, newest
   first, within a 6,000-character budget) are passed as reference-only
   context so pronouns and pointers in the draft resolve correctly. Older
