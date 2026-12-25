@@ -22,9 +22,9 @@ const beginAt = source.indexOf(BEGIN);
 const endAt = source.indexOf(END);
 assert.ok(beginAt !== -1 && endAt > beginAt, 'PURE REFINE markers not found in client.js');
 const build = new Function(
-  `${source.slice(beginAt + BEGIN.length, endAt)}\nreturn { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor }`,
+  `${source.slice(beginAt + BEGIN.length, endAt)}\nreturn { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor, normalizeEnhanceMode }`,
 );
-const { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor } = build();
+const { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor, normalizeEnhanceMode } = build();
 
 let passed = 0;
 function check(name, fn) {
@@ -64,6 +64,31 @@ check('every host reason maps to a hint key, unknown falls back to failed', () =
   assert.equal(hintKeyFor('whatever'), 'failed');
 });
 
+check('mode normalization defaults to polish and accepts only expand', () => {
+  assert.equal(normalizeEnhanceMode(undefined), 'polish');
+  assert.equal(normalizeEnhanceMode('polish'), 'polish');
+  assert.equal(normalizeEnhanceMode('expand'), 'expand');
+  assert.equal(normalizeEnhanceMode('aggressive'), 'polish');
+  assert.equal(normalizeEnhanceMode(null), 'polish');
+  assert.equal(normalizeEnhanceMode({ mode: 'expand' }), 'polish');
+});
+
+check('General settings row is registered, defaults to polish, and the request carries the mode', () => {
+  assert.match(source, /name: "settings\.general\.item"/);
+  assert.match(source, /id: "composer-draft-refine"/);
+  assert.match(source, /const DEFAULT_ENHANCE_MODE = "polish";/);
+  assert.match(source, /const ENHANCE_MODES = \["polish", "expand"\];/);
+  assert.match(source, /localStorage\.getItem\(SETTINGS_KEY\)/);
+  assert.match(source, /localStorage\.setItem\(SETTINGS_KEY, JSON\.stringify\(\{ mode: next \}\)\)/);
+  assert.match(source, /mode: requestedMode/);
+  assert.match(source, /const requestedMode = getEnhanceMode\(\);/);
+  assert.match(source, /className: "dsh-cdr-settings-row"/);
+  assert.match(source, /\.dsh-cdr-settings-select option\{background:var\(--dsw-alias-bg-layer-1\);color:var\(--dsw-alias-label-primary\)\}/);
+  // No extra composer control is added: only the existing sparkle slot remains.
+  const inputSlots = source.match(/name: "conversation\.input\.[a-z]+"/g) ?? [];
+  assert.deepEqual([...new Set(inputSlots)], ['name: "conversation.input.right"']);
+});
+
 check('en and zh dictionaries carry identical keys and cover every used key', () => {
   const dictStart = source.indexOf('const DICTS = {');
   const dictEnd = source.indexOf('\n\t\t};', dictStart);
@@ -76,6 +101,9 @@ check('en and zh dictionaries carry identical keys and cover every used key', ()
   const zhKeys = keysOf(zhBlock);
   assert.deepEqual(enKeys, zhKeys);
   assert.ok(enKeys.includes('hintContextError') && enKeys.includes('contextTruncated'));
+  for (const key of ['settingsTitle', 'settingsDescription', 'settingsAria', 'modePolish', 'modeExpand']) {
+    assert.ok(enKeys.includes(key), `missing settings locale key: ${key}`);
+  }
   const used = new Set([...source.matchAll(/(?:translate|showStatus)\("(\w+)"/g)].map((m) => m[1]));
   for (const key of used) assert.ok(enKeys.includes(key), `missing locale key: ${key}`);
   for (const key of enKeys) {

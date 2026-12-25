@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
 		const PLUGIN = "dsh-composer-draft-refine";
 		const ENHANCE_PATH = "api/dsh-composer-draft-refine/enhance";
 		const STATUS_MS = 3000;
+		const SETTINGS_KEY = "dsh.composer-draft-refine.settings.v1";
 
 		const DICTS = {
 			en: {
@@ -62,6 +63,11 @@ window.__ModuleLoader__.load({
 				hintProviderError: "The model request failed; try again.",
 				hintContextError: "Could not read session context; try again.",
 				contextTruncated: "Older context was trimmed for this refinement.",
+				settingsTitle: "Draft refinement style",
+				settingsDescription: "How the sparkle button rewrites your draft. Conservative polish keeps the draft's scope and only clarifies what it already says. Expand adds task-relevant scope, requirements and expected output.",
+				settingsAria: "Draft refinement style",
+				modePolish: "Conservative polish",
+				modeExpand: "Expand requirements",
 			},
 			zh: {
 				optimize: "优化草稿",
@@ -84,6 +90,11 @@ window.__ModuleLoader__.load({
 				hintProviderError: "模型请求失败，请重试。",
 				hintContextError: "读取会话上下文失败，请重试。",
 				contextTruncated: "本次优化已裁剪较早的上下文。",
+				settingsTitle: "草稿优化风格",
+				settingsDescription: "决定星星按钮如何改写草稿。保守润色只在草稿已有内容内做清晰化，不扩展范围；扩写会补全任务范围、执行要求与期望产出。",
+				settingsAria: "草稿优化风格",
+				modePolish: "保守润色",
+				modeExpand: "扩写需求",
 			},
 		};
 
@@ -114,6 +125,9 @@ window.__ModuleLoader__.load({
 		// Everything in this section operates on plain data only, so
 		// `scripts/test-client.mjs` can lift it out and exercise it in Node.
 
+		const ENHANCE_MODES = ["polish", "expand"];
+		const DEFAULT_ENHANCE_MODE = "polish";
+
 		/** True when the draft carries no reference occurrences. */
 		function isPlainDraft(state) {
 			if (state === null || typeof state !== "object") return false;
@@ -124,6 +138,11 @@ window.__ModuleLoader__.load({
 		function wholeDraftSpan(draft, draftRev) {
 			if (typeof draft !== "string" || typeof draftRev !== "number") return null;
 			return { start: 0, end: draft.length, draftRev };
+		}
+
+		/** Normalize a stored or requested rewrite mode; unknown falls back to polish. */
+		function normalizeEnhanceMode(value) {
+			return value === "expand" ? "expand" : DEFAULT_ENHANCE_MODE;
 		}
 
 		/**
@@ -157,6 +176,72 @@ window.__ModuleLoader__.load({
 
 		/* END PURE REFINE */
 
+		// Browser-local preference store: one rewrite mode, one subscription
+		// list. Mirrors the General-settings rows of other bundles.
+		function readStoredMode() {
+			if (typeof localStorage === "undefined") return DEFAULT_ENHANCE_MODE;
+			try {
+				const raw = localStorage.getItem(SETTINGS_KEY);
+				if (raw === null) return DEFAULT_ENHANCE_MODE;
+				const parsed = JSON.parse(raw);
+				return normalizeEnhanceMode(parsed && typeof parsed === "object" ? parsed.mode : parsed);
+			} catch {
+				return DEFAULT_ENHANCE_MODE;
+			}
+		}
+
+		let currentEnhanceMode = readStoredMode();
+		const enhanceModeListeners = new Set();
+
+		function getEnhanceMode() {
+			return currentEnhanceMode;
+		}
+
+		function emitEnhanceMode() {
+			for (const listener of [...enhanceModeListeners]) {
+				try {
+					listener();
+				} catch {
+					// one listener's failure must not strand the others
+				}
+			}
+		}
+
+		function setEnhanceMode(value) {
+			const next = normalizeEnhanceMode(value);
+			if (next === currentEnhanceMode) return;
+			currentEnhanceMode = next;
+			try {
+				localStorage.setItem(SETTINGS_KEY, JSON.stringify({ mode: next }));
+			} catch {
+				// storage can be unavailable (private mode); the in-memory choice still applies
+			}
+			emitEnhanceMode();
+		}
+
+		function syncEnhanceModeFromStorage() {
+			const next = readStoredMode();
+			if (next === currentEnhanceMode) return;
+			currentEnhanceMode = next;
+			emitEnhanceMode();
+		}
+
+		function subscribeEnhanceMode(listener) {
+			enhanceModeListeners.add(listener);
+			return () => {
+				enhanceModeListeners.delete(listener);
+			};
+		}
+
+		function useEnhanceMode() {
+			const [mode, setMode] = React.useState(getEnhanceMode);
+			React.useEffect(() => {
+				setMode(getEnhanceMode());
+				return subscribeEnhanceMode(() => setMode(getEnhanceMode()));
+			}, []);
+			return mode;
+		}
+
 		const STYLES = [
 			".dsh-cdr-wrap{display:inline-flex;align-items:center;gap:4px}",
 			".dsh-cdr-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}",
@@ -173,6 +258,13 @@ window.__ModuleLoader__.load({
 			// lighter 14px blur keeps the glass legible as frosted.
 			".dsh-cdr-toast{position:fixed;z-index:1100;box-sizing:border-box;pointer-events:none;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,calc(100vw - 16px));padding:10px 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 70%,transparent);border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1)));background:color-mix(in srgb,var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1))) 58%,transparent);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);--dsw-elevation-stroke-color:var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,0 3px 8px rgba(0,0,0,.04),0 0 20px rgba(0,0,0,.05));animation:dsh-cdr-toast-in 160ms ease-out;white-space:normal;text-align:left;overflow-wrap:anywhere}",
 			"@media (prefers-reduced-motion:reduce){.dsh-cdr-toast{animation:none}}",
+			".dsh-cdr-settings-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2)}",
+			".dsh-cdr-settings-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:32px}",
+			".dsh-cdr-settings-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}",
+			".dsh-cdr-settings-desc{font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary)}",
+			".dsh-cdr-settings-select{flex:none;height:36px;min-width:150px;max-width:220px;padding:0 10px;border:0;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer}",
+			".dsh-cdr-settings-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}",
+			".dsh-cdr-settings-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
 		].join("\n");
 
 		function SparkleIcon() {
@@ -248,10 +340,39 @@ window.__ModuleLoader__.load({
 			return node;
 		}
 
+		function RefineSettingsRow() {
+			const mode = useEnhanceMode();
+			const [, setTick] = React.useState(0);
+			React.useEffect(() => {
+				if (!services.locale || typeof services.locale.subscribe !== "function") return undefined;
+				try {
+					return services.locale.subscribe(() => setTick((n) => n + 1));
+				} catch {
+					return undefined;
+				}
+			}, []);
+			const translate = services.translate;
+			return h("div", { className: "dsh-cdr-settings-row" },
+				h("div", { className: "dsh-cdr-settings-text" },
+					h("div", { className: "dsh-cdr-settings-title" }, translate("settingsTitle")),
+					h("div", { className: "dsh-cdr-settings-desc" }, translate("settingsDescription"))),
+				h("select", {
+					className: "dsh-cdr-settings-select",
+					"aria-label": translate("settingsAria"),
+					value: mode,
+					onChange: (event) => setEnhanceMode(event.target.value),
+				}, ENHANCE_MODES.map((value) => h(
+					"option",
+					{ key: value, value },
+					translate(value === "expand" ? "modeExpand" : "modePolish")
+				))));
+		}
+
 		function RefineButton(props) {
 			const [, setTick] = React.useState(0);
 			const [mode, setMode] = React.useState("optimize");
 			const [status, setStatus] = React.useState(null);
+			const enhanceMode = useEnhanceMode();
 			const cacheRef = React.useRef(null);
 			const abortRef = React.useRef(null);
 			const mountedRef = React.useRef(true);
@@ -325,6 +446,7 @@ window.__ModuleLoader__.load({
 				const original = atClick.draft;
 				if (original.trim() === "") return;
 				const snapshot = { sessionId: atClick.sessionId, draft: original, draftRev: atClick.draftRev };
+				const requestedMode = getEnhanceMode();
 				setMode("pending");
 				setStatus(null);
 				const controller = new AbortController();
@@ -333,7 +455,12 @@ window.__ModuleLoader__.load({
 					const response = await fetch(ENHANCE_PATH, {
 						method: "POST",
 						headers: { "content-type": "application/json" },
-						body: JSON.stringify({ sessionId: atClick.sessionId, draft: original, locale: currentLocale() }),
+						body: JSON.stringify({
+							sessionId: atClick.sessionId,
+							draft: original,
+							locale: currentLocale(),
+							mode: requestedMode,
+						}),
 						signal: controller.signal,
 					});
 					const data = await response.json().catch(() => ({}));
@@ -389,6 +516,8 @@ window.__ModuleLoader__.load({
 
 			const isUndo = mode === "undo";
 			const label = mode === "pending" ? services.translate("pending") : isUndo ? services.translate("undo") : services.translate("optimize");
+			const enhanceModeLabel = services.translate(enhanceMode === "expand" ? "modeExpand" : "modePolish");
+			const title = isUndo || mode === "pending" ? label : `${label} · ${enhanceModeLabel}`;
 			const disabled = mode === "pending"
 				|| (!isUndo && (typeof draft !== "string" || draft.trim() === ""))
 				|| (phase !== undefined && phase !== "plain" && !isUndo);
@@ -399,7 +528,7 @@ window.__ModuleLoader__.load({
 						type: "button",
 						ref: buttonRef,
 						className: "dsh-cdr-btn",
-						title: label,
+						title,
 						"aria-label": label,
 						disabled,
 						onClick: isUndo ? runUndo : runOptimize,
@@ -453,6 +582,30 @@ window.__ModuleLoader__.load({
 					order: 120,
 					label: () => services.translate("optimize"),
 				}, RefineButton));
+
+				try {
+					ctx.slots.inject("settings.general.item", () => ctx.slots.register({
+						name: "settings.general.item",
+						id: "composer-draft-refine",
+						order: 33,
+					}, RefineSettingsRow));
+				} catch {
+					// the refine button still works with the default style on older Harness builds
+				}
+
+				ctx.effect(() => {
+					if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+						return () => {};
+					}
+					const onStorage = (event) => {
+						if (event.key !== null && event.key !== SETTINGS_KEY) return;
+						syncEnhanceModeFromStorage();
+					};
+					window.addEventListener("storage", onStorage);
+					return () => {
+						window.removeEventListener("storage", onStorage);
+					};
+				});
 			},
 		};
 	},

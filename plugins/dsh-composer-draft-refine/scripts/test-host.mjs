@@ -7,7 +7,12 @@
  *   node plugins/dsh-composer-draft-refine/scripts/test-host.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_MODE,
+  ENHANCE_MODES,
   MAX_DRAFT_CHARS,
   buildSystemPrompt,
   buildUserText,
@@ -15,11 +20,14 @@ import {
   enhance,
   excerpt,
   foldSession,
+  normalizeMode,
   redactToolText,
   summarizeToolOutputs,
   textOf,
   TOOL_SUMMARY_CAP_CHARS,
 } from '../index.js';
+
+const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 let passed = 0;
 function check(name, fn) {
@@ -42,6 +50,55 @@ check('zh system prompt keeps the output-language rule pointed at the draft', ()
 check('en system prompt mirrors the rules and defaults from unknown locales', () => {
   assert.equal(buildSystemPrompt('fr'), buildSystemPrompt('en'));
   assert.match(buildSystemPrompt('en'), /SAME request/);
+});
+
+check('default mode is polish and buildSystemPrompt without a mode keeps the polish rules', () => {
+  assert.equal(DEFAULT_MODE, 'polish');
+  assert.deepEqual(ENHANCE_MODES, ['polish', 'expand']);
+  assert.equal(normalizeMode(undefined), 'polish');
+  assert.equal(normalizeMode('polish'), 'polish');
+  assert.equal(normalizeMode('expand'), 'expand');
+  assert.equal(normalizeMode('aggressive'), 'polish');
+  assert.equal(normalizeMode(null), 'polish');
+  assert.equal(buildSystemPrompt('zh'), buildSystemPrompt('zh', 'polish'));
+  assert.equal(buildSystemPrompt('en', 'unknown'), buildSystemPrompt('en'));
+});
+
+check('expand mode has its own zh/en prompts that ask for substantive, scope-bounded expansion', () => {
+  const zh = buildSystemPrompt('zh', 'expand');
+  assert.match(zh, /扩写/);
+  assert.match(zh, /实质性增强/);
+  assert.match(zh, /功能模块|界面区域/);
+  assert.match(zh, /期望产出/);
+  assert.match(zh, /绝不回答它/);
+  assert.match(zh, /不得引入用户没有提到的具体技术栈/);
+  assert.ok(!zh.includes('只允许根据草稿或近期对话中已有的信息做澄清'), 'expand must not reuse the polish-only rule');
+  assert.ok(!zh.includes('无法安全改进时原样返回草稿'), 'expand must not reuse the polish-only fallback');
+  const en = buildSystemPrompt('en', 'expand');
+  assert.match(en, /expand/i);
+  assert.match(en, /substantive enhancement/i);
+  assert.match(en, /SAME task/);
+  assert.match(en, /never introduce a specific tech stack/i);
+  assert.ok(!en.includes('Only clarify from what is already stated'), 'expand must not reuse the polish-only rule');
+  assert.equal(buildSystemPrompt('fr', 'expand'), buildSystemPrompt('en', 'expand'));
+});
+
+check('expand user text asks for expansion while polish keeps the rewrite wording', () => {
+  const polish = buildUserText(undefined, 'draft');
+  const expand = buildUserText(undefined, 'draft', 'expand');
+  assert.match(polish, /Rewrite this draft/);
+  assert.match(expand, /Expand this draft/);
+  assert.ok(expand.includes('draft'));
+  assert.ok(expand.endsWith('draft\n<<<END DRAFT>>>'));
+});
+
+check('plugin text files never name the external reference product', () => {
+  const names = ['index.js', 'client.js', 'README.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'locale/en.json', 'locale/zh.json'];
+  const term = ['work', 'buddy'].join('');
+  for (const name of names) {
+    const text = readFileSync(join(pluginDir, name), 'utf8');
+    assert.ok(!text.toLowerCase().includes(term), `${name} names the external reference product`);
+  }
 });
 
 check('zh prompt forbids scope expansion by best practice and gives positive/negative examples', () => {
@@ -261,8 +318,10 @@ check('draft cap is a sane positive bound', () => {
 
 function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'stop', resolved = [] }) {
   const configs = [];
+  const calls = [];
   return {
     configs,
+    calls,
     resolved,
     async resolveModelInfo(provider, model) {
       resolved.push({ provider, model });
@@ -273,7 +332,8 @@ function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'sto
       configs.push(config);
       return {
         config,
-        async *stream() {
+        async *stream(request) {
+          calls.push(request);
           yield { type: 'text-delta', text };
           yield { type: 'finish', reason: { kind: finish } };
         },
@@ -298,6 +358,32 @@ await asyncCheck('enhance passes the lowest advertised effort id to prepareCall'
   assert.equal(result.ok, true);
   assert.deepEqual(llm.configs[0], { provider: 'default', model: 'fallback', maxTokens: 2048, reasoningEffort: 'minimal' });
   assert.equal(llm.resolved[0].provider, 'default');
+});
+
+await asyncCheck('enhance defaults to polish and echoes the mode in the result', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'my draft' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'polish');
+  assert.match(llm.calls[0].system, /只允许根据草稿或近期对话中已有的信息做澄清|Only clarify from what is already stated/);
+  assert.match(llm.calls[0].messages[0].content[0].text, /Rewrite this draft/);
+});
+
+await asyncCheck('enhance uses the expand prompt when mode is expand', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'build a workbench', mode: 'expand' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'expand');
+  assert.match(llm.calls[0].system, /实质性增强|substantive enhancement/i);
+  assert.match(llm.calls[0].messages[0].content[0].text, /Expand this draft/);
+});
+
+await asyncCheck('unknown mode falls back to polish instead of failing the request', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'my draft', mode: 'nope' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'polish');
+  assert.match(llm.calls[0].system, /只允许根据草稿或近期对话中已有的信息做澄清|Only clarify from what is already stated/);
 });
 
 await asyncCheck('enhance omits reasoningEffort when reasoning is missing, empty or lookup fails', async () => {
