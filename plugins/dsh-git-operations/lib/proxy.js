@@ -2,7 +2,8 @@
  * Proxy discovery and proxy-aware network hint construction.
  *
  * Reads environment variables and (on Windows) WinINet settings lazily; never
- * writes Git configuration.
+ * writes Git configuration. A failed (undefined) probe is not cached, so a
+ * later retry can still discover a proxy that became available.
  */
 
 import { execFile } from 'node:child_process'
@@ -75,11 +76,52 @@ export async function detectSystemProxy() {
   return parseWindowsProxyServer(await queryWindowsRegistryValue('ProxyServer'))
 }
 
-/** Build a network-failure hint with an accurate proxy URL or a labeled example. */
+/**
+ * Resolve the proxy used for automatic retries. Configured values win over
+ * system discovery (environment variables, then Windows WinINet); an explicit
+ * proxy already present in the caller's args is handled by the caller. A
+ * successful system discovery is cached, while an empty probe is retried on the
+ * next network failure.
+ */
+export function createNetworkProxyResolver(options = {}) {
+  const fallbackProxy = normalizeFallbackProxy(options.fallbackProxy)
+  const systemProxyEnabled = options.systemProxyEnabled !== false
+  const detect = typeof options.detect === 'function' ? options.detect : detectSystemProxy
+  let systemProxy
+  return async () => {
+    if (fallbackProxy !== undefined) return { proxy: fallbackProxy, source: 'configured' }
+    if (!systemProxyEnabled) return undefined
+    if (systemProxy === undefined) systemProxy = await detect()
+    return systemProxy === undefined ? undefined : { proxy: systemProxy, source: 'system' }
+  }
+}
+
+/** Human-readable proxy origin used in retry notes and hints. */
+export function proxySourceLabel(source) {
+  if (source === 'configured') return 'the configured fallback proxy'
+  if (source === 'explicit') return 'the explicitly supplied proxy'
+  return 'the detected proxy'
+}
+
+/** Extract the value of a caller-supplied per-command HTTP proxy, if any. */
+export function explicitProxyValue(args) {
+  if (!Array.isArray(args)) return undefined
+  for (const token of args) {
+    if (typeof token !== 'string') continue
+    const match = /^http\.(?:.+\.)?proxy=(.+)$/i.exec(token)
+    if (match !== null) return match[1]
+  }
+  return undefined
+}
+
+/**
+ * Build a network-failure hint. It never asks the caller to prepend a manual
+ * proxy prefix; when a proxy is known its URL is shown unless it contains
+ * credentials.
+ */
 export function buildNetworkHint(proxy) {
   const normalized = normalizeFallbackProxy(proxy)
-  let example = 'http://proxy.example:8080'
-  let note = 'http://proxy.example:8080 below is only an example address, not your real proxy; check HTTPS_PROXY/HTTP_PROXY or the system proxy settings and replace it with the real address before retrying'
+  let detected = ''
   if (normalized !== undefined) {
     let credentials = /\/\/[^/@\s]+@/.test(normalized)
     if (!credentials) {
@@ -91,13 +133,15 @@ export function buildNetworkHint(proxy) {
       }
     }
     if (credentials) {
-      note = 'a local proxy was detected, but its address contains credentials and is not shown here; get the full address from the local proxy settings and retry'
+      detected = ' A local proxy was detected, but its address contains credentials and is not shown here.'
     } else {
-      example = normalized
-      note = 'a usable local proxy was detected; use the address below directly'
+      detected = ` A usable proxy was detected at ${normalized}.`
     }
   }
-  return `[hint: network connection failed (direct connections to the remote may be intermittent). Retry by prepending "-c", "http.proxy=<proxy-url>" to args, for example ["-c", "http.proxy=${example}", "push", "origin", "main"] or ["-c", "http.proxy=${example}", "fetch", "origin"]. ${note}. You can also set HTTPS_PROXY; do not write proxy settings into global git config.]`
+  return '[hint: network connection failed (direct connections to the remote may be intermittent).'
+    + detected
+    + ' Push uses a usable proxy automatically for its one retry when one is available, so do not prepend a manual "-c http.proxy=..." prefix.'
+    + ' To set a proxy explicitly, pass "pushProxy" with a chain trailing push or "-c http.proxy=<real proxy-url>" in args; never write proxy settings into global git config.]'
 }
 
 /** Normalize an optional proxy value; empty or non-string means disabled. */

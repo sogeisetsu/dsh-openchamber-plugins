@@ -22,11 +22,14 @@ import {
   buildLocalTransportHint,
   buildNetworkHint,
   buildNoPermissionHint,
+  buildPushRetryNote,
   buildProxyRetryArgs,
   buildSandboxPathHint,
   buildWorkspaceLabelHint,
   createRemoteUrlCache,
+  createNetworkProxyResolver,
   DIRECT_GRACE_MS,
+  explicitProxyValue,
   firstNetworkRemote,
   hasProxyConfig,
   isConfinedMode,
@@ -51,13 +54,16 @@ import {
   parseCredentialFill,
   parseHttpsUrl,
   parseWindowsProxyServer,
+  PUSH_RETRY_MARKER,
   pickHttpsUrl,
+  proxySourceLabel,
   quotePosix,
   quotePowerShell,
   redactRemoteUrls,
   remoteUrlCommand,
   renderGitResult,
   resolveBatchLimits,
+  resolveSystemProxy,
   resolveWorkspaceLabelRepair,
   resolveWorkdir,
   runDirectGit,
@@ -468,24 +474,25 @@ test('buildFailureHints retry notes follow the final result state, not the outpu
     /retried once via the detected proxy, still failing/)
 })
 
-test('buildNetworkHint labels the placeholder as an example when no proxy is known', () => {
+test('buildNetworkHint does not tell the model to prepend a manual proxy prefix', () => {
   const hint = buildNetworkHint()
-  assert.match(hint, /"-c", "http\.proxy=<proxy-url>"/)
-  assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "fetch", "origin"\]/)
-  assert.match(hint, /\["-c", "http\.proxy=http:\/\/proxy\.example:8080", "push", "origin", "main"\]/)
-  assert.match(hint, /only an example address/)
+  assert.match(hint, /do not prepend a manual "-c http\.proxy=\.\.\." prefix/)
+  assert.match(hint, /pass "pushProxy" with a chain trailing push/)
+  assert.match(hint, /"-c http\.proxy=<real proxy-url>"/)
+  assert.doesNotMatch(hint, /Retry by prepending/)
+  assert.doesNotMatch(hint, /proxy\.example:8080/)
   assert.doesNotMatch(hint, /127\.0\.0\.1|github\.com/)
   assert.doesNotMatch(hint, /Authorization|password|token/i)
 })
 test('buildNetworkHint embeds an accurate proxy but never leaks proxy credentials', () => {
   const accurate = buildNetworkHint('http://127.0.0.1:7897')
-  assert.match(accurate, /"http\.proxy=http:\/\/127\.0\.0\.1:7897"/)
-  assert.match(accurate, /"push", "origin", "main"/)
+  assert.match(accurate, /usable proxy was detected at http:\/\/127\.0\.0\.1:7897/)
   assert.doesNotMatch(accurate, /proxy\.example:8080/)
   const secret = buildNetworkHint('http://user:secret@127.0.0.1:7897')
   assert.doesNotMatch(secret, /secret|user:/)
+  assert.doesNotMatch(secret, /127\.0\.0\.1:7897/)
   assert.match(secret, /contains credentials/)
-  assert.match(secret, /proxy\.example:8080/)
+  assert.doesNotMatch(secret, /proxy\.example:8080/)
 })
 test('parseWindowsProxyServer normalizes single and per-protocol values', () => {
   assert.equal(parseWindowsProxyServer('127.0.0.1:7897'), 'http://127.0.0.1:7897')
@@ -493,6 +500,79 @@ test('parseWindowsProxyServer normalizes single and per-protocol values', () => 
   assert.equal(parseWindowsProxyServer('https://proxy.example:9443'), 'https://proxy.example:9443')
   assert.equal(parseWindowsProxyServer(''), undefined)
   assert.equal(parseWindowsProxyServer(undefined), undefined)
+})
+
+test('buildPushRetryNote emits stable retry markers with the proxy source', () => {
+  assert.equal(PUSH_RETRY_MARKER, '[push-retry:')
+  assert.equal(
+    buildPushRetryNote({ proxySource: 'configured', succeeded: true }),
+    '[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded.]',
+  )
+  assert.equal(
+    buildPushRetryNote({ proxySource: 'system', succeeded: false }),
+    '[push-retry: transient network failure on the first attempt; retried once via the detected proxy, still failing.]',
+  )
+  assert.equal(proxySourceLabel('explicit'), 'the explicitly supplied proxy')
+  assert.equal(
+    buildPushRetryNote({ proxySource: 'explicit', launchError: 'spawn failed' }),
+    '[push-retry: transient network failure on the first attempt; retried once via the explicitly supplied proxy, but the retry could not start (spawn failed); the output shown is from the first attempt.]',
+  )
+})
+
+test('buildFailureHints reports push retries, first-attempt errors and no-proxy skips', () => {
+  const failure = {
+    stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
+  }
+  const skipped = buildFailureHints(failure, { command: 'push' })
+  assert.match(skipped, /network connection failed/)
+  assert.match(skipped, /push was not retried automatically because no usable proxy was available/)
+  assert.doesNotMatch(skipped, /Retry by prepending/)
+  const retried = buildFailureHints({ stdout: { text: '' }, stderr: { text: '' }, exitCode: 0 }, {
+    command: 'push', pushRetry: { proxySource: 'system', succeeded: true },
+  })
+  assert.match(retried, /\[push-retry: transient network failure on the first attempt; retried once via the detected proxy and succeeded\.\]/)
+  const first = buildFailureHints(failure, {
+    command: 'push',
+    pushRetry: { proxySource: 'configured', succeeded: false, firstError: 'fatal: Could not connect to server' },
+  })
+  assert.match(first, /\[first-push-attempt: fatal: Could not connect to server\]/)
+  assert.match(first, /still failing\.\]/)
+})
+
+await testAsync('createNetworkProxyResolver prefers configured proxies and re-probes after an empty system probe', async () => {
+  let probes = 0
+  const sequence = [undefined, 'http://system.example:8080']
+  const resolver = createNetworkProxyResolver({
+    detect: async () => {
+      const value = sequence[probes]
+      probes += 1
+      return value
+    },
+  })
+  assert.equal(await resolver(), undefined)
+  assert.deepEqual(await resolver(), { proxy: 'http://system.example:8080', source: 'system' })
+  assert.equal(probes, 2)
+  assert.deepEqual(await resolver(), { proxy: 'http://system.example:8080', source: 'system' })
+  assert.equal(probes, 2)
+  let configuredProbes = 0
+  const configured = createNetworkProxyResolver({
+    fallbackProxy: ' http://configured.example:7890 ',
+    detect: async () => { configuredProbes += 1; return 'http://system.example:8080' },
+  })
+  assert.deepEqual(await configured(), { proxy: 'http://configured.example:7890', source: 'configured' })
+  assert.equal(configuredProbes, 0)
+  let disabledProbes = 0
+  const disabled = createNetworkProxyResolver({
+    systemProxyEnabled: false,
+    detect: async () => { disabledProbes += 1; return 'http://system.example:8080' },
+  })
+  assert.equal(await disabled(), undefined)
+  assert.equal(disabledProbes, 0)
+  assert.equal(resolveSystemProxy({}), true)
+  assert.equal(resolveSystemProxy({ systemProxy: false }), false)
+  assert.equal(explicitProxyValue(['-c', 'http.proxy=http://p:1', 'push']), 'http://p:1')
+  assert.equal(explicitProxyValue(['-c', 'http.https://github.com.proxy=http://p:2', 'push']), 'http://p:2')
+  assert.equal(explicitProxyValue(['push', 'origin']), undefined)
 })
 
 // --- C. path written inside the workspace but blocked by the sandbox ---
@@ -633,22 +713,52 @@ await testAsync('apply retries a hard timeout on fetch even without a network si
   assert.match(text, /retried once(?: via the detected proxy)? and succeeded/)
 })
 
-await testAsync('apply does not retry a hard timeout on push', async () => {
+await testAsync('apply retries a hard timeout on push once through the configured proxy', async () => {
   const timedOut = () => ({
     stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
   })
-  const { tool, state } = fakeSandboxContext([timedOut(), networkSuccess()])
+  const { tool, state } = fakeSandboxContext(
+    [timedOut(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
   const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
-  assert.equal(state.executions, 1)
-  assert.match(text, /timed out after 30000ms/)
+  assert.equal(state.executions, 2)
+  assert.ok(
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' '--dry-run'"),
+    state.commands[1],
+  )
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
 })
 
-await testAsync('apply does not retry push; it says the command can be retried', async () => {
-  const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()])
-  const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
+await testAsync('apply retries a transient standalone push once through the configured proxy', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
+  assert.equal(state.executions, 2)
+  assert.equal((state.commands[1].match(/http\.proxy=/g) ?? []).length, 1)
+  assert.ok(
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' 'origin' 'main'"),
+    state.commands[1],
+  )
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
+  assert.doesNotMatch(text, /push was not retried automatically/)
+})
+
+await testAsync('apply does not retry a standalone push when no usable proxy exists', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkSuccess()],
+    'workspace-write',
+    { systemProxy: false },
+  )
+  const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
   assert.equal(state.executions, 1)
-  assert.match(text, /push was not retried automatically/)
-  assert.match(text, /http\.proxy=/)
+  assert.match(text, /Could not connect to server/)
+  assert.match(text, /push was not retried automatically because no usable proxy was available/)
+  assert.doesNotMatch(text, /\[push-retry:/)
 })
 
 await testAsync('apply retries read-only network commands under full access', async () => {
@@ -667,25 +777,26 @@ await testAsync('apply shows network hints under full access when the retry stil
   const text = await tool.execute({ args: ['fetch', 'origin'] }, {})
   assert.equal(state.executions, 2)
   assert.match(text, /network connection failed/)
-  assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
+  assert.match(text, /usable proxy was detected at http:\/\/proxy\.example:8080/)
   assert.doesNotMatch(text, /the sandbox cannot write this path/)
 })
 
-await testAsync('apply shows the configured proxy hint when a push args call times out', async () => {
+await testAsync('apply shows the push retry note and proxy hint when the proxied push retry still times out', async () => {
   const timedOut = () => ({
     stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true, timeoutMs: 30000,
   })
   const { tool, state } = fakeSandboxContext(
-    [timedOut(), networkSuccess()],
+    [timedOut(), timedOut(), networkSuccess()],
     'workspace-write',
     { fallbackProxy: 'http://proxy.example:8080' },
   )
   const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
-  assert.equal(state.executions, 1)
+  assert.equal(state.executions, 2)
   assert.match(text, /timed out after 30000ms/)
   assert.match(text, /network connection failed/)
-  assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
-  assert.doesNotMatch(text, /only an example address/)
+  assert.match(text, /usable proxy was detected at http:\/\/proxy\.example:8080/)
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy, still failing\.\]/)
+  assert.doesNotMatch(text, /and succeeded/)
 })
 
 await testAsync('apply shows no network hint when a local args command times out', async () => {
@@ -1654,6 +1765,97 @@ await testAsync('apply keeps an explicit proxy on retry and never overrides it',
   assert.doesNotMatch(text, /fallback proxy/)
 })
 
+await testAsync('apply does not retry non-transient push failures', async () => {
+  const cases = [
+    'fatal: Authentication failed for https://github.com/a/b.git/\n',
+    '! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to https://github.com/a/b.git\n',
+    'remote: error: hook declined the push\n',
+    'fatal: unable to access https://github.com/a/b.git/: SSL certificate problem: unable to get local issuer certificate\n',
+  ]
+  for (const stderr of cases) {
+    const failure = () => ({ stdout: { text: '' }, stderr: { text: stderr }, exitCode: 128 })
+    const { tool, state } = fakeSandboxContext(
+      [failure(), networkSuccess()],
+      'workspace-write',
+      { fallbackProxy: 'http://proxy.example:8080' },
+    )
+    const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
+    assert.equal(state.executions, 1, stderr)
+    assert.doesNotMatch(text, /\[push-retry:/, stderr)
+    assert.match(text, /failed to push some refs|Authentication failed|hook declined|SSL certificate problem/)
+  }
+})
+
+await testAsync('apply retries a standalone push via the detected system proxy', async () => {
+  const saved = {
+    https: process.env.HTTPS_PROXY,
+    http: process.env.HTTP_PROXY,
+    all: process.env.ALL_PROXY,
+    fallback: process.env.DSH_GIT_FALLBACK_PROXY,
+  }
+  process.env.HTTPS_PROXY = 'http://system-proxy.example:8888'
+  delete process.env.DSH_GIT_FALLBACK_PROXY
+  try {
+    const { tool, state } = fakeSandboxContext(
+      [networkFailure(), networkSuccess()],
+      'workspace-write',
+    )
+    const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
+    assert.equal(state.executions, 2)
+    assert.ok(
+      state.commands[1].includes("'-c' 'http.proxy=http://system-proxy.example:8888' 'push' 'origin' 'main'"),
+      state.commands[1],
+    )
+    assert.match(text, /retried once via the detected proxy and succeeded/)
+  } finally {
+    for (const [name, value] of [
+      ['HTTPS_PROXY', saved.https],
+      ['HTTP_PROXY', saved.http],
+      ['ALL_PROXY', saved.all],
+      ['DSH_GIT_FALLBACK_PROXY', saved.fallback],
+    ]) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+})
+
+await testAsync('apply keeps an explicit proxy on a standalone push retry and retries at most once', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({ args: ['-c', 'http.proxy=http://user-proxy:8080', 'push', 'origin'] }, {})
+  assert.equal(state.executions, 2)
+  assert.equal((state.commands[1].match(/http\.proxy=/g) ?? []).length, 1)
+  assert.ok(state.commands[1].includes('http://user-proxy:8080'), state.commands[1])
+  assert.doesNotMatch(state.commands[1], /proxy\.example:8080/)
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the explicitly supplied proxy, still failing\.\]/)
+  assert.match(text, /\[first-push-attempt: fatal: Could not connect to server\]/)
+})
+
+await testAsync('apply keeps the first push error when the proxied retry still fails', async () => {
+  const proxyFailure = () => ({
+    stdout: { text: '' },
+    stderr: {
+      text: 'fatal: unable to access https://github.com/a/b.git/: Failed to connect to 127.0.0.1 port 7897 after 0 ms: Could not connect to server\n',
+    },
+    exitCode: 128,
+  })
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), proxyFailure(), networkSuccess()],
+    'workspace-write',
+    { fallbackProxy: 'http://127.0.0.1:7897' },
+  )
+  const text = await tool.execute({ args: ['push', 'origin', 'main'] }, {})
+  assert.equal(state.executions, 2)
+  assert.match(text, /Failed to connect to 127\.0\.0\.1 port 7897/)
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy, still failing\.\]/)
+  assert.match(text, /\[first-push-attempt: fatal: Could not connect to server\]/)
+  assert.doesNotMatch(text, /and succeeded/)
+})
+
 // --- J. expanded read-only whitelist, branch -d chain, configurable limits ----
 
 test('isAllowedBatchQuery accepts the expanded read-only command set', () => {
@@ -2259,6 +2461,30 @@ if (process.platform === 'win32') {
     )
   })
 
+  test('validateArgs accepts pushProxy only for chains ending in a trailing push', () => {
+    validateArgs({ chain: [['commit', '-m', 'x'], ['push', 'origin', 'main']], pushProxy: 'http://127.0.0.1:7897' })
+    assert.throws(
+      () => validateArgs({ args: ['push'], pushProxy: 'http://127.0.0.1:7897' }),
+      /pushProxy is only allowed with a chain/,
+    )
+    assert.throws(
+      () => validateArgs({ queries: [['status']], pushProxy: 'http://127.0.0.1:7897' }),
+      /pushProxy is only allowed with a chain/,
+    )
+    assert.throws(
+      () => validateArgs({ chain: [['commit', '-m', 'x']], pushProxy: 'http://127.0.0.1:7897' }),
+      /pushProxy requires a chain ending in a trailing push/,
+    )
+    assert.throws(
+      () => validateArgs({ chain: [['commit', '-m', 'x'], ['push']], pushProxy: '' }),
+      /pushProxy must be a non-empty single-line string/,
+    )
+    assert.throws(
+      () => validateArgs({ chain: [['commit', '-m', 'x'], ['push']], pushProxy: 'http://p\nx' }),
+      /pushProxy must be a non-empty single-line string/,
+    )
+  })
+
   function chainLocalResult(command, codes) {
     const nonce = /WriteLine\('([^']+)_S_0_O'\)/.exec(command)?.[1] ?? ''
     const out = []
@@ -2277,11 +2503,11 @@ if (process.platform === 'win32') {
   function fakeChainPushContext(options = {}) {
     const mode = options.mode ?? 'workspace-write'
     const localCodes = options.localCodes ?? [0]
-    const pushResult = options.pushResult ?? {
+    const pushResults = options.pushResults ?? [options.pushResult ?? {
       stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
       stderr: { text: '' },
       exitCode: 0,
-    }
+    }]
     const localResultFactory = options.localResultFactory
     const state = { executions: 0, commands: [], requests: [], tool: undefined }
     apply({
@@ -2313,7 +2539,10 @@ if (process.platform === 'win32') {
                 : chainLocalResult(spec.command, localCodes)
             }
             if (options.pushThrows) throw new Error('spawn failed')
-            return pushResult
+            const pushIndex = Math.max(0, state.executions - 2)
+            const next = pushResults[Math.min(pushIndex, pushResults.length - 1)]
+            if (next instanceof Error) throw next
+            return next
           },
         }),
       },
@@ -2380,31 +2609,152 @@ if (process.platform === 'win32') {
     assert.doesNotMatch(text, /Inspect the index and worktree/)
   })
 
-  await testAsync('apply shows the configured proxy hint when a chain trailing push times out', async () => {
+  await testAsync('apply retries a chain trailing push timeout once and keeps failing', async () => {
+    const timedOut = () => ({
+      stdout: { text: '' },
+      stderr: { text: '' },
+      exitCode: null,
+      timedOut: true,
+      timeoutMs: 30000,
+    })
     const { tool, state } = fakeChainPushContext({
       localCodes: [0],
       config: { fallbackProxy: 'http://proxy.example:8080' },
+      pushResults: [timedOut(), timedOut()],
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 3)
+    assert.ok(
+      state.commands[2].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' 'origin' 'main'"),
+      state.commands[2],
+    )
+    assert.match(text, /\[2\/2\] git push origin main/)
+    assert.match(text, /timed out after 30000ms/)
+    assert.match(text, /network connection failed/)
+    assert.match(text, /usable proxy was detected at http:\/\/proxy\.example:8080/)
+    assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy, still failing\.\]/)
+    assert.doesNotMatch(text, /and succeeded/)
+    assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    assert.match(text, /the trailing push timed out; local steps above already took effect, remote state is unconfirmed/)
+    assert.match(text, /Check the remote refs read-only \(for example \["ls-remote","origin"\]\)/)
+    assert.doesNotMatch(text, /Inspect the index and worktree/)
+  })
+
+  await testAsync('apply retries a chain trailing push once through the configured proxy and succeeds', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0, 0],
+      config: { fallbackProxy: 'http://proxy.example:8080' },
+      pushResults: [
+        { stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128 },
+        {
+          stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
+          stderr: { text: '' },
+          exitCode: 0,
+        },
+      ],
+    })
+    const text = await tool.execute({
+      chain: [['add', 'README.md'], ['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 3)
+    assert.equal(state.commands.length, 3)
+    assert.match(state.commands[0], /'add' 'README\.md'/)
+    assert.doesNotMatch(state.commands[2], /'add'|'commit'/)
+    assert.ok(
+      state.commands[2].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' 'origin' 'main'"),
+      state.commands[2],
+    )
+    assert.match(text, /\[3\/3\] git push origin main \(exit 0\)/)
+    assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
+    assert.match(text, /\[chain: 3 commands, 0 failed\]/)
+    assert.doesNotMatch(text, /the trailing push failed/)
+    assert.doesNotMatch(text, /Check the remote refs read-only/)
+  })
+
+  await testAsync('apply does not retry a chain trailing push without a usable proxy', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      config: { systemProxy: false },
       pushResult: {
         stdout: { text: '' },
-        stderr: { text: '' },
-        exitCode: null,
-        timedOut: true,
-        timeoutMs: 30000,
+        stderr: { text: 'fatal: Could not connect to server\n' },
+        exitCode: 128,
       },
     })
     const text = await tool.execute({
       chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
     }, {})
     assert.equal(state.executions, 2)
-    assert.match(text, /\[2\/2\] git push origin main/)
-    assert.match(text, /timed out after 30000ms/)
-    assert.match(text, /network connection failed/)
-    assert.match(text, /http\.proxy=http:\/\/proxy\.example:8080/)
-    assert.doesNotMatch(text, /only an example address/)
+    assert.match(text, /Could not connect to server/)
+    assert.match(text, /push was not retried automatically because no usable proxy was available/)
+    assert.match(text, /the trailing push failed; local steps above already took effect, remote state is unconfirmed/)
+    assert.doesNotMatch(text, /\[push-retry:/)
+  })
+
+  await testAsync('apply uses pushProxy only for the chain trailing push and keeps it out of the label', async () => {
+    const { tool, state } = fakeChainPushContext({ localCodes: [0] })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+      pushProxy: 'http://127.0.0.1:7897',
+    }, {})
+    assert.equal(state.executions, 2)
+    assert.ok(
+      state.commands[1].includes("'-c' 'http.proxy=http://127.0.0.1:7897' 'push' 'origin' 'main'"),
+      state.commands[1],
+    )
+    assert.doesNotMatch(state.commands[0], /http\.proxy=/)
+    assert.match(text, /\[2\/2\] git push origin main \(exit 0\)/)
+    assert.doesNotMatch(text, /127\.0\.0\.1:7897/)
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+  })
+
+  await testAsync('apply retries a chain pushProxy push once and never duplicates the prefix', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      pushResults: [
+        { stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128 },
+        {
+          stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
+          stderr: { text: '' },
+          exitCode: 0,
+        },
+        { stdout: { text: 'unused' }, stderr: { text: '' }, exitCode: 0 },
+      ],
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+      pushProxy: 'http://127.0.0.1:7897',
+    }, {})
+    assert.equal(state.executions, 3)
+    assert.equal((state.commands[2].match(/http\.proxy=/g) ?? []).length, 1)
+    assert.ok(
+      state.commands[2].includes("'-c' 'http.proxy=http://127.0.0.1:7897' 'push' 'origin' 'main'"),
+      state.commands[2],
+    )
+    assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the explicitly supplied proxy and succeeded\.\]/)
+    assert.match(text, /\[chain: 2 commands, 0 failed\]/)
+    assert.doesNotMatch(text, /127\.0\.0\.1:7897/)
+  })
+
+  await testAsync('apply keeps the first chain push error when the retry cannot start', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      config: { fallbackProxy: 'http://proxy.example:8080' },
+      pushResults: [
+        { stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128 },
+        new Error('spawn failed'),
+      ],
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main']],
+    }, {})
+    assert.equal(state.executions, 3)
+    assert.match(text, /Could not connect to server/)
+    assert.match(text, /the retry could not start \(git: spawn failed\); the output shown is from the first attempt\.\]/)
     assert.match(text, /\[chain: 2 commands, 1 failed\]/)
-    assert.match(text, /the trailing push timed out; local steps above already took effect, remote state is unconfirmed/)
-    assert.match(text, /Check the remote refs read-only \(for example \["ls-remote","origin"\]\)/)
-    assert.doesNotMatch(text, /Inspect the index and worktree/)
+    assert.match(text, /the trailing push failed; local steps above already took effect, remote state is unconfirmed/)
   })
 
   await testAsync('apply shows no network hint when a local chain times out', async () => {

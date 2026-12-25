@@ -72,6 +72,20 @@ export function validateArgs(value, limits = {}) {
     if (process.platform !== 'win32') {
       throw new Error('invalid arguments: chain is only supported on Windows')
     }
+    if (value.pushProxy !== undefined
+      && value.chain.at(-1)?.[0] !== 'push') {
+      throw new Error('invalid arguments: pushProxy requires a chain ending in a trailing push')
+    }
+  }
+  if (value.pushProxy !== undefined) {
+    if (!hasChain) {
+      throw new Error('invalid arguments: pushProxy is only allowed with a chain ending in a trailing push')
+    }
+    if (typeof value.pushProxy !== 'string'
+      || value.pushProxy.trim() === ''
+      || /[\0\r\n]/.test(value.pushProxy)) {
+      throw new Error('invalid arguments: pushProxy must be a non-empty single-line string')
+    }
   }
   if (value.cwd !== undefined && typeof value.cwd !== 'string') {
     throw new Error('invalid arguments: cwd must be a string')

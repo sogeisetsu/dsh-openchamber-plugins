@@ -34,6 +34,11 @@ export function resolveWorkspaceProvisioning(config = {}) {
   return value === 'off' ? 'off' : 'auto'
 }
 
+/** Resolve automatic system-proxy discovery; default is enabled. */
+export function resolveSystemProxy(config = {}) {
+  return config?.systemProxy !== false
+}
+
 /** Resolve a model-provided cwd against the session workspace. */
 export function resolveWorkdir(cwd, sessionCwd) {
   if (cwd === undefined) return sessionCwd

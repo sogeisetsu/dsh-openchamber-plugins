@@ -58,6 +58,7 @@ export {
 export {
   isConfinedMode,
   resolveBatchLimits,
+  resolveSystemProxy,
   resolveWorkdir,
   resolveWorkspaceLabelRepair,
   resolveWorkspaceProvisioning,
@@ -74,20 +75,25 @@ export {
   buildFailureHints,
   buildLocalTransportHint,
   buildNoPermissionHint,
+  buildPushRetryNote,
   buildSandboxPathHint,
   isPartialPushFailure,
   isNetworkFailure,
   isSuccessfulResult,
   isTransientNetworkFailure,
+  PUSH_RETRY_MARKER,
   sandboxDeniedPath,
 } from './lib/hints.js'
 export {
   buildNetworkHint,
   buildProxyRetryArgs,
+  createNetworkProxyResolver,
   detectSystemProxy,
+  explicitProxyValue,
   hasProxyConfig,
   normalizeFallbackProxy,
   parseWindowsProxyServer,
+  proxySourceLabel,
 } from './lib/proxy.js'
 export {
   DIRECT_GRACE_MS,
