@@ -7,7 +7,7 @@
 
 import { NETWORK_COMMANDS } from './args.js'
 import { isConfinedMode } from './config.js'
-import { buildNetworkHint } from './proxy.js'
+import { buildNetworkHint, proxySourceLabel } from './proxy.js'
 import { sshUrlToHttps } from './urls.js'
 
 /** Signatures of Git falling back to a credential helper it cannot run. */
@@ -126,6 +126,24 @@ export function isNetworkFailure(result, context = {}) {
   return isTransientNetworkFailure(`${stdout}\n${stderr}`)
 }
 
+/** Stable prefix of the one-line marker emitted when a push was retried automatically. */
+export const PUSH_RETRY_MARKER = '[push-retry:'
+
+/**
+ * Build the machine-readable retry line for a push retried once automatically.
+ * The line states the proxy origin and the final retry outcome; usage reports
+ * parse it as-is, so keep the wording stable.
+ */
+export function buildPushRetryNote({ proxySource = 'configured', succeeded = false, launchError } = {}) {
+  const via = proxySourceLabel(proxySource)
+  if (launchError !== undefined) {
+    return `${PUSH_RETRY_MARKER} transient network failure on the first attempt; retried once via ${via}, but the retry could not start (${launchError}); the output shown is from the first attempt.]`
+  }
+  return succeeded
+    ? `${PUSH_RETRY_MARKER} transient network failure on the first attempt; retried once via ${via} and succeeded.]`
+    : `${PUSH_RETRY_MARKER} transient network failure on the first attempt; retried once via ${via}, still failing.]`
+}
+
 export function buildNoPermissionHint(text) {
   const value = String(text ?? '')
   if (!NO_PERMISSION.test(value)) return undefined
@@ -158,6 +176,7 @@ export function buildFailureHints(result, context = {}) {
   const {
     mode, assist, command, retried = false, credentialHintAdded = false, platform,
     localPath = false, localPaths = [], proxyRetried = false, proxy, proxySource = 'configured',
+    pushRetry,
   } = context
   const confined = isConfinedMode(mode, platform)
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -180,7 +199,9 @@ export function buildFailureHints(result, context = {}) {
   const networkFailed = isNetworkFailure(result, { command, localPath })
   if (networkFailed) {
     lines.push(buildNetworkHint(proxy))
-    if (command === 'push') lines.push('[hint: push was not retried automatically; confirm this is a transient network failure, then rerun the same command.]')
+    if (command === 'push' && pushRetry === undefined) {
+      lines.push('[hint: push was not retried automatically because no usable proxy was available; after the network recovers, rerun the same command, or supply an explicit proxy ("pushProxy" for a chain trailing push; "-c http.proxy=<proxy-url>" in args).]')
+    }
   }
 
   // buildCredentialHint already supplied the concrete set-url command when it
@@ -194,10 +215,15 @@ export function buildFailureHints(result, context = {}) {
     lines.push('[hint: authentication failed: the sandboxed Git credential helper cannot start (sh.exe cannot create its signal pipe). Save a credential for the host in a full-access session and check that the token is valid; a 403 is a permission problem, not an authentication failure.]')
   }
 
-  if (retried) {
+  if (command === 'push' && pushRetry !== undefined) {
+    lines.push(buildPushRetryNote(pushRetry))
+    if (typeof pushRetry.firstError === 'string' && pushRetry.firstError !== '') {
+      lines.push(`[first-push-attempt: ${pushRetry.firstError}]`)
+    }
+  } else if (retried) {
     const stillFailing = !isSuccessfulResult(result)
     if (proxyRetried) {
-      const via = proxySource === 'configured' ? 'the configured fallback proxy' : 'the detected proxy'
+      const via = proxySourceLabel(proxySource)
       lines.push(stillFailing
         ? `[note: transient network failure; retried once via ${via}, still failing.]`
         : `[note: transient network failure on the first attempt; retried once via ${via} and succeeded.]`)

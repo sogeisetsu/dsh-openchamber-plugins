@@ -128,7 +128,7 @@ test('subpath skill rows export localized display metadata', () => {
 
 if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSync === 'function') {
   const { runAnalyzer } = await import('../assets/analyze-git-usage.mjs')
-  test('analyzer reports compaction and trailing push adoption, excluding rejected calls', () => {
+  test('analyzer reports compaction, trailing push adoption, and push proxy retries, excluding rejected calls', () => {
     const home = mkdtempSync(join(tmpdir(), 'git-usage-skill-'))
     try {
       const sessionDir = join(home, 'sessions', 'ws1', 's1')
@@ -181,7 +181,37 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
           data: {
             message: {
               toolCallId: 'c4',
-              content: [text('[1/2] git add x (exit 0)\n[2/2] git push (exit 0)\n[chain: 2 commands, 0 failed]')],
+              content: [text('[1/2] git add x (exit 0)\n[2/2] git push (exit 0)\n[chain: 2 commands, 0 failed]\n[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded.]')],
+            },
+          },
+        },
+        {
+          type: 'tool/call', time: now - 1_500,
+          data: { name: 'git', callId: 'c5', arguments: JSON.stringify({ args: ['push', 'origin', 'main'] }) },
+        },
+        {
+          type: 'tool/result', time: now - 1_000,
+          data: {
+            message: {
+              toolCallId: 'c5',
+              content: [text('To https://example.com/o/r.git\n   abc..def  main -> main\n[push-retry: transient network failure on the first attempt; retried once via the detected proxy and succeeded.]')],
+            },
+          },
+        },
+        {
+          type: 'tool/call', time: now - 500,
+          data: {
+            name: 'git',
+            callId: 'c6',
+            arguments: JSON.stringify({ args: ['-c', 'http.proxy=http://127.0.0.1:7897', 'push', 'origin', 'main'] }),
+          },
+        },
+        {
+          type: 'tool/result', time: now - 100,
+          data: {
+            message: {
+              toolCallId: 'c6',
+              content: [text('fatal: Could not connect to server\n[push-retry: transient network failure on the first attempt; retried once via the explicitly supplied proxy, still failing.]\n[first-push-attempt: fatal: Could not connect to server]')],
             },
           },
         },
@@ -191,17 +221,32 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       let output = ''
       runAnalyzer(['--json', '--home', home, '--since', '2000-01-01'], (text) => { output += text })
       const summary = JSON.parse(output)
-      assert.equal(summary.totalCalls, 4)
+      assert.equal(summary.totalCalls, 6)
       assert.equal(summary.adoption.chainTrailingPush, 1)
+      assert.deepEqual(summary.push, {
+        standaloneCalls: 2,
+        standaloneWithProxyPrefix: 1,
+        standaloneProxyPrefixShare: 0.5,
+        chainTrailingPush: 1,
+        autoRetries: 3,
+        autoRetriesSucceeded: 2,
+        autoRetriesFailed: 1,
+        autoRetrySuccessRate: 2 / 3,
+      })
       assert.deepEqual(summary.compaction, {
-        compactableCalls: 2,
+        compactableCalls: 4,
         explicitTrue: 0,
         explicitFalse: 1,
-        omitted: 1,
+        omitted: 3,
         compactedResults: 1,
       })
       assert.equal(summary.errors.length, 1)
       assert.match(summary.errors[0].message, /only a final push/)
+      let markdown = ''
+      runAnalyzer(['--home', home, '--since', '2000-01-01'], (text) => { markdown += text })
+      assert.match(markdown, /## Push proxy retries/)
+      assert.match(markdown, /manual proxy prefix share \| 50\.0%/)
+      assert.match(markdown, /push auto-retry success rate \| 66\.7%/)
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
