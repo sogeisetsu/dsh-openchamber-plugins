@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.7.0 | 2.6.0 → **2.7.0** |
+| `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -87,6 +87,19 @@ Not in any `v*` tag yet.
   steps already took effect, remote state is unconfirmed, and remote refs
   should be checked read-only before retrying, while a push that never started
   leaves the remote unchanged.
+- `dsh-git-operations` 2.8.0 retries a standalone or chain trailing `push`
+  once through a usable proxy after a transient network failure: an explicit
+  proxy in `args` (or the new per-call chain `pushProxy`) is reused once,
+  otherwise `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` or the system proxy
+  (environment variables, Windows WinINet) is used; `systemProxy: false` skips
+  system discovery, and failed probes are no longer cached. Without a usable
+  proxy the first error is returned and the hint explains no retry; local steps
+  are never re-run and credentials stay scoped to the push. Retried pushes emit
+  a stable `[push-retry: …]` line naming the proxy source and outcome (with
+  `[first-push-attempt: …]` preserving the first error when the retry still
+  fails), the network hint no longer asks for a manual `-c http.proxy=...`
+  prefix, and the bundled usage report adds standalone push proxy-prefix share,
+  chain trailing push counts, and auto-retry counts and success rate.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds

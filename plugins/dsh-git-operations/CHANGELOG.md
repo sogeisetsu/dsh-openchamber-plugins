@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.8.0 — 2026-12-25
+
+- **Push retries once through a usable proxy.** A standalone `push` (`args`)
+  and a `chain` trailing `push` now retry once automatically when the first
+  attempt fails with a transient network error (connection reset, TLS
+  interruption, timeout, unreachable port) and a usable proxy is available.
+  Configured `fallbackProxy` / `DSH_GIT_FALLBACK_PROXY` still win over system
+  discovery (`HTTPS_PROXY` and friends, Windows WinINet); set plugin config
+  `systemProxy: false` to skip system discovery. An explicit proxy already in
+  `args` is reused for the single retry and never overridden; without a usable
+  proxy the first failure is returned unchanged and the hint explains that the
+  push was not retried. Non-transient failures (authentication, rejected
+  pushes, hook declines, certificate verification errors), local-path pushes,
+  sandbox denials, and local-chain failures never trigger a retry, and local
+  chain steps are never re-run (credentials remain scoped to the push
+  invocation).
+- **Retry results are transparent and machine-readable.** A retried push adds a
+  stable `[push-retry: …]` line naming the proxy source (`configured fallback
+  proxy`, `detected proxy`, or `explicitly supplied proxy`) and whether the
+  retry succeeded or is still failing; when the retry still fails, the retry's
+  error is shown and `[first-push-attempt: …]` preserves the first error (URL
+  userinfo redacted). Failed system-proxy probes are no longer cached, so a
+  later retry can still discover a proxy that became available.
+- **Per-call `pushProxy` for a chain trailing push.** `chain` accepts an
+  optional `pushProxy` string only when the last link is `push`; it becomes
+  `-c http.proxy=…` on that push invocation only, is never written to Git
+  config, and is not echoed in the chain label.
+- **Hints and usage reports follow the new behavior.** The network hint no
+  longer tells the model to prepend `-c http.proxy=...`; the tool prompt and
+  description explain automatic push retries and `pushProxy`. The bundled
+  `git-usage-report` now reports standalone push calls with a manual proxy
+  prefix (and share), chain trailing pushes, push auto-retry counts, and
+  auto-retry success rate, parsed from the stable `[push-retry:` marker.
+
 ## 2.7.0 — 2026-12-25
 
 - **Network timeouts get proxy hints.** A timed-out network command now counts
