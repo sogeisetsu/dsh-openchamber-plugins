@@ -17,6 +17,8 @@ import os from 'node:os'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { COMPACTED_OUTPUT_MARKER } from '../lib/compaction.js'
+import { PUSH_RETRY_MARKER } from '../lib/hints.js'
+import { hasProxyConfig } from '../lib/proxy.js'
 
 // zstd decoding arrived in Node 22.15; fail with a clear message instead of a
 // stack trace when an older runtime is picked up from PATH.
@@ -152,6 +154,22 @@ function resultTextOf(event) {
 }
 
 /**
+ * Classify a stable `[push-retry: ...]` line emitted by the git tool. The line
+ * is the only reliable evidence that the tool retried a push internally: the
+ * retry never appears in the recorded tool arguments.
+ */
+function pushRetryOutcome(text) {
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith(PUSH_RETRY_MARKER)) continue
+    if (trimmed.includes('and succeeded')) return 'succeeded'
+    if (trimmed.includes('could not start')) return 'launch-failed'
+    return 'still-failing'
+  }
+  return undefined
+}
+
+/**
  * Best-effort text of a failed tool result. The archive stores the model-facing
  * message; when it is absent, fall back to the raw error value.
  */
@@ -239,7 +257,9 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
         if (call === undefined) continue
         call.durationMs = typeof event.time === 'number' ? event.time - call.time : undefined
         call.error = event.data?.message?.isError === true || event.data?.error !== undefined
-        call.compacted = resultTextOf(event).includes(COMPACTED_OUTPUT_MARKER)
+        const resultText = resultTextOf(event)
+        call.compacted = resultText.includes(COMPACTED_OUTPUT_MARKER)
+        call.pushRetry = pushRetryOutcome(resultText)
         if (call.error === true) call.errorText = errorTextOf(event)
         local.push(call)
         pending.delete(id)
@@ -263,6 +283,10 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
   let queryCalls = 0
   let chainCalls = 0
   let chainTrailingPush = 0
+  let standalonePushCalls = 0
+  let standalonePushWithProxyPrefix = 0
+  let pushAutoRetries = 0
+  let pushAutoRetriesSucceeded = 0
   const compaction = { compactableCalls: 0, explicitTrue: 0, explicitFalse: 0, omitted: 0, compactedResults: 0 }
   const errors = new Map()
 
@@ -294,6 +318,14 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
       }
     } else {
       bump(commandStats, commandOf(call.units[0]))
+      if (commandOf(call.units[0]) === 'push') {
+        standalonePushCalls += 1
+        if (hasProxyConfig(call.units[0])) standalonePushWithProxyPrefix += 1
+      }
+    }
+    if (call.pushRetry !== undefined) {
+      pushAutoRetries += 1
+      if (call.pushRetry === 'succeeded') pushAutoRetriesSucceeded += 1
     }
     if (call.mode !== 'chain' && call.error !== true) {
       compaction.compactableCalls += 1
@@ -361,6 +393,18 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
       addCommitInOneChain: chainPairs,
       addCommitAsSeparateCalls: separatePairs,
     },
+    push: {
+      standaloneCalls: standalonePushCalls,
+      standaloneWithProxyPrefix: standalonePushWithProxyPrefix,
+      standaloneProxyPrefixShare: standalonePushCalls === 0
+        ? null
+        : standalonePushWithProxyPrefix / standalonePushCalls,
+      chainTrailingPush,
+      autoRetries: pushAutoRetries,
+      autoRetriesSucceeded: pushAutoRetriesSucceeded,
+      autoRetriesFailed: pushAutoRetries - pushAutoRetriesSucceeded,
+      autoRetrySuccessRate: pushAutoRetries === 0 ? null : pushAutoRetriesSucceeded / pushAutoRetries,
+    },
     compaction,
     errors: [...errors.entries()]
       .map(([key, count]) => {
@@ -424,6 +468,20 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     push('', `Chain adoption for add→commit: ${((summary.adoption.addCommitInOneChain / pairTotal) * 100).toFixed(1)}% (${summary.adoption.addCommitInOneChain}/${pairTotal}).`)
   }
   push('')
+
+  push('## Push proxy retries', '')
+  const rate = (value) => (value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`)
+  table(['Signal', 'Value'], [
+    ['standalone `push` calls', summary.push.standaloneCalls],
+    ['standalone `push` calls with a manual `-c http.proxy=` prefix', summary.push.standaloneWithProxyPrefix],
+    ['manual proxy prefix share', rate(summary.push.standaloneProxyPrefixShare)],
+    ['`chain` calls ending in `push`', summary.push.chainTrailingPush],
+    ['push auto-retries', summary.push.autoRetries],
+    ['push auto-retries succeeded', summary.push.autoRetriesSucceeded],
+    ['push auto-retries still failing or not started', summary.push.autoRetriesFailed],
+    ['push auto-retry success rate', rate(summary.push.autoRetrySuccessRate)],
+  ])
+  push('', 'Manual prefixes are counted from `args` tokens (`-c http.proxy=...`). Auto-retries are parsed from the stable `[push-retry:` line in tool results, so calls recorded before plugin 2.8.0 have no markers. A chain `pushProxy` is a separate parameter and is not counted as a manual prefix.', '')
 
   push('## Output compaction', '')
   table(['Signal', 'Value'], [

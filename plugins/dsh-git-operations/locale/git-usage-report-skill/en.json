@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git usage report",
-    "description": "Provides the bundled git-usage-report skill for analyzing how the git tool has actually been used: call counts, mode split, command mix, errors, latency, and adoption of batching, chains, and output compaction. It reads local DSH session archives (read-only), and disabling this component removes the skill without affecting the git tool."
+    "description": "Provides the bundled git-usage-report skill for analyzing how the git tool has actually been used: call counts, mode split, command mix, errors, latency, and adoption of batching, chains, push proxy retries, and output compaction. It reads local DSH session archives (read-only), and disabling this component removes the skill without affecting the git tool."
   }
 }
