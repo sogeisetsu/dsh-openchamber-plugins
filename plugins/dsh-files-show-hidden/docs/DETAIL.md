@@ -28,7 +28,7 @@ page starts with the search bar collapsed, so the control is easy to miss.
 
 ## Requirements and notes
 
-- DSH `>= 0.3.0-rc.1` with the shipped file browser enabled. Client-only; the
+- DSH `>= 0.4.0-rc.1` with the shipped file browser enabled. Client-only; the
   Host half is an empty `apply()`.
 - Verified live on DSH `0.2.2-rc.5` (dotfiles show and hide, search bar stays
   collapsed); also user-confirmed working on the `0.3.0-rc.1` line.

@@ -1,6 +1,6 @@
 # dsh-openchamber-plugins
 
-[![powered by DSH | >= 0.3.0-rc.1](https://img.shields.io/badge/powered_by_DSH-%3E%3D%200.3.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 [![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
 [![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#license)
 
@@ -8,7 +8,7 @@ Plugins and skills for [DeepSeek Harness](https://github.com/deepseek-ai/deepsee
 (DSH): everyday conveniences DSH does not ship, ported from
 [OpenChamber](https://github.com/openchamber/openchamber) and selected from other
 agent ecosystems — long-message folding, a model picker with favorites, Mermaid
-diagrams, selection tools, prompt refinement, and more. Requires DSH `>= 0.3.0-rc.1`.
+diagrams, selection tools, prompt refinement, and more. Requires DSH `>= 0.4.0-rc.1`.
 
 Chinese docs: [ZH/README-zh.md](ZH/README-zh.md). Release history (which bundles
 each version shipped): [`CHANGELOG.md`](CHANGELOG.md), Chinese:

@@ -50,7 +50,7 @@ locale service, so it follows the app language immediately.
 
 ## Requirements
 
-- DSH `>=0.3.0-rc.1`
+- DSH `>=0.4.0-rc.1`
 
 The row icon is a local inline SVG component in `client.js` (the
 `list-pen-outline` product glyph), so the plugin imports no

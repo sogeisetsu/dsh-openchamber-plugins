@@ -2,7 +2,7 @@
 
 [English](../README.md) | 中文
 
-[![powered by DSH | >= 0.3.0-rc.1](https://img.shields.io/badge/powered_by_DSH-%3E%3D%200.3.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 [![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
 [![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#许可)
 
@@ -10,7 +10,7 @@
 插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
 [OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，
 包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。
-需要 DSH `>= 0.3.0-rc.1`。
+需要 DSH `>= 0.4.0-rc.1`。
 
 版本历史（每个版本发布了哪些插件）：[`CHANGELOG.md`](../CHANGELOG.md)，中文版：
 [`CHANGELOG-zh.md`](CHANGELOG-zh.md)；完整的双语说明在各次

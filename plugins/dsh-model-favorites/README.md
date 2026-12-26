@@ -10,7 +10,7 @@ OpenChamber-style Model Picker is a replacement for the DSH composer's model sel
 
 *The picker with a Favorites shortcut and the hover card showing context and input kinds.*
 
-Requires DSH `0.3.0-rc.1` or newer (the model menu's keyed `pane` child seat and the `openPane` owner prop are verified there). On DSH `0.4.0-rc.1` the `conversation.input.model.teamIcon` child seat and the `agentTeam` projection are also supported.
+Requires DSH `>=0.4.0-rc.1`. It uses the model menu's keyed `pane` child seat and the `openPane` owner prop, and supports the `conversation.input.model.teamIcon` child seat and the `agentTeam` projection added in DSH `0.4.0`.
 
 ## Why this plugin owns the model seat
 

@@ -215,7 +215,7 @@ on that date) instead of any `*-prompt-enhance*` variant:
 
 ## Requirements
 
-- DSH `>= 0.3.0-rc.1` with an `llm` route available (see `engines.dsh`).
+- DSH `>= 0.4.0-rc.1` with an `llm` route available (see `engines.dsh`).
 - Draft-image reading needs the conversation service's draft attachment
   helpers and the Host attachment service; when either is missing the
   refinement still works as text-only.

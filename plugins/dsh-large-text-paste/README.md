@@ -164,7 +164,7 @@ dismisses the bubble.
 
 ## Requirements and compatibility
 
-- DSH `>= 0.2.2-rc.3` with the Web conversation composer
+- DSH `>= 0.4.0-rc.1` with the Web conversation composer
   (`@deepseek-ai/dsh-client-ui-conversation`), General settings
   (`@deepseek-ai/dsh-client-ui-settings-general`), and the Web host
   (`@deepseek-ai/dsh-host-webserver`) with the local attachment store.
@@ -245,7 +245,7 @@ dsh plugin --profile <profile> add dsh-large-text-paste@0.4.10
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
-downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1` (see
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1` (see
 `engines.dsh`); restart DSH once after installing.
 
 ## Uninstall

@@ -421,7 +421,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.2
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
-downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1`;
 restart DSH once after installing.
 
 ## Uninstall

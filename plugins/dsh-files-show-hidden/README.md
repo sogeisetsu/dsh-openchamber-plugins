@@ -49,7 +49,7 @@ plugin component icons in this repository.
 
 ## Requirements and compatibility
 
-- DSH `>= 0.3.0-rc.1` with the shipped file browser
+- DSH `>= 0.4.0-rc.1` with the shipped file browser
   (`@deepseek-ai/dsh-client-ui-sidebar-files`) enabled.
 - Verified live on DSH `0.2.2-rc.5`: the eye toggle shows and hides dotfiles
   and dot-directories, and the search bar stays collapsed. The three DOM hooks

@@ -52,7 +52,7 @@ what was sent to the model or stored in the Session.
 
 ## Requirements and compatibility
 
-- DSH `>= 0.3.0-rc.1` with the shipped Chat view
+- DSH `>= 0.4.0-rc.1` with the shipped Chat view
   (`@deepseek-ai/dsh-client-ui-chat`) and General settings
   (`@deepseek-ai/dsh-client-ui-settings-general`).
 - A browser engine with CSS `:has()` (current Chromium, WebKit, and Firefox).

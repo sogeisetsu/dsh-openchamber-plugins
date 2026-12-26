@@ -25,7 +25,7 @@ dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.2
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> the same
-way. Requires DSH `>= 0.3.0-rc.1`; restart DSH once after installing. See
+way. Requires DSH `>= 0.4.0-rc.1`; restart DSH once after installing. See
 [`docs/DETAIL.md`](docs/DETAIL.md) for usage and limitations, and
 [`examples/demo.md`](examples/demo.md) for diagrams to paste and try.
 

@@ -18,7 +18,7 @@ Show more / Show less 控件。短消息保持原高、不出现控件；steerin
 
 ## 要求与说明
 
-- DSH `>= 0.3.0-rc.1`（自带 Chat 视图与通用设置）；浏览器需支持 CSS `:has()`。
+- DSH `>= 0.4.0-rc.1`（自带 Chat 视图与通用设置）；浏览器需支持 CSS `:has()`。
 - 插件是叠加式的：只对气泡内的用户文本 span 做行数裁切，除自己的标记与控件外
   不写入官方气泡的 DOM。Question 回复行是例外：正文会得到内联高度上限和一个
   省略号元素。`/goal` 行使用单独的规则夹取共享的 `conversation.user.text`
