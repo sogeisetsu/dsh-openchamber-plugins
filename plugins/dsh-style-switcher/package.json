@@ -1,6 +1,6 @@
 {
   "name": "dsh-style-switcher",
-  "version": "1.19.2",
+  "version": "1.19.3",
   "type": "module",
   "description": "Eighteen curated visual styles for the whole Harness interface, including IBM's Carbon palette, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
   "main": "index.js",
@@ -34,10 +34,10 @@
     "fonts"
   ],
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.3.0-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

@@ -22,19 +22,24 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.12 | 0.2.8 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
-| `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
-| `dsh-git-operations` | 2.9.6 | 1.4.3 → **2.9.6** |
-| `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.8 | 0.1.1 → **0.5.8** |
-| `@sogeisetsu/dsh-mermaid` | 1.1.2 | 1.0.1 → **1.1.2** |
-| `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
-| `dsh-selection-tools` | 0.5.48 | 0.5.25 → **0.5.48** |
-| `dsh-style-switcher` | 1.19.2 | 1.9.7 → **1.19.2** |
-| `dsh-summary-command` | 2.1.8 | 2.1.4 → **2.1.8** |
+| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** |
+| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** |
+| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** |
+| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
+| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
+| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
+| `dsh-markdown-table-to-clipboard` | 0.5.9 | 0.1.1 → **0.5.9** |
+| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
+| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
+| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
+| `dsh-style-switcher` | 1.19.3 | 1.9.7 → **1.19.3** |
+| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
 
+- 全部 12 个 bundle 为 DSH 0.4.0 兼容元数据更新做 patch 版本号提升：
+  `engines.dsh` 迁到每个 manifest 的顶层（原先嵌套在 DSH 不读的 `dsh.engines`
+  下），声明 `>=0.4.0-rc.1`，DSH 0.4.0-rc.1 会在安装或激活插件时校验它。
+  运行时代码未变；各插件 README 新增 `DSH compatible | 0.4.0` 徽章，并改为
+  声明需要 DSH `>=0.4.0-rc.1`。
 - `dsh-git-operations` 2.9.6 在只读 `queries` 白名单中接受紧凑写法
   `git tag -n<数字> <模式>`，以及内联的 `--contains=`、`--no-contains=`、
   `--merged=`、`--no-merged=` 过滤参数；格式错误的 `-n...` 与改动/删除/签名

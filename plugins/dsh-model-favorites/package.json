@@ -1,7 +1,7 @@
 {
   "name": "dsh-model-favorites",
   "description": "OpenChamber-style model picker: a replacement for the DSH composer model selector with stars/favorites, Recent, tokenized search with word-local abbreviations, collapsible groups, thinking, inline context, provider/capability details, drag reordering and DSH-matched UI.",
-  "version": "2.4.18",
+  "version": "2.4.19",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -37,7 +37,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.3.0-rc.1"
+    "dsh": ">=0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

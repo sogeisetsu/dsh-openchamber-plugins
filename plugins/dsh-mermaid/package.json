@@ -1,6 +1,6 @@
 {
   "name": "@sogeisetsu/dsh-mermaid",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Renders Mermaid fences as themed diagrams in chat and the Markdown preview with zoom, right-click copy and SVG/PNG export, and opens ordinary images from Markdown, chat and attachments in the same wheel-zoom preview.",
   "type": "module",
   "main": "index.js",
@@ -22,10 +22,10 @@
     "icon.svg",
     "LICENSE"
   ],
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.3.0-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

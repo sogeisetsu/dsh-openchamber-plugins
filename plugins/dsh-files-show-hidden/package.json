@@ -1,7 +1,7 @@
 {
   "name": "dsh-files-show-hidden",
   "description": "Adds hidden-files and collapse-all-folder controls to the right Sidebar's workspace file tree by driving the file browser's own controls.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -33,10 +33,10 @@
     "collapse-folders"
   ],
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.3.0-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
