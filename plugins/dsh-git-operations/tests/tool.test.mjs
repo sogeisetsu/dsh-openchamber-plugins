@@ -1047,6 +1047,12 @@ test('localPathTargets finds path arguments but not remotes or refspecs', () => 
   assert.deepEqual(localPathTargets(['-c', 'x=y', 'clone', 'C:\\work\\repo', 'target']), ['C:\\work\\repo'])
   assert.deepEqual(localPathTargets(['ls-remote', 'https://github.com/a/b.git']), [])
   assert.deepEqual(localPathTargets(['push', 'git@github.com:a/b.git', 'HEAD:refs/heads/main']), [])
+  assert.deepEqual(localPathTargets(['push', 'origin', 'main', 'refs/tags/v1']), [])
+  assert.deepEqual(localPathTargets(['push', 'origin', 'refs/heads/feature']), [])
+  assert.deepEqual(localPathTargets(['fetch', 'origin', 'refs/heads/main', 'refs/tags/v1']), [])
+  assert.deepEqual(localPathTargets(['pull', 'origin', 'refs/heads/main']), [])
+  assert.deepEqual(localPathTargets(['ls-remote', 'origin', 'refs/tags/v1']), [])
+  assert.deepEqual(localPathTargets(['push', 'scratch/repo.git', 'refs/tags/v1']), ['scratch/repo.git'])
   assert.deepEqual(localPathTargets(['status']), [])
 })
 
@@ -2000,6 +2006,26 @@ await testAsync('apply retries a standalone push via the detected system proxy',
   }
 })
 
+await testAsync('apply retries a standalone push with a one-sided tag refspec through the configured proxy', async () => {
+  const { tool, state } = fakeSandboxContext(
+    [networkFailure(), networkFailure()],
+    'workspace-write',
+    { fallbackProxy: 'http://proxy.example:8080' },
+  )
+  const text = await tool.execute({
+    args: ['push', 'origin', 'main', 'refs/tags/dsh-model-favorites-v2.4.17'],
+  }, {})
+  assert.equal(state.executions, 2)
+  assert.ok(
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' 'origin' 'main' 'refs/tags/dsh-model-favorites-v2.4.17'"),
+    state.commands[1],
+  )
+  assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+  assert.match(text, /\[push-attempt 2: retried via the configured fallback proxy\]/)
+  assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy, still failing\.\]/)
+  assert.match(text, /usable proxy was detected at http:\/\/proxy\.example:8080/)
+})
+
 await testAsync('apply keeps an explicit proxy on a standalone push retry and retries at most once', async () => {
   const { tool, state } = fakeSandboxContext(
     [networkFailure(), networkFailure(), networkSuccess()],
@@ -2882,6 +2908,32 @@ if (process.platform === 'win32') {
     assert.match(text, /\[chain: 3 commands, 0 failed\]/)
     assert.doesNotMatch(text, /the trailing push failed/)
     assert.doesNotMatch(text, /Check the remote refs read-only/)
+  })
+
+  await testAsync('apply retries a chain trailing push with a one-sided tag refspec through the configured proxy', async () => {
+    const { tool, state } = fakeChainPushContext({
+      localCodes: [0],
+      config: { fallbackProxy: 'http://proxy.example:8080' },
+      pushResults: [
+        { stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128 },
+        {
+          stdout: { text: 'To https://example.com/o/r.git\n   abc..def  main -> main\n' },
+          stderr: { text: '' },
+          exitCode: 0,
+        },
+      ],
+    })
+    const text = await tool.execute({
+      chain: [['commit', '-m', 'msg'], ['push', 'origin', 'main', 'refs/tags/dsh-model-favorites-v2.4.17']],
+    }, {})
+    assert.equal(state.executions, 3)
+    assert.ok(
+      state.commands[2].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' 'origin' 'main' 'refs/tags/dsh-model-favorites-v2.4.17'"),
+      state.commands[2],
+    )
+    assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+    assert.match(text, /\[push-attempt 2: retried via the configured fallback proxy\]/)
+    assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
   })
 
   await testAsync('apply does not retry a chain trailing push without a usable proxy', async () => {

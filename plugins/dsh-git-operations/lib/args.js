@@ -157,7 +157,14 @@ export function localPathTargets(args) {
   if (!Array.isArray(args) || args.length === 0) return []
   const { command, rest } = splitGlobalOptions(args)
   if (command === undefined || !NETWORK_COMMANDS.has(command)) return []
-  return rest.filter((value) => {
+  // push/fetch/pull/ls-remote take [<repository> [<refspec>...]]: only the
+  // first positional can name a repository path. Refspecs such as
+  // `refs/tags/v1` or `refs/heads/feature` contain slashes but are not local
+  // targets. clone and submodule may take paths anywhere in their positionals.
+  const values = command === 'clone' || command === 'submodule'
+    ? rest
+    : [firstNetworkPositional(rest)].filter(value => value !== undefined)
+  return values.filter((value) => {
     const text = String(value ?? '').trim()
     if (text === '' || text.startsWith('-') || text.startsWith('+') || looksLikeRemote(text)) return false
     // A refspec such as HEAD:refs/heads/main contains slashes but is not a path.
@@ -177,6 +184,27 @@ const NETWORK_VALUE_OPTIONS = new Set([
   '--filter', '--server-option', '-j', '--jobs',
 ])
 
+/** First positional argument, skipping option values and honoring `--`. */
+function firstNetworkPositional(rest) {
+  if (!Array.isArray(rest)) return undefined
+  let skipValue = false
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index]
+    if (skipValue) {
+      skipValue = false
+      continue
+    }
+    if (typeof token !== 'string') continue
+    if (token === '--') return rest[index + 1]
+    if (token.startsWith('-') && token !== '-') {
+      if (NETWORK_VALUE_OPTIONS.has(token)) skipValue = true
+      continue
+    }
+    return token
+  }
+  return undefined
+}
+
 function isNetworkRemoteToken(token) {
   return typeof token === 'string'
     && token !== ''
@@ -192,24 +220,6 @@ function isNetworkRemoteToken(token) {
  * remote names; an absent result lets the caller fall back to the upstream.
  */
 export function firstNetworkRemote(rest) {
-  if (!Array.isArray(rest)) return undefined
-  let skipValue = false
-  for (let index = 0; index < rest.length; index += 1) {
-    const token = rest[index]
-    if (skipValue) {
-      skipValue = false
-      continue
-    }
-    if (typeof token !== 'string') continue
-    if (token === '--') {
-      const next = rest[index + 1]
-      return isNetworkRemoteToken(next) ? next : undefined
-    }
-    if (token.startsWith('-') && token !== '-') {
-      if (NETWORK_VALUE_OPTIONS.has(token)) skipValue = true
-      continue
-    }
-    return isNetworkRemoteToken(token) ? token : undefined
-  }
-  return undefined
+  const token = firstNetworkPositional(rest)
+  return isNetworkRemoteToken(token) ? token : undefined
 }
