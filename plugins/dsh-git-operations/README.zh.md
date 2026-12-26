@@ -177,3 +177,5 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ## 许可证
 
 MIT — 见仓库 [LICENSE](../../LICENSE)。
+
+[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

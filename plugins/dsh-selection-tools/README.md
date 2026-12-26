@@ -156,3 +156,5 @@ IPA 源自 GPL-3.0-only 的 ipacards，因此 `client.dictionary.js` 整体按
 [LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)。包元数据
 `MIT AND GPL-3.0-only` 反映这一按文件的混合许可；上游来源与声明见
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

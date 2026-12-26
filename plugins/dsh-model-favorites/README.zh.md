@@ -125,3 +125,5 @@ node scripts/build-client.mjs --check  # client.js 过期时退出 1
 ## 许可证
 
 MIT — 见仓库 [LICENSE](../../LICENSE)。
+
+[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
