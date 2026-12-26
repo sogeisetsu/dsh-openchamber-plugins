@@ -199,6 +199,14 @@
       const currentEntry = current === null
         ? null
         : models.find(entry => entry.provider === current.provider && entry.model.id === current.model) ?? null;
+      // DSH 0.4.0 adds the Agent Teams indicator slot to the model seat. Team
+      // state comes from the shipped `agentTeam` projection, and the icon hides
+      // while the first catalog load is still pending, matching ModelSelect.
+      const teamEnabled = typeof useProjection === 'function'
+        ? useProjection('agentTeam', team => team?.enabled === true) === true
+        : false;
+      const waitingForCatalog = currentEntry === null && state.status === 'loading';
+      const showTeam = teamEnabled && !waitingForCatalog;
 
       // Record selections that happen outside this picker as well, but skip the
       // initial current model so merely opening the app does not fill Recent.
@@ -234,7 +242,12 @@
 
       // The trigger may collapse to its icon; title and aria-label keep the
       // complete current selection readable in every layout state.
-      const selectionLabel = [currentEntry?.providerName, modelName, effortLabel]
+      const selectionLabel = [
+        currentEntry?.providerName,
+        modelName,
+        effortLabel,
+        showTeam ? translate('triggerTeam') : undefined
+      ]
         .filter(part => typeof part === 'string' && part.trim() !== '')
         .join(' · ');
 
@@ -472,4 +485,3 @@
           window.removeEventListener('scroll', onViewportChange, true);
         };
       }, [open, place, clearInfoCard, detailPane, pane]);
-

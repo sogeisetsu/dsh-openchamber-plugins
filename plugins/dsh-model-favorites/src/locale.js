@@ -6,6 +6,7 @@
         triggerLoading: 'Loading models…',
         triggerFallback: 'Model',
         selectAria: 'Select model',
+        triggerTeam: 'Team',
         menuAria: 'Select model',
         searchPlaceholder: 'Search models',
         searchClear: 'Clear search',
@@ -47,6 +48,7 @@
         triggerLoading: '正在加载模型…',
         triggerFallback: '模型',
         selectAria: '选择模型',
+        triggerTeam: 'Team',
         menuAria: '选择模型',
         searchPlaceholder: '搜索模型',
         searchClear: '清除搜索',
@@ -102,4 +104,3 @@
       const language = services.translate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
       return DICTS[language]?.[key] ?? DICTS.en[key] ?? key;
     }
-

@@ -10,7 +10,7 @@ OpenChamber-style Model Picker is a replacement for the DSH composer's model sel
 
 *The picker with a Favorites shortcut and the hover card showing context and input kinds.*
 
-Requires DSH `0.3.0-rc.1` or newer (the model menu's keyed `pane` child seat and the `openPane` owner prop are verified there).
+Requires DSH `0.3.0-rc.1` or newer (the model menu's keyed `pane` child seat and the `openPane` owner prop are verified there). On DSH `0.4.0-rc.1` the `conversation.input.model.teamIcon` child seat and the `agentTeam` projection are also supported.
 
 ## Why this plugin owns the model seat
 
@@ -21,12 +21,13 @@ That is the supported way to own the model rows, and it is the only way to put a
 independent, clickable star on every row — the shipped list has no per-row
 extension point.
 
-Three child seats are declared and rendered by this component exactly as the
+Four child seats are declared and rendered by this component exactly as the
 shipped selector does, so existing contributions keep working:
 
 | Seat | Rendered where | Who else uses it |
 | --- | --- | --- |
 | `conversation.input.model.label` (inline) | trigger caption and every row | other plugins' inline model labels (OpenCode Go 0.7+ publishes its quota multiplier as `model.badge` instead) |
+| `conversation.input.model.teamIcon` (inline) | compact trigger icon in team mode and an inline team mark before the thinking level | Agent Teams team indicator (DSH 0.4.0+) |
 | `conversation.input.model.options` (list) | picker footer | Agent Teams switch |
 | `conversation.input.model.pane` (keyed) | a drill-in settings pane inside the picker | Agent Teams settings pane (`agent-team`) |
 
@@ -85,7 +86,7 @@ credential is touched.
 7. The hover card depends on the provider adapter disclosing `context` and/or `inputModalities` through the Host LLM registry. Providers that disclose neither (or a Host half that was not reloaded after an upgrade) produce no card rather than a guessed value. The route is cached for 60 seconds in the Host and five minutes in the Client.
 8. DSH's resolved model info exposes reasoning metadata but not a tool-calling capability, so the card shows "Reasoning" only. The "Tool calling" dictionary label is reserved, but neither the Host route nor the Client parser collects a tool-calling field, so it is never displayed.
 9. Recent keeps at most eight entries and intentionally does not repeat favorites. Provider logos are not bundled; provider identity is text in the card.
-10. Because this plugin replaces the seat, it must declare every child seat the shipped selector declares. A DSH release that adds another child to `conversation.input.model` needs that declaration extended here, or the contribution silently loses its home. If the declaration conflicts with another occupant, this plugin skips its registration and leaves the existing occupant in place instead of registering a broken shadow.
+10. Because this plugin replaces the seat, it must declare every child seat the shipped selector declares. A DSH release that adds another child to `conversation.input.model` needs that declaration extended here, or the contribution silently loses its home. DSH 0.4.0 added `conversation.input.model.teamIcon`; this registration declares and renders it in both the compact trigger and before the thinking level when the `agentTeam` projection reports the team switch as enabled. If the declaration conflicts with another occupant, this plugin skips its registration and leaves the existing occupant in place instead of registering a broken shadow.
 11. The Host capability route has an 8-second deadline and its cache lives for one plugin instance; `resolveModelInfo` still runs sequentially per model rather than under bounded concurrency. Cross-tab storage writes use last-writer-wins, and the 64-favorite cap silently drops the oldest entry.
 
 ## Install
@@ -187,6 +188,9 @@ replacement.
 2.4.14 moves the Client implementation into 21 ordered slices under `src/` and
 generates `client.js` with `scripts/build-client.mjs`; the assembled bundle is
 byte-equivalent to the previous file apart from its generated-file banner.
+2.4.18 declares and renders the DSH 0.4.0 `conversation.input.model.teamIcon`
+child seat so the Agent Teams indicator keeps its home while this plugin owns
+the model seat.
 
 ## Provenance
 

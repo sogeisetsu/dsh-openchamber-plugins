@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
         triggerLoading: 'Loading models…',
         triggerFallback: 'Model',
         selectAria: 'Select model',
+        triggerTeam: 'Team',
         menuAria: 'Select model',
         searchPlaceholder: 'Search models',
         searchClear: 'Clear search',
@@ -110,6 +111,7 @@ window.__ModuleLoader__.load({
         triggerLoading: '正在加载模型…',
         triggerFallback: '模型',
         selectAria: '选择模型',
+        triggerTeam: 'Team',
         menuAria: '选择模型',
         searchPlaceholder: '搜索模型',
         searchClear: '清除搜索',
@@ -165,7 +167,6 @@ window.__ModuleLoader__.load({
       const language = services.translate('favorites') === DICTS.zh.favorites ? 'zh' : 'en';
       return DICTS[language]?.[key] ?? DICTS.en[key] ?? key;
     }
-
     // -------------------------------------------------------------------------
     // Search: every token must match a model field by substring. Consonant-only
     // abbreviations may also match one word's consonant skeleton ("dpsk" ->
@@ -996,6 +997,10 @@ window.__ModuleLoader__.load({
 .mfp-trigger-effort{display:inline;flex:0 1000 auto;min-width:0;
   max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--dsw-alias-label-caption);font-size:12px;line-height:18px}
+.mfp-trigger-team{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center}
+.mfp-trigger-team svg{display:block}
+.mfp-trigger-team-mode:not(:disabled) :is(.mfp-trigger-team,.mfp-trigger-effort,.mfp-trigger-chevron,.mfp-trigger-icon){
+  color:var(--dsw-alias-button-info-fill,var(--dsw-alias-state-business-primary))}
 .mfp-trigger-chevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption)}
 .mfp-trigger-chevron svg{width:12px;height:12px}
 /* Provider first, then effort, then the model name, then the icon. The last
@@ -1005,7 +1010,7 @@ window.__ModuleLoader__.load({
 @container (max-width:640px){.mfp-trigger-provider{display:none}}
 @container (max-width:560px){.mfp-trigger-effort{display:none}}
 @container (max-width:520px){
-  .mfp-trigger-provider,.mfp-trigger-label,.mfp-trigger-effort{display:none}
+  .mfp-trigger-provider,.mfp-trigger-label,.mfp-trigger-effort,.mfp-trigger-team{display:none}
   .mfp-trigger-icon{display:inline-flex}
 }
 /* =========================================================================
@@ -1602,6 +1607,14 @@ window.__ModuleLoader__.load({
       const currentEntry = current === null
         ? null
         : models.find(entry => entry.provider === current.provider && entry.model.id === current.model) ?? null;
+      // DSH 0.4.0 adds the Agent Teams indicator slot to the model seat. Team
+      // state comes from the shipped `agentTeam` projection, and the icon hides
+      // while the first catalog load is still pending, matching ModelSelect.
+      const teamEnabled = typeof useProjection === 'function'
+        ? useProjection('agentTeam', team => team?.enabled === true) === true
+        : false;
+      const waitingForCatalog = currentEntry === null && state.status === 'loading';
+      const showTeam = teamEnabled && !waitingForCatalog;
 
       // Record selections that happen outside this picker as well, but skip the
       // initial current model so merely opening the app does not fill Recent.
@@ -1637,7 +1650,12 @@ window.__ModuleLoader__.load({
 
       // The trigger may collapse to its icon; title and aria-label keep the
       // complete current selection readable in every layout state.
-      const selectionLabel = [currentEntry?.providerName, modelName, effortLabel]
+      const selectionLabel = [
+        currentEntry?.providerName,
+        modelName,
+        effortLabel,
+        showTeam ? translate('triggerTeam') : undefined
+      ]
         .filter(part => typeof part === 'string' && part.trim() !== '')
         .join(' · ');
 
@@ -1875,7 +1893,6 @@ window.__ModuleLoader__.load({
           window.removeEventListener('scroll', onViewportChange, true);
         };
       }, [open, place, clearInfoCard, detailPane, pane]);
-
       // Sticky group bands sit over rows scrolling beneath them. Rather than
       // letting a whole wheel notch land past a group's top and then snapping
       // back (which reads as a jump), the wheel controller eases the scroll
@@ -3166,14 +3183,26 @@ window.__ModuleLoader__.load({
           }), document.body);
         })();
 
+      const renderTeamIcon = (size, fallback) => {
+        if (typeof renderSlot !== 'function') return fallback;
+        try {
+          return renderSlot('conversation.input.model.teamIcon', { size }, { fallback });
+        } catch {
+          return fallback;
+        }
+      };
       const triggerBody = [
         // Rendered unconditionally: the narrow-width stage reveals it through
         // CSS, so a display:none icon must still exist in the tree.
-        h('span', { key: 'icon', className: 'mfp-trigger-icon', 'aria-hidden': true }, h(ModelIcon)),
+        h('span', { key: 'icon', className: 'mfp-trigger-icon', 'aria-hidden': true },
+          showTeam ? renderTeamIcon(16, h(ModelIcon)) : h(ModelIcon)),
         currentEntry === null
           ? null
           : h('span', { key: 'provider', className: 'mfp-trigger-provider', title: currentEntry.providerName }, currentEntry.providerName),
         h('span', { key: 'label', className: 'mfp-trigger-label' }, renderLabel(currentEntry, 'trigger', true)),
+        showTeam
+          ? h('span', { key: 'team', className: 'mfp-trigger-team', 'aria-hidden': true }, renderTeamIcon(14, null))
+          : null,
         effortLabel === undefined
           ? null
           : h('span', { key: 'effort', className: 'mfp-trigger-effort' }, effortLabel),
@@ -3186,7 +3215,7 @@ window.__ModuleLoader__.load({
         h('button', {
           ref: triggerRef,
           type: 'button',
-          className: 'mfp-trigger',
+          className: showTeam ? 'mfp-trigger mfp-trigger-team-mode' : 'mfp-trigger',
           'aria-label': currentEntry === null ? translate('selectAria') : `${translate('selectAria')}: ${selectionLabel}`,
           'aria-haspopup': 'dialog',
           'aria-expanded': open,
@@ -3205,7 +3234,6 @@ window.__ModuleLoader__.load({
           : (createPortal !== null ? createPortal(menu, document.body) : menu),
         infoCardNode);
     }
-
     // The General-settings row is independent of the picker: one stored switch,
     // no props from the settings owner, no Host round trip.
     function EffortMemorySetting() {
@@ -3338,6 +3366,7 @@ window.__ModuleLoader__.load({
           priority: -1,
           children: {
             'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+            'conversation.input.model.teamIcon': { kind: 'single', scope: 'session', inline: true },
             'conversation.input.model.options': { kind: 'list', scope: 'session' },
             'conversation.input.model.pane': { kind: 'keyed', scope: 'session' }
           },

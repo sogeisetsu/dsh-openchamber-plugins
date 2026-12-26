@@ -112,6 +112,7 @@
           priority: -1,
           children: {
             'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+            'conversation.input.model.teamIcon': { kind: 'single', scope: 'session', inline: true },
             'conversation.input.model.options': { kind: 'list', scope: 'session' },
             'conversation.input.model.pane': { kind: 'keyed', scope: 'session' }
           },

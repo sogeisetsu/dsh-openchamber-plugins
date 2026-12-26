@@ -65,6 +65,10 @@
 .mfp-trigger-effort{display:inline;flex:0 1000 auto;min-width:0;
   max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--dsw-alias-label-caption);font-size:12px;line-height:18px}
+.mfp-trigger-team{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center}
+.mfp-trigger-team svg{display:block}
+.mfp-trigger-team-mode:not(:disabled) :is(.mfp-trigger-team,.mfp-trigger-effort,.mfp-trigger-chevron,.mfp-trigger-icon){
+  color:var(--dsw-alias-button-info-fill,var(--dsw-alias-state-business-primary))}
 .mfp-trigger-chevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption)}
 .mfp-trigger-chevron svg{width:12px;height:12px}
 /* Provider first, then effort, then the model name, then the icon. The last
@@ -74,7 +78,7 @@
 @container (max-width:640px){.mfp-trigger-provider{display:none}}
 @container (max-width:560px){.mfp-trigger-effort{display:none}}
 @container (max-width:520px){
-  .mfp-trigger-provider,.mfp-trigger-label,.mfp-trigger-effort{display:none}
+  .mfp-trigger-provider,.mfp-trigger-label,.mfp-trigger-effort,.mfp-trigger-team{display:none}
   .mfp-trigger-icon{display:inline-flex}
 }
 /* =========================================================================

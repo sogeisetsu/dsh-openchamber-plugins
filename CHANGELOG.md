@@ -34,7 +34,7 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.8 | 0.1.1 → **0.5.8** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.17 | 2.4.2 → **2.4.17** |
+| `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
