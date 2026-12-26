@@ -75,16 +75,13 @@ All four pairs checked by `check-sync.mjs` (fifth: update `PAIRS`). English chan
 
 ## Decoupling philosophy
 
-All `plugins/` bundles and `archive/` content; boundaries judged by **deletion radius**, not deployment unit.
+All `plugins/` bundles and `archive/` content: judge boundaries by **deletion radius**, not deployment unit.
 
-- **One capability, one unit:** one bundle = one user-facing capability + all its Host rows, Client chunks, settings, locales, assets.
-- **Meet only at host contracts:** no cross-bundle imports, shared modules, file reads, or DOM styling; copy patterns instead.
-- **Deletion breaks only its own feature:** the rest of the profile must install, load, and behave as if the unit never existed; edit a neighbour only by moving the boundary.
-- **Shared state: exactly one owner** via a host contract; two writers are a defect even if it works.
-- **Register unavoidable coupling** (slot shape, Host route) in plugin README or `docs/`, with failure mode and mitigation.
-- **Insert, never rewrite:** add own rows/slots; never replace another bundle's declaration, re-point a shared seat, or depend on order.
+- **One feature, one component:** don't couple multiple features; components meet only at host contracts: no cross-bundle imports, shared modules, file reads, or DOM styling (copy patterns); shared state has one owner via a host contract.
+- **Deletion is local:** removing a component breaks only its own feature; the rest of the profile still installs, loads, and behaves as absent. Editing a neighbour requires moving the boundary.
+- **Register unavoidable coupling** in plugin README or `docs/` with failure mode and mitigation. **Insert, never rewrite:** own rows/slots only; never replace another bundle's declaration, re-point a shared seat, or depend on order.
 
-Test: remove one plugin with `plugin_manager` `remove_bundle`; confirm profile starts and other bundles register; reinstall.
+Test: remove a plugin with `plugin_manager` `remove_bundle`; confirm profile starts, other bundles register; reinstall.
 
 ## Verify before claiming a plugin works
 
