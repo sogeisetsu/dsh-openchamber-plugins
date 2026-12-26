@@ -32,7 +32,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.0.8 | 1.0.1 → **1.0.8** |
 | `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
-| `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
+| `dsh-style-switcher` | 1.19.1 | 1.9.7 → **1.19.1** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
 - `dsh-git-operations` 2.9.6 在只读 `queries` 白名单中接受紧凑写法

@@ -395,6 +395,12 @@ the host version it came from. `--check` verifies that the markers exist and tha
 than the installed host — only a run with `--asar` recomputes it, so treat the
 recorded host version as the freshness signal.
 
+The snapshot was refreshed from DSH `0.4.0-rc.1` in 1.19.1, adding the three
+host tokens introduced by that release:
+`--dsw-alias-appearance-selected-border`,
+`--dsw-alias-appearance-selected-fill`, and
+`--dsw-alias-bg-presentation-stage`.
+
 ## Bundled assets and licenses
 
 See [`assets/README.md`](assets/README.md) for the full font and artwork inventory.
@@ -404,7 +410,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.0
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.1
 ```
 
 Or install the release tarball from
