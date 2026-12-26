@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.43 | 0.5.38 → **0.5.43** |
+| `dsh-selection-tools` | 0.5.44 | 0.5.38 → **0.5.44** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -200,6 +200,10 @@ Not in any `v*` tag yet.
   provider's direct endpoint and moves to the next provider. The final error
   no longer reports "service not mounted" when a direct endpoint actually timed
   out.
+- `dsh-selection-tools` 0.5.44 raises those per-attempt deadlines to 10 seconds
+  and the whole-request deadline to 22 seconds, so a slow proxy or node still
+  has a full attempt for Bing and for Google instead of being cut off after
+  five seconds.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

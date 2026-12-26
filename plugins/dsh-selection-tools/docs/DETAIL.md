@@ -93,8 +93,8 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
   Google. The card names the route actually used, including fallback routes; on
   failure it shows the reason instead of presenting the result as coming from
   the built-in service. Each provider attempt — the built-in service or a
-  direct endpoint — has a five-second deadline, and the whole request has a
-  hard 20-second deadline. A timeout or transport failure in the built-in
+  direct endpoint — has a ten-second deadline, and the whole request has a
+  hard 22-second deadline. A timeout or transport failure in the built-in
   service moves straight to the next provider, so a stalled Bing does not
   consume the budget Google needs; if every route fails, the card shows the
   real failure instead of an endless progress line.
