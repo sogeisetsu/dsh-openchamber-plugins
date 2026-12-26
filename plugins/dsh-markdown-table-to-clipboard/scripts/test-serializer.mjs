@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, shouldSkipFrozenBoxProperty, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
 )
 const {
   normalizeCellText,
@@ -42,6 +42,7 @@ const {
   cssColor,
   wrapStyledRuns,
   isCopyableTableScope,
+  shouldSkipFrozenBoxProperty,
   elapsedBetween,
   formatAnswerDuration,
   formatDurationBreakdown,
@@ -318,6 +319,17 @@ test('isCopyableTableScope rejects reasoning, compact, tool, and product tables'
   eq(isCopyableTableScope({ inCode: false, inPreview: false, chatFlowKind: null, groupPart: null, compact: false }), false)
   eq(isCopyableTableScope(null), false)
   eq(isCopyableTableScope(undefined), false)
+})
+test('shouldSkipFrozenBoxProperty unfreezes inline code and file-link controls only', () => {
+  eq(shouldSkipFrozenBoxProperty('width', 'CODE', true), true)
+  eq(shouldSkipFrozenBoxProperty('max-height', 'button', true), true)
+  eq(shouldSkipFrozenBoxProperty('min-width', 'code', true), true)
+  eq(shouldSkipFrozenBoxProperty('width', 'code', false), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'svg', true), false)
+  eq(shouldSkipFrozenBoxProperty('height', 'IMG', true), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'DIV', false), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'SPAN', true), true)
+  eq(shouldSkipFrozenBoxProperty('color', 'button', true), false)
 })
 
 // --- answer footer helpers ---------------------------------------------------

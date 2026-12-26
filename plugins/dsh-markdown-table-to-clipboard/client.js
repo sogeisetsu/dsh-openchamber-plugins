@@ -412,6 +412,30 @@ window.__ModuleLoader__.load({
 			return true;
 		}
 
+		const EXPORT_FROZEN_BOX_PROPERTIES = new Set([
+			"width", "height", "inline-size", "block-size",
+			"min-width", "min-height", "min-inline-size", "min-block-size",
+			"max-width", "max-height", "max-inline-size", "max-block-size"
+		]);
+		const EXPORT_REPLACED_TAGS = new Set([
+			"IMG", "SVG", "CANVAS", "VIDEO", "AUDIO", "IFRAME", "OBJECT", "EMBED", "INPUT", "TEXTAREA", "SELECT"
+		]);
+
+		/**
+		 * Whether one computed box-size property must not be frozen on an
+		 * inline code pill or file-link button. Those boxes shrink to their
+		 * content in the live answer; copying their used width/height pins a
+		 * size that SVG rasterization can outgrow by a fraction, forcing text
+		 * inside the fixed box to wrap or spill. Replaced elements (the link
+		 * and copy icons, images, inputs) keep their explicit size because
+		 * they have no text layout to re-fit from.
+		 */
+		function shouldSkipFrozenBoxProperty(property, tagName, unfrozen) {
+			if (!unfrozen) return false;
+			if (EXPORT_REPLACED_TAGS.has(String(tagName ?? "").toUpperCase())) return false;
+			return EXPORT_FROZEN_BOX_PROPERTIES.has(property);
+		}
+
 		/** Elapsed milliseconds between two epoch stamps, or null when unusable. */
 		function elapsedBetween(start, end) {
 			if (typeof start !== "number" || typeof end !== "number") return null;
@@ -1366,7 +1390,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Copy every computed style property onto a cloned element. */
-		function copyComputedStyle(source, target) {
+		function copyComputedStyle(source, target, unfreezeBox) {
 			let style;
 			try {
 				style = getComputedStyle(source);
@@ -1377,11 +1401,23 @@ window.__ModuleLoader__.load({
 			for (let index = 0; index < style.length; index += 1) {
 				const property = style[index];
 				if (shouldSkipExportProperty(property)) continue;
+				if (shouldSkipFrozenBoxProperty(property, source.tagName, unfreezeBox)) continue;
 				const value = style.getPropertyValue(property);
 				if (value === "") continue;
 				cssText += `${property}:${value};`;
 			}
 			target.style.cssText = cssText;
+		}
+
+		/**
+		 * Inline code pills and file-link buttons need to re-fit their content
+		 * in the export instead of keeping their live used box. Code inside
+		 * `<pre>` is a block code fence with its own layout and stays frozen.
+		 */
+		function isUnfrozenInlineControl(element) {
+			if (!element || typeof element.closest !== "function") return false;
+			if (element.closest("pre") !== null) return false;
+			return element.closest("code, button") !== null;
 		}
 
 		/** Clone the answer subtree and freeze its computed styles in place. */
@@ -1393,7 +1429,7 @@ window.__ModuleLoader__.load({
 				const sourceElement = sourceElements[index];
 				const cloneElement = cloneElements[index];
 				if (!cloneElement || cloneElement.nodeType !== 1) continue;
-				copyComputedStyle(sourceElement, cloneElement);
+				copyComputedStyle(sourceElement, cloneElement, isUnfrozenInlineControl(sourceElement));
 				const tag = sourceElement.tagName;
 				if (tag === "INPUT") {
 					cloneElement.checked = sourceElement.checked;
@@ -1767,7 +1803,6 @@ window.__ModuleLoader__.load({
 			if (seat === null) throw new Error("answer element not found");
 			return await renderElementToPng(seat);
 		}
-
 		const ICON_COPY =
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.8"></rect>' +

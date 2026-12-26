@@ -26,7 +26,7 @@
 		}
 
 		/** Copy every computed style property onto a cloned element. */
-		function copyComputedStyle(source, target) {
+		function copyComputedStyle(source, target, unfreezeBox) {
 			let style;
 			try {
 				style = getComputedStyle(source);
@@ -37,11 +37,23 @@
 			for (let index = 0; index < style.length; index += 1) {
 				const property = style[index];
 				if (shouldSkipExportProperty(property)) continue;
+				if (shouldSkipFrozenBoxProperty(property, source.tagName, unfreezeBox)) continue;
 				const value = style.getPropertyValue(property);
 				if (value === "") continue;
 				cssText += `${property}:${value};`;
 			}
 			target.style.cssText = cssText;
+		}
+
+		/**
+		 * Inline code pills and file-link buttons need to re-fit their content
+		 * in the export instead of keeping their live used box. Code inside
+		 * `<pre>` is a block code fence with its own layout and stays frozen.
+		 */
+		function isUnfrozenInlineControl(element) {
+			if (!element || typeof element.closest !== "function") return false;
+			if (element.closest("pre") !== null) return false;
+			return element.closest("code, button") !== null;
 		}
 
 		/** Clone the answer subtree and freeze its computed styles in place. */
@@ -53,7 +65,7 @@
 				const sourceElement = sourceElements[index];
 				const cloneElement = cloneElements[index];
 				if (!cloneElement || cloneElement.nodeType !== 1) continue;
-				copyComputedStyle(sourceElement, cloneElement);
+				copyComputedStyle(sourceElement, cloneElement, isUnfrozenInlineControl(sourceElement));
 				const tag = sourceElement.tagName;
 				if (tag === "INPUT") {
 					cloneElement.checked = sourceElement.checked;
@@ -427,4 +439,3 @@
 			if (seat === null) throw new Error("answer element not found");
 			return await renderElementToPng(seat);
 		}
-

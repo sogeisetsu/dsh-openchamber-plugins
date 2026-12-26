@@ -283,6 +283,30 @@
 			return true;
 		}
 
+		const EXPORT_FROZEN_BOX_PROPERTIES = new Set([
+			"width", "height", "inline-size", "block-size",
+			"min-width", "min-height", "min-inline-size", "min-block-size",
+			"max-width", "max-height", "max-inline-size", "max-block-size"
+		]);
+		const EXPORT_REPLACED_TAGS = new Set([
+			"IMG", "SVG", "CANVAS", "VIDEO", "AUDIO", "IFRAME", "OBJECT", "EMBED", "INPUT", "TEXTAREA", "SELECT"
+		]);
+
+		/**
+		 * Whether one computed box-size property must not be frozen on an
+		 * inline code pill or file-link button. Those boxes shrink to their
+		 * content in the live answer; copying their used width/height pins a
+		 * size that SVG rasterization can outgrow by a fraction, forcing text
+		 * inside the fixed box to wrap or spill. Replaced elements (the link
+		 * and copy icons, images, inputs) keep their explicit size because
+		 * they have no text layout to re-fit from.
+		 */
+		function shouldSkipFrozenBoxProperty(property, tagName, unfrozen) {
+			if (!unfrozen) return false;
+			if (EXPORT_REPLACED_TAGS.has(String(tagName ?? "").toUpperCase())) return false;
+			return EXPORT_FROZEN_BOX_PROPERTIES.has(property);
+		}
+
 		/** Elapsed milliseconds between two epoch stamps, or null when unusable. */
 		function elapsedBetween(start, end) {
 			if (typeof start !== "number" || typeof end !== "number") return null;
