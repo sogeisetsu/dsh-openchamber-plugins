@@ -91,16 +91,20 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
   The target language selector stays editable while a translation is running;
   changing it restarts machine translation, and AI translation uses the newly
   selected target without waiting for a stalled endpoint to time out.
-- Translation prefers the translation service provided by DSH. If that service
-  is missing or fails, the plugin tries the anonymous Bing endpoint and then
-  Google. The card names the route actually used, including fallback routes; on
-  failure it shows the reason instead of presenting the result as coming from
-  the built-in service. Each provider attempt — the built-in service or a
-  direct endpoint — has a ten-second deadline, and the whole request has a
-  hard 22-second deadline. A timeout or transport failure in the built-in
-  service moves straight to the next provider, so a stalled Bing does not
-  consume the budget Google needs; if every route fails, the card shows the
-  real failure instead of an endless progress line.
+- Translation first tries the anonymous MyMemory API: it needs no key and was
+  reachable without a proxy from mainland China in testing. Each MyMemory query
+  is limited to 500 characters, so longer text is split into sentence-sized
+  pieces, and its anonymous daily quota is limited. If MyMemory fails or its
+  quota is exhausted, the plugin tries the translation service provided by DSH
+  (Bing, then Google) and the direct Bing/Google endpoints. The card names the
+  route actually used, including fallback routes; on failure it shows the
+  reason instead of presenting the result as coming from the built-in service.
+  Each provider attempt — the built-in service or a direct endpoint — has a
+  ten-second deadline, and the whole request has a hard 32-second deadline. A
+  timeout or transport failure in the built-in service moves straight to the
+  next provider, so a stalled Bing does not consume the budget Google needs; if
+  every route fails, the card shows the real failure instead of an endless
+  progress line.
 
 ### Pronunciation and offline behaviour
 
@@ -163,7 +167,7 @@ are not written to disk.
 | Quote action | Comment (staged above the input) / Native quote (into the input) | Comment |
 | Translation | On / Off | On |
 | Default accent | American / British | American |
-| Engine | Auto (Bing → Google) / Bing / Google | Auto |
+| Engine | Auto (MyMemory → Bing → Google) / MyMemory / Bing / Google | Auto |
 | Target language | Chinese, English, Japanese, Korean, French, German, Spanish | Chinese |
 | Offline dictionary | On / Off | On |
 | AI translation | On / Off | Off |
@@ -181,6 +185,9 @@ names after selection.
   script; other words go to the translation service.
 - Youdao voice and the anonymous translation endpoints are not stable public
   APIs and may be affected by the network; fallback routes are not guaranteed.
+  MyMemory has a 500-character query limit and a limited anonymous daily quota;
+  the plugin splits long text and falls back to Bing/Google when it is
+  exhausted.
 - AI translation consumes tokens from the chosen model and is subject to that
   model's context and rate limits. Long paragraphs are sent as one block rather
   than chunked, so very long text may be rejected or truncated.

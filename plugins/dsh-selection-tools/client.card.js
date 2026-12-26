@@ -58,6 +58,7 @@ window.__ModuleLoader__.load({
 			 */
 			function engineLabel(route) {
 				if (route === null || typeof route !== 'object') return null;
+				if (route.provider === 'mymemory') return api.t('card.engineMyMemory');
 				const vendor = route.provider === 'bing' ? api.t('card.engineBing')
 					: route.provider === 'google' ? api.t('card.engineGoogle') : null;
 				if (route.kind === 'fallback') {

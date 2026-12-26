@@ -431,7 +431,8 @@ window.__ModuleLoader__.load({
 				const rows = [
 					['settings.accent', 'accent', [['us', api.t('settings.accentUs')], ['uk', api.t('settings.accentUk')]]],
 					['settings.engine', 'engine', [
-						['auto', api.t('settings.engineAuto')], ['bing', api.t('settings.engineBing')], ['google', api.t('settings.engineGoogle')],
+						['auto', api.t('settings.engineAuto')], ['mymemory', api.t('settings.engineMyMemory')],
+						['bing', api.t('settings.engineBing')], ['google', api.t('settings.engineGoogle')],
 					]],
 					['settings.target', 'targetLanguage', TARGETS],
 				];

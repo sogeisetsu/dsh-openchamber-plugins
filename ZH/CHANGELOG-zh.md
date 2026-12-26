@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.45 | 0.5.38 → **0.5.45** |
+| `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -151,6 +151,10 @@
 - `dsh-selection-tools` 0.5.45 让翻译卡的目标语言选择器在普通翻译进行中仍可操作；
   切换语言会重启普通翻译，AI 翻译也可以直接使用新选中的目标语言，不必等待卡住的
   端点超时。
+- `dsh-selection-tools` 0.5.46 新增 MyMemory 作为自动机器翻译的首选 Provider：
+  无需密钥，测试中可从中国大陆直连；单次请求超过 500 字符会自动拆分，`responseStatus`
+  非 200 或额度用尽都按失败处理，随后回落必应和谷歌。设置中的引擎选项新增
+  MyMemory，整个请求上限提高到 32 秒，让三个 Provider 都有尝试机会。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），
