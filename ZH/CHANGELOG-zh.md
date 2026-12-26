@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.44 | 0.5.38 → **0.5.44** |
+| `dsh-selection-tools` | 0.5.45 | 0.5.38 → **0.5.45** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -148,6 +148,9 @@
   直连端点实际超时时，最终错误不再误报为“服务未挂载”。
 - `dsh-selection-tools` 0.5.44 将单次尝试上限放宽到 10 秒、整个请求上限放宽到
   22 秒，让慢速代理或节点下必应和谷歌各自都有完整的尝试时间，而不是 5 秒就被切断。
+- `dsh-selection-tools` 0.5.45 让翻译卡的目标语言选择器在普通翻译进行中仍可操作；
+  切换语言会重启普通翻译，AI 翻译也可以直接使用新选中的目标语言，不必等待卡住的
+  端点超时。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），

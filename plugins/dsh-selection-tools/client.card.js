@@ -233,7 +233,10 @@ window.__ModuleLoader__.load({
 							h('span', { style: { flex: 1 } }),
 							h('select', {
 								className: 'sr-select', value: target, onChange: changeTarget,
-								'aria-label': api.t('card.target'), disabled: busy,
+								// Keep the target editable while machine translation runs: changing it
+								// restarts machine translation, and AI translation can use the new target
+								// without waiting for a stalled endpoint to time out.
+								'aria-label': api.t('card.target'),
 							}, TARGETS.map(([value, text]) => h('option', { key: value, value }, text))),
 							h('button', {
 								type: 'button', className: 'sr-btn sr-btn-primary',

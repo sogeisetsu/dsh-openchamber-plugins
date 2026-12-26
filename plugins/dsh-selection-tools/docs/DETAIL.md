@@ -88,6 +88,9 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
   language selector, copy, and retranslate. Text longer than one request is
   split into chunks with a `Translating i/n` progress line; if a later chunk
   fails, finished chunks stay visible and Retry starts from the failed chunk.
+  The target language selector stays editable while a translation is running;
+  changing it restarts machine translation, and AI translation uses the newly
+  selected target without waiting for a stalled endpoint to time out.
 - Translation prefers the translation service provided by DSH. If that service
   is missing or fails, the plugin tries the anonymous Bing endpoint and then
   Google. The card names the route actually used, including fallback routes; on
