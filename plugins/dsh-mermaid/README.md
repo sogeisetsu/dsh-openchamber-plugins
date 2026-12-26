@@ -13,7 +13,7 @@ the bundle directory and plugin row id stay `dsh-mermaid`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.0
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.1
 ```
 
 Or install the release tarball from
@@ -44,7 +44,7 @@ node scripts/check-preview.mjs  # exercise the preview surface and viewers
 | `export.js` | SVG/PNG serialization and download helpers |
 | `preview-component.js` | reusable zoom/pan preview surface |
 | `preview-viewers.js` | diagram and image adapters for the preview surface |
-| `context-menu.js` | shared context menu for diagrams and opened previews |
+| `context-menu.js` | shared context menu for diagrams and images |
 | `interactions.js` | shared overlay/menu service |
 | `fence.js` | Chat fence React component |
 | `host.js` | preview diagram host and fence/card helpers |

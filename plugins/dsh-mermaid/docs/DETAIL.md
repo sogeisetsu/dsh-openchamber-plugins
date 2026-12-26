@@ -20,14 +20,17 @@ Requires DSH `>=0.3.0-rc.1`, declared in `dsh.engines.dsh`. DSH 0.3.0-rc.1 does 
   scroll to zoom around the pointer, drag to pan, Esc / background click /
   the close button to dismiss.
 - **Copy and export**: right-click a closed diagram for "copy image / zoom /
-  save as SVG / save as PNG", or right-click the enlarged content once the
-  overlay is open. The clipboard PNG and the exported PNG are drawn on the
-  current theme's background. Scrolling the wheel over the opened content keeps
-  zooming even while its right-click menu is open.
-- **Preview images**: images in the Markdown preview (not inside links) enter
-  the same reusable preview overlay. After opening they support wheel zoom and
-  drag pan; right-click the opened image for "copy image / save image as PNG".
-  Before opening, the browser's own right-click menu is left untouched.
+  save as SVG / save as PNG", or a closed image for "copy image / zoom / save
+  image as PNG". Once the overlay is open, right-click the enlarged content for
+  the matching copy and save actions. The clipboard PNG and the exported PNG
+  are drawn on the current theme's background. Scrolling the wheel over the
+  opened content keeps zooming even while its right-click menu is open.
+- **Preview images**: images in the right-sidebar Markdown preview, images
+  rendered by the chat Markdown body, and message attachment thumbnails enter
+  the same reusable preview overlay: wheel zoom, drag pan, and right-click
+  copy/save. Images open directly on the dimmed backdrop without the diagram
+  card's surface, border, or padding frame. Images inside links are left to
+  their link; drag gestures starting on an image remain available to the host.
 - **Theme following**: light/dark switches redraw the diagrams.
 - **Visible failures**: syntax errors show an error notice (with the parse
   message) in the conversation; in the preview an unparsable block stays as
@@ -72,9 +75,18 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
   inside a diagram is not executed.
 - The modal preview is a reusable component (`src/preview-component.js`) with
   viewer adapters (`src/preview-viewers.js`) for diagrams and images. Both
-  chat/preview diagrams and preview images use the same open, close, zoom, pan,
-  and context-menu code; new previewable content only supplies sizing and
-  actions.
+  chat/preview diagrams and all preview images use the same open, close, zoom,
+  pan, and context-menu code; new previewable content only supplies sizing,
+  presentation, and actions. Diagrams keep the card surface; images use the
+  plain presentation without it.
+- Image clicks and right-clicks are handled in the document capture phase and
+  recognised by DSH structure: the `[data-document-markdown]` sidebar preview,
+  MarkdownText roots (CSS-module class token ending `_markdown`), and attachment
+  gallery frames (`button[data-variant]` inside a `*_gallery` wrapper). Images
+  inside links, rendered Mermaid hosts, and the plugin overlay itself are
+  skipped, and a click that follows an image drag is ignored so moving an image
+  out of the conversation still works. If DSH changes these generated class
+  suffixes, the takeover selectors need updating.
 - Copying writes a PNG to the system clipboard through
   `navigator.clipboard.write` and `ClipboardItem`, so it needs a secure context
   and clipboard permission; when either is unavailable or the write is
