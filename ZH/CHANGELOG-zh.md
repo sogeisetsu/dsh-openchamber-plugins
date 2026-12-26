@@ -11,6 +11,9 @@
   是某个 bundle 自己的版本。
 - 日期取 tag 日期。版本号从 tag 里读（`git show v0.7.1:plugins/<bundle>/package.json`），
   绝不凭记忆手打。
+- **变更**列把每个 bundle 与上一个 `v*` 发布里的版本比较。**未发布**部分的基线是
+  最新的 `v*` tag：该发布里没有这个 bundle 时写 `**新增**`，版本没变时写 `—`。
+  bundle 自己的 tag 不会重置基线。
 - 切发布时在同一个改动里补上条目，并把已经进了 `main` 的改动从**未发布**里挪出去。
 
 ## 未发布
@@ -19,18 +22,18 @@
 
 | Bundle | 版本 | 变更 |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
-| `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.4 | 2.9.3 → **2.9.4** |
-| `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.16 | 2.4.15 → **2.4.16** |
-| `dsh-selection-tools` | 0.5.47 | 0.5.38 → **0.5.47** |
-| `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
-| `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
+| `dsh-ai-rename` | 0.2.12 | 0.2.8 → **0.2.12** |
+| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
+| `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
+| `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
+| `dsh-git-operations` | 2.9.4 | 1.4.3 → **2.9.4** |
+| `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
+| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
+| `dsh-model-favorites` | 2.4.16 | 2.4.2 → **2.4.16** |
+| `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
+| `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
+| `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
 - `dsh-model-favorites` 2.4.16 恢复选择器里的提供商模型徽章：
   `conversation.input.model.label` 没有贡献时，回退会在模型名旁渲染模型目录的
