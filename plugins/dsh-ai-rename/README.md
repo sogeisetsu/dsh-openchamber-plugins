@@ -1,5 +1,7 @@
 # dsh-ai-rename
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds **AI rename** to the sidebar Session menu. One action, registered through
 the Client menu service, appears both on row right-click and on the row's ellipsis
 (`⋯`) button. It generates a short title from a fixed sample of completed turns
@@ -164,5 +166,3 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

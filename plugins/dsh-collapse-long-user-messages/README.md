@@ -1,5 +1,7 @@
 # dsh-collapse-long-user-messages
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Collapses **long user message bubbles** in Chat to a configurable number of
 lines (default **two**) and puts a small **Show more / Show less** control
 directly underneath. Short messages keep their normal height and get no control.
@@ -196,5 +198,3 @@ site data if you also want to remove it.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

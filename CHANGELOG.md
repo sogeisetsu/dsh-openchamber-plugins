@@ -44,7 +44,7 @@ Not in any `v*` tag yet.
   was nested under `dsh.engines`, which DSH ignores) and now declares
   `>=0.4.0-rc.1`, which DSH 0.4.0-rc.1 checks when installing or activating a
   plugin. No runtime code changed; the plugin READMEs gain a
-  `DSH compatible | 0.4.0` badge and now state the `>=0.4.0-rc.1` DSH
+  `DSH compatible | 0.4.0-rc.1` badge and now state the `>=0.4.0-rc.1` DSH
   requirement.
 - `dsh-git-operations` 2.9.6 accepts compact `git tag -n<number> <pattern>`
   queries and inline `--contains=`, `--no-contains=`, `--merged=` and

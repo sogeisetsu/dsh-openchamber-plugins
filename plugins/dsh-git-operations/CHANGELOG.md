@@ -6,7 +6,7 @@
   Earlier releases nested the declaration under `dsh.engines`, which DSH does
   not read. DSH 0.4.0-rc.1 checks the top-level `engines.dsh` when installing
   or activating a plugin. No runtime code changed; the README gains the
-  `DSH compatible | 0.4.0` badge and states the `>=0.4.0-rc.1` requirement.
+  `DSH compatible | 0.4.0-rc.1` badge and states the `>=0.4.0-rc.1` requirement.
 
 ## 2.9.6 — 2026-12-27
 

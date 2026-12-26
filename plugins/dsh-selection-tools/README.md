@@ -1,5 +1,7 @@
 # dsh-selection-tools
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 DSH 划词工具：在对话消息或 Markdown 文件预览中选中文字，浮条默认提供「评论」和
 「翻译」。评论先暂存在输入框上方，发送时与引用一起写入消息；翻译提供离线单词卡、
 分段句子翻译和可选的 AI 翻译。
@@ -156,5 +158,3 @@ IPA 源自 GPL-3.0-only 的 ipacards，因此 `client.dictionary.js` 整体按
 [LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)。包元数据
 `MIT AND GPL-3.0-only` 反映这一按文件的混合许可；上游来源与声明见
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

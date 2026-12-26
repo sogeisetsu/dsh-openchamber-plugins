@@ -1,5 +1,7 @@
 # @sogeisetsu/dsh-mermaid
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Renders Mermaid fences as themed diagrams in the DSH conversation and the
 right-sidebar Markdown preview, with a source toggle, a reusable click-to-zoom
 preview (wheel zoom, drag pan, right-click copy), and SVG / PNG export.
@@ -85,5 +87,3 @@ Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

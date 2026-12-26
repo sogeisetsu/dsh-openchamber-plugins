@@ -1,5 +1,7 @@
 # dsh-files-show-hidden
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds two controls to the right Sidebar's workspace file tree:
 
 - an eye toggle on the **files page** header that shows or hides dotfiles and
@@ -148,5 +150,3 @@ plugin, so nothing needs cleanup.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

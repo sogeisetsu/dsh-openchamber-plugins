@@ -38,7 +38,7 @@
 - 全部 12 个 bundle 为 DSH 0.4.0 兼容元数据更新做 patch 版本号提升：
   `engines.dsh` 迁到每个 manifest 的顶层（原先嵌套在 DSH 不读的 `dsh.engines`
   下），声明 `>=0.4.0-rc.1`，DSH 0.4.0-rc.1 会在安装或激活插件时校验它。
-  运行时代码未变；各插件 README 新增 `DSH compatible | 0.4.0` 徽章，并改为
+  运行时代码未变；各插件 README 新增 `DSH compatible | 0.4.0-rc.1` 徽章，并改为
   声明需要 DSH `>=0.4.0-rc.1`。
 - `dsh-git-operations` 2.9.6 在只读 `queries` 白名单中接受紧凑写法
   `git tag -n<数字> <模式>`，以及内联的 `--contains=`、`--no-contains=`、

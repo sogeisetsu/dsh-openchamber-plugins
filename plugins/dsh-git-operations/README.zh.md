@@ -1,5 +1,7 @@
 # Git 操作
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 **安装这个插件后：**
 
 - **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。
@@ -177,5 +179,3 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ## 许可证
 
 MIT — 见仓库 [LICENSE](../../LICENSE)。
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

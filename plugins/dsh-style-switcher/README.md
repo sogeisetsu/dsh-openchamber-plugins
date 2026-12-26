@@ -1,5 +1,7 @@
 # dsh-style-switcher
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, thirteen bundled SIL OFL 1.1 webfont files across eight
@@ -433,5 +435,3 @@ immediately and the interface returns to the default DSH appearance.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

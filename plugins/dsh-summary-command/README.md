@@ -1,5 +1,7 @@
 # dsh-summary-command
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds a `/summary` row to the composer's `/` menu. `/summary <topic>` submits one
 model-visible user message asking the current session for a compact,
 non-destructive summary suitable for handing the work off to a new session
@@ -86,5 +88,3 @@ leaves the menu with it.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -1,5 +1,7 @@
 # OpenChamber-style Model Picker
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 > `dsh-model-favorites` — an OpenChamber-style replacement for the DSH composer model selector.
 
 English | [简体中文](README.zh.md)
@@ -200,5 +202,3 @@ OpenChamber code was copied.
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

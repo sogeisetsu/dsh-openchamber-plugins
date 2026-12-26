@@ -1,5 +1,7 @@
 # OpenChamber 风格模型选择器
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 > `dsh-model-favorites` — 替换 DSH 输入框官方模型选择器的插件。
 
 [English](README.md) | 简体中文
@@ -125,5 +127,3 @@ node scripts/build-client.mjs --check  # client.js 过期时退出 1
 ## 许可证
 
 MIT — 见仓库 [LICENSE](../../LICENSE)。
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

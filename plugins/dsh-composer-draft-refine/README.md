@@ -1,5 +1,7 @@
 # Composer draft refine
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds a small sparkle button to the composer's right-hand controls. One
 click sends the current draft to the current session model for a rewrite
 into a clearer, more specific prompt for the **same** request, replaces
@@ -254,5 +256,3 @@ Remove via **Plugins** in Settings, or `plugin_manager` `remove_bundle`
 ## License
 
 MIT — see the repository [LICENSE](../../LICENSE).
-
-[![DSH compatible | 0.4.0](https://img.shields.io/badge/DSH_compatible-0.4.0-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
