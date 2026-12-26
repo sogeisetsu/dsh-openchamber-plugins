@@ -3,9 +3,9 @@
  * Exercise the model.badge fallback used by the label seat.
  *
  * DSH's shipped selector renders the provider-published catalog badge beside
- * the model name when no plugin contributes to conversation.input.model.label:
- * before the name in the trigger, after it in menus. Replacing the seat must
- * keep that fallback, or OpenCode Go loses its quota multiplier.
+ * the model name when no plugin contributes to conversation.input.model.label.
+ * This picker keeps the badge in menu rows only; the composer trigger stays
+ * name-only so OpenCode Go's quota multiplier does not clutter the input box.
  *
  * Usage: node plugins/dsh-model-favorites/scripts/check-model-badge.mjs [client.js]
  */
@@ -86,12 +86,10 @@ const flash = {
   }
 }
 const trigger = renderModelLabelFallback(flash, 'trigger', 'fallback', 'zh')
-expect('trigger badge adds the flex label class', trigger.props.className, 'mfp-trigger-label mfp-label-badged')
-expect('trigger badge is first', trigger.children[0].props.className, 'mfp-model-badge')
-expect('trigger badge tone is forwarded', trigger.children[0].props['data-tone'], 'success')
-expect('trigger badge text is localized', trigger.children[0].children[0], '免费')
-expect('trigger name follows the badge', trigger.children[1].props.className, 'mfp-label-name')
-expect('trigger name stays intact', trigger.children[1].children[0], 'DeepSeek V4.1 Flash')
+expect('trigger omits the catalog badge', trigger.props.className, 'mfp-trigger-label')
+expect('trigger renders only the model name', trigger.children.length, 1)
+expect('trigger keeps the model name', trigger.children[0], 'DeepSeek V4.1 Flash')
+expect('trigger keeps ellipsis', trigger.props.style.textOverflow, 'ellipsis')
 
 const option = renderModelLabelFallback(flash, 'option', 'fallback', 'en')
 expect('menu option puts the name first', option.children[0].props.className, 'mfp-label-name')
@@ -120,4 +118,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`check-model-badge: ${failure}`)
   process.exit(1)
 }
-console.log(`check-model-badge: OK (${checks} cases; badge placement, locale and tone fallback)`)
+console.log(`check-model-badge: OK (${checks} cases; trigger omits badges, menus keep placement, locale and tone fallback)`)
