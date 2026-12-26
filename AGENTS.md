@@ -133,6 +133,10 @@ Before calling UI done: (1) copy shipped affordances/tokens from installed `app.
 
 Copy `InfoTip` + `InfoGlyph` from [`plugins/dsh-large-text-paste/client.js`](plugins/dsh-large-text-paste/client.js) (never import). Use an information `i` marker (16px circle, `--dsw-alias-border-l3`, `cursor: help`, hover/focus colours and focus outline, never `?` or pointer cursor), a `position: fixed` bubble (`z-index: 9500`, panel surface/shadow, width `min(320px, max(200px, 100vw - 16px))`, 8px viewport clamp, above else below), hover/focus open with 160ms close grace, click pin, and close/unpin on `Escape`, outside pointerdown, scroll, or resize. Include `aria-label`, `aria-expanded`, `aria-describedby`, `role="tooltip"`; no native `title`.
 
+#### Spinners and waiting states
+
+Whenever the UI makes the user wait — network or API calls, loading, copying, saving, translating, connecting, retrying — a spinner MUST run for the whole wait beside the status/progress text; never show static waiting copy alone. Reuse a host-styled spinner or the plugin's existing pattern (for example `.sr-spin` in `plugins/dsh-selection-tools`), keep it visible in both palettes, expose the busy state to assistive tech (`aria-live` on the status text or an equivalent role), and respect `prefers-reduced-motion`.
+
 ## License and risk questions
 
 - Inform, don't moralize: give facts and practical exposure, not a moral verdict; the caller owns the project and decides what risk to accept.
