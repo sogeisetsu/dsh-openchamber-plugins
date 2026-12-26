@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.0 | 0.2.4 → **0.5.0** |
+| `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,10 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.5.2 shortens the plugin-page description to
+  one sentence and clarifies that clicking only changes the text in the
+  input box and does not send the message for the user; the detailed README
+  and DETAIL notes are unchanged.
 - `dsh-composer-draft-refine` 0.5.0 makes tool context point at the right
   operation: the tool/command summary is chosen from the most recent eight
   turns by matching the draft's paths, identifiers, numbers and phrases
