@@ -30,11 +30,18 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
+| `dsh-model-favorites` | 2.4.16 | 2.4.15 → **2.4.16** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.38 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-model-favorites` 2.4.16 restores provider model badges in the picker:
+  when `conversation.input.model.label` has no contribution, its fallback now
+  renders the catalog's `model.badge` (localized text and shipped Tag tone)
+  beside the model name — before the name in the trigger and after it in menu
+  rows. OpenCode Go publishes its quota multiplier and `Free` as `model.badge`
+  since 0.7, so those marks are visible again without any quota computation in
+  the picker.
 - `dsh-markdown-table-to-clipboard` 0.5.7 shows a spinner while the copy
   buttons work, adds an output-speed row (`45 tok/s`) to the answer timing
   dialog when every model step reports output tokens, and keeps inline code

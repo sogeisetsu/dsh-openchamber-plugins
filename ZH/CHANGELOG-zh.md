@@ -27,11 +27,16 @@
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
+| `dsh-model-favorites` | 2.4.16 | 2.4.15 → **2.4.16** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.38 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-model-favorites` 2.4.16 恢复选择器里的提供商模型徽章：
+  `conversation.input.model.label` 没有贡献时，回退会在模型名旁渲染模型目录的
+  `model.badge`（按当前语言解析并沿用官方 Tag 色调）——触发按钮里徽章在模型名
+  前，菜单行里在模型名后。OpenCode Go 0.7 起通过 `model.badge` 发布额度倍率与
+  `Free`，所以这些标记重新可见，选择器内无需计算额度。
 - `dsh-markdown-table-to-clipboard` 0.5.7 在复制按钮工作时显示旋转图标，在
   用时明细中加入输出速度行（如 `45 tok/s`；每个模型步骤都上报输出 token
   时显示），并让复制出的回答图片里行内代码胶囊和文件链接按钮按内容自适应
