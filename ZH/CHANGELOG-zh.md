@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.0 | 0.2.4 → **0.5.0** |
+| `dsh-composer-draft-refine` | 0.5.1 | 0.2.4 → **0.5.1** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -32,6 +32,8 @@
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.5.1 将插件页简介缩短为一句话；README 与
+  DETAIL 里的详细说明保持不变。
 - `dsh-composer-draft-refine` 0.5.0 让工具上下文指向正确的操作：工具/命令
   摘要会从最近 8 轮中按草稿里的路径、标识符、数字与短语挑选最相关的带工具
   输出轮次（打平或无匹配时取最新一轮），每个工具组增加一行来自调用参数的

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Composer draft refine",
-    "description": "Adds a small sparkle button beside the composer: one click asks the current session model to rewrite the draft into a clearer prompt for the same request, replaces the draft in place, and offers one-click undo. The rewrite style is configurable under Settings → General: Conservative polish (default) only clarifies what the draft already says; Expand requirements fills in task-relevant scope, requirements and expected output without inventing a tech stack. Images are read automatically: image attachments on the current draft are read through the conversation service, recent human-message images ride along, at most 2 images are attached per request and they do not count against the 6,000-character text budget; images are used only when the model declares image input. No extra composer control is added. The draft is never sent; recent turns and a redacted tool-output summary ride along as bounded reference-only context; references/chips in the draft are left alone in this version.",
+    "description": "Adds a sparkle button beside the composer that rewrites your draft into a clearer prompt, with undo; the draft is never sent.",
     "detail": "docs/DETAIL.md"
   }
 }
