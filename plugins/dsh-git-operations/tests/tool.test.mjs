@@ -1109,10 +1109,17 @@ if (process.platform === 'win32') {
     assert.equal(isAllowedBatchQuery(['branch', '-avv']), true)
     assert.equal(isAllowedBatchQuery(['branch', '--list', 'feature/large-text-paste']), true)
     assert.equal(isAllowedBatchQuery(['tag']), true)
-    assert.equal(isAllowedBatchQuery(['tag', '--list', 'release-*']), true)
-    assert.equal(isAllowedBatchQuery(['tag', '--list', '--sort=-creatordate']), true)
-    assert.equal(isAllowedBatchQuery(['tag', '--points-at', 'HEAD']), true)
-    assert.equal(isAllowedBatchQuery(['stash', 'list']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--list', 'release-*']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--list', '--sort=-creatordate']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--points-at', 'HEAD']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '-n', '1', 'dsh-git-operations-v2.9.0']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '-n1', 'dsh-git-operations-v2.9.0']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '-n99', 'dsh-selection-tools-v0.5.47']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--contains=HEAD', 'dsh-*']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--no-contains=HEAD', 'dsh-*']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--merged=HEAD', 'dsh-*']), true)
+  assert.equal(isAllowedBatchQuery(['tag', '--no-merged=HEAD', 'dsh-*']), true)
+  assert.equal(isAllowedBatchQuery(['stash', 'list']), true)
     assert.equal(isAllowedBatchQuery(['rev-list', '--left-right', '--count', '@{u}...HEAD']), true)
     assert.equal(isAllowedBatchQuery(['merge-base', 'HEAD', 'main']), true)
     assert.equal(isAllowedBatchQuery(['rev-parse', '--show-toplevel']), true)
@@ -1192,6 +1199,8 @@ if (process.platform === 'win32') {
     for (const q of [
       ['tag', 'v1.0'], ['tag', '-d', 'v1.0'], ['tag', '--delete', 'v1.0'],
       ['tag', '-a', 'v1.0', '-m', 'msg'], ['tag', '-f', 'v1.0'],
+      ['tag', '-n1x', 'v1.0'], ['tag', '-nx', 'v1.0'], ['tag', '-n-1', 'v1.0'],
+      ['tag', '--contains=HEAD', '-d', 'v1.0'], ['tag', '--containsx=HEAD', 'v1.0'],
       ['stash'], ['stash', 'push'], ['stash', 'pop'], ['stash', 'save', 'msg'],
       ['branch', 'newbranch'], ['branch', '-m', 'old', 'new'], ['branch', '-D', 'x'],
       ['rev-list', '--output=x', 'HEAD'],

@@ -38,9 +38,18 @@ const TAG_DENIED_OPTIONS = new Set([
 
 /** Options that turn `git tag` into a listing rather than a mutation. */
 const TAG_READ_ANCHORS = new Set([
-  '--list', '-l', '--points-at', '--merged', '--no-merged', '--contains',
+  '--list', '-l', '--points-at', '--merged', '--no-merged', '--contains', '--no-contains',
   '--sort', '--format', '--column', '--refs', '--dereference', '-n',
 ])
+
+/** Read-only tag filters/formatting that may carry an inline `=value`. */
+const TAG_READ_PREFIXES = [
+  '--sort=', '--format=', '--points-at=', '--contains=', '--no-contains=',
+  '--merged=', '--no-merged=',
+]
+
+/** Compact `-n<number>` line count accepted for tag listings. */
+const TAG_LINE_COUNT = /^-n\d+$/
 
 /** Exact, conservative validation for one batched read-only query. */
 export function isAllowedBatchQuery(args) {
@@ -92,9 +101,8 @@ export function isAllowedBatchQuery(args) {
     const rest = args.slice(1)
     if (rest.length === 0 || rest.every((item) => item.startsWith('-'))) return true
     return rest.some((item) => TAG_READ_ANCHORS.has(item)
-      || item.startsWith('--sort=')
-      || item.startsWith('--format=')
-      || item.startsWith('--points-at='))
+      || TAG_LINE_COUNT.test(item)
+      || TAG_READ_PREFIXES.some((prefix) => item.startsWith(prefix)))
   }
   if (command === 'check-ignore') {
     // Reports which .gitignore rule matches a path; it never opens the files, so
