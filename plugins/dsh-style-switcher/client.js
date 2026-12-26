@@ -159,7 +159,6 @@ window.__ModuleLoader__.load({
         id: 'minimal',
         shadow: 'soft',
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
-        preview: { bg: '#fdfdfc', surface: '#efefec', ink: '#1a1a18', accent: '#2f6feb', accent2: '#7a4fe0' },
         light: {
           dark: false,
           bg: '#fdfdfc', surface: '#f6f6f4', surface2: '#efefec', surface3: '#e7e7e3',
@@ -183,7 +182,6 @@ window.__ModuleLoader__.load({
         id: 'neon',
         shadow: 'glow',
         radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
-        preview: { bg: '#17141f', surface: '#241f33', ink: '#ece9ff', accent: '#22e0ff', accent2: '#ff4fd8' },
         light: {
           dark: false,
           bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
@@ -219,7 +217,6 @@ window.__ModuleLoader__.load({
           code: '"Fira Code", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
         light: {
           dark: false,
           bg: '#f8f8f8', surface: '#ffffff', surface2: '#efefef', surface3: '#e2e2e2',
@@ -250,7 +247,6 @@ window.__ModuleLoader__.load({
           code: '"Fira Code", "Sarasa Mono SC", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
-        preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f6f8fa', surface2: '#eaeef2', surface3: '#d0d7de',
@@ -290,7 +286,6 @@ window.__ModuleLoader__.load({
           code: '"Cascadia Code", "Sarasa Mono SC", "Cascadia Mono", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
-        preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f3f3f3', surface2: '#ececec', surface3: '#e0e0e0',
@@ -323,7 +318,6 @@ window.__ModuleLoader__.load({
         id: 'blue',
         shadow: 'soft',
         radiusScale: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, panel: 26 },
-        preview: { bg: '#f3f7ff', surface: '#e7efff', ink: '#102a43', accent: '#1d4ed8', accent2: '#0ea5e9' },
         light: {
           dark: false,
           bg: '#f3f7ff', surface: '#ffffff', surface2: '#e7efff', surface3: '#d6e4ff',
@@ -364,7 +358,6 @@ window.__ModuleLoader__.load({
           code: '"Sarasa Mono SC", ui-monospace, Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
-        preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
         light: {
           dark: false,
           bg: '#dfe7d3', surface: '#e9efdf', surface2: '#d5dfc7', surface3: '#c8d4b8',
@@ -397,7 +390,6 @@ window.__ModuleLoader__.load({
           code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
         light: {
           dark: false,
           bg: '#dceeff', surface: '#eaf4ff', surface2: '#cfe4fb', surface3: '#b9d6f5',
@@ -430,7 +422,6 @@ window.__ModuleLoader__.load({
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
-        preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
         light: {
           dark: false,
           bg: '#fff1e6', surface: '#fff7f0', surface2: '#ffe0cf', surface3: '#f5cdb8',
@@ -463,7 +454,6 @@ window.__ModuleLoader__.load({
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
-        preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
         light: {
           dark: false,
           bg: '#fff5f8', surface: '#fffafc', surface2: '#ffe8ef', surface3: '#ffd9e4',
@@ -496,7 +486,6 @@ window.__ModuleLoader__.load({
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
-        preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
         light: {
           dark: false,
           bg: '#eef7fb', surface: '#f6fbfe', surface2: '#ddeef7', surface3: '#c9e2ef',
@@ -529,7 +518,6 @@ window.__ModuleLoader__.load({
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
-        preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
         light: {
           dark: false,
           bg: '#f6f2e8', surface: '#fbf8f0', surface2: '#efe9dc', surface3: '#e3dccd',
@@ -562,7 +550,6 @@ window.__ModuleLoader__.load({
           code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
-        preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
         light: {
           dark: false,
           bg: '#fcfcfb', surface: '#ffffff', surface2: '#f9f9f7', surface3: '#f2f1ee',
@@ -604,7 +591,6 @@ window.__ModuleLoader__.load({
           code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
-        preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f8f8f8', surface2: '#f2f2f2', surface3: '#eeeeee',
@@ -645,7 +631,6 @@ window.__ModuleLoader__.load({
           code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
-        preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
         light: {
           dark: false,
           bg: '#f0f5f2', surface: '#f8fbf8', surface2: '#e2ece7', surface3: '#d3e2dc',
@@ -678,7 +663,6 @@ window.__ModuleLoader__.load({
           code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
-        preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
         light: {
           dark: false,
           bg: '#f6f1e7', surface: '#fcfaf4', surface2: '#ece4d6', surface3: '#ded3c2',
@@ -715,7 +699,6 @@ window.__ModuleLoader__.load({
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
           dark: false,
           bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
@@ -760,12 +743,12 @@ window.__ModuleLoader__.load({
           code: '"Sarasa Mono SC", monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
-        preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
         light: {
           dark: false,
           bg: '#f8f8f8', surface: '#ffffff', surface2: '#f0f0f0', surface3: '#e6e6e6',
           ink: '#0d0d0d', ink2: '#4f4f4f', ink3: '#8f8f8f', caption: '#aaaaaa',
           accent: '#000000', accent2: '#4099ff', link: '#0284c7',
+          quote: '#075985',
           success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
           primaryFill: '#000000', onPrimary: '#ffffff',
           codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
@@ -777,9 +760,11 @@ window.__ModuleLoader__.load({
         },
         dark: {
           dark: true,
-          bg: '#161616', surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
+          bg: '#161616', conversationBg: '#1b1b1c',
+          surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
           ink: '#f8f8f8', ink2: '#adadad', ink3: '#8a8a8a', caption: '#6b6b6b',
           accent: '#ffffff', accent2: '#80beff', link: '#80beff',
+          quote: '#80beff',
           success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
           primaryFill: '#ffffff', onPrimary: '#000000',
           codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
@@ -821,6 +806,7 @@ window.__ModuleLoader__.load({
       const caption = ensureContrast(mode.caption || mix(ink, bg, 0.52), surface, ink, mode.dark ? 4.5 : 2.15);
       const accent = mode.accent;
       const accent2 = mode.accent2 || mode.accent;
+      const quote = mode.quote || accent;
       // Status colours also paint 4-6px dots in the sidebar and the approval
       // panel, where contrast alone is not enough: a hue that is too dark to
       // read at that size reads as a grey smudge. Keep them above the 3:1 UI
@@ -929,6 +915,9 @@ window.__ModuleLoader__.load({
       put('--dsw-alias-label-deep-diving-shimmer', alpha(accent, 0.5));
       put('--dsw-alias-link', link);
       put('--dsw-alias-menu-icon', ink2);
+      // Shared by draft and sent quote previews. A look may set an explicit
+      // quote role; otherwise it keeps the accent it has always used there.
+      put('--dshss-quote-color', quote);
 
       // Brand and primary actions.
       put('--dsw-alias-brand-primary', primary);
@@ -1060,6 +1049,24 @@ window.__ModuleLoader__.load({
       put('--dsw-elevation-stroke-color', line4);
 
       return out;
+    }
+
+    /**
+     * The colours a look card paints with, read from the same token map the
+     * live override receives. The card must never maintain a second palette.
+     */
+    function previewPalette(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const mode = scheme === 'dark' ? style.dark : style.light;
+      if (mode === null || typeof mode !== 'object') return null;
+      const tokens = modeTokens(style, mode);
+      return {
+        conversation: tokens['--dshss-conversation-bg'] || tokens['--dsw-alias-bg-base'],
+        sidebar: tokens['--dsw-specific-sidebar-fill'],
+        ink: tokens['--dsw-alias-label-primary'],
+        accent: tokens['--dsw-alias-state-business-primary'],
+        accent2: tokens['--dsw-alias-state-done-primary'],
+      };
     }
     /* ------------------------------------------------------------------ *
      * Host default alias values: the untouched skin layer of the installed
@@ -2002,6 +2009,25 @@ window.__ModuleLoader__.load({
      * decorative overlays that give a look its texture.                    *
      * ------------------------------------------------------------------ */
 
+    // A look with a dedicated conversation canvas rebinds the base token at
+    // the transcript root, leaving the app chrome and left sidebar on the
+    // look's original background.
+    const CONVERSATION_CANVAS_RULES = [];
+    for (const style of STYLES) {
+      for (const scheme of ['light', 'dark']) {
+        const mode = style[scheme];
+        if (mode === null || typeof mode !== 'object') continue;
+        if (typeof mode.conversationBg !== 'string' || mode.conversationBg === '') continue;
+        const schemeScope = scheme === 'dark'
+          ? ' body[data-ds-dark-theme]'
+          : ' body:not([data-ds-dark-theme])';
+        CONVERSATION_CANVAS_RULES.push(
+          'html[data-dsh-style="' + style.id + '"]' + schemeScope
+          + ' [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg)}'
+        );
+      }
+    }
+
     const STYLESHEET_RAW = [
       '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:32px 44px 56px}',
       '.dshss-inner{max-width:960px;margin:0 auto}',
@@ -2135,6 +2161,10 @@ window.__ModuleLoader__.load({
       // to read. Art anchored to the bottom is offset above the veil instead.
       'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
+      // QuotePreview paints its marker and excerpt from the business accent.
+      // A look can give quotes their own role without changing status colours;
+      // the fallback preserves the host's previous accent for unthemeable pages.
+      'html[data-dsh-style] [data-quote-preview]{color:var(--dshss-quote-color,var(--dsw-alias-state-business-primary))}',
       // Brand mark. The official whale and wordmark artwork stay in place: they
       // are the product's own mark and the mark slot is sized by the host, so
       // swapping its geometry is what broke the hero before. Each look only
@@ -2164,7 +2194,14 @@ window.__ModuleLoader__.load({
       // the sidebar (#111111) and every page outside the transcript keep the
       // look's original depth. #1c1c1b is the perceptual midpoint between
       // Claude's #151515 and VS Code's #232326.
-      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
+      ...CONVERSATION_CANVAS_RULES,
+      // The right sidebar is the preview surface beside the transcript, not
+      // app chrome. In Claude dark it joins the conversation canvas while the
+      // left sidebar keeps #111111 and pages outside both keep #151515. Only
+      // the open panel gets this token: the collapsed shell stays mounted, and
+      // giving it an opaque background or unconditional token would cover the
+      // transcript. The docked pane bodies already ask for --dsw-alias-bg-base.
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-sidebar-right-panel][data-sidebar-right-open]{--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
       'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
@@ -3550,23 +3587,11 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /**
-     * The palette a preview paints with. Previews follow the scheme that is live
-     * (or an explicitly requested side in split mode), so the gallery reads as one
-     * coherent set instead of a mix of dark and light tiles.
-     */
-    function paletteOf(style, scheme) {
-      if (style === null || style === undefined) return null;
-      const side = scheme === 'dark' ? style.dark : style.light;
-      if (side !== null && typeof side === 'object') return side;
-      return style.preview;
-    }
-
     function StyleCard(props) {
       const style = props.style;
       const active = props.active;
       const t = props.t;
-      const preview = paletteOf(style, props.scheme);
+      const preview = previewPalette(style, props.scheme);
       return h(
         'button',
         {
@@ -3581,10 +3606,10 @@ window.__ModuleLoader__.load({
         },
         h(
           'span',
-          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.bg } },
+          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.conversation } },
           h(
             'span',
-            { className: 'dshss-previewRail', style: { background: preview.surface } },
+            { className: 'dshss-previewRail', style: { background: preview.sidebar } },
             h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.9, width: '82%' } }),
             h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.45, width: '58%' } }),
             h('span', { className: 'dshss-bar', style: { background: preview.accent, width: '36%' } })
@@ -3626,7 +3651,7 @@ window.__ModuleLoader__.load({
       const selected = props.selected;
       const t = props.t;
       const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      const dot = style === null ? 'var(--dsw-alias-label-caption)' : paletteOf(style, props.scheme).accent;
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : previewPalette(style, props.scheme).accent;
       return h(
         'button',
         {
@@ -3647,11 +3672,11 @@ window.__ModuleLoader__.load({
 
     function ComboDots(props) {
       const style = props.style;
-      const palette = paletteOf(style, props.scheme);
+      const palette = previewPalette(style, props.scheme);
       const colors =
         palette === null
           ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
-          : [palette.bg, palette.surface, palette.accent];
+          : [palette.conversation, palette.sidebar, palette.accent];
       return h(
         'span',
         { className: 'dshss-combo', 'aria-hidden': 'true' },

@@ -18,7 +18,6 @@
           code: '"Sarasa Mono SC", ui-monospace, Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 22 },
-        preview: { bg: '#dfe7d3', surface: '#e9efdf', ink: '#2c3a2c', accent: '#4c7a4c', accent2: '#8a7a3c' },
         light: {
           dark: false,
           bg: '#dfe7d3', surface: '#e9efdf', surface2: '#d5dfc7', surface3: '#c8d4b8',
@@ -51,7 +50,6 @@
           code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#dceeff', surface: '#eaf4ff', ink: '#101a2c', accent: '#c8430c', accent2: '#e6a700' },
         light: {
           dark: false,
           bg: '#dceeff', surface: '#eaf4ff', surface2: '#cfe4fb', surface3: '#b9d6f5',
@@ -84,7 +82,6 @@
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
-        preview: { bg: '#221826', surface: '#33253a', ink: '#f7e6dc', accent: '#ff8b3d', accent2: '#ff4f8b' },
         light: {
           dark: false,
           bg: '#fff1e6', surface: '#fff7f0', surface2: '#ffe0cf', surface3: '#f5cdb8',
@@ -117,7 +114,6 @@
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, panel: 26 },
-        preview: { bg: '#fff5f8', surface: '#ffe8ef', ink: '#3a2430', accent: '#d6336c', accent2: '#8a5cc7' },
         light: {
           dark: false,
           bg: '#fff5f8', surface: '#fffafc', surface2: '#ffe8ef', surface3: '#ffd9e4',
@@ -150,7 +146,6 @@
           code: '"JetBrains Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, panel: 24 },
-        preview: { bg: '#071a26', surface: '#112c3c', ink: '#dcf1fb', accent: '#38bdf8', accent2: '#2dd4bf' },
         light: {
           dark: false,
           bg: '#eef7fb', surface: '#f6fbfe', surface2: '#ddeef7', surface3: '#c9e2ef',
@@ -183,7 +178,6 @@
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, monospace',
         },
         radiusScale: { xs: 2, sm: 2, md: 3, lg: 4, xl: 4, panel: 6 },
-        preview: { bg: '#f6f2e8', surface: '#efe9dc', ink: '#1e1c18', accent: '#8a3324', accent2: '#3c5a72' },
         light: {
           dark: false,
           bg: '#f6f2e8', surface: '#fbf8f0', surface2: '#efe9dc', surface3: '#e3dccd',
@@ -216,7 +210,6 @@
           code: '"Anthropic Mono", "JetBrains Mono", "PlemoCJK Term SC", monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 16, lg: 20, xl: 24, panel: 28 },
-        preview: { bg: '#fcfcfb', surface: '#ffffff', ink: '#161616', accent: '#d97757', accent2: '#c6613f' },
         light: {
           dark: false,
           bg: '#fcfcfb', surface: '#ffffff', surface2: '#f9f9f7', surface3: '#f2f1ee',
@@ -258,7 +251,6 @@
           code: '"Sarasa Mono SC", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 10, xl: 12, panel: 16 },
-        preview: { bg: '#1c1c1c', surface: '#232323', ink: '#ededed', accent: '#fab283', accent2: '#a2bcff' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f8f8f8', surface2: '#f2f2f2', surface3: '#eeeeee',
@@ -299,7 +291,6 @@
           code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 10, sm: 12, md: 14, lg: 18, xl: 20, panel: 26 },
-        preview: { bg: '#f0f5f2', surface: '#e2ece7', ink: '#1c3230', accent: '#2f7f78', accent2: '#7fae63' },
         light: {
           dark: false,
           bg: '#f0f5f2', surface: '#f8fbf8', surface2: '#e2ece7', surface3: '#d3e2dc',
@@ -332,7 +323,6 @@
           code: '"JetBrains Mono", ui-monospace, Consolas, monospace',
         },
         radiusScale: { xs: 8, sm: 10, md: 14, lg: 18, xl: 22, panel: 26 },
-        preview: { bg: '#14121a', surface: '#221e2b', ink: '#efe6dc', accent: '#e3a3a3', accent2: '#d9b877' },
         light: {
           dark: false,
           bg: '#f6f1e7', surface: '#fcfaf4', surface2: '#ece4d6', surface3: '#ded3c2',
@@ -369,7 +359,6 @@
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#f4f4f4', surface: '#ffffff', ink: '#161616', accent: '#0f62fe', accent2: '#8a3ffc' },
         light: {
           dark: false,
           bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
@@ -414,12 +403,12 @@
           code: '"Sarasa Mono SC", monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 16 },
-        preview: { bg: '#f8f8f8', surface: '#ffffff', ink: '#0d0d0d', accent: '#000000', accent2: '#4099ff' },
         light: {
           dark: false,
           bg: '#f8f8f8', surface: '#ffffff', surface2: '#f0f0f0', surface3: '#e6e6e6',
           ink: '#0d0d0d', ink2: '#4f4f4f', ink3: '#8f8f8f', caption: '#aaaaaa',
           accent: '#000000', accent2: '#4099ff', link: '#0284c7',
+          quote: '#075985',
           success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
           primaryFill: '#000000', onPrimary: '#ffffff',
           codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
@@ -431,9 +420,11 @@
         },
         dark: {
           dark: true,
-          bg: '#161616', surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
+          bg: '#161616', conversationBg: '#1b1b1c',
+          surface: '#202020', surface2: '#2b2b2b', surface3: '#363636',
           ink: '#f8f8f8', ink2: '#adadad', ink3: '#8a8a8a', caption: '#6b6b6b',
           accent: '#ffffff', accent2: '#80beff', link: '#80beff',
+          quote: '#80beff',
           success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
           primaryFill: '#ffffff', onPrimary: '#000000',
           codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',

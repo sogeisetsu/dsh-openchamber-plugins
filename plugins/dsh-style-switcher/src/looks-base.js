@@ -12,7 +12,6 @@
         id: 'minimal',
         shadow: 'soft',
         radiusScale: { xs: 2, sm: 3, md: 4, lg: 6, xl: 8, panel: 10 },
-        preview: { bg: '#fdfdfc', surface: '#efefec', ink: '#1a1a18', accent: '#2f6feb', accent2: '#7a4fe0' },
         light: {
           dark: false,
           bg: '#fdfdfc', surface: '#f6f6f4', surface2: '#efefec', surface3: '#e7e7e3',
@@ -36,7 +35,6 @@
         id: 'neon',
         shadow: 'glow',
         radiusScale: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, panel: 30 },
-        preview: { bg: '#17141f', surface: '#241f33', ink: '#ece9ff', accent: '#22e0ff', accent2: '#ff4fd8' },
         light: {
           dark: false,
           bg: '#f4f2ff', surface: '#fbfaff', surface2: '#eae6ff', surface3: '#ddd6ff',
@@ -72,7 +70,6 @@
           code: '"Fira Code", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
-        preview: { bg: '#1d1d1d', surface: '#2b2b2b', ink: '#ededed', accent: '#ff5a76', accent2: '#6a8cff' },
         light: {
           dark: false,
           bg: '#f8f8f8', surface: '#ffffff', surface2: '#efefef', surface3: '#e2e2e2',
@@ -103,7 +100,6 @@
           code: '"Fira Code", "Sarasa Mono SC", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
         },
         radiusScale: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, panel: 20 },
-        preview: { bg: '#ffffff', surface: '#f6f8fa', ink: '#1f2328', accent: '#0969da', accent2: '#8250df' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f6f8fa', surface2: '#eaeef2', surface3: '#d0d7de',
@@ -143,7 +139,6 @@
           code: '"Cascadia Code", "Sarasa Mono SC", "Cascadia Mono", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 2, sm: 4, md: 6, lg: 8, xl: 10, panel: 12 },
-        preview: { bg: '#1e1e1e', surface: '#2d2d30', ink: '#cccccc', accent: '#007acc', accent2: '#4ec9b0' },
         light: {
           dark: false,
           bg: '#ffffff', surface: '#f3f3f3', surface2: '#ececec', surface3: '#e0e0e0',
@@ -176,7 +171,6 @@
         id: 'blue',
         shadow: 'soft',
         radiusScale: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, panel: 26 },
-        preview: { bg: '#f3f7ff', surface: '#e7efff', ink: '#102a43', accent: '#1d4ed8', accent2: '#0ea5e9' },
         light: {
           dark: false,
           bg: '#f3f7ff', surface: '#ffffff', surface2: '#e7efff', surface3: '#d6e4ff',

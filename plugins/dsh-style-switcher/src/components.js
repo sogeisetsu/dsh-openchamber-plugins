@@ -30,23 +30,11 @@
       );
     }
 
-    /**
-     * The palette a preview paints with. Previews follow the scheme that is live
-     * (or an explicitly requested side in split mode), so the gallery reads as one
-     * coherent set instead of a mix of dark and light tiles.
-     */
-    function paletteOf(style, scheme) {
-      if (style === null || style === undefined) return null;
-      const side = scheme === 'dark' ? style.dark : style.light;
-      if (side !== null && typeof side === 'object') return side;
-      return style.preview;
-    }
-
     function StyleCard(props) {
       const style = props.style;
       const active = props.active;
       const t = props.t;
-      const preview = paletteOf(style, props.scheme);
+      const preview = previewPalette(style, props.scheme);
       return h(
         'button',
         {
@@ -61,10 +49,10 @@
         },
         h(
           'span',
-          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.bg } },
+          { className: 'dshss-preview', 'aria-hidden': 'true', style: { background: preview.conversation } },
           h(
             'span',
-            { className: 'dshss-previewRail', style: { background: preview.surface } },
+            { className: 'dshss-previewRail', style: { background: preview.sidebar } },
             h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.9, width: '82%' } }),
             h('span', { className: 'dshss-bar', style: { background: preview.ink, opacity: 0.45, width: '58%' } }),
             h('span', { className: 'dshss-bar', style: { background: preview.accent, width: '36%' } })
@@ -106,7 +94,7 @@
       const selected = props.selected;
       const t = props.t;
       const label = style === null ? t('panel.defaultOption') : t('style.' + style.id + '.name');
-      const dot = style === null ? 'var(--dsw-alias-label-caption)' : paletteOf(style, props.scheme).accent;
+      const dot = style === null ? 'var(--dsw-alias-label-caption)' : previewPalette(style, props.scheme).accent;
       return h(
         'button',
         {
@@ -127,11 +115,11 @@
 
     function ComboDots(props) {
       const style = props.style;
-      const palette = paletteOf(style, props.scheme);
+      const palette = previewPalette(style, props.scheme);
       const colors =
         palette === null
           ? ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-layer-2)', 'var(--dsw-alias-label-caption)']
-          : [palette.bg, palette.surface, palette.accent];
+          : [palette.conversation, palette.sidebar, palette.accent];
       return h(
         'span',
         { className: 'dshss-combo', 'aria-hidden': 'true' },
