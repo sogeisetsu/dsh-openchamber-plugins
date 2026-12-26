@@ -44,7 +44,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 2. **凭据 helper 起不来**：Git for Windows 通过 `sh.exe` 调用它，沙箱里创建不了 signal pipe，Git 随后报告误导性的 `could not read Username`。
 3. **失败原因容易误读**：工作区内的文件可能报 `Permission denied`；`403 denied to <user>` 看起来像没登录；push 在本地跟踪引用未更新时仍可能退出 0；网络抖动会直接失败。
 
-本插件保留**同一个工作区沙箱**。HTTPS 方面使用 OpenSSL TLS 后端和 Host 为这一次调用提供的凭据；同时分类失败原因、标注部分成功，并在瞬时网络失败后重试网络命令：`ls-remote` / `fetch` 总是自动重试一次，而 push（独立调用或 `chain` 末尾）在存在可用代理时也会自动重试一次。Windows 写入标签问题默认识别并提示，或按下文的显式修复方式处理。
+本插件保留**同一个工作区沙箱**。HTTPS 方面使用 OpenSSL TLS 后端和 Host 为这一次调用提供的凭据；同时分类失败原因、标注部分成功，并在瞬时网络失败后重试网络命令：`ls-remote` / `fetch` 总是自动重试一次，而 push（独立调用或 `chain` 末尾）在存在可用代理时也会自动重试一次——破坏性 push（强制、删除、镜像、剪除，或带强制/删除 refspec）除外。Windows 写入标签问题默认识别并提示，或按下文的显式修复方式处理。
 
 ## 凭据与网络
 
@@ -54,7 +54,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - `push` 时 Host 解析的是 **push** URL；定位命令时会跳过前置全局选项（`-c`、`-C`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
 - 该次调用中，沙箱 Git 进程及其子进程能看到凭据；请只在可信工作区使用。插件不缓存凭据。SSH 远端不走这条路径；额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现。
 - 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` 只把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`HEAD:main` 这样的 refspec 不会被当成远端名探测。
-- 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。配置值优先于系统探测；将插件配置 `systemProxy` 设为 `false` 可跳过环境变量/WinINet 探测。成功探测到的系统代理会缓存，而返回空的探测不缓存，让后续重试仍能发现刚可用的代理。网络命令超时也计为网络失败（仅限 `NETWORK_COMMANDS` 与非本地目标），本地命令超时则不会出现网络提示。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；它们的 `[note: … retried once …]` 按最终结果状态写明「仍然失败」或「已成功」。独立 `push` 和 `chain` 末尾 `push` 也会自动重试一次，但只在有可用代理时进行：`args` 里已有显式代理（chain 则是 `pushProxy`）时，这一次重试复用该代理；否则前置配置或探测到的代理。没有可用代理时原样返回第一次失败，并在提示中说明 push 未自动重试；`clone` 永不自动重试。重试过的 push 会输出稳定的 `[push-retry: …]` 行，注明代理来源（`the configured fallback proxy`、`the detected proxy` 或 `the explicitly supplied proxy`）以及重试是 `succeeded` 还是 `still failing`。重试仍失败时显示重试的错误，并用 `[first-push-attempt: …]` 保留第一次失败（URL userinfo 已脱敏）。无需手工添加 `-c http.proxy=...` 前缀；网络提示在检测到代理时给出代理地址（隐藏凭据），不再要求手工加前缀。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
+- 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。配置值优先于系统探测；将插件配置 `systemProxy` 设为 `false` 可跳过环境变量/WinINet 探测。成功探测到的系统代理会缓存，而返回空的探测不缓存，让后续重试仍能发现刚可用的代理。网络命令超时也计为网络失败（仅限 `NETWORK_COMMANDS` 与非本地目标），本地命令超时则不会出现网络提示。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；它们的 `[note: … retried once …]` 按最终结果状态写明「仍然失败」或「已成功」。独立 `push` 和 `chain` 末尾 `push` 也会自动重试一次，但只针对非破坏性 push 且有可用代理时进行：`args` 里已有显式代理（chain 则是 `pushProxy`）时，这一次重试复用该代理；否则前置配置或探测到的代理。没有可用代理时原样返回第一次失败，并在提示中说明 push 未自动重试；`clone` 永不自动重试。重试过的 push 会输出稳定的 `[push-retry: …]` 行，注明代理来源（`the configured fallback proxy`、`the detected proxy` 或 `the explicitly supplied proxy`）以及重试是 `succeeded` 还是 `still failing`。重试输出按尝试顺序排列：`[push-attempt 1] <首错>`（URL userinfo 已脱敏）、`[push-attempt 2: retried via …]`，随后是重试结果与 `[push-retry: …]` 结论行；重试无法启动时，实际输出归在 `[push-attempt 1]` 下。破坏性 push（`--force`/`-f`、`--force-with-lease`、`--force-if-includes`、任意 `--force-*`、`--delete`/`-d`、`--mirror`、`--prune`、`+` 强制 refspec、`:` 删除 refspec，包括短选项簇与 `--` 之后的位置参数）永不自动重试，也不探测代理；瞬时网络失败会追加 `[push-retry-skipped: destructive push (…); not retried automatically. Check the remote refs read-only before retrying.]`。`-o`/`--push-option`、`--repo`、`--receive-pack`、`--exec` 的取值会被跳过；`--dry-run`/`-n`（即使同时带强制）不更新远端，仍保留正常重试。未知的 force 类长选项一律按破坏性保守处理。无需手工添加 `-c http.proxy=...` 前缀；网络提示在检测到代理时给出代理地址（隐藏凭据），不再要求手工加前缀。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
 
 ## 输出压缩
 
@@ -99,7 +99,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 | `<路径>: Permission denied` 或沙箱拦截 | 目标目录可能缺少低完整性标签或写入授权；没有 `workspaceProvisioning` / `workspaceLabelRepair` 时，或 Windows 没有把标签/ACE 传播到已有子项时（DSH #9559 / #9903 / #11154 / #8421 / #8383 / #10463），已有文件或 linked worktree 的外部 Git 目录对受限子进程仍是只读的 | `the sandbox cannot write this path`；默认的 `workspaceProvisioning: "auto"` 准备工作区根目录与 linked-worktree Git 目录，`workspaceLabelRepair: "auto"` 修复工作区文件的缺失标签，其余情况由随包修复技能在批准后处理 |
 | `403 ... denied to <user>` | 凭据已被接受，账号没有权限 | 申请仓库权限或换账号；这不是登录失效 |
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
-| `Could not connect to server`、`RPC failed; curl 28/35/56`、`Connection was reset`、`Failed to connect ... port 443`、`TLS connect error`、`unexpected eof while reading` 或网络命令超时 | 瞬时网络失败 | 检测到代理时给出带代理地址的提示（凭据隐藏），不再要求手工加前缀；`ls-remote` / `fetch` 自动重试一次；独立 push 或 `chain` 末尾 push 在可用代理存在时自动重试一次并输出 `[push-retry: …]`，没有可用代理则保留第一次失败并提示未重试；证书校验错误（`SSL certificate problem`、`unable to get local issuer certificate`、`self-signed certificate`、`certificate verify failed`）不属于此类 |
+| `Could not connect to server`、`RPC failed; curl 28/35/56`、`Connection was reset`、`Failed to connect ... port 443`、`TLS connect error`、`unexpected eof while reading` 或网络命令超时 | 瞬时网络失败 | 检测到代理时给出带代理地址的提示（凭据隐藏），不再要求手工加前缀；`ls-remote` / `fetch` 自动重试一次；独立 push 或 `chain` 末尾 push 在可用代理存在时自动重试一次并输出 `[push-retry: …]`，没有可用代理则保留第一次失败并提示未重试，破坏性 push 则跳过重试并输出 `[push-retry-skipped: …]`；证书校验错误（`SSL certificate problem`、`unable to get local issuer certificate`、`self-signed certificate`、`certificate verify failed`）不属于此类 |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
 
 ## 限制与安全边界
@@ -110,10 +110,10 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - Windows 上始终使用 OpenSSL 后端；需要 Schannel 特定 TLS 检查的环境可在完全权限下使用 shell Git。Windows 沙箱里不能用本地路径或 `file://` 远端，因为 Git for Windows 的这类传输依赖 `sh.exe`；请改用 HTTPS 远端。
 - 不带显式远端的 `push` / `pull` 使用当前分支的上游远端名，由 Host 先解析。
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
-- `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。末尾 `push` 支持单次 `pushProxy` 字段（不写入 Git 配置），并且和独立 `push` 一样，在瞬时网络失败且有可用代理时自动重试一次；重试最多让本次调用多花一次尝试的时间。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 在唯一一次重试后仍失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
+- `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。末尾 `push` 支持单次 `pushProxy` 字段（不写入 Git 配置），并且和独立 `push` 一样，在瞬时网络失败且有可用代理时自动重试一次，破坏性 push 除外；重试最多让本次调用多花一次尝试的时间，跳过破坏性重试不增加时间。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 仍失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
-- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
+- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
 ## 源码布局
 
@@ -124,6 +124,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 | `lib/tool.js` | 工具注册、提示词与执行流程 |
 | `lib/validate.js`、`lib/config.js` | 参数校验、上限与模式判断 |
 | `lib/args.js`、`lib/batch.js`、`lib/chain.js` | 选项语法、只读批处理与失败即停链策略 |
+| `lib/push-policy.js` | 破坏性 push 判定（重试策略） |
 | `lib/shell.js` | 路径检查、引号转义、shell 命令构造与 Git 环境 |
 | `lib/urls.js`、`lib/credentials.js` | URL 辅助、Host 凭据查找与单次鉴权配置 |
 | `lib/hints.js`、`lib/proxy.js` | 失败说明与尽力而为的代理探测 |
@@ -143,7 +144,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ```
 
-报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩计数。
+报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩。其压缩章节开头写明当前生效的 `compactOutput` 值、来源（显式 `--compact-output`、所选 profile 的 `cordis.patch.yml` `git-tool` 行，或插件默认）以及该值的效果，随后给出可压缩调用计数（只统计成功、且至少包含一条 `status` / `log` / `diff` / `show` 命令的 `args` / `queries` 调用）、实际观测到的压缩标记，以及基于可读 spill 原文估算的 token 节省（ASCII 约 4 字符/token，非 ASCII 约 1 字符/token，只是粗略估算）。缺失、过期或非法的 spill 会被跳过并如实报告，不会当成 0 补数。无法自动判定 profile 或取值时，可传 `--profile <name>` 或 `--compact-output true|false`。
 
 | 项 | 位置 |
 |---|---|
@@ -151,6 +152,7 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 | 分析脚本 | `assets/analyze-git-usage.mjs`（无第三方依赖，zstd 需要 Node 22.15+） |
 | 提供者 | `git-usage-report-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
 
+- **压缩设置解析**：压缩章节按 `--compact-output` > 所选 profile 的 `cordis.patch.yml` 中 `git-tool` / `include: git-tool` 行 > 插件默认 `true` 的顺序解析当前 `compactOutput`（profile 选择顺序：`--profile` > `$DSH_PROFILE` > 唯一 profile 目录）。无法确定时（多个 profile、`--patch` overlay、bundle 层覆盖，或带锚点/标签/流式 YAML）会明确写“未确认”，此时可传 `--compact-output true|false` 提供观测到的有效值。脚本不读取 bundle 层，也不读取调用发生时的历史配置，因此省略 `compact` 的行按当前设置标注，实际压缩次数则从结果标记中读取。
 - **只读**：脚本只打开 `~/.dsh/sessions`，不写入、不删除。报告会包含工作区路径，对外分享前请先删减。
 - **独立插件行**：关掉 `git-usage-report` 不影响 `git` 工具；没有 skills 服务的 profile 仍能使用工具。
 - **依赖档案格式**：解析基于当前的 `session.v4.jsonl.zstd` 结构；DSH 若改格式，脚本会报 0 次调用而不是猜测。

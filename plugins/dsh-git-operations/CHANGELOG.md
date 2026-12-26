@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.9.0 — 2026-12-26
+
+- **Destructive pushes are never retried automatically.** A standalone `push`
+  and a chain trailing `push` carrying `--force`/`-f` (including short-option
+  clusters), any `--force-*`, `--delete`/`-d`, `--mirror`, `--prune`, a `+`
+  forced refspec, or a `:` deleting refspec skip the automatic retry: no proxy
+  is discovered or probed, the first failure is returned, and a stable
+  `[push-retry-skipped: destructive push (…); not retried automatically. Check
+  the remote refs read-only before retrying.]` line is appended instead of the
+  misleading "no usable proxy" hint. Values of `-o`/`--push-option`, `--repo`,
+  `--receive-pack`, and `--exec` are skipped; positional arguments after `--`
+  are classified by their own `+`/`:` prefix; long-option prefixes and unknown
+  `--force-*` names are treated conservatively; `--dry-run`/`-n` (even with
+  force) keeps the normal retry because it never updates the remote.
+- **Retry output is ordered by attempt.** A retried standalone or chain
+  trailing `push` now shows `[push-attempt 1] <first error>` (URL userinfo
+  redacted) before `[push-attempt 2: retried via …]` and the retry result,
+  followed by the stable `[push-retry: …]` outcome line; when the retry cannot
+  start, the output remains under `[push-attempt 1]`. The old
+  `[first-push-attempt: …]` line is no longer emitted; archives recorded before
+  2.9.0 still parse through the unchanged `[push-retry:` marker.
+- **Compaction reporting shows the current setting and real savings.** The
+  bundled `git-usage-report` script's `Output compaction` section (now the
+  first report section) opens with the currently effective `compactOutput`
+  value, its source (explicit `--compact-output`, the selected profile's
+  `cordis.patch.yml` `git-tool` / `include: git-tool` row, or plugin default),
+  and the effect of that value, then reports compactable calls, observed
+  compaction markers, and an estimated token saving. It adds `--profile` and
+  `--compact-output` options, corrects the compactable-call scope to successful
+  `args`/`queries` calls containing at least one `status`/`log`/`diff`/`show`
+  command (`push`, `add`, `chain`, and failed calls are excluded), pairs each
+  marker with its command block (queries included), and reads only regular
+  `dsh-git-compact-*.txt` spill files directly inside the system temp
+  directory; missing, expired, oversized, or invalid spills are counted and
+  never guessed as zero. Omitted-`compact` calls are labeled with the current
+  setting while the observed compacted count comes from markers;
+  unconfirmable values (multiple profiles, `--patch`, bundle overrides,
+  anchors/tags/flow YAML) report "unconfirmed".
+- **Version bump and checks.** Version 2.9.0; `package.json` adds a `test`
+  script running all plugin test files; README, Chinese README, skill body,
+  locales, and the repository CHANGELOG are updated.
+
 ## 2.8.0 — 2026-12-25
 
 - **Push retries once through a usable proxy.** A standalone `push` (`args`)

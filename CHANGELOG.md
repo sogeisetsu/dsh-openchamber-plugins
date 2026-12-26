@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
+| `dsh-git-operations` | 2.9.0 | 2.8.0 → **2.9.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -100,6 +100,19 @@ Not in any `v*` tag yet.
   fails), the network hint no longer asks for a manual `-c http.proxy=...`
   prefix, and the bundled usage report adds standalone push proxy-prefix share,
   chain trailing push counts, and auto-retry counts and success rate.
+- `dsh-git-operations` 2.9.0 stops auto-retrying destructive pushes: a
+  standalone or chain trailing `push` with `--force`/`-f`, any `--force-*`
+  option, `--delete`/`-d`, `--mirror`, `--prune`, or a `+`/`:` refspec is never
+  retried and does not probe a proxy, emitting `[push-retry-skipped: …]`
+  instead; value-taking options (`-o`, `--push-option`, `--repo`,
+  `--receive-pack`, `--exec`) are skipped and `--dry-run`/`-n` keeps the normal
+  retry. Retry output is ordered by attempt (`[push-attempt 1]`,
+  `[push-attempt 2: retried via …]`), and the bundled usage report now opens
+  its compaction section with the currently effective `compactOutput` value,
+  source, and effect (with `--profile` and `--compact-output` overrides), fixes
+  the compactable-call scope to successful `args`/`queries` calls containing
+  `status`/`log`/`diff`/`show`, and reports estimated token savings with spill
+  coverage.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds
