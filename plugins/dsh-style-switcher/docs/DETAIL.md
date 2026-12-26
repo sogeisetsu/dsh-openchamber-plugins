@@ -47,6 +47,9 @@ and is saved on this device.
 - The ligature switch appears only for a family known to draw ligatures; a
   family known not to gets a note instead of a control, and an unlisted family
   gets neither.
+- Claude's dark right-side preview sidebar and ZCode's dark conversation use
+  lifted reading surfaces without lightening app chrome; ZCode quote excerpts
+  use their own blue so they stay distinct from body text in both schemes.
 - Installed font names are read locally through the plugin's own Host route and
   your choice is stored in the page's storage; bundled fonts are served by the
   plugin, while open-source look fonts that are not bundled load from public

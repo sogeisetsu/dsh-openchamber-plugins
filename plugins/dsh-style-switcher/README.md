@@ -27,18 +27,22 @@ the sidebar terminal remains theirs.
 | `sakura` | Sakura / 樱花 | Warm paper and low-alpha drifting sakura blossom tile |
 | `ocean` | Deep sea / 深海 | Deep blue water with thin line-art wave and bubble watermark |
 | `newsprint` | Newsprint / 报纸 | Cream paper, Noto Serif SC, and halftone dot grid |
-| `claude` | Claude | Claude Desktop's real ladder: `#fcfcfb` light canvas / `#151515` dark, ivory `#f0efec` text, clay `#d97757` fills with the deeper `#c6613f` brand, and a separate blue link role (`#184f95` / `#8ab4f8`); the dark **conversation** canvas alone is lifted to `#1c1c1b` so the transcript is not a black field against the unchanged `#111111` sidebar |
+| `claude` | Claude | Claude Desktop's real ladder: `#fcfcfb` light canvas / `#151515` dark, ivory `#f0efec` text, clay `#d97757` fills with the deeper `#c6613f` brand, and a separate blue link role (`#184f95` / `#8ab4f8`); in dark mode the conversation and the right-side preview sidebar share the lifted `#1c1c1b` canvas, while the left sidebar stays `#111111` and app chrome `#151515` |
 | `opencode` | Open Code | The official `oc-2` desktop palette: dark `#161616` canvas, `#1c1c1c` surface, `#ededed`/`#a0a0a0` text ladder and peach `#fab283`; light `#ffffff` canvas with cobalt `#3b5cf6` |
 | `jinan` | Jinan / 济南 | Spring-city teal with line-art Baotu spring and Guanlan pavilion watermark |
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
 | `ibm` | IBM | Carbon Design System: IBM Plex type, one interactive blue `#0f62fe` on the ten-step grey ladder, square corners, no decorative wash |
-| `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii |
+| `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii; the dark conversation is lifted to `#1b1b1c` while app chrome stays `#161616`, and quote excerpts use `#075985` / `#80beff` so they separate from body text |
 
 ## How it works
 
 - **Client half (`client.js`)**:
   - Registers a `sidebar.panellist` launcher (`id: 'style-switcher'`, `order: 60`)
     and a corresponding `main` panel (`key: 'style-switcher'`).
+  - Paints every style card from the same resolved token map as the live
+    override: its rail is the look's left-sidebar fill and its main field is the
+    effective conversation canvas, including a look's explicit
+    `conversationBg`. Previews keep no second hand-maintained colour palette.
   - Expands each look's compact role palette (`bg`, `surface`, `ink`, `accent`,
     an optional separate `link`, status colors, radius scale, elevation style,
     font stacks) into a full `{ light, dark }` token map and applies it through
@@ -362,6 +366,7 @@ node scripts/build-client.mjs           # write client.js
 node scripts/build-client.mjs --check   # 1 when client.js is stale or src/ and PARTS disagree
 node scripts/check-copy.mjs             # 1 on a missing, unpaired or used-but-undefined key
 node scripts/check-ligatures.mjs        # 1 when a code-capable family has no verdict
+node scripts/check-preview.mjs          # preview/theme parity, special canvases, quote contrast
 ```
 
 `client.js` is committed because the Host serves it directly; never edit it by
@@ -411,7 +416,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.1
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.2
 ```
 
 Or install the release tarball from

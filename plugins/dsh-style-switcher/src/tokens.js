@@ -21,6 +21,7 @@
       const caption = ensureContrast(mode.caption || mix(ink, bg, 0.52), surface, ink, mode.dark ? 4.5 : 2.15);
       const accent = mode.accent;
       const accent2 = mode.accent2 || mode.accent;
+      const quote = mode.quote || accent;
       // Status colours also paint 4-6px dots in the sidebar and the approval
       // panel, where contrast alone is not enough: a hue that is too dark to
       // read at that size reads as a grey smudge. Keep them above the 3:1 UI
@@ -129,6 +130,9 @@
       put('--dsw-alias-label-deep-diving-shimmer', alpha(accent, 0.5));
       put('--dsw-alias-link', link);
       put('--dsw-alias-menu-icon', ink2);
+      // Shared by draft and sent quote previews. A look may set an explicit
+      // quote role; otherwise it keeps the accent it has always used there.
+      put('--dshss-quote-color', quote);
 
       // Brand and primary actions.
       put('--dsw-alias-brand-primary', primary);
@@ -260,4 +264,22 @@
       put('--dsw-elevation-stroke-color', line4);
 
       return out;
+    }
+
+    /**
+     * The colours a look card paints with, read from the same token map the
+     * live override receives. The card must never maintain a second palette.
+     */
+    function previewPalette(style, scheme) {
+      if (style === null || style === undefined) return null;
+      const mode = scheme === 'dark' ? style.dark : style.light;
+      if (mode === null || typeof mode !== 'object') return null;
+      const tokens = modeTokens(style, mode);
+      return {
+        conversation: tokens['--dshss-conversation-bg'] || tokens['--dsw-alias-bg-base'],
+        sidebar: tokens['--dsw-specific-sidebar-fill'],
+        ink: tokens['--dsw-alias-label-primary'],
+        accent: tokens['--dsw-alias-state-business-primary'],
+        accent2: tokens['--dsw-alias-state-done-primary'],
+      };
     }

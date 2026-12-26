@@ -3,6 +3,25 @@
      * decorative overlays that give a look its texture.                    *
      * ------------------------------------------------------------------ */
 
+    // A look with a dedicated conversation canvas rebinds the base token at
+    // the transcript root, leaving the app chrome and left sidebar on the
+    // look's original background.
+    const CONVERSATION_CANVAS_RULES = [];
+    for (const style of STYLES) {
+      for (const scheme of ['light', 'dark']) {
+        const mode = style[scheme];
+        if (mode === null || typeof mode !== 'object') continue;
+        if (typeof mode.conversationBg !== 'string' || mode.conversationBg === '') continue;
+        const schemeScope = scheme === 'dark'
+          ? ' body[data-ds-dark-theme]'
+          : ' body:not([data-ds-dark-theme])';
+        CONVERSATION_CANVAS_RULES.push(
+          'html[data-dsh-style="' + style.id + '"]' + schemeScope
+          + ' [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg)}'
+        );
+      }
+    }
+
     const STYLESHEET_RAW = [
       '.dshss-page{height:100%;overflow:auto;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);padding:32px 44px 56px}',
       '.dshss-inner{max-width:960px;margin:0 auto}',
@@ -136,6 +155,10 @@
       // to read. Art anchored to the bottom is offset above the veil instead.
       'html[data-dsh-style] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dshss-veil:none}',
       'html[data-dsh-style] [data-message-bubble]{border:1px solid var(--dsw-alias-border-l4);box-sizing:border-box}',
+      // QuotePreview paints its marker and excerpt from the business accent.
+      // A look can give quotes their own role without changing status colours;
+      // the fallback preserves the host's previous accent for unthemeable pages.
+      'html[data-dsh-style] [data-quote-preview]{color:var(--dshss-quote-color,var(--dsw-alias-state-business-primary))}',
       // Brand mark. The official whale and wordmark artwork stay in place: they
       // are the product's own mark and the mark slot is sized by the host, so
       // swapping its geometry is what broke the hero before. Each look only
@@ -165,7 +188,14 @@
       // the sidebar (#111111) and every page outside the transcript keep the
       // look's original depth. #1c1c1b is the perceptual midpoint between
       // Claude's #151515 and VS Code's #232326.
-      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-phase]:not([data-phase="plain"]):not([contenteditable]){--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
+      ...CONVERSATION_CANVAS_RULES,
+      // The right sidebar is the preview surface beside the transcript, not
+      // app chrome. In Claude dark it joins the conversation canvas while the
+      // left sidebar keeps #111111 and pages outside both keep #151515. Only
+      // the open panel gets this token: the collapsed shell stays mounted, and
+      // giving it an opaque background or unconditional token would cover the
+      // transcript. The docked pane bodies already ask for --dsw-alias-bg-base.
+      'html[data-dsh-style="claude"] body[data-ds-dark-theme] [data-sidebar-right-panel][data-sidebar-right-open]{--dsw-alias-bg-base:var(--dshss-conversation-bg,#1c1c1b)}',
       'html[data-dsh-style="opencode"]{--dshss-brand-tint:#3b5cf6}',
       'html[data-dsh-style="opencode"] body[data-ds-dark-theme]{--dshss-brand-tint:#fab283}',
       'html[data-dsh-style="jinan"]{--dshss-brand-tint:#2f7f78}',
