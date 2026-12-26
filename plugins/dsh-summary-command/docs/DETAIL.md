@@ -23,7 +23,8 @@ non-destructive summary suitable for handing the work off to a new session.
   `CommandDefinition` cannot carry a localized label or icon in the `/` menu.
 - Everything the bundle depends on fails soft: without the input-trigger
   service there is no row; a failed session prompt surfaces as a composer
-  notice and keeps the draft; the icon falls back to text-only.
+  notice and keeps the draft. The row icon is a local inline SVG, so there is
+  no icon-module lookup to fail.
 
 ## License
 

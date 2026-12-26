@@ -1071,6 +1071,8 @@ window.__ModuleLoader__.load({
 
     // GENERATED:BEGIN default-tokens
     const DEFAULT_ALIAS_ROWS = `
+--dsw-alias-appearance-selected-border|var(--dsw-static-neutral-bluish-700)|var(--dsw-static-neutral-bluish-500)
+--dsw-alias-appearance-selected-fill|var(--dsw-alias-button-ghost-active-fill)|var(--dsw-alias-button-ghost-active-fill)
 --dsw-alias-bg-base|var(--dsw-static-neutral-bluish-00)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-preview|var(--dsw-static-neutral-bluish-100)|var(--dsw-static-neutral-bluish-950)
 --dsw-alias-bg-document-selection|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)|color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)
@@ -1085,6 +1087,7 @@ window.__ModuleLoader__.load({
 --dsw-alias-bg-module-platform|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-bluish-800)
 --dsw-alias-bg-multi-select|var(--dsw-static-neutral-bluish-60)|var(--dsw-static-neutral-850)
 --dsw-alias-bg-overlay|var(--dsw-static-neutral-bluish-150)|var(--dsw-static-neutral-bluish-700)
+--dsw-alias-bg-presentation-stage|var(--dsw-static-neutral-1000)|var(--dsw-static-neutral-1000)
 --dsw-alias-bg-skeleton|rgba(0, 0, 0, 0.04)|rgba(255, 255, 255, 0.08)
 --dsw-alias-border-inverted|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.06)
 --dsw-alias-border-inverted2|rgba(0, 0, 0, 0)|rgba(255, 255, 255, 0.08)

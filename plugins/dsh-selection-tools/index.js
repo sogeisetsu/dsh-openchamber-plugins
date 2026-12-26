@@ -43,14 +43,6 @@ function sendStatus(res, status) {
   res.end()
 }
 
-/** Host/Origin fence and browser authentication, as every app route does. */
-function rejected(ctx, req, res) {
-  const code = ctx.connection?.requestRejection?.(req)
-  if (code === undefined) return false
-  sendStatus(res, code)
-  return true
-}
-
 async function readJson(req) {
   const chunks = []
   let bytes = 0
@@ -346,8 +338,8 @@ async function runTranslation(ctx, request, signal) {
   }
 }
 
-/** The route carrier and its trust fence must be mounted before this plugin. */
-export const inject = ['webServer', 'connection']
+/** The route carrier must be mounted before this plugin; webServer authenticates every request. */
+export const inject = ['webServer']
 
 /**
  * Validate one AI translate request body.
@@ -587,7 +579,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: LIMITS_PATH,
     handler(req, res) {
-      if (rejected(ctx, req, res)) return
       if (req.method !== 'GET') return sendStatus(res, 405)
       const translator = ctx.get('translator')
       const limit = typeof translator?.maxTextChars === 'number' && translator.maxTextChars > 1
@@ -601,7 +592,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: MODELS_PATH,
     handler: async (req, res) => {
-      if (rejected(ctx, req, res)) return
       if (req.method !== 'GET') return sendStatus(res, 405)
       const llm = ctx.get('llm')
       if (llm === undefined) return sendJson(res, 200, { ok: true, providers: [] })
@@ -635,7 +625,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: TRANSLATE_PATH,
     handler: async (req, res) => {
-      if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
       const request = await parseBody(req, res, parseRequest)
       if (request === null) return
@@ -652,7 +641,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: AI_PATH,
     handler: async (req, res) => {
-      if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
       const request = await parseBody(req, res, parseAiRequest)
       if (request === null) return
@@ -669,7 +657,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: AI_STREAM_PATH,
     handler: async (req, res) => {
-      if (rejected(ctx, req, res)) return
       if (req.method !== 'POST') return sendStatus(res, 405)
       const request = await parseBody(req, res, parseAiRequest)
       if (request === null) return

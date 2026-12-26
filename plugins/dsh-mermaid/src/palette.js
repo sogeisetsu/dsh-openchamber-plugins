@@ -96,7 +96,13 @@ function themeVariables() {
   return {
     darkMode: dark,
     background: 'transparent',
-    fontFamily: read('--dsh-content-font-family', '') || 'sans-serif',
+    // DSH 0.4.0 renamed the content font family: user font lists live in
+    // `--dsh-font-family-text` (body) and the resolved stack in
+    // `--dsw-font-family`. Keep the old variable as a <= 0.3.0 fallback.
+    fontFamily: read('--dsh-font-family-text', '')
+      || read('--dsw-font-family', '')
+      || read('--dsh-content-font-family', '')
+      || 'sans-serif',
     fontSize: '14px',
     primaryColor: css(fill),
     primaryTextColor: css(label),
@@ -203,4 +209,3 @@ function themeVariables() {
     commitLabelBackground: css(surfaceAlt),
   };
 }
-

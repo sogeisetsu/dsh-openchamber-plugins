@@ -507,7 +507,7 @@ test('assistantStreamFirstTokenTime follows DSH packed and raw stream rules', ()
     { type: 'chunk', time: 60, chunk: { type: 'tool-call-delta', index: 0, id: 'c1', argumentsDelta: '' } }
   ]), undefined)
 })
-test('turnTokenTimingsFromEvents folds steps, retries and ignores transient rows', () => {
+test('turnTokenTimingsFromEvents folds model, token timings, retries and ignores transient rows', () => {
   const entries = [
     { type: 'event', event: { type: 'step/start', time: 1000, data: { turn: 1, step: 1 } } },
     { type: 'transient', event: { type: 'assistant/live-chunk', time: 1100, data: { chunk: { type: 'text-delta', index: 0, text: 'x' } } } },
@@ -531,16 +531,22 @@ test('turnTokenTimingsFromEvents folds steps, retries and ignores transient rows
   ]
   const timings = turnTokenTimingsFromEvents(entries)
   const first = timings.get(1)
+  eq(first.modelMs, (3000 - 1000) + (5000 - 4000))
+  eq(first.modelRecorded, 2)
   eq(first.ttftMs, (1200 - 1000) + (4200 - 4000))
   eq(first.ttftRecorded, 2)
   eq(first.decodeMs, (3000 - 1200) + (5000 - 4200))
   eq(first.decodeRecorded, 2)
   eq(first.decodeTokens, 140)
   eq(first.decodeTokenRecorded, 2)
-  eq(timings.has(2), false)
+  const second = timings.get(2)
+  eq(second.modelMs, 1000)
+  eq(second.modelRecorded, 1)
+  eq(second.ttftRecorded, 0)
+  eq(second.decodeRecorded, 0)
   eq(timings.has(9), false)
 })
-test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat snapshot', () => {
+test('mergeBreakdownTokenTimings restores model and token rows removed from the DSH 0.4.0 Chat snapshot', () => {
   const turn = { turn: 7, start: { time: 1000 }, end: { time: 12000 } }
   const snapshot = {
     nodes: {
@@ -551,7 +557,7 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
           data: {
             finalNode: {
               messageId: 'm1',
-              timing: { stepStartTime: 1000, firstTokenTime: null, completedTime: 7200 }
+              usage: { outputTokens: 90 }
             }
           },
           location: { kind: 'turn', turn }
@@ -564,10 +570,12 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
         }
       ]
     },
-    legacy: { turnTimings: new Map() }
+    timeline: { turns: new Map([[7, turn]]) }
   }
   const facts = answerFactsFor(snapshot, 'm1')
-  eq(facts.breakdown.modelMs, 6200)
+  eq(facts.durationMs, 11000)
+  eq(facts.breakdown.modelMs, 0)
+  eq(facts.breakdown.modelRecorded, 0)
   eq(facts.breakdown.ttftRecorded, 0)
   const entries = [
     { type: 'event', event: { type: 'step/start', time: 1000, data: { turn: 7, step: 1 } } },
@@ -577,6 +585,8 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
   ]
   const timing = turnTokenTimingsFromEvents(entries).get(7)
   const merged = mergeBreakdownTokenTimings(facts.breakdown, timing)
+  eq(merged.modelMs, 6200)
+  eq(merged.modelRecorded, 1)
   eq(merged.ttftMs, 600)
   eq(merged.ttftRecorded, 1)
   eq(merged.decodeMs, 5600)
@@ -585,6 +595,7 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
   eq(merged.decodeTokenRecorded, 1)
   const rows = formatDurationBreakdown(merged, durationUnits)
   eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,speed,tools,other')
+  eq(rows.find((row) => row.key === 'model').text, '6s')
   eq(rows.find((row) => row.key === 'ttft').sub, true)
   eq(rows.find((row) => row.key === 'decode').sub, true)
   eq(rows.find((row) => row.key === 'speed').text, '16 tok/s')
@@ -617,14 +628,53 @@ test('answerFactsFor derives answer key and duration from a chat snapshot', () =
         }
       ]
     },
-    legacy: { turnTimings: new Map() }
+    timeline: { turns: new Map([[7, turn]]) }
   }
   const facts = answerFactsFor(snapshot, 'm1')
   eq(facts.answerKey, 'answer-key')
   eq(facts.durationMs, 2500)
   eq(answerFactsFor(snapshot, 'missing'), null)
 })
-test('answerFactsFor falls back to legacy turn timings', () => {
+test('answerFactsFor reads turn boundaries from snapshot.timeline when location is unresolved', () => {
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm2' } } },
+          location: { kind: 'unresolved' }
+        }
+      ]
+    },
+    timeline: { turns: new Map([[7, { start: { time: 500 }, end: { time: 4000 } }]]) }
+  }
+  const facts = answerFactsFor(snapshot, 'm2')
+  eq(facts.durationMs, 3500)
+})
+test('answerFactsFor hides the duration when snapshot.timeline marks the turn stopped', () => {
+  const snapshot = {
+    nodes: {
+      values: () => [
+        {
+          kind: 'turn-tail',
+          key: 'tail-key',
+          data: { turn: 7, closing: { finalNode: { messageId: 'm2' } } },
+          location: { kind: 'unresolved' }
+        }
+      ]
+    },
+    timeline: {
+      turns: new Map([[7, {
+        start: { time: 500 },
+        end: { time: 4000, data: { reason: { kind: 'interrupted' } } }
+      }]])
+    }
+  }
+  const facts = answerFactsFor(snapshot, 'm2')
+  eq(facts.durationMs, null)
+})
+test('answerFactsFor falls back to legacy turn timings on DSH <= 0.3.0-rc.1', () => {
   const snapshot = {
     nodes: {
       values: () => [

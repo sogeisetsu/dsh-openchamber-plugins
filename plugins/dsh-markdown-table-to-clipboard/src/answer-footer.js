@@ -204,7 +204,8 @@
 			for (const [turn, timing] of left) {
 				const other = right.get(turn);
 				if (!other) return false;
-				if (other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
+				if (other.modelMs !== timing.modelMs || other.modelRecorded !== timing.modelRecorded
+					|| other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
 					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded
 					|| other.decodeTokens !== timing.decodeTokens
 					|| other.decodeTokenRecorded !== timing.decodeTokenRecorded) {

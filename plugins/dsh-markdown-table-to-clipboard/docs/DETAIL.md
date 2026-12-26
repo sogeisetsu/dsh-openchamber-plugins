@@ -46,14 +46,17 @@ copies the closing answer as a PNG image.
   total's floored seconds so the top-level rows add up to the shown total and
   first-token wait + generation equal model time. Values use the same locale
   units and whole-second flooring as the header; stopped, interrupted, and
-  failed turns hide the duration the same way the header does. First-token wait
-  and generation time come from the durable `assistant/attempt` /
-  `assistant/message` compact streams in the Session event window (the same
-  source as the shipped statistics view): the Chat snapshot drops its live
-  first-token reading when a Step settles. The two indented sub-rows under
-  model time appear whenever every model Step of the turn carries that stream
-  timing; the Chat snapshot timing remains the fallback if the event window is
-  unavailable. When every model Step also reports provider usage, an indented
+  failed turns hide the duration the same way the header does. Model time
+  (`step/start` → assistant message), first-token wait and generation time
+  come from the durable `step/start`, `assistant/attempt` and
+  `assistant/message` events in the Session event window (the same source as
+  the shipped statistics view). DSH 0.3.0-rc.2 removed `finalNode.timing` from
+  the Chat snapshot (`v0.3.0-rc.2/chat-session-stats`), so the snapshot no
+  longer carries per-Step model timing, and it drops its live first-token
+  reading when a Step settles. The two indented sub-rows under model time
+  appear whenever every model Step of the turn carries that stream timing; the
+  Chat snapshot timing (DSH <= 0.3.0-rc.1) remains the fallback if the event
+  window is unavailable. When every model Step also reports provider usage, an indented
   output-speed row (`45 tok/s`) divides the summed `usage.outputTokens` over
   the summed first-token → assistant-message time with the shipped statistics
   rounding; a Step without a token count hides it.
@@ -106,14 +109,15 @@ copies the closing answer as a PNG image.
   image to the clipboard, with no file download or preview surface.
 - The answer footer uses the Chat `conversation.chat.assistant-actions` slot
   and `useChat` snapshot; the duration comes from the turn's `turn/start` and
-  `turn/end` times, falling back to the snapshot's turn timings. It also
-  subscribes to the Session binding's `eventSource` through the Client
-  `sessions` service (resolved lazily) to fold durable Assistant streams into
-  first-token and generation timings and output-token counts; when the service
-  or window is absent it falls back to the Chat snapshot timing and usage. A
-  DSH upgrade that removes the slot leaves the table buttons working without
-  footer actions, and one that renames `eventSource` fails soft to the snapshot
-  timing.
+  `turn/end` times, falling back to `snapshot.timeline.turns` (or
+  `snapshot.legacy.turnTimings` on DSH <= 0.3.0-rc.1). It also subscribes to
+  the Session binding's `eventSource` through the Client `sessions` service
+  (resolved lazily) to fold durable Assistant events into model, first-token
+  and generation timings and output-token counts; when the service or window
+  is absent it falls back to the Chat snapshot timing and usage on DSH
+  <= 0.3.0-rc.1. A DSH upgrade that removes the slot leaves the table buttons
+  working without footer actions, and one that renames `eventSource` fails
+  soft to the snapshot timing.
 - The bundle declares a second component row, `hide-message-feedback`, which
   registers the `settings.general.item` row in the browser half. Its Host
   module is a no-op stub like the first component; disabling that row removes

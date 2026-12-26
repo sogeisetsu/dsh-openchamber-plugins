@@ -673,30 +673,44 @@ window.__ModuleLoader__.load({
 					const key = stepKey(data.turn, data.step);
 					const open = openSteps.get(key);
 					if (!open) continue;
+					openSteps.delete(key);
+					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
 					let first = open.firstTokenTime;
 					if (typeof first !== "number" || !Number.isFinite(first)) {
 						first = assistantStreamFirstTokenTime(data.stream);
 					}
-					openSteps.delete(key);
-					if (typeof first !== "number" || !Number.isFinite(first)) continue;
-					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
-				const current = turnTimings.get(data.turn) || {
-					ttftMs: 0,
-					ttftRecorded: 0,
-					decodeMs: 0,
-					decodeRecorded: 0,
-					decodeTokens: 0,
-					decodeTokenRecorded: 0
-				};
-				const tokens = usageOutputTokens(data.usage);
-				turnTimings.set(data.turn, {
-					ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
-					ttftRecorded: current.ttftRecorded + 1,
-					decodeMs: current.decodeMs + Math.max(0, event.time - first),
-					decodeRecorded: current.decodeRecorded + 1,
-					decodeTokens: current.decodeTokens + (tokens !== null ? tokens : 0),
-					decodeTokenRecorded: current.decodeTokenRecorded + (tokens !== null ? 1 : 0)
-				});
+					const current = turnTimings.get(data.turn) || {
+						modelMs: 0,
+						modelRecorded: 0,
+						ttftMs: 0,
+						ttftRecorded: 0,
+						decodeMs: 0,
+						decodeRecorded: 0,
+						decodeTokens: 0,
+						decodeTokenRecorded: 0
+					};
+					const next = {
+						modelMs: current.modelMs + Math.max(0, event.time - open.startTime),
+						modelRecorded: current.modelRecorded + 1,
+						ttftMs: current.ttftMs,
+						ttftRecorded: current.ttftRecorded,
+						decodeMs: current.decodeMs,
+						decodeRecorded: current.decodeRecorded,
+						decodeTokens: current.decodeTokens,
+						decodeTokenRecorded: current.decodeTokenRecorded
+					};
+					if (typeof first === "number" && Number.isFinite(first)) {
+						next.ttftMs += Math.max(0, first - open.startTime);
+						next.ttftRecorded += 1;
+						next.decodeMs += Math.max(0, event.time - first);
+						next.decodeRecorded += 1;
+						const tokens = usageOutputTokens(data.usage);
+						if (tokens !== null) {
+							next.decodeTokens += tokens;
+							next.decodeTokenRecorded += 1;
+						}
+					}
+					turnTimings.set(data.turn, next);
 				} else if (event.type === "step/end") {
 					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
 					openSteps.delete(stepKey(data.turn, data.step));
@@ -715,6 +729,17 @@ window.__ModuleLoader__.load({
 			if (!timing || typeof timing !== "object") return breakdown;
 			const merged = { ...breakdown };
 			let changed = false;
+			// DSH 0.3.0-rc.2 removed `timing` from the Chat snapshot's
+			// `finalNode`, so the durable event window is the only source for
+			// model time on current DSH. An older snapshot reading wins when it
+			// recorded at least as many model steps.
+			const snapshotModel = typeof breakdown.modelRecorded === "number" ? breakdown.modelRecorded : 0;
+			const eventModel = typeof timing.modelRecorded === "number" ? timing.modelRecorded : 0;
+			if (eventModel > snapshotModel && typeof timing.modelMs === "number") {
+				merged.modelMs = timing.modelMs;
+				merged.modelRecorded = eventModel;
+				changed = true;
+			}
 			const snapshotTtft = typeof breakdown.ttftRecorded === "number" ? breakdown.ttftRecorded : 0;
 			if (typeof timing.ttftRecorded === "number" && timing.ttftRecorded > snapshotTtft) {
 				merged.ttftMs = timing.ttftMs;
@@ -737,6 +762,15 @@ window.__ModuleLoader__.load({
 					merged.decodeTokenRecorded = eventTokens;
 					changed = true;
 				}
+			}
+			if (changed) {
+				const assistantSteps = typeof merged.assistantSteps === "number" ? merged.assistantSteps : 0;
+				const modelRecorded = typeof merged.modelRecorded === "number" ? merged.modelRecorded : 0;
+				const toolCalls = typeof merged.toolCalls === "number" ? merged.toolCalls : 0;
+				const toolRecorded = typeof merged.toolRecorded === "number" ? merged.toolRecorded : 0;
+				merged.complete = assistantSteps > 0
+					&& modelRecorded === assistantSteps
+					&& toolRecorded === toolCalls;
 			}
 			return changed ? merged : breakdown;
 		}
@@ -868,17 +902,42 @@ window.__ModuleLoader__.load({
 					}
 					let start = record.startTime;
 					let end = record.endTime;
+					let stoppedOrFailed = record.stoppedOrFailed;
 					if (typeof start !== "number" || typeof end !== "number") {
-						const timings = snapshot.legacy && snapshot.legacy.turnTimings;
-						const timing = timings && typeof timings.get === "function"
-							? timings.get(facts.turnNumber)
+						const timelineTurns = snapshot.timeline && snapshot.timeline.turns;
+						const timelineTurn = timelineTurns && typeof timelineTurns.get === "function"
+							? timelineTurns.get(facts.turnNumber)
 							: undefined;
-						if (timing) {
-							start = timing.startTime;
-							end = timing.endTime;
+						if (timelineTurn) {
+							if (typeof start !== "number" && timelineTurn.start
+								&& typeof timelineTurn.start.time === "number") {
+								start = timelineTurn.start.time;
+							}
+							if (typeof end !== "number" && timelineTurn.end
+								&& typeof timelineTurn.end.time === "number") {
+								end = timelineTurn.end.time;
+							}
+							const reason = timelineTurn.end && timelineTurn.end.data
+								&& timelineTurn.end.data.reason
+								? timelineTurn.end.data.reason.kind
+								: undefined;
+							if (reason === "aborted" || reason === "interrupted" || reason === "error") {
+								stoppedOrFailed = true;
+							}
+						}
+						if (typeof start !== "number" || typeof end !== "number") {
+							// DSH <= 0.3.0-rc.1 exposed `snapshot.legacy.turnTimings`.
+							const timings = snapshot.legacy && snapshot.legacy.turnTimings;
+							const timing = timings && typeof timings.get === "function"
+								? timings.get(facts.turnNumber)
+								: undefined;
+							if (timing) {
+								if (typeof start !== "number") start = timing.startTime;
+								if (typeof end !== "number") end = timing.endTime;
+							}
 						}
 					}
-					const durationMs = record.stoppedOrFailed ? null : elapsedBetween(start, end);
+					const durationMs = stoppedOrFailed ? null : elapsedBetween(start, end);
 					byMessage.set(id, {
 						...facts,
 						durationMs,
@@ -2313,7 +2372,8 @@ window.__ModuleLoader__.load({
 			for (const [turn, timing] of left) {
 				const other = right.get(turn);
 				if (!other) return false;
-				if (other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
+				if (other.modelMs !== timing.modelMs || other.modelRecorded !== timing.modelRecorded
+					|| other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
 					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded
 					|| other.decodeTokens !== timing.decodeTokens
 					|| other.decodeTokenRecorded !== timing.decodeTokenRecorded) {

@@ -33,11 +33,14 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
   等待、生成用时、输出速度、工具用时，以及所有计时的记录完整时的其他时间。
   未记录计时的行会直接隐藏；整数秒按余数分配，使顶层各行相加等于显示的总用时，
   首 token 等待 + 生成用时等于模型用时。数值使用与官方头部相同的语言单位和
-  向下取整秒数；停止、中断和失败轮次像官方头部一样隐藏用时。首 token 等待与
-  生成用时取自会话事件窗口里持久的 `assistant/attempt` / `assistant/message`
-  紧凑流（与官方统计页同一来源）：Chat 快照在步骤落定后会丢掉实时读到的首
-  token 时间。模型用时下方两个缩进子项会在该轮每个模型步骤都有流计时时显示；
-  事件窗口不可用时仍回退到 Chat 快照计时。每个模型步骤还上报 token 用量时，
+  向下取整秒数；停止、中断和失败轮次像官方头部一样隐藏用时。模型用时
+  （`step/start` → 助手消息）、首 token 等待与生成用时取自会话事件窗口里持久的
+  `step/start` / `assistant/attempt` / `assistant/message` 事件（与官方统计页
+  同一来源）。DSH 0.3.0-rc.2 移除了 Chat 快照上的 `finalNode.timing`
+  （`v0.3.0-rc.2/chat-session-stats`），快照不再携带逐步骤模型计时，并且步骤
+  落定后会丢掉实时读到的首 token 时间。模型用时下方两个缩进子项会在该轮每个
+  模型步骤都有流计时时显示；事件窗口不可用时仍回退到 Chat 快照计时（DSH
+  <= 0.3.0-rc.1）。每个模型步骤还上报 token 用量时，
   会用总 `usage.outputTokens` 除以首 token 到消息结束的总生成用时，按官方统计
   的取整规则显示输出速度行（如 `45 tok/s`）；有步骤缺少 token 计数时隐藏该行。
 - **设置 → 通用 → 回答的点赞与点踩** 提供「隐藏点赞和点踩按钮」选项，用来
@@ -77,11 +80,12 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
   不提供文件下载或预览界面。
 - 回答页脚占用 Chat 的 `conversation.chat.assistant-actions` 插槽并读取
   `useChat` 快照；用时来自该轮次的 `turn/start` 与 `turn/end` 时间，缺失时
-  回退到快照里的轮次计时。它还会通过客户端 `sessions` 服务（惰性解析）订阅
-  该会话绑定的 `eventSource`，从持久 Assistant 流折叠首 token 与生成用时以及
-  输出 token 计数；服务或事件窗口缺失时回退到 Chat 快照的计时与用量。DSH 升级
-  若移除该插槽，表格按钮仍可用，只是不再显示页脚操作；若改名 `eventSource` 则
-  软失败回退到快照计时。
+  回退到 `snapshot.timeline.turns`（DSH <= 0.3.0-rc.1 时为
+  `snapshot.legacy.turnTimings`）。它还会通过客户端 `sessions` 服务（惰性解析）
+  订阅该会话绑定的 `eventSource`，从持久 Assistant 事件折叠模型、首 token 与
+  生成用时以及输出 token 计数；服务或事件窗口缺失时，在 DSH <= 0.3.0-rc.1 上
+  回退到 Chat 快照的计时与用量。DSH 升级若移除该插槽，表格按钮仍可用，只是不再
+  显示页脚操作；若改名 `eventSource` 则软失败回退到快照计时。
 - 插件包声明了第二个组件行 `hide-message-feedback`，在浏览器半注册
   `settings.general.item` 设置项。它的 Host 模块和第一个组件一样是空壳；
   禁用这一行会移除组件条目，但客户端半仍持有该偏好。

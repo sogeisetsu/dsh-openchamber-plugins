@@ -389,11 +389,18 @@ node scripts/gen-default-tokens.mjs --asar "<DSH install>/resources/app.asar"
 ```
 
 Re-run it after a DeepSeek Harness upgrade and commit the result. The generated
-block sits between the `GENERATED:BEGIN/END default-tokens` markers and records
-the host version it came from. `--check` verifies that the markers exist and that
-`client.js` matches `src/`; it does **not** know whether the snapshot is older
-than the installed host — only a run with `--asar` recomputes it, so treat the
-recorded host version as the freshness signal.
+block sits between the `GENERATED:BEGIN/END default-tokens` markers. `--check`
+verifies that the markers exist and that `client.js` matches `src/`; it does
+**not** know whether the snapshot is older than the installed host. Only a run
+with `--asar` recomputes it; the generator prints the host version it read, but
+the snapshot itself stores only token values, so treat a post-upgrade run as
+the freshness procedure rather than relying on a recorded version.
+
+The snapshot was refreshed from DSH `0.4.0-rc.1` in 1.19.1, adding the three
+host tokens introduced by that release:
+`--dsw-alias-appearance-selected-border`,
+`--dsw-alias-appearance-selected-fill`, and
+`--dsw-alias-bg-presentation-stage`.
 
 ## Bundled assets and licenses
 
@@ -404,7 +411,7 @@ license texts included under `assets/licenses/`.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.0
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.1
 ```
 
 Or install the release tarball from

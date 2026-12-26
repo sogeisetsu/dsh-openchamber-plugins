@@ -19,7 +19,8 @@
 - 该行是 Client 触发源，不是 Host 命令：Host 的 `CommandDefinition` 无法在
   `/` 菜单里携带本地化的标签与图标。
 - 依赖的一切都软失败：没有 input-trigger 服务就没有这一行；会话 prompt 失败
-  会以 composer 提示呈现并保留草稿；图标缺失时退化为纯文字。
+  会以 composer 提示呈现并保留草稿。行图标是本地内联 SVG，不存在图标模块
+  查找失败的问题。
 
 ## 许可证
 
