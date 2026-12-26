@@ -4,9 +4,9 @@ Adds a small copy button at the top-right of every Markdown table in an
 assistant reply and in the right-sidebar Markdown file preview. One click
 copies **only that table** as Markdown text — no surrounding explanation —
 ready to paste into a document, an issue, or a spreadsheet. A second button
-beside it copies the table as a PNG image instead. Each button briefly turns
-into a check mark on success (2 seconds) or a cross when the clipboard write
-fails.
+beside it copies the table as a PNG image instead. Each button shows a spinner
+while it works and briefly turns into a check mark on success (2 seconds) or a
+cross when the clipboard write fails.
 
 Every finalized assistant answer also gets a small footer component: the
 answer's duration (formatted exactly like the shipped Chat turn header, e.g.
@@ -34,21 +34,29 @@ copies the closing answer as a PNG image.
   the page's effective background, computed styles and live column width; used
   fonts and images are embedded, wide content widens the image, and any image
   that cannot be fetched falls back to its alt text.
+- Inline code pills and file-link buttons keep their content-fitted width and
+  height instead of freezing the live used box, so long file names, links and
+  their icons stay on one line instead of wrapping or spilling out of the pill
+  after SVG rasterization. The copy buttons spin while the clone and canvas are
+  being built and then flash the check mark or failure cross.
 - The duration opens a stat dialog modeled on the turn-usage panel: total,
-  model time, first-token wait, generation time, tool time, and (when every
-  timing is recorded) the remaining other time. Rows without recorded timing
-  are omitted; whole-second values are allocated from the total's floored
-  seconds so the top-level rows add up to the shown total and first-token wait
-  + generation equal model time. Values use the same locale units and
-  whole-second flooring as the header; stopped, interrupted, and failed turns
-  hide the duration the same way the header does. First-token wait and
-  generation time come from the durable `assistant/attempt` /
+  model time, first-token wait, generation time, output speed, tool time, and
+  (when every timing is recorded) the remaining other time. Rows without
+  recorded timing are omitted; whole-second values are allocated from the
+  total's floored seconds so the top-level rows add up to the shown total and
+  first-token wait + generation equal model time. Values use the same locale
+  units and whole-second flooring as the header; stopped, interrupted, and
+  failed turns hide the duration the same way the header does. First-token wait
+  and generation time come from the durable `assistant/attempt` /
   `assistant/message` compact streams in the Session event window (the same
   source as the shipped statistics view): the Chat snapshot drops its live
   first-token reading when a Step settles. The two indented sub-rows under
   model time appear whenever every model Step of the turn carries that stream
   timing; the Chat snapshot timing remains the fallback if the event window is
-  unavailable.
+  unavailable. When every model Step also reports provider usage, an indented
+  output-speed row (`45 tok/s`) divides the summed `usage.outputTokens` over
+  the summed first-token → assistant-message time with the shipped statistics
+  rounding; a Step without a token count hides it.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
@@ -101,10 +109,11 @@ copies the closing answer as a PNG image.
   `turn/end` times, falling back to the snapshot's turn timings. It also
   subscribes to the Session binding's `eventSource` through the Client
   `sessions` service (resolved lazily) to fold durable Assistant streams into
-  first-token and generation timings; when the service or window is absent it
-  falls back to the Chat snapshot timing. A DSH upgrade that removes the slot
-  leaves the table buttons working without footer actions, and one that
-  renames `eventSource` fails soft to the snapshot timing.
+  first-token and generation timings and output-token counts; when the service
+  or window is absent it falls back to the Chat snapshot timing and usage. A
+  DSH upgrade that removes the slot leaves the table buttons working without
+  footer actions, and one that renames `eventSource` fails soft to the snapshot
+  timing.
 - The bundle declares a second component row, `hide-message-feedback`, which
   registers the `settings.general.item` row in the browser half. Its Host
   module is a no-op stub like the first component; disabling that row removes

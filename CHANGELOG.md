@@ -28,13 +28,18 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
+| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-markdown-table-to-clipboard` 0.5.7 shows a spinner while the copy
+  buttons work, adds an output-speed row (`45 tok/s`) to the answer timing
+  dialog when every model step reports output tokens, and keeps inline code
+  pills and file-link buttons auto-sized in the copied answer image so long
+  names and links no longer wrap out of their boxes.
 - `dsh-composer-draft-refine` 0.5.2 shortens the plugin-page description to
   one sentence and clarifies that clicking only changes the text in the
   input box and does not send the message for the user; the detailed README

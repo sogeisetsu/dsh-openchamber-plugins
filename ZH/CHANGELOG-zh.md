@@ -25,13 +25,17 @@
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
+| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
 | `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-markdown-table-to-clipboard` 0.5.7 在复制按钮工作时显示旋转图标，在
+  用时明细中加入输出速度行（如 `45 tok/s`；每个模型步骤都上报输出 token
+  时显示），并让复制出的回答图片里行内代码胶囊和文件链接按钮按内容自适应
+  宽高，长文件名和链接不再被挤到框外换行。
 - `dsh-composer-draft-refine` 0.5.2 将插件页简介缩短为一句话，并把说法改为
   “只改写输入框里的文字，不会替你发送消息”；README 与 DETAIL 里的详细
   说明保持不变。
