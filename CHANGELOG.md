@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
+| `dsh-selection-tools` | 0.5.41 | 0.5.38 → **0.5.41** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -180,6 +180,12 @@ Not in any `v*` tag yet.
   detail docs into two paragraphs (MIT code vs GPL-3.0-only dictionary file) and
   names `client.dictionary.js` explicitly instead of referring back to "that
   file"; no runtime behavior changed.
+- `dsh-selection-tools` 0.5.41 shows the model's display name in the AI
+  translation result header instead of the raw `provider/model` id, and keeps
+  the id in the hover tooltip. A provider can rename a model while its id stays
+  the same (for example `dsh-opencode-go/hy4-flash` is now "Hy4.1 flash"), so
+  the header could name a model the settings picker no longer shows; the
+  fallback stays the raw id when the provider returns no name.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

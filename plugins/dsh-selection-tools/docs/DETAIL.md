@@ -120,8 +120,9 @@ translation, not the conversation's model.
   version has no streaming endpoint or the browser cannot stream, the plugin
   falls back to a plain request and only shows the connecting and writing
   stages.
-- **Model and usage:** the answer header names the model used and offers Copy. A
-  separate line reports the tokens used (input, output, cached; when the
+- **Model and usage:** the answer header shows the model's display name (hover it
+  for the raw `provider/model` id) and offers Copy. A separate line reports the
+  tokens used (input, output, cached; when the
   provider reports a reasoning count it adds "of which N reasoning", and when
   thinking was detected but not split out it says "thinking included" without
   inventing a number). Hover the usage line to see the thinking level actually

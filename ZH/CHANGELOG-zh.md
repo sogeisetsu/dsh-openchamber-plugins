@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
+| `dsh-selection-tools` | 0.5.41 | 0.5.38 → **0.5.41** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -134,6 +134,10 @@
 - `dsh-selection-tools` 0.5.40 将 README 与中英文详情文档的许可证章节拆成两段
   （MIT 代码 / GPL-3.0-only 词典文件），并把“该文件”改为明确的
   `client.dictionary.js`，便于阅读；运行行为不变。
+- `dsh-selection-tools` 0.5.41 在 AI 翻译结果卡片上显示模型显示名，不再直接显示原始
+  `provider/model` ID；原始 ID 保留在悬停提示里。提供方可能只改模型显示名而保留
+  ID（例如 `dsh-opencode-go/hy4-flash` 现在名为“Hy4.1 flash”），导致卡片上的模型名
+  在设置选择器里找不到；查询不到显示名时仍回退为原始 ID。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），

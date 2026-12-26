@@ -158,7 +158,7 @@ window.__ModuleLoader__.load({
 
 			/** One AI request state; fields not overridden keep their idle values. */
 			function aiState(state, extra) {
-				return { state, text: '', model: '', usage: null, error: null, phase: 'connecting', ...extra };
+				return { state, text: '', model: '', modelName: '', usage: null, error: null, phase: 'connecting', ...extra };
 			}
 
 			function useAiTranslation(request) {
@@ -187,7 +187,9 @@ window.__ModuleLoader__.load({
 						}
 						if (abort.signal.aborted) return;
 						setAi(aiState('done', {
-							text: value.text, model: value.model, usage: value.usage,
+							text: value.text, model: value.model,
+							modelName: typeof value.modelName === 'string' ? value.modelName : '',
+							usage: value.usage,
 							hadReasoning: value.hadReasoning === true,
 							effort: typeof value.effort === 'string' ? value.effort : undefined,
 							effortMode: value.effortMode === 'min' || value.effortMode === 'none' ? value.effortMode : undefined,
@@ -252,10 +254,13 @@ window.__ModuleLoader__.load({
 					: null;
 				const primary = answer === null ? plain(ai.text) : answer.primary;
 				const note = answer === null ? '' : answer.note;
+				// The provider's display name can change while the id stays the
+				// same, so show the name and keep the provider/model id in the tooltip.
+				const modelLabel = ai.modelName || ai.model;
 				return h('div', { style: section },
 					h('div', { style: header },
 						h('span', { style: { ...muted, fontWeight: 600 } }, api.t('card.ai')),
-						ai.model ? h(Pill, { title: api.t('card.aiModel') }, ai.model) : null,
+						ai.model ? h(Pill, { title: api.t('card.aiModel') + ': ' + ai.model }, modelLabel) : null,
 						h('span', { style: { flex: 1 } }),
 						ai.state === 'done'
 							? h('button', {

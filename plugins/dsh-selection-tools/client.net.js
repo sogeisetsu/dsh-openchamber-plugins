@@ -108,7 +108,9 @@ window.__ModuleLoader__.load({
 			/** Result shape shared by the plain AI route and both stream terminators. */
 			function aiResult(value) {
 				return {
-					text: value.text, model: value.model, usage: value.usage ?? null,
+					text: value.text, model: value.model,
+					modelName: typeof value.modelName === 'string' ? value.modelName : '',
+					usage: value.usage ?? null,
 					hadReasoning: value.hadReasoning ?? false, effort: value.effort,
 					effortMode: value.effortMode, effortReason: value.effortReason, effortDetail: value.effortDetail,
 				}

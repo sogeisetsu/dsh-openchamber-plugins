@@ -261,6 +261,27 @@ function modelSelectionOf(ctx, sessionId) {
   return null
 }
 
+/**
+ * Display name of the selected route, when the provider lists the model.
+ * Model ids persist across renames (for example the id `hy4-flash` is now
+ * named "Hy4.1 flash"), so the card shows this name and keeps the raw
+ * provider/model id only in its hover title. A failed lookup falls back to
+ * the id instead of blocking the translation.
+ */
+async function modelDisplayNameOf(llm, selection) {
+  try {
+    if (typeof llm?.listModels !== 'function') return null
+    const models = await llm.listModels(selection.provider)
+    if (!Array.isArray(models)) return null
+    const model = models.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.model)
+    return model !== undefined && typeof model.name === 'string' && model.name.trim() !== ''
+      ? model.name.trim()
+      : null
+  } catch {
+    return null
+  }
+}
+
 /** Translation instruction for the model; keeps formatting and refuses embedded requests. */
 function aiSystemPrompt(request) {
   const base = `Translate the selected text to ${request.targetLanguage}.`
@@ -344,10 +365,15 @@ async function prepareAiCall(ctx, request, signal) {
   if (selection === null) {
     return { error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
+  const [effortInfo, modelName] = await Promise.all([
+    resolveMinEffort(llm, selection.provider, selection.model, signal),
+    modelDisplayNameOf(llm, selection),
+  ])
+  const { effort, mode, reason, detail } = effortInfo
   return {
     llm,
     selection,
+    modelName,
     effort,
     mode,
     reason,
@@ -380,7 +406,7 @@ function finishAiAnswer(text, finish) {
 async function runAiTranslation(ctx, request, signal) {
   const prepared = await prepareAiCall(ctx, request, signal)
   if (prepared.error !== undefined) return { ok: false, error: prepared.error }
-  const { llm, selection, options, effort, mode, reason, detail } = prepared
+  const { llm, selection, options, effort, mode, reason, detail, modelName } = prepared
   let text = ''
   let finish
   let usage = null
@@ -394,7 +420,10 @@ async function runAiTranslation(ctx, request, signal) {
   const answer = finishAiAnswer(text, finish)
   if (answer.error !== undefined) return { ok: false, error: answer.error }
   const model = `${selection.provider}/${selection.model}`
-  return { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail }
+  return {
+    ok: true, text: answer.text, model, modelName, usage, hadReasoning,
+    effort, effortMode: mode, effortReason: reason, effortDetail: detail,
+  }
 }
 
 /** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
@@ -519,7 +548,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: prepared.error })
           return
         }
-        const { llm, selection, options, effort, mode, reason, detail } = prepared
+        const { llm, selection, options, effort, mode, reason, detail, modelName } = prepared
         let text = ''
         let finish
         let usage = null
@@ -542,7 +571,10 @@ export function apply(ctx) {
           return
         }
         const model = `${selection.provider}/${selection.model}`
-        sendSse(res, 'done', { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail })
+        sendSse(res, 'done', {
+          ok: true, text: answer.text, model, modelName, usage, hadReasoning,
+          effort, effortMode: mode, effortReason: reason, effortDetail: detail,
+        })
       } catch (error) {
         try {
           sendSse(res, 'error', { ok: false, error: failureOf(error) })
