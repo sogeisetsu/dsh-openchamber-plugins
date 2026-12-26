@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.9.4 — 2026-12-27
+
+- **Failure hints ignore successful command output.** Text-based failure
+  classification now requires a failed result: `buildFailureHints()` gates its
+  local-transport, sandbox-path, 403, non-HTTPS, and authentication-text
+  hints; `isNetworkFailure()` ignores successful runs; both
+  `buildCredentialHint()` call sites skip successful runs; and
+  `isWorkspaceLabelFailure()` ignores results that exited 0. Successful
+  `git diff` / `log` / `show` / `blame` output containing error-shaped text
+  (for example `unable to unlink old ...`, `Authentication failed`, `403`, or
+  `Permission denied`) no longer appends `[hint: ...]` blocks. Retry-success,
+  push-retry, and partial-push notes still appear on successful runs, and real
+  failures keep the same hints.
+
 ## 2.9.3 — 2026-12-27
 
 - **Smaller model-facing prompt; no runtime behavior changed.** The standalone

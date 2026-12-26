@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.3 | 2.9.2 → **2.9.3** |
+| `dsh-git-operations` | 2.9.4 | 2.9.3 → **2.9.4** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -129,6 +129,12 @@
   工具描述、参数描述与提示段去掉重复规则，两个随包技能描述压到 DSH 的
   500 字符技能目录上限以内。按 DSH 的估算口径，Windows 上固定提示开销从
   约 1,993 token 降到约 1,398 token。README 当前版本行同步为 2.9.3。
+- `dsh-git-operations` 2.9.4 不再用成功命令的输出判定失败提示：基于文本的
+  诊断（工作区标签 hint、沙箱/403/认证/非 HTTPS 提示、凭据提示与网络失败
+  文本）现在要求结果确实失败，因此 `git diff` / `log` / `show` / `blame`
+  输出里看起来像报错的文本不会再追加 `[hint: ...]`。重试成功、push 重试与
+  部分成功说明仍保留在成功结果上；真实失败仍得到原有提示。README 当前版本
+  行同步为 2.9.4。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流
