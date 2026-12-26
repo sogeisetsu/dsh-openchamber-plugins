@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.3.0 | 0.2.4 → **0.3.0** |
+| `dsh-composer-draft-refine` | 0.4.0 | 0.2.4 → **0.4.0** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,14 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.4.0 reads images during refinement:
+  image attachments on the current draft are read through the conversation
+  service, recent human-message images ride along, at most 2 images are
+  attached per request (draft images first), and they are separate content
+  blocks outside the 6,000-character text budget. Images are attached only
+  when the resolved model route declares the `image` input modality. The
+  context-trim toast is removed, and status hints now state what was left
+  unchanged and what to do next.
 - `dsh-composer-draft-refine` 0.3.0 adds a **Settings → General → Draft
   refinement style** choice with two rewrite styles: **Conservative
   polish** (default, previous behaviour) and **Expand requirements**
