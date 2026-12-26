@@ -1,8 +1,11 @@
 # Mermaid diagrams
 
 Renders Mermaid code fences as diagrams in the conversation and in the
-right-sidebar Markdown preview, themed by DSH tokens, with a source toggle,
-zoom, right-click copy, and SVG / PNG export. Works offline.
+right-sidebar Markdown preview, and opens ordinary images from the Markdown
+preview, chat Markdown body, and message attachment thumbnails in the same
+reusable preview overlay. Diagrams are themed by DSH tokens and support a source
+toggle, zoom, right-click copy, and SVG / PNG export; Mermaid rendering works
+offline.
 
 Requires DSH `>=0.3.0-rc.1`, declared in `dsh.engines.dsh`. DSH 0.3.0-rc.1 does not enforce that floor at install time, so it states the supported line rather than blocking older Hosts.
 
@@ -16,9 +19,11 @@ Requires DSH `>=0.3.0-rc.1`, declared in `dsh.engines.dsh`. DSH 0.3.0-rc.1 does 
   diagram is ready.
 - **Source toggle**: both surfaces offer "view source / show diagram"; the
   toggle replaces rather than stacks, and the diagram state is kept.
-- **Zoom**: click a diagram (or the toolbar's zoom button) to open the overlay:
-  scroll to zoom around the pointer, drag to pan, Esc / background click /
-  the close button to dismiss.
+- **Zoom**: click a diagram (or the toolbar's zoom button) or a supported image
+  to open the overlay: scroll to zoom around the pointer, drag to pan, Esc /
+  background click / the close button to dismiss. Diagrams keep the card
+  surface; images use the plain presentation and sit directly on the dimmed
+  backdrop without a card frame.
 - **Copy and export**: right-click a closed diagram for "copy image / zoom /
   save as SVG / save as PNG", or a closed image for "copy image / zoom / save
   image as PNG". Once the overlay is open, right-click the enlarged content for
@@ -27,9 +32,8 @@ Requires DSH `>=0.3.0-rc.1`, declared in `dsh.engines.dsh`. DSH 0.3.0-rc.1 does 
   opened content keeps zooming even while its right-click menu is open.
 - **Preview images**: images in the right-sidebar Markdown preview, images
   rendered by the chat Markdown body, and message attachment thumbnails enter
-  the same reusable preview overlay: wheel zoom, drag pan, and right-click
-  copy/save. Images open directly on the dimmed backdrop without the diagram
-  card's surface, border, or padding frame. Images inside links are left to
+  the same reusable preview overlay, with wheel zoom, drag pan, and right-click
+  copy/save both before and after opening. Images inside links are left to
   their link; drag gestures starting on an image remain available to the host.
 - **Theme following**: light/dark switches redraw the diagrams.
 - **Visible failures**: syntax errors show an error notice (with the parse
@@ -78,7 +82,9 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
   chat/preview diagrams and all preview images use the same open, close, zoom,
   pan, and context-menu code; new previewable content only supplies sizing,
   presentation, and actions. Diagrams keep the card surface; images use the
-  plain presentation without it.
+  plain presentation without it. Everything ships in the single `dsh-mermaid`
+  plugin row: the preview surface and viewers are internal slices of that row,
+  not separate Cordis plugin rows or separate npm packages.
 - Image clicks and right-clicks are handled in the document capture phase and
   recognised by DSH structure: the `[data-document-markdown]` sidebar preview,
   MarkdownText roots (CSS-module class token ending `_markdown`), and attachment

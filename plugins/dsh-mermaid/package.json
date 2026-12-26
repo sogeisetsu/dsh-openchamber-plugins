@@ -1,7 +1,7 @@
 {
   "name": "@sogeisetsu/dsh-mermaid",
-  "version": "1.1.1",
-  "description": "Renders Mermaid fences as diagrams in the DSH conversation and in the right sidebar Markdown preview.",
+  "version": "1.1.2",
+  "description": "Renders Mermaid fences as themed diagrams in chat and the Markdown preview with zoom, right-click copy and SVG/PNG export, and opens ordinary images from Markdown, chat and attachments in the same wheel-zoom preview.",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
