@@ -1,5 +1,7 @@
 # Git operations
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 **After installing this plugin:**
 
 - **Use Git inside the current workspace permission.** The agent can run clone / fetch / pull / push and local Git in a `workspace-write` session instead of switching the session to full access — no repeated escalation prompts just to use Git.
@@ -175,7 +177,7 @@ It diagnoses missing Low mandatory integrity labels and directories lacking effe
 
 ## Install / uninstall
 
-Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `>=0.3.0-rc.1` as the compatibility baseline through `engines.dsh` (DSH 0.3.0-rc.1 does not enforce that field at install time). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
+Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `>=0.4.0-rc.1` as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
 
 ## License
 

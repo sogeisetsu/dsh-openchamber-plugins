@@ -1,5 +1,7 @@
 # dsh-style-switcher
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
 and dark picks, thirteen bundled SIL OFL 1.1 webfont files across eight
@@ -421,7 +423,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.2
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
-downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1`;
 restart DSH once after installing.
 
 ## Uninstall

@@ -26,19 +26,26 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.12 | 0.2.8 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
-| `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
-| `dsh-git-operations` | 2.9.6 | 1.4.3 → **2.9.6** |
-| `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.8 | 0.1.1 → **0.5.8** |
-| `@sogeisetsu/dsh-mermaid` | 1.1.2 | 1.0.1 → **1.1.2** |
-| `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
-| `dsh-selection-tools` | 0.5.48 | 0.5.25 → **0.5.48** |
-| `dsh-style-switcher` | 1.19.2 | 1.9.7 → **1.19.2** |
-| `dsh-summary-command` | 2.1.8 | 2.1.4 → **2.1.8** |
+| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** |
+| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** |
+| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** |
+| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
+| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
+| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
+| `dsh-markdown-table-to-clipboard` | 0.5.9 | 0.1.1 → **0.5.9** |
+| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
+| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
+| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
+| `dsh-style-switcher` | 1.19.3 | 1.9.7 → **1.19.3** |
+| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
 
+- All twelve bundles bump a patch version for the DSH 0.4.0 compatibility
+  metadata update: `engines.dsh` moves to the top level of each manifest (it
+  was nested under `dsh.engines`, which DSH ignores) and now declares
+  `>=0.4.0-rc.1`, which DSH 0.4.0-rc.1 checks when installing or activating a
+  plugin. No runtime code changed; the plugin READMEs gain a
+  `DSH compatible | 0.4.0-rc.1` badge and now state the `>=0.4.0-rc.1` DSH
+  requirement.
 - `dsh-git-operations` 2.9.6 accepts compact `git tag -n<number> <pattern>`
   queries and inline `--contains=`, `--no-contains=`, `--merged=` and
   `--no-merged=` filters in the read-only `queries` whitelist; malformed

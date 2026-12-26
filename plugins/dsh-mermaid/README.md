@@ -1,5 +1,7 @@
 # @sogeisetsu/dsh-mermaid
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Renders Mermaid fences as themed diagrams in the DSH conversation and the
 right-sidebar Markdown preview, with a source toggle, a reusable click-to-zoom
 preview (wheel zoom, drag pan, right-click copy), and SVG / PNG export.
@@ -25,7 +27,7 @@ dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.2
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> the same
-way. Requires DSH `>= 0.3.0-rc.1`; restart DSH once after installing. See
+way. Requires DSH `>= 0.4.0-rc.1`; restart DSH once after installing. See
 [`docs/DETAIL.md`](docs/DETAIL.md) for usage and limitations, and
 [`examples/demo.md`](examples/demo.md) for diagrams to paste and try.
 

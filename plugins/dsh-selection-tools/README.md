@@ -1,5 +1,7 @@
 # dsh-selection-tools
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 DSH 划词工具：在对话消息或 Markdown 文件预览中选中文字，浮条默认提供「评论」和
 「翻译」。评论先暂存在输入框上方，发送时与引用一起写入消息；翻译提供离线单词卡、
 分段句子翻译和可选的 AI 翻译。

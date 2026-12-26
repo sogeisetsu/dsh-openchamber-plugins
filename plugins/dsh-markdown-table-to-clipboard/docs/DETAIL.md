@@ -92,7 +92,7 @@ copies the closing answer as a PNG image.
 
 ## Requirements and notes
 
-- DSH `>= 0.3.0-rc.1` with the shipped Chat view. The plugin is Client-only
+- DSH `>= 0.4.0-rc.1` with the shipped Chat view. The plugin is Client-only
   and additive: a DOM observer inserts its own `<caption>` into rendered
   tables in assistant replies and the sidebar Markdown preview and never
   moves or rewrites shipped nodes.

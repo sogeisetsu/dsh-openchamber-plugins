@@ -1,5 +1,7 @@
 # Markdown table copy button
 
+[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 Adds a small two-button toolbar at the top-right of every Markdown table in an
 assistant reply and in the right-sidebar Markdown file preview:
 
@@ -201,7 +203,7 @@ inserted.
 
 ## Requirements
 
-- DSH `>= 0.3.0-rc.1` with the shipped Chat view (see `engines.dsh`).
+- DSH `>= 0.4.0-rc.1` with the shipped Chat view (see `engines.dsh`).
 - No Host routes and no filesystem storage. The Host halves are empty stubs so
   the package enters the Client boot graph; the only saved state is the
   hide-feedback preference in this browser profile's `localStorage`. The
@@ -272,7 +274,7 @@ dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.7
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
-downloaded `.tgz` path to the same command. Requires DSH `>= 0.3.0-rc.1`;
+downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1`;
 the plugin is Client-only, so installing or updating it does not need a DSH
 restart.
 

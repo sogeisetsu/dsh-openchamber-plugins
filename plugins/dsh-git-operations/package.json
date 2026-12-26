@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.9.6",
+  "version": "2.9.7",
   "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, Windows sandbox access provisioning (workspace root and linked-worktree Git directories), and workspace-label repair, with bundled git-usage-report and windows-workspace-write-repair skills.",
   "type": "module",
   "icon": "icon.svg",
@@ -28,10 +28,10 @@
     "CHANGELOG.md",
     "LICENSE"
   ],
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.3.0-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
