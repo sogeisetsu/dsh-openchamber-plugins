@@ -18,8 +18,9 @@
  *   node scripts/gen-default-tokens.mjs --css  "<path to the theme src/styles>"
  *   node scripts/gen-default-tokens.mjs --check   # 1 when the snapshot or the bundle is stale
  *
- * Only Node built-ins are used, and no path is baked into the output: the
- * snapshot carries the host version instead.
+ * Only Node built-ins are used, and no path is baked into the output; the
+ * generator prints the host version it read, while the snapshot stores only the
+ * token values.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { buildBundle } from './build-client.mjs'

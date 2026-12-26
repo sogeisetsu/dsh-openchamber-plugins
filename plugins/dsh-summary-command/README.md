@@ -51,10 +51,10 @@ locale service, so it follows the app language immediately.
 ## Requirements
 
 - DSH `>=0.3.0-rc.1`
-- The browser module table must expose `@deepseek-ai/dsh-client-ui-primitives`
-  for the row icon. It is looked up with a guarded `require` at activation, not
-  declared in `dsh.client.inject` (module-table ids must not go there); without
-  it the row still works, text-only.
+
+The row icon is a local inline SVG component in `client.js` (the
+`list-pen-outline` product glyph), so the plugin imports no
+`@deepseek-ai/dsh-*` client module.
 
 ## Coupling and failure modes
 
@@ -65,14 +65,13 @@ The coupling is recorded here because the repository rules require it.
 | --- | --- | --- |
 | `inputTriggers.registerSource` (Client service) | Service absent in an older or non-Web build | `apply` returns before registering (`client.js`, `typeof ... !== "function"` guard); no row, no error |
 | `sessions.binding(sessionId)` and `session.prompt(...)` | Session gone, binding unavailable, or prompt rejects | Returns a localized `{ kind: "error", text }` outcome that the composer shows as a notice; the draft stays |
-| `@deepseek-ai/dsh-client-ui-primitives` icon module | Module table lacks the id, or the export is renamed | Icon lookup is wrapped; the row falls back to text-only |
 | Client locale service | Registration or bind fails | English fallback dictionary; the dictionary disposer is owned by `ctx.effect` so disabling the bundle removes it |
 | Claim `attachments` flag | Host stops honouring it | Attachments then pass `[]` to `submit`; the guard simply never fires, and the row still sends the summary |
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-summary-command@2.1.6
+dsh plugin --profile <profile> add dsh-summary-command@2.1.8
 ```
 
 Or install the release tarball from
