@@ -33,6 +33,8 @@ const CONTEXT_MIN_TURN_CHARS = 60;
 export const TOOL_SUMMARY_CAP_CHARS = 1200;
 /** Outputs longer than this are oversized logs and skipped outright. */
 const MAX_TOOL_OUTPUT_CHARS = 20000;
+/** Only this many newest turns participate in tool-output relevance selection. */
+const TOOL_CANDIDATE_TURNS = 8;
 /** End-to-end deadline for one rewrite (all budget attempts). */
 const REWRITE_TIMEOUT_MS = 90_000;
 /**
@@ -448,15 +450,114 @@ export function summarizeToolOutputs(outputs, limit = TOOL_SUMMARY_CAP_CHARS) {
       }
       kept.push(redactToolText(original).slice(0, 240));
     }
-    if (kept.length === 0) continue;
     const name = String(output?.name ?? 'tool').replace(/[\s\r\n]+/g, ' ').slice(0, 40);
-    groups.push(`[tool: ${name}]\n${kept.join('\n')}`);
+    if (kept.length === 0) continue;
+    const callLine = summarizeToolArguments(output?.arguments, name);
+    groups.push(`[tool: ${name}]${callLine === '' ? '' : `\n${callLine}`}\n${kept.join('\n')}`);
     if (groups.length >= 6) { skipped = true; break; }
   }
   if (groups.length === 0) return { text: '', truncated: false };
   const joined = groups.join('\n');
   const clipped = excerpt(joined, limit);
   return { text: clipped.text, truncated: clipped.truncated || skipped };
+}
+
+/** One redacted, single-line description of what a tool call was asked to do. */
+export function summarizeToolArguments(args, toolName = '') {
+  let value = args;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '' || trimmed === '{}') return '';
+    try {
+      value = JSON.parse(trimmed);
+    } catch {
+      return '';
+    }
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return '';
+  const name = String(toolName).toLowerCase();
+  let keys = ['command', 'cmd', 'script', 'file_path', 'filePath', 'path', 'file', 'filename', 'directory', 'pattern', 'query', 'url', 'description'];
+  if (/(grep|rg|glob|search|find)/.test(name)) {
+    keys = ['pattern', 'query', 'include', ...keys];
+  }
+  for (const key of keys) {
+    const raw = value[key];
+    if (typeof raw !== 'string' || raw.trim() === '') continue;
+    const line = redactToolText(raw).replace(/\s+/g, ' ').trim();
+    if (line === '') continue;
+    const label = key === 'cmd' || key === 'script' ? 'command'
+      : key === 'file_path' || key === 'file' || key === 'filename' || key === 'filePath' || key === 'directory' ? 'path'
+        : key;
+    return `${label}: ${line.length > 240 ? `${line.slice(0, 240)}…` : line}`;
+  }
+  return '';
+}
+
+const DRAFT_CLUE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'this', 'that', 'these', 'those', 'from', 'into', 'onto',
+  'are', 'was', 'were', 'have', 'has', 'had', 'not', 'but', 'you', 'your', 'can', 'could',
+  'would', 'should', 'please', 'help', 'make', 'use', 'using', 'run', 'fix', 'just',
+  '帮我', '一下', '这个', '那个', '刚才', '可以', '请帮', '我们', '你们', '就是', '然后', '一个', '一些', '这里', '那里', '怎么', '如何',
+]);
+
+/** Clues the draft gives about the operation it refers to (paths, names, numbers, phrases). */
+export function draftClues(text) {
+  const value = String(text ?? '');
+  const clues = new Set();
+  for (const match of value.matchAll(/[A-Za-z0-9_][A-Za-z0-9_./\\-]{1,}/g)) {
+    const clue = match[0].toLowerCase();
+    if (clue.length >= 2 && !DRAFT_CLUE_STOPWORDS.has(clue)) clues.add(clue);
+  }
+  for (const match of value.matchAll(/[\u3400-\u9fff]{2,}/g)) {
+    const run = match[0];
+    if (run.length <= 4 && !DRAFT_CLUE_STOPWORDS.has(run)) clues.add(run);
+    for (let index = 0; index < run.length - 1; index += 1) {
+      const clue = run.slice(index, index + 2);
+      if (!DRAFT_CLUE_STOPWORDS.has(clue)) clues.add(clue);
+    }
+    for (let index = 0; index < run.length - 2; index += 1) {
+      const clue = run.slice(index, index + 3);
+      if (!DRAFT_CLUE_STOPWORDS.has(clue)) clues.add(clue);
+    }
+  }
+  return [...clues];
+}
+
+/**
+ * Pick the tool-bearing recent turn that shares the most clues with the
+ * draft. A tie, or no shared clue, keeps the newest such turn.
+ */
+export function selectToolTurn(turns, draft) {
+  const candidates = (Array.isArray(turns) ? turns : [])
+    .filter(turn => Array.isArray(turn?.toolOutputs) && turn.toolOutputs.length > 0);
+  if (candidates.length === 0) return undefined;
+  const clues = draftClues(draft);
+  if (clues.length === 0) return candidates[0];
+  let best = candidates[0];
+  let bestScore = 0;
+  for (const turn of candidates) {
+    const haystack = [
+      turn.user ?? '',
+      turn.assistant ?? '',
+      ...turn.toolOutputs.map((output) => {
+        const text = String(output?.text ?? '');
+        return [
+          output?.name ?? '',
+          summarizeToolArguments(output?.arguments, output?.name),
+          text.slice(0, MAX_TOOL_OUTPUT_CHARS),
+        ].join('\n');
+      }),
+    ].join('\n').toLowerCase();
+    let score = 0;
+    for (const clue of clues) {
+      if (haystack.includes(clue)) score += clue.length;
+    }
+    if (score > bestScore) {
+      best = turn;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 /** Whether a `user/message` came from the human, not injected context. */
@@ -495,12 +596,12 @@ function routeFromEvent(event, data) {
  * max-tokens, interrupted and forked turns are not archived.
  * Pure and exported for direct unit testing.
  */
-export function foldSession(events) {
+export function foldSession(events, draft = '') {
   const list = Array.isArray(events) ? events : [];
   let route;
   let current;
   const completed = [];
-  const toolNames = new Map();
+  const toolCalls = new Map();
   for (const envelope of list) {
     const event = envelope?.event ?? envelope;
     if (event === null || typeof event !== 'object') continue;
@@ -508,7 +609,7 @@ export function foldSession(events) {
     const found = routeFromEvent(event, data);
     if (found !== undefined) route = found;
     if (event.type === 'tool/call' && typeof data.callId === 'string' && typeof data.name === 'string') {
-      toolNames.set(data.callId, data.name);
+      toolCalls.set(data.callId, { name: data.name, arguments: data.arguments });
     }
     if (event.type === 'turn/start') {
       current = { turn: data.turn, user: '', assistant: '', images: [], toolOutputs: [] };
@@ -538,8 +639,10 @@ export function foldSession(events) {
         }
       } else if (event.type === 'tool/result') {
         current ??= { turn: data.turn, user: '', assistant: '', images: [], toolOutputs: [] };
+        const call = toolCalls.get(data.message?.toolCallId);
         current.toolOutputs.push({
-          name: toolNames.get(data.message?.toolCallId) ?? data.message?.toolCallId ?? 'tool',
+          name: call?.name ?? data.message?.toolCallId ?? 'tool',
+          arguments: call?.arguments,
           text: textOf(data.message?.content),
           isError: data.message?.isError === true,
           error: data.error,
@@ -550,7 +653,7 @@ export function foldSession(events) {
   const hasCurrent = current !== undefined
     && (current.user !== '' || current.assistant !== '' || current.images.length > 0);
   const newestFirst = [...(hasCurrent ? [current] : []), ...completed.reverse()];
-  const toolSource = newestFirst.find(turn => turn.toolOutputs.length > 0);
+  const toolSource = selectToolTurn(newestFirst.slice(0, TOOL_CANDIDATE_TURNS), draft);
   const toolSummary = toolSource !== undefined
     ? summarizeToolOutputs(toolSource.toolOutputs)
     : { text: '', truncated: false };
@@ -751,7 +854,7 @@ export async function enhance(ctx, payload) {
       };
     }
     if (log === undefined) return { ok: false, error: REASON.NOT_FOUND };
-    const folded = foldSession(eventsOf(log));
+    const folded = foldSession(eventsOf(log), draft);
     route = folded.route;
     context = folded;
     contextUsed = folded.contextUsed;

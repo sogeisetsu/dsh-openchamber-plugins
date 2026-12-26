@@ -27,6 +27,8 @@ import {
   normalizeMode,
   redactToolText,
   saveDraftImages,
+  selectToolTurn,
+  summarizeToolArguments,
   summarizeToolOutputs,
   textOf,
   TOOL_SUMMARY_CAP_CHARS,
@@ -611,6 +613,88 @@ check('tool summarization redacts URL userinfo and token/credential patterns', (
   assert.ok(summary.text.includes('https://***@example.com/repo'));
   assert.ok(summary.text.includes('[REDACTED]'));
   assert.ok(redactToolText('git@github.com:user/repo.git') === 'git@github.com:user/repo.git');
+});
+
+check('summarizeToolArguments describes command/path on one redacted line', () => {
+  assert.equal(
+    summarizeToolArguments('{"command":"npm test -- src/a.test.js"}', 'bash'),
+    'command: npm test -- src/a.test.js',
+  );
+  assert.equal(summarizeToolArguments({ file_path: 'src/foo.js' }, 'read'), 'path: src/foo.js');
+  assert.equal(summarizeToolArguments({ pattern: 'foldSession', path: 'src' }, 'grep'), 'pattern: foldSession');
+  const secret = summarizeToolArguments({ command: 'TOKEN=sk-abcdefgh12345678 npm test' }, 'bash');
+  assert.ok(!secret.includes('sk-abcdefgh12345678'));
+  assert.ok(secret.includes('[REDACTED]'));
+  assert.equal(summarizeToolArguments('not json', 'bash'), '');
+  assert.equal(summarizeToolArguments(undefined), '');
+  const long = summarizeToolArguments({ command: 'x'.repeat(400) }, 'bash');
+  assert.ok(long.endsWith('…'));
+  assert.ok(long.length <= 'command: '.length + 241);
+});
+
+check('tool summary puts the call line before the output signal lines', () => {
+  const summary = summarizeToolOutputs([{
+    name: 'bash',
+    arguments: '{"command":"npm test"}',
+    text: 'error: assertion failed\nexit code: 1',
+    isError: true,
+  }]);
+  assert.match(summary.text, /\[tool: bash\]\ncommand: npm test\nerror: assertion failed/);
+});
+
+check('selectToolTurn prefers a recent tool turn sharing clues with the draft and keeps newest on ties', () => {
+  const newer = {
+    turn: 2,
+    user: 'list files',
+    assistant: '',
+    toolOutputs: [{ name: 'bash', arguments: '{"command":"ls"}', text: 'src' }],
+  };
+  const older = {
+    turn: 1,
+    user: 'run tests',
+    assistant: '',
+    toolOutputs: [{ name: 'bash', arguments: '{"command":"npm test src/a.test.js"}', text: 'error: expected 2 got 3' }],
+  };
+  assert.equal(selectToolTurn([newer, older], '修复 src/a.test.js 的测试报错'), older);
+  assert.equal(selectToolTurn([newer, older], '帮我看看现在有哪些文件夹'), newer);
+  assert.equal(selectToolTurn([], 'anything'), undefined);
+});
+
+check('folding uses the draft to pick the relevant recent tool turn and keeps its call line', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: 'run tests' } },
+    { type: 'tool/call', data: { callId: 'c1', name: 'bash', arguments: '{"command":"npm test src/a.test.js"}' } },
+    { type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'c1', content: [{ type: 'text', text: 'error: assertion failed\nexit code: 1' }], isError: true } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'tests failed' }] } } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'user/message', data: { content: 'list files' } },
+    { type: 'tool/call', data: { callId: 'c2', name: 'bash', arguments: '{"command":"ls"}' } },
+    { type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'c2', content: [{ type: 'text', text: 'src\nerror: nothing' }] } } },
+    { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } },
+  ];
+  const relevant = foldSession(events, '修复 src/a.test.js 的测试报错');
+  assert.match(relevant.toolSummary, /command: npm test src\/a\.test\.js/);
+  assert.match(relevant.toolSummary, /error: assertion failed/);
+  assert.ok(!relevant.toolSummary.includes('command: ls'));
+  const fallback = foldSession(events, '帮我看看现在有哪些文件夹');
+  assert.match(fallback.toolSummary, /command: ls/);
+  assert.ok(!fallback.toolSummary.includes('npm test'));
+});
+
+check('tool selection never reaches past the recent eight turns', () => {
+  const events = [];
+  for (let turn = 1; turn <= 9; turn += 1) {
+    events.push({ type: 'turn/start', data: { turn } });
+    events.push({ type: 'user/message', data: { content: `ask ${turn}` } });
+    if (turn === 1) {
+      events.push({ type: 'tool/call', data: { callId: 'old', name: 'bash', arguments: '{"command":"npm test"}' } });
+      events.push({ type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'old', content: [{ type: 'text', text: 'error: old failure' }], isError: true } } });
+    }
+    events.push({ type: 'turn/end', data: { turn, reason: { kind: 'completed' } } });
+  }
+  assert.ok(!foldSession(events, 'fix old failure').toolSummary.includes('old failure'));
 });
 
 check('tool summary has its own cap and is counted in the total context budget', () => {
