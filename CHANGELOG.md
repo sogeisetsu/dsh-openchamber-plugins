@@ -36,7 +36,7 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.1.2 | 1.0.1 → **1.1.2** |
 | `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
 | `dsh-selection-tools` | 0.5.48 | 0.5.25 → **0.5.48** |
-| `dsh-style-switcher` | 1.19.1 | 1.9.7 → **1.19.1** |
+| `dsh-style-switcher` | 1.19.2 | 1.9.7 → **1.19.2** |
 | `dsh-summary-command` | 2.1.8 | 2.1.4 → **2.1.8** |
 
 - `dsh-git-operations` 2.9.6 accepts compact `git tag -n<number> <pattern>`
@@ -334,6 +334,14 @@ Not in any `v*` tag yet.
   fonts that no look used and no longer serve a purpose: bundled Lexend,
   Atkinson Hyperlegible and Source Code Pro, plus CDN-loaded DM Sans and
   WenQuanYi Micro Hei.
+- `dsh-style-switcher` 1.19.2 derives style-card previews and split-picker dots
+  from the effective token map instead of a separate preview palette, so the
+  gallery matches the applied look. Claude dark binds the right-side preview
+  sidebar to its `#1c1c1b` conversation canvas only while the sidebar is open,
+  without painting or lightening the collapsed shell, left sidebar or app
+  chrome; ZCode dark lifts only the conversation to `#1b1b1c`,
+  and ZCode quote excerpts use `#075985` / `#80beff` so they stand apart from
+  body text in both schemes.
 - `dsh-style-switcher` 1.14.3 organizes its bundled fonts into `fonts/`
   (`.woff2`) and its artwork into `artwork/` (`.svg`) alongside the existing
   `licenses/`, and updates the Host asset route, stylesheet URLs, and docs to

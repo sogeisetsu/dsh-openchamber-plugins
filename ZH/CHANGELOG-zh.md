@@ -32,7 +32,7 @@
 | `@sogeisetsu/dsh-mermaid` | 1.1.2 | 1.0.1 → **1.1.2** |
 | `dsh-model-favorites` | 2.4.18 | 2.4.2 → **2.4.18** |
 | `dsh-selection-tools` | 0.5.48 | 0.5.25 → **0.5.48** |
-| `dsh-style-switcher` | 1.19.1 | 1.9.7 → **1.19.1** |
+| `dsh-style-switcher` | 1.19.2 | 1.9.7 → **1.19.2** |
 | `dsh-summary-command` | 2.1.8 | 2.1.4 → **2.1.8** |
 
 - `dsh-git-operations` 2.9.6 在只读 `queries` 白名单中接受紧凑写法
@@ -253,6 +253,12 @@
   500 字重，把 Claude 的 DM Sans 换成 Inter，并移除没有任何外观使用、也已无
   用途的字体：随包的 Lexend、Atkinson Hyperlegible、Source Code Pro，以及从
   CDN 加载的 DM Sans、文泉驿微米黑。
+- `dsh-style-switcher` 1.19.2 让风格卡片预览与分割选择器色点直接读取实际
+  生效的 token，不再另存一套预览色，因此设置页预览与套用后的外观一致。
+  Claude 深色只在右侧预览栏打开时把它绑定到对话区的 `#1c1c1b`，不给收起状态
+  的面板着色，也不提亮左栏与外围界面；
+  ZCode 深色只把对话区提亮为 `#1b1b1c`，引用摘要则使用 `#075985` / `#80beff`，
+  在浅色与深色下都能和正文区分。
 - `dsh-style-switcher` 1.14.3 把随包字体整理到 `fonts/`（`.woff2`）、
   插画整理到 `artwork/`（`.svg`），与原有的 `licenses/` 并列，并同步更新
   Host 资源路由、样式表 URL 与文档；资源文件内容不变。
