@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.4.0 | 0.2.4 → **0.4.0** |
+| `dsh-composer-draft-refine` | 0.5.0 | 0.2.4 → **0.5.0** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,13 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.5.0 makes tool context point at the right
+  operation: the tool/command summary is chosen from the most recent eight
+  turns by matching the draft's paths, identifiers, numbers and phrases
+  (newest tool-bearing turn on a tie or no match), and each tool group
+  gains one redacted `command:`/`path:` line from the call arguments.
+  The 1,200-character summary cap and the 6,000-character text budget are
+  unchanged.
 - `dsh-composer-draft-refine` 0.4.0 reads images during refinement:
   image attachments on the current draft are read through the conversation
   service, recent human-message images ride along, at most 2 images are

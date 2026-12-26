@@ -54,6 +54,17 @@ Image reading is always on, with no separate setting:
   sent). Images are sent to the model provider of the session route, so
   the privacy note below also covers them.
 
+## Tool context
+
+The tool/command summary is chosen among the most recent eight turns:
+the turn that shares the most clues with the draft (file paths,
+identifiers, error codes, numbers and phrases) wins, and the newest
+tool-bearing turn is the tie-break and fallback. Each tool group starts
+with `[tool: name]` and, when the call carried one, a single redacted line
+such as `command: npm test` or `path: src/app.js`; only the existing
+signal lines follow, and the whole summary still stays within 1,200
+characters.
+
 ## Usage
 
 - Type a draft, then click the sparkle (or Tab to it and press Enter).
@@ -101,8 +112,9 @@ Image reading is always on, with no separate setting:
   truncated rewrite replacing them.
 - **Privacy:** the draft text, up to 6,000 characters of reference-only
   context (the current in-progress turn and recent completed turns, with
-  clue-preserving excerpts, plus a capped, redacted summary of the most
-  recent turn's tool/command error lines, failed tests, exit codes, diff
+  clue-preserving excerpts, plus a capped, redacted summary from the most
+  relevant tool-bearing turn among the most recent eight turns: one
+  command/path line and the error lines, failed tests, exit codes, diff
   lines and file lists), and up to two reference images (draft images first,
   then user images from recent turns) are sent to the model provider of
   that route when the route declares image input. Binary, base64 and
@@ -143,8 +155,10 @@ Image reading is always on, with no separate setting:
   `reason.kind === 'completed'` archives; shadow replacement events are
   skipped), allocates a 6,000-character budget newest to oldest with
   deterministic clue-preserving excerpts, and adds a separate capped
-  (1,200-character) redacted summary of the most recent turn's
-  tool/command outputs. It then runs one auxiliary call through
+  (1,200-character) redacted summary from the most relevant tool-bearing
+  turn among the most recent eight turns (clue matching with a newest-turn
+  fallback), including a one-line redacted command/path description per
+  tool group. It then runs one auxiliary call through
   `ctx.llm.prepareCall(...).stream(...)`, collecting `text-delta` chunks
   only. User-message image blocks are kept as per-turn `ImageBlock`
   references, draft images are validated/persisted through the attachment
@@ -222,7 +236,8 @@ node plugins/dsh-composer-draft-refine/scripts/test-client.mjs
   extraction and the two-image cap, image-only turns, model image
   capability, draft-image persistence, content-block ordering, text
   extraction, clue-aware excerpts, multi-turn folding and budget
-  truncation, redacted tool summaries, main-event-only routing,
+  truncation, clue-matched recent tool turns, redacted call-line and
+  output summaries, main-event-only routing,
   lowest-effort selection and omission, context metadata and read
   failures). `test-client.mjs` lifts the `BEGIN/END PURE REFINE` section
   out of `client.js` and checks the span/discard rules, mode

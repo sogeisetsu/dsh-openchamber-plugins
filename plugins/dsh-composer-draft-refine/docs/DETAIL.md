@@ -36,10 +36,14 @@ place and the button becomes Undo.
   context so pronouns and pointers in the draft resolve correctly. Older
   text is dropped or clue-preserving-excerpted; no popup is shown for
   trimming on a successful rewrite.
-- A redacted summary of the most recent turn's tool/command output (errors,
-  failed tests, exit codes, key diff lines and file lists only) rides along
-  as tool data, reference-only; binary, base64 and oversized logs are
-  skipped, and URL userinfo and token/credential patterns are redacted.
+- A redacted tool/command summary rides along as tool data, reference-only.
+  It is chosen from the most recent eight turns by matching the draft's
+  clues (file paths, identifiers, error codes, numbers, phrases), with the
+  newest tool-bearing turn as fallback. Each tool group carries a single
+  redacted command/path line when the call had one, plus errors, failed
+  tests, exit codes, key diff lines and file lists only; binary, base64 and
+  oversized logs are skipped, and URL userinfo and token/credential
+  patterns are redacted.
 - A session read failure (other than "not found") stops the rewrite with a
   retryable `context-error` rather than sending partial context.
 - Drafts containing reference chips (files, skills, quotes) are not
