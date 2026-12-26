@@ -254,6 +254,31 @@
 		}
 
 		/**
+		 * Let the browser paint the busy state before a synchronous render
+		 * starts. Two animation frames put a painted frame between the click
+		 * and the canvas work; a hidden tab (where frames pause) falls back to
+		 * a timeout so the copy never stalls.
+		 */
+		function waitForPaint() {
+			return new Promise((resolve) => {
+				let finished = false;
+				const finish = () => {
+					if (finished) return;
+					finished = true;
+					resolve();
+				};
+				const canAnimate = typeof requestAnimationFrame === "function"
+					&& (typeof document === "undefined" || document.visibilityState !== "hidden");
+				if (!canAnimate) {
+					setTimeout(finish, 0);
+					return;
+				}
+				requestAnimationFrame(() => requestAnimationFrame(finish));
+				setTimeout(finish, 250);
+			});
+		}
+
+		/**
 		 * Copy the rendered table as a PNG image. The clipboard write starts
 		 * synchronously with a promise-valued ClipboardItem so the click's user
 		 * activation is not lost while the canvas renders.
@@ -267,7 +292,7 @@
 			) {
 				return false;
 			}
-			const blobPromise = renderTableToPng(table);
+			const blobPromise = waitForPaint().then(() => renderTableToPng(table));
 			void blobPromise.catch(() => {});
 			const item = new ClipboardItem({ "image/png": blobPromise });
 			await clipboard.write([item]);
@@ -306,4 +331,3 @@
 			area.remove();
 			return ok;
 		}
-

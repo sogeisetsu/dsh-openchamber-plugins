@@ -30,7 +30,7 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, elapsedBetween, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
+  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, shouldSkipFrozenBoxProperty, elapsedBetween, usageOutputTokens, formatTokensPerSecond, formatTokenSpeed, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
 )
 const {
   normalizeCellText,
@@ -42,7 +42,11 @@ const {
   cssColor,
   wrapStyledRuns,
   isCopyableTableScope,
+  shouldSkipFrozenBoxProperty,
   elapsedBetween,
+  usageOutputTokens,
+  formatTokensPerSecond,
+  formatTokenSpeed,
   formatAnswerDuration,
   formatDurationBreakdown,
   assistantStreamFirstTokenTime,
@@ -319,6 +323,17 @@ test('isCopyableTableScope rejects reasoning, compact, tool, and product tables'
   eq(isCopyableTableScope(null), false)
   eq(isCopyableTableScope(undefined), false)
 })
+test('shouldSkipFrozenBoxProperty unfreezes inline code and file-link controls only', () => {
+  eq(shouldSkipFrozenBoxProperty('width', 'CODE', true), true)
+  eq(shouldSkipFrozenBoxProperty('max-height', 'button', true), true)
+  eq(shouldSkipFrozenBoxProperty('min-width', 'code', true), true)
+  eq(shouldSkipFrozenBoxProperty('width', 'code', false), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'svg', true), false)
+  eq(shouldSkipFrozenBoxProperty('height', 'IMG', true), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'DIV', false), false)
+  eq(shouldSkipFrozenBoxProperty('width', 'SPAN', true), true)
+  eq(shouldSkipFrozenBoxProperty('color', 'button', true), false)
+})
 
 // --- answer footer helpers ---------------------------------------------------
 test('elapsedBetween reads a valid turn span and rejects invalid spans', () => {
@@ -327,6 +342,27 @@ test('elapsedBetween reads a valid turn span and rejects invalid spans', () => {
   eq(elapsedBetween(2000, 1000), null)
   eq(elapsedBetween(undefined, 1000), null)
   eq(elapsedBetween(1000, NaN), null)
+})
+test('usageOutputTokens accepts non-negative finite token counts only', () => {
+  eq(usageOutputTokens({ outputTokens: 12 }), 12)
+  eq(usageOutputTokens({ outputTokens: 0 }), 0)
+  eq(usageOutputTokens({ outputTokens: -1 }), null)
+  eq(usageOutputTokens({ outputTokens: '12' }), null)
+  eq(usageOutputTokens({ outputTokens: Infinity }), null)
+  eq(usageOutputTokens(null), null)
+  eq(usageOutputTokens(undefined), null)
+})
+test('formatTokenSpeed follows DSH TPS rounding and rejects missing parts', () => {
+  eq(formatTokensPerSecond(3.24), '3.2')
+  eq(formatTokensPerSecond(9.96), '10')
+  eq(formatTokensPerSecond(10.4), '10')
+  eq(formatTokensPerSecond(42.6), '43')
+  eq(formatTokenSpeed(45, 1000), '45 tok/s')
+  eq(formatTokenSpeed(9, 2000), '4.5 tok/s')
+  eq(formatTokenSpeed(0, 1000), '')
+  eq(formatTokenSpeed(10, 0), '')
+  eq(formatTokenSpeed(undefined, 1000), '')
+  eq(formatTokenSpeed(10, undefined), '')
 })
 test('formatAnswerDuration matches the shipped Chat turn format', () => {
   eq(formatAnswerDuration(0), '0s')
@@ -417,6 +453,34 @@ test('duration breakdown hides partial or unavailable timing rows', () => {
   eq(incompleteRows.map((row) => row.key).join(','), 'model,tools')
   eq(incompleteRows.every((row) => row.text !== '未记录' && row.text !== 'Not recorded'), true)
 })
+test('duration breakdown shows output speed only when every model step records tokens', () => {
+  const breakdown = {
+    totalMs: 12_400,
+    modelMs: 7_200,
+    modelRecorded: 2,
+    assistantSteps: 2,
+    ttftMs: 1_600,
+    ttftRecorded: 2,
+    decodeMs: 4_000,
+    decodeRecorded: 2,
+    decodeTokens: 160,
+    decodeTokenRecorded: 2,
+    toolMs: 0,
+    toolRecorded: 0,
+    toolCalls: 0,
+    complete: true
+  }
+  const rows = formatDurationBreakdown(breakdown, durationUnits)
+  eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,speed,tools,other')
+  const speed = rows.find((row) => row.key === 'speed')
+  eq(speed.text, '40 tok/s')
+  eq(speed.sub, true)
+  eq(rows.filter((row) => !row.sub).reduce((sum, row) => sum + (typeof row.seconds === 'number' ? row.seconds : 0), 0), 12)
+  const partial = { ...breakdown, decodeTokenRecorded: 1 }
+  eq(formatDurationBreakdown(partial, durationUnits).some((row) => row.key === 'speed'), false)
+  const zeroTime = { ...breakdown, decodeMs: 0 }
+  eq(formatDurationBreakdown(zeroTime, durationUnits).some((row) => row.key === 'speed'), false)
+})
 test('resolveExportScale caps long sides below the canvas limit', () => {
   eq(resolveExportScale(800, 600), 2)
   eq(resolveExportScale(10000, 1000), 1.63)
@@ -450,11 +514,11 @@ test('turnTokenTimingsFromEvents folds steps, retries and ignores transient rows
     { type: 'event', event: { type: 'assistant/attempt', time: 1150, data: { turn: 1, step: 1, stream: [
       { type: 'text-chunks', time0: 1200, index: 0, dt: [], texts: ['retry'] }
     ] } } },
-    { type: 'event', event: { type: 'assistant/message', time: 3000, data: { turn: 1, step: 1, stream: [
+    { type: 'event', event: { type: 'assistant/message', time: 3000, data: { turn: 1, step: 1, usage: { outputTokens: 100 }, stream: [
       { type: 'text-chunks', time0: 1500, index: 0, dt: [100], texts: ['a', 'b'] }
     ] } } },
     { type: 'event', event: { type: 'step/start', time: 4000, data: { turn: 1, step: 2 } } },
-    { type: 'event', event: { type: 'assistant/message', time: 5000, data: { turn: 1, step: 2, stream: [
+    { type: 'event', event: { type: 'assistant/message', time: 5000, data: { turn: 1, step: 2, usage: { outputTokens: 40 }, stream: [
       { type: 'reasoning-chunks', time0: 4200, index: 0, dt: [], texts: ['r'] }
     ] } } },
     { type: 'event', event: { type: 'step/start', time: 6000, data: { turn: 2, step: 1 } } },
@@ -471,6 +535,8 @@ test('turnTokenTimingsFromEvents folds steps, retries and ignores transient rows
   eq(first.ttftRecorded, 2)
   eq(first.decodeMs, (3000 - 1200) + (5000 - 4200))
   eq(first.decodeRecorded, 2)
+  eq(first.decodeTokens, 140)
+  eq(first.decodeTokenRecorded, 2)
   eq(timings.has(2), false)
   eq(timings.has(9), false)
 })
@@ -505,7 +571,7 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
   eq(facts.breakdown.ttftRecorded, 0)
   const entries = [
     { type: 'event', event: { type: 'step/start', time: 1000, data: { turn: 7, step: 1 } } },
-    { type: 'event', event: { type: 'assistant/message', time: 7200, data: { turn: 7, step: 1, stream: [
+    { type: 'event', event: { type: 'assistant/message', time: 7200, data: { turn: 7, step: 1, usage: { outputTokens: 90 }, stream: [
       { type: 'text-chunks', time0: 1600, index: 0, dt: [], texts: ['hello'] }
     ] } } }
   ]
@@ -515,10 +581,13 @@ test('mergeBreakdownTokenTimings restores sub-rows missing from the settled Chat
   eq(merged.ttftRecorded, 1)
   eq(merged.decodeMs, 5600)
   eq(merged.decodeRecorded, 1)
+  eq(merged.decodeTokens, 90)
+  eq(merged.decodeTokenRecorded, 1)
   const rows = formatDurationBreakdown(merged, durationUnits)
-  eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,tools,other')
+  eq(rows.map((row) => row.key).join(','), 'model,ttft,decode,speed,tools,other')
   eq(rows.find((row) => row.key === 'ttft').sub, true)
   eq(rows.find((row) => row.key === 'decode').sub, true)
+  eq(rows.find((row) => row.key === 'speed').text, '16 tok/s')
   const kept = mergeBreakdownTokenTimings({
     ...facts.breakdown,
     ttftMs: 700,
@@ -583,6 +652,7 @@ test('answerFactsFor derives model, token and tool timing shares for the turn', 
           data: {
             finalNode: {
               messageId: 'm9',
+              usage: { outputTokens: 250 },
               timing: { stepStartTime: 1000, firstTokenTime: 1500, completedTime: 3000 }
             }
           },
@@ -610,9 +680,13 @@ test('answerFactsFor derives model, token and tool timing shares for the turn', 
   eq(facts.breakdown.modelMs, 2000)
   eq(facts.breakdown.ttftMs, 500)
   eq(facts.breakdown.decodeMs, 1500)
+  eq(facts.breakdown.decodeTokens, 250)
+  eq(facts.breakdown.decodeTokenRecorded, 1)
   eq(facts.breakdown.toolMs, 1000)
   eq(facts.breakdown.toolCalls, 1)
   eq(facts.breakdown.complete, true)
+  const rows = formatDurationBreakdown(facts.breakdown, durationUnits)
+  eq(rows.find((row) => row.key === 'speed').text, '167 tok/s')
 })
 test('answerFactsFor hides the duration for stopped or failed turns like the shipped header', () => {
   const turn = {

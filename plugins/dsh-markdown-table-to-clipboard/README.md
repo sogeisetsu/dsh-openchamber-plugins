@@ -9,8 +9,8 @@ assistant reply and in the right-sidebar Markdown file preview:
   using the page's effective background and the table's own fonts, colours,
   borders, and alignment, and writes that PNG to the clipboard.
 
-Each button turns into a check mark for 2 seconds on success, or a cross when
-the clipboard write fails.
+Each button shows a spinner while it works, turns into a check mark for
+2 seconds on success, or a cross when the clipboard write fails.
 
 The bundle ships three components, each with its own display title, description
 and icon:
@@ -73,7 +73,8 @@ reads:
 - Writing an image needs `navigator.clipboard.write` and `ClipboardItem`; when
   either is unavailable the button shows the failure cross. The clipboard item
   is created synchronously from the click with a promise-valued blob so the
-  browser's user activation is kept while the canvas renders.
+  browser's user activation is kept while the canvas renders. The button spins
+  while it waits for that render, then flashes the check mark or cross.
 
 ## How it works
 
@@ -126,19 +127,31 @@ the clipboard.
   appear whenever every model Step of the turn carries the stream timing; a
   Chat snapshot reading is kept as the fallback when the event window is
   unavailable.
+- **Output speed**: when every model Step also reports provider usage, the
+  dialog adds an indented `输出速度（TPS）` / `Tokens per second (TPS)` row
+  formatted like `45 tok/s`. It divides the summed `usage.outputTokens` over
+  the summed first-token → assistant-message generation time with the shipped
+  statistics rounding (whole tokens from ten up, one decimal below); any Step
+  without a recorded token count hides the row. The Chat snapshot's per-Step
+  `usage` is used when the durable event window is unavailable.
 - **Copy answer as image**: the picture button in the footer copies the
   closing assistant answer (headings, paragraphs, lists, code blocks, tables,
   math, images and inline SVG), not reasoning content, tool calls, or the
   plugin's own toolbars. The export uses the page's effective background, the
   live column width, and a 2x PNG canvas (scaled down near the 16384 px
   limit). Wide tables and code widen the image instead of being clipped;
-  images that cannot be fetched fall back to their alt text.
+  images that cannot be fetched fall back to their alt text. Inline code pills
+  and file-link buttons keep their content-fitted width and height rather than
+  freezing the live used box, so their text and icons stay together instead of
+  wrapping or spilling after SVG rasterization.
 - The SVG raster is loaded as a base64 data URL rather than a blob URL: a
   blob URL can taint the export canvas in the Desktop custom-scheme origin,
   which made every copy attempt fail while the canvas encoded its PNG.
-- The button shows the same 2-second check mark / failure cross as the table
-  buttons. It needs the closing answer's Chat seat to be mounted; a missing
-  seat or unavailable `ClipboardItem` shows the failure cross.
+- The button shows the same busy spinner and 2-second check mark / failure
+  cross as the table buttons. The render starts after the busy state has had a
+  paint, so the spinner is visible while the clone and canvas are built. It
+  needs the closing answer's Chat seat to be mounted; a missing seat or
+  unavailable `ClipboardItem` shows the failure cross.
 
 ### Hide like and dislike buttons
 
@@ -195,11 +208,11 @@ inserted.
   without it keeps the table and footer features.
 - The answer footer also subscribes to the Session binding's `eventSource`
   (through the Client `sessions` service, resolved lazily) to fold durable
-  Assistant streams into first-token and generation timings; when that service
-  or window is absent it falls back to the Chat snapshot's timing, so the
-  top-level rows still render. The duration itself comes from the turn's
-  `turn/start` and `turn/end` times, falling back to the snapshot's turn
-  timings.
+  Assistant streams into first-token and generation timings and output-token
+  counts; when that service or window is absent it falls back to the Chat
+  snapshot's timing and usage, so the top-level rows still render. The duration
+  itself comes from the turn's `turn/start` and `turn/end` times, falling back
+  to the snapshot's turn timings.
 - Each subcomponent row exports its own `locale/*.json` display metadata and
   icon, so the Plugins page shows a title and description for every row.
 
@@ -243,13 +256,14 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs
 serializer, the DOM walker against fake nodes, CSS colour parsing/compositing,
 the styled line wrapper, the table-scope predicate, and the answer footer
   helpers (header-exact duration formatting, export scale, snapshot timing
-  facts, compact-stream first-token parsing, and event-window timing folds).
+  facts, compact-stream first-token parsing, output-token speed folding, the
+  inline-code/file-link box unfreeze predicate, and event-window timing folds).
   Breaking the cell escaping flips 3 cases red — keep it that way.
 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.6
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.7
 ```
 
 Or install the release tarball from

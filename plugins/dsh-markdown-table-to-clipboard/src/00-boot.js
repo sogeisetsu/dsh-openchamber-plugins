@@ -75,6 +75,7 @@ window.__ModuleLoader__.load({
 				copyTable: "Click to copy this table",
 				copyImage: "Copy table as image",
 				copyAnswerImage: "Copy answer as image",
+				copying: "Copying…",
 				"duration.label": "Duration",
 				copied: "Copied",
 				copyFailed: "Copy failed",
@@ -90,6 +91,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "Model time",
 				"durationPanel.ttft": "First token wait",
 				"durationPanel.decode": "Generation time",
+				"durationPanel.speed": "Tokens per second (TPS)",
 				"durationPanel.tools": "Tool time",
 				"durationPanel.other": "Other"
 			},
@@ -97,6 +99,7 @@ window.__ModuleLoader__.load({
 				copyTable: "点击复制这张表格",
 				copyImage: "复制为图片",
 				copyAnswerImage: "复制回答为图片",
+				copying: "正在复制…",
 				"duration.label": "用时",
 				copied: "已复制",
 				copyFailed: "复制失败",
@@ -112,6 +115,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "模型用时",
 				"durationPanel.ttft": "首 token 等待",
 				"durationPanel.decode": "生成用时",
+				"durationPanel.speed": "输出速度（TPS）",
 				"durationPanel.tools": "工具用时",
 				"durationPanel.other": "其他"
 			}

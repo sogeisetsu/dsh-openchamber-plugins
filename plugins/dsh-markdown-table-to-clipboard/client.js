@@ -76,6 +76,7 @@ window.__ModuleLoader__.load({
 				copyTable: "Click to copy this table",
 				copyImage: "Copy table as image",
 				copyAnswerImage: "Copy answer as image",
+				copying: "Copying…",
 				"duration.label": "Duration",
 				copied: "Copied",
 				copyFailed: "Copy failed",
@@ -91,6 +92,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "Model time",
 				"durationPanel.ttft": "First token wait",
 				"durationPanel.decode": "Generation time",
+				"durationPanel.speed": "Tokens per second (TPS)",
 				"durationPanel.tools": "Tool time",
 				"durationPanel.other": "Other"
 			},
@@ -98,6 +100,7 @@ window.__ModuleLoader__.load({
 				copyTable: "点击复制这张表格",
 				copyImage: "复制为图片",
 				copyAnswerImage: "复制回答为图片",
+				copying: "正在复制…",
 				"duration.label": "用时",
 				copied: "已复制",
 				copyFailed: "复制失败",
@@ -113,6 +116,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "模型用时",
 				"durationPanel.ttft": "首 token 等待",
 				"durationPanel.decode": "生成用时",
+				"durationPanel.speed": "输出速度（TPS）",
 				"durationPanel.tools": "工具用时",
 				"durationPanel.other": "其他"
 			}
@@ -412,11 +416,58 @@ window.__ModuleLoader__.load({
 			return true;
 		}
 
+		const EXPORT_FROZEN_BOX_PROPERTIES = new Set([
+			"width", "height", "inline-size", "block-size",
+			"min-width", "min-height", "min-inline-size", "min-block-size",
+			"max-width", "max-height", "max-inline-size", "max-block-size"
+		]);
+		const EXPORT_REPLACED_TAGS = new Set([
+			"IMG", "SVG", "CANVAS", "VIDEO", "AUDIO", "IFRAME", "OBJECT", "EMBED", "INPUT", "TEXTAREA", "SELECT"
+		]);
+
+		/**
+		 * Whether one computed box-size property must not be frozen on an
+		 * inline code pill or file-link button. Those boxes shrink to their
+		 * content in the live answer; copying their used width/height pins a
+		 * size that SVG rasterization can outgrow by a fraction, forcing text
+		 * inside the fixed box to wrap or spill. Replaced elements (the link
+		 * and copy icons, images, inputs) keep their explicit size because
+		 * they have no text layout to re-fit from.
+		 */
+		function shouldSkipFrozenBoxProperty(property, tagName, unfrozen) {
+			if (!unfrozen) return false;
+			if (EXPORT_REPLACED_TAGS.has(String(tagName ?? "").toUpperCase())) return false;
+			return EXPORT_FROZEN_BOX_PROPERTIES.has(property);
+		}
+
 		/** Elapsed milliseconds between two epoch stamps, or null when unusable. */
 		function elapsedBetween(start, end) {
 			if (typeof start !== "number" || typeof end !== "number") return null;
 			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
 			return end - start;
+		}
+
+		/** Provider-reported completion tokens, guarded like DSH's stats projection. */
+		function usageOutputTokens(usage) {
+			if (typeof usage !== "object" || usage === null) return null;
+			const value = usage.outputTokens;
+			return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+		}
+
+		/**
+		 * Same rounding as DSH's decode-throughput reading: whole tokens from
+		 * ten up, one decimal below.
+		 */
+		function formatTokensPerSecond(tps) {
+			const clamped = Math.max(0, tps);
+			return clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10);
+		}
+
+		/** Recorded generation speed as `45 tok/s`, or empty when not derivable. */
+		function formatTokenSpeed(tokens, decodeMs) {
+			if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens <= 0) return "";
+			if (typeof decodeMs !== "number" || !Number.isFinite(decodeMs) || decodeMs <= 0) return "";
+			return `${formatTokensPerSecond(tokens / (decodeMs / 1000))} tok/s`;
 		}
 
 		/**
@@ -505,6 +556,11 @@ window.__ModuleLoader__.load({
 				const subSeconds = allocateDisplayedSeconds([ttftMs, decodeMs], topSeconds[0]);
 				addRow("ttft", subSeconds[0], true);
 				addRow("decode", subSeconds[1], true);
+			}
+			const decodeTokenRecorded = typeof info.decodeTokenRecorded === "number" ? info.decodeTokenRecorded : 0;
+			if (modelAvailable && steps > 0 && info.decodeRecorded === steps && decodeTokenRecorded === steps) {
+				const speedText = formatTokenSpeed(info.decodeTokens, info.decodeMs);
+				if (speedText !== "") rows.push({ key: "speed", text: speedText, sub: true });
 			}
 			if (toolAvailable) addRow("tools", topSeconds[1]);
 			if (otherAvailable) addRow("other", topSeconds[2]);
@@ -624,18 +680,23 @@ window.__ModuleLoader__.load({
 					openSteps.delete(key);
 					if (typeof first !== "number" || !Number.isFinite(first)) continue;
 					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
-					const current = turnTimings.get(data.turn) || {
-						ttftMs: 0,
-						ttftRecorded: 0,
-						decodeMs: 0,
-						decodeRecorded: 0
-					};
-					turnTimings.set(data.turn, {
-						ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
-						ttftRecorded: current.ttftRecorded + 1,
-						decodeMs: current.decodeMs + Math.max(0, event.time - first),
-						decodeRecorded: current.decodeRecorded + 1
-					});
+				const current = turnTimings.get(data.turn) || {
+					ttftMs: 0,
+					ttftRecorded: 0,
+					decodeMs: 0,
+					decodeRecorded: 0,
+					decodeTokens: 0,
+					decodeTokenRecorded: 0
+				};
+				const tokens = usageOutputTokens(data.usage);
+				turnTimings.set(data.turn, {
+					ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
+					ttftRecorded: current.ttftRecorded + 1,
+					decodeMs: current.decodeMs + Math.max(0, event.time - first),
+					decodeRecorded: current.decodeRecorded + 1,
+					decodeTokens: current.decodeTokens + (tokens !== null ? tokens : 0),
+					decodeTokenRecorded: current.decodeTokenRecorded + (tokens !== null ? 1 : 0)
+				});
 				} else if (event.type === "step/end") {
 					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
 					openSteps.delete(stepKey(data.turn, data.step));
@@ -661,10 +722,21 @@ window.__ModuleLoader__.load({
 				changed = true;
 			}
 			const snapshotDecode = typeof breakdown.decodeRecorded === "number" ? breakdown.decodeRecorded : 0;
-			if (typeof timing.decodeRecorded === "number" && timing.decodeRecorded > snapshotDecode) {
+			const eventDecode = typeof timing.decodeRecorded === "number" ? timing.decodeRecorded : 0;
+			if (eventDecode > snapshotDecode) {
 				merged.decodeMs = timing.decodeMs;
-				merged.decodeRecorded = timing.decodeRecorded;
+				merged.decodeRecorded = eventDecode;
+				merged.decodeTokens = typeof timing.decodeTokens === "number" ? timing.decodeTokens : 0;
+				merged.decodeTokenRecorded = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
 				changed = true;
+			} else if (eventDecode === snapshotDecode) {
+				const snapshotTokens = typeof breakdown.decodeTokenRecorded === "number" ? breakdown.decodeTokenRecorded : 0;
+				const eventTokens = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
+				if (eventTokens > snapshotTokens) {
+					merged.decodeTokens = timing.decodeTokens;
+					merged.decodeTokenRecorded = eventTokens;
+					changed = true;
+				}
 			}
 			return changed ? merged : breakdown;
 		}
@@ -695,6 +767,8 @@ window.__ModuleLoader__.load({
 				ttftRecorded: 0,
 				decodeMs: 0,
 				decodeRecorded: 0,
+				decodeTokens: 0,
+				decodeTokenRecorded: 0,
 				toolMs: 0,
 				toolRecorded: 0,
 				toolCalls: 0
@@ -753,6 +827,11 @@ window.__ModuleLoader__.load({
 								if (typeof timing.firstTokenTime === "number" && typeof timing.completedTime === "number") {
 									record.decodeMs += Math.max(0, timing.completedTime - timing.firstTokenTime);
 									record.decodeRecorded += 1;
+									const tokens = usageOutputTokens(finalNode.usage ?? node.data.usage);
+									if (tokens !== null) {
+										record.decodeTokens += tokens;
+										record.decodeTokenRecorded += 1;
+									}
 								}
 							}
 						} else if (node.kind === "tool-call" && node.data && node.data.root) {
@@ -812,6 +891,8 @@ window.__ModuleLoader__.load({
 							ttftRecorded: record.ttftRecorded,
 							decodeMs: record.decodeMs,
 							decodeRecorded: record.decodeRecorded,
+							decodeTokens: record.decodeTokens,
+							decodeTokenRecorded: record.decodeTokenRecorded,
 							toolMs: record.toolMs,
 							toolRecorded: record.toolRecorded,
 							toolCalls: record.toolCalls,
@@ -1285,6 +1366,31 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * Let the browser paint the busy state before a synchronous render
+		 * starts. Two animation frames put a painted frame between the click
+		 * and the canvas work; a hidden tab (where frames pause) falls back to
+		 * a timeout so the copy never stalls.
+		 */
+		function waitForPaint() {
+			return new Promise((resolve) => {
+				let finished = false;
+				const finish = () => {
+					if (finished) return;
+					finished = true;
+					resolve();
+				};
+				const canAnimate = typeof requestAnimationFrame === "function"
+					&& (typeof document === "undefined" || document.visibilityState !== "hidden");
+				if (!canAnimate) {
+					setTimeout(finish, 0);
+					return;
+				}
+				requestAnimationFrame(() => requestAnimationFrame(finish));
+				setTimeout(finish, 250);
+			});
+		}
+
+		/**
 		 * Copy the rendered table as a PNG image. The clipboard write starts
 		 * synchronously with a promise-valued ClipboardItem so the click's user
 		 * activation is not lost while the canvas renders.
@@ -1298,7 +1404,7 @@ window.__ModuleLoader__.load({
 			) {
 				return false;
 			}
-			const blobPromise = renderTableToPng(table);
+			const blobPromise = waitForPaint().then(() => renderTableToPng(table));
 			void blobPromise.catch(() => {});
 			const item = new ClipboardItem({ "image/png": blobPromise });
 			await clipboard.write([item]);
@@ -1337,7 +1443,6 @@ window.__ModuleLoader__.load({
 			area.remove();
 			return ok;
 		}
-
 		// ---------------------------------------------------------------------------
 		// Closing-answer capture (whole rendered answer -> PNG)
 		// ---------------------------------------------------------------------------
@@ -1366,7 +1471,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Copy every computed style property onto a cloned element. */
-		function copyComputedStyle(source, target) {
+		function copyComputedStyle(source, target, unfreezeBox) {
 			let style;
 			try {
 				style = getComputedStyle(source);
@@ -1377,11 +1482,23 @@ window.__ModuleLoader__.load({
 			for (let index = 0; index < style.length; index += 1) {
 				const property = style[index];
 				if (shouldSkipExportProperty(property)) continue;
+				if (shouldSkipFrozenBoxProperty(property, source.tagName, unfreezeBox)) continue;
 				const value = style.getPropertyValue(property);
 				if (value === "") continue;
 				cssText += `${property}:${value};`;
 			}
 			target.style.cssText = cssText;
+		}
+
+		/**
+		 * Inline code pills and file-link buttons need to re-fit their content
+		 * in the export instead of keeping their live used box. Code inside
+		 * `<pre>` is a block code fence with its own layout and stays frozen.
+		 */
+		function isUnfrozenInlineControl(element) {
+			if (!element || typeof element.closest !== "function") return false;
+			if (element.closest("pre") !== null) return false;
+			return element.closest("code, button") !== null;
 		}
 
 		/** Clone the answer subtree and freeze its computed styles in place. */
@@ -1393,7 +1510,7 @@ window.__ModuleLoader__.load({
 				const sourceElement = sourceElements[index];
 				const cloneElement = cloneElements[index];
 				if (!cloneElement || cloneElement.nodeType !== 1) continue;
-				copyComputedStyle(sourceElement, cloneElement);
+				copyComputedStyle(sourceElement, cloneElement, isUnfrozenInlineControl(sourceElement));
 				const tag = sourceElement.tagName;
 				if (tag === "INPUT") {
 					cloneElement.checked = sourceElement.checked;
@@ -1767,7 +1884,6 @@ window.__ModuleLoader__.load({
 			if (seat === null) throw new Error("answer element not found");
 			return await renderElementToPng(seat);
 		}
-
 		const ICON_COPY =
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.8"></rect>' +
@@ -1786,6 +1902,10 @@ window.__ModuleLoader__.load({
 		const ICON_CROSS =
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"></path>' +
+			"</svg>";
+		const ICON_SPINNER =
+			'<svg class="dsh-mtc-spinner" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' +
+			'<path d="M8 1.5a6.5 6.5 0 1 0 6.5 6.5"></path>' +
 			"</svg>";
 		/** DSH's clock-outline artwork, inlined: the answer-duration pill glyph. */
 		const ICON_TIME =
@@ -1817,14 +1937,17 @@ window.__ModuleLoader__.load({
 			`.${BTN_CLASS} svg{width:15px;height:15px;display:block;pointer-events:none}`,
 			`.${BTN_CLASS}[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.${BTN_CLASS}[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
-			`.${BTN_CLASS}[data-state="busy"]{opacity:.6}`,
+			`.${BTN_CLASS}[data-state="busy"]{opacity:.6;cursor:progress}`,
+			`@keyframes dsh-mtc-spin{to{transform:rotate(360deg)}}`,
+			`.${BTN_CLASS} svg.dsh-mtc-spinner,.dsh-mtc-answer-btn svg.dsh-mtc-spinner{animation:dsh-mtc-spin .8s linear infinite}`,
+			`@media (prefers-reduced-motion:reduce){.${BTN_CLASS} svg.dsh-mtc-spinner,.dsh-mtc-answer-btn svg.dsh-mtc-spinner{animation:none}}`,
 			`.dsh-mtc-answer-btn{display:inline-flex;align-items:center;justify-content:center;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}`,
 			`.dsh-mtc-answer-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}`,
 			`.dsh-mtc-answer-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}`,
 			`.dsh-mtc-answer-btn svg{width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px));display:block;pointer-events:none}`,
 			`.dsh-mtc-answer-btn[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.dsh-mtc-answer-btn[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
-			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6}`,
+			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6;cursor:progress}`,
 			`.dsh-mtc-duration-anchor{display:inline-flex;min-width:0;order:2}`,
 			`.dsh-mtc-duration-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);font-variant-numeric:tabular-nums;line-height:calc(24px + var(--dsh-content-font-delta,0px));white-space:nowrap;cursor:pointer}`,
 			`.dsh-mtc-duration-trigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}`,
@@ -1920,7 +2043,7 @@ window.__ModuleLoader__.load({
 		/** Refresh visible labels after a locale change. */
 		function refreshLabels() {
 			for (const button of document.querySelectorAll(`.${BTN_CLASS}`)) {
-				if (button.dataset.state !== "ok" && button.dataset.state !== "err") {
+				if (button.dataset.state !== "ok" && button.dataset.state !== "err" && button.dataset.state !== "busy") {
 					syncButtonLabel(button, ACTIONS[actionOf(button)].labelKey);
 				}
 			}
@@ -1934,6 +2057,7 @@ window.__ModuleLoader__.load({
 		function flashButton(button, ok) {
 			const previous = flashTimers.get(button);
 			if (previous !== undefined) clearTimeout(previous);
+			button.removeAttribute("aria-busy");
 			button.dataset.state = ok ? "ok" : "err";
 			button.innerHTML = ok ? ICON_CHECK : ICON_CROSS;
 			syncButtonLabel(button, ok ? "copied" : "copyFailed");
@@ -1951,6 +2075,9 @@ window.__ModuleLoader__.load({
 		async function runCopy(button, table) {
 			if (button.dataset.state === "busy") return;
 			button.dataset.state = "busy";
+			button.setAttribute("aria-busy", "true");
+			button.innerHTML = ICON_SPINNER;
+			syncButtonLabel(button, "copying");
 			let ok = false;
 			try {
 				if (actionOf(button) === "image") {
@@ -1965,7 +2092,10 @@ window.__ModuleLoader__.load({
 				ok = false;
 			}
 			if (button.isConnected) flashButton(button, ok);
-			else delete button.dataset.state;
+			else {
+				delete button.dataset.state;
+				button.removeAttribute("aria-busy");
+			}
 		}
 
 		function onDocumentClick(event) {
@@ -2184,7 +2314,9 @@ window.__ModuleLoader__.load({
 				const other = right.get(turn);
 				if (!other) return false;
 				if (other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
-					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded) {
+					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded
+					|| other.decodeTokens !== timing.decodeTokens
+					|| other.decodeTokenRecorded !== timing.decodeTokenRecorded) {
 					return false;
 				}
 			}
@@ -2310,7 +2442,7 @@ window.__ModuleLoader__.load({
 				setState("busy");
 				let blobPromise;
 				try {
-					blobPromise = renderAnswerToPng(answerKey);
+					blobPromise = waitForPaint().then(() => renderAnswerToPng(answerKey));
 				} catch (error) {
 					console.error(`[${PLUGIN}] answer image capture failed:`, error);
 					flash("err");
@@ -2335,9 +2467,9 @@ window.__ModuleLoader__.load({
 					}
 				);
 			};
-			const labelKey = state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
+			const labelKey = state === "busy" ? "copying" : state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
 			const label = translate(labelKey);
-			const icon = state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
+			const icon = state === "busy" ? ICON_SPINNER : state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
 			return h(
 				React.Fragment,
 				null,
@@ -2345,6 +2477,7 @@ window.__ModuleLoader__.load({
 					type: "button",
 					className: "dsh-mtc-answer-btn",
 					"data-state": state === "idle" ? undefined : state,
+					"aria-busy": state === "busy" ? "true" : undefined,
 					"aria-label": label,
 					title: label,
 					onClick: copy,

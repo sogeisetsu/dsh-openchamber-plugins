@@ -283,11 +283,58 @@
 			return true;
 		}
 
+		const EXPORT_FROZEN_BOX_PROPERTIES = new Set([
+			"width", "height", "inline-size", "block-size",
+			"min-width", "min-height", "min-inline-size", "min-block-size",
+			"max-width", "max-height", "max-inline-size", "max-block-size"
+		]);
+		const EXPORT_REPLACED_TAGS = new Set([
+			"IMG", "SVG", "CANVAS", "VIDEO", "AUDIO", "IFRAME", "OBJECT", "EMBED", "INPUT", "TEXTAREA", "SELECT"
+		]);
+
+		/**
+		 * Whether one computed box-size property must not be frozen on an
+		 * inline code pill or file-link button. Those boxes shrink to their
+		 * content in the live answer; copying their used width/height pins a
+		 * size that SVG rasterization can outgrow by a fraction, forcing text
+		 * inside the fixed box to wrap or spill. Replaced elements (the link
+		 * and copy icons, images, inputs) keep their explicit size because
+		 * they have no text layout to re-fit from.
+		 */
+		function shouldSkipFrozenBoxProperty(property, tagName, unfrozen) {
+			if (!unfrozen) return false;
+			if (EXPORT_REPLACED_TAGS.has(String(tagName ?? "").toUpperCase())) return false;
+			return EXPORT_FROZEN_BOX_PROPERTIES.has(property);
+		}
+
 		/** Elapsed milliseconds between two epoch stamps, or null when unusable. */
 		function elapsedBetween(start, end) {
 			if (typeof start !== "number" || typeof end !== "number") return null;
 			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
 			return end - start;
+		}
+
+		/** Provider-reported completion tokens, guarded like DSH's stats projection. */
+		function usageOutputTokens(usage) {
+			if (typeof usage !== "object" || usage === null) return null;
+			const value = usage.outputTokens;
+			return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+		}
+
+		/**
+		 * Same rounding as DSH's decode-throughput reading: whole tokens from
+		 * ten up, one decimal below.
+		 */
+		function formatTokensPerSecond(tps) {
+			const clamped = Math.max(0, tps);
+			return clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10);
+		}
+
+		/** Recorded generation speed as `45 tok/s`, or empty when not derivable. */
+		function formatTokenSpeed(tokens, decodeMs) {
+			if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens <= 0) return "";
+			if (typeof decodeMs !== "number" || !Number.isFinite(decodeMs) || decodeMs <= 0) return "";
+			return `${formatTokensPerSecond(tokens / (decodeMs / 1000))} tok/s`;
 		}
 
 		/**
@@ -376,6 +423,11 @@
 				const subSeconds = allocateDisplayedSeconds([ttftMs, decodeMs], topSeconds[0]);
 				addRow("ttft", subSeconds[0], true);
 				addRow("decode", subSeconds[1], true);
+			}
+			const decodeTokenRecorded = typeof info.decodeTokenRecorded === "number" ? info.decodeTokenRecorded : 0;
+			if (modelAvailable && steps > 0 && info.decodeRecorded === steps && decodeTokenRecorded === steps) {
+				const speedText = formatTokenSpeed(info.decodeTokens, info.decodeMs);
+				if (speedText !== "") rows.push({ key: "speed", text: speedText, sub: true });
 			}
 			if (toolAvailable) addRow("tools", topSeconds[1]);
 			if (otherAvailable) addRow("other", topSeconds[2]);
@@ -495,18 +547,23 @@
 					openSteps.delete(key);
 					if (typeof first !== "number" || !Number.isFinite(first)) continue;
 					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
-					const current = turnTimings.get(data.turn) || {
-						ttftMs: 0,
-						ttftRecorded: 0,
-						decodeMs: 0,
-						decodeRecorded: 0
-					};
-					turnTimings.set(data.turn, {
-						ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
-						ttftRecorded: current.ttftRecorded + 1,
-						decodeMs: current.decodeMs + Math.max(0, event.time - first),
-						decodeRecorded: current.decodeRecorded + 1
-					});
+				const current = turnTimings.get(data.turn) || {
+					ttftMs: 0,
+					ttftRecorded: 0,
+					decodeMs: 0,
+					decodeRecorded: 0,
+					decodeTokens: 0,
+					decodeTokenRecorded: 0
+				};
+				const tokens = usageOutputTokens(data.usage);
+				turnTimings.set(data.turn, {
+					ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
+					ttftRecorded: current.ttftRecorded + 1,
+					decodeMs: current.decodeMs + Math.max(0, event.time - first),
+					decodeRecorded: current.decodeRecorded + 1,
+					decodeTokens: current.decodeTokens + (tokens !== null ? tokens : 0),
+					decodeTokenRecorded: current.decodeTokenRecorded + (tokens !== null ? 1 : 0)
+				});
 				} else if (event.type === "step/end") {
 					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
 					openSteps.delete(stepKey(data.turn, data.step));
@@ -532,10 +589,21 @@
 				changed = true;
 			}
 			const snapshotDecode = typeof breakdown.decodeRecorded === "number" ? breakdown.decodeRecorded : 0;
-			if (typeof timing.decodeRecorded === "number" && timing.decodeRecorded > snapshotDecode) {
+			const eventDecode = typeof timing.decodeRecorded === "number" ? timing.decodeRecorded : 0;
+			if (eventDecode > snapshotDecode) {
 				merged.decodeMs = timing.decodeMs;
-				merged.decodeRecorded = timing.decodeRecorded;
+				merged.decodeRecorded = eventDecode;
+				merged.decodeTokens = typeof timing.decodeTokens === "number" ? timing.decodeTokens : 0;
+				merged.decodeTokenRecorded = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
 				changed = true;
+			} else if (eventDecode === snapshotDecode) {
+				const snapshotTokens = typeof breakdown.decodeTokenRecorded === "number" ? breakdown.decodeTokenRecorded : 0;
+				const eventTokens = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
+				if (eventTokens > snapshotTokens) {
+					merged.decodeTokens = timing.decodeTokens;
+					merged.decodeTokenRecorded = eventTokens;
+					changed = true;
+				}
 			}
 			return changed ? merged : breakdown;
 		}
@@ -566,6 +634,8 @@
 				ttftRecorded: 0,
 				decodeMs: 0,
 				decodeRecorded: 0,
+				decodeTokens: 0,
+				decodeTokenRecorded: 0,
 				toolMs: 0,
 				toolRecorded: 0,
 				toolCalls: 0
@@ -624,6 +694,11 @@
 								if (typeof timing.firstTokenTime === "number" && typeof timing.completedTime === "number") {
 									record.decodeMs += Math.max(0, timing.completedTime - timing.firstTokenTime);
 									record.decodeRecorded += 1;
+									const tokens = usageOutputTokens(finalNode.usage ?? node.data.usage);
+									if (tokens !== null) {
+										record.decodeTokens += tokens;
+										record.decodeTokenRecorded += 1;
+									}
 								}
 							}
 						} else if (node.kind === "tool-call" && node.data && node.data.root) {
@@ -683,6 +758,8 @@
 							ttftRecorded: record.ttftRecorded,
 							decodeMs: record.decodeMs,
 							decodeRecorded: record.decodeRecorded,
+							decodeTokens: record.decodeTokens,
+							decodeTokenRecorded: record.decodeTokenRecorded,
 							toolMs: record.toolMs,
 							toolRecorded: record.toolRecorded,
 							toolCalls: record.toolCalls,
