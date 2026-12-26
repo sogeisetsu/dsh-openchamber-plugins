@@ -30,6 +30,7 @@ export const PARTS = [
   '00-boot.js',
   'locale.js',
   'search.js',
+  'model-badge.js',
   'stores.js',
   'capability.js',
   'icons.js',

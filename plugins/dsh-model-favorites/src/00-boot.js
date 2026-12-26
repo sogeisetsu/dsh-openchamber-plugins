@@ -9,8 +9,9 @@
  *
  * Three child seats are rendered by this component exactly as the shipped one
  * does, so existing contributions keep working:
- *   - `conversation.input.model.label` (inline, single) — e.g. dsh-opencode-go's
- *     quota multiplier inside each row and the trigger caption;
+ *   - `conversation.input.model.label` (inline, single) — provider inline
+ *     labels; without a contribution the fallback renders the catalog
+ *     model.badge (e.g. dsh-opencode-go 0.7+'s quota multiplier);
  *   - `conversation.input.model.options` (list) — e.g. the Agent Teams switch;
  *   - `conversation.input.model.pane` (keyed) — the pane the shipped selector
  *     opens from its options row (e.g. Agent Teams settings). Omitting it
@@ -59,4 +60,3 @@ window.__ModuleLoader__.load({
     const CSS_ID = 'dsh-model-favorites/picker.v2.css';
     // Used only while DSH's text font is untouched; a user/beautifier font wins.
     const SOURCE_HAN_STACK = "'Source Han Sans SC', 'Source Han Sans', 'Source Han Sans CN', 'Noto Sans CJK SC', 'Noto Sans SC', '思源黑体'";
-

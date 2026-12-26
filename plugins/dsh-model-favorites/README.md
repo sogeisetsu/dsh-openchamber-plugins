@@ -26,12 +26,17 @@ shipped selector does, so existing contributions keep working:
 
 | Seat | Rendered where | Who else uses it |
 | --- | --- | --- |
-| `conversation.input.model.label` (inline) | trigger caption and every row | `dsh-opencode-go` quota multiplier (`8.40×`, `Free`) |
+| `conversation.input.model.label` (inline) | trigger caption and every row | other plugins' inline model labels (OpenCode Go 0.7+ publishes its quota multiplier as `model.badge` instead) |
 | `conversation.input.model.options` (list) | picker footer | Agent Teams switch |
 | `conversation.input.model.pane` (keyed) | a drill-in settings pane inside the picker | Agent Teams settings pane (`agent-team`) |
 
-The label seat is rendered with the platform `fallback` option, so when no other
-plugin contributes, the row shows the model name exactly as before.
+The label seat is rendered with the platform `fallback` option. Without a
+contribution it shows the model name and, when the catalog publishes one, the
+localized `model.badge` with its shipped Tag tone — before the name in the
+trigger and after it in menu rows. That is how `dsh-opencode-go` 0.7+'s quota
+multiplier (`8.40×`, `Free`) stays visible even though that version no longer
+contributes to the label seat. A label-seat contribution, when present, still
+replaces this fallback.
 
 A row in the options seat may ask the menu owner for its own settings pane by
 calling `openPane({ key, title })`; the pane body is that keyed child seat and it
@@ -56,6 +61,7 @@ credential is touched.
 - **Favorites** — hover/focus reveals an empty star on unstarred rows; starred rows keep a filled star. Clicking a star never selects the model (`preventDefault` + `stopPropagation`), and the row's own click still selects. Favoriting is a shortcut, not a move: the model stays in its provider group (and can be unfavorited from either copy); the Favorites row is an additional top shortcut. A drag handle on a favorite row reorders the Favorites section, and `Alt+↑/↓` on that handle does the same from the keyboard.
 - **Recent** — the latest eight successful model selections, newest first, recorded both from this picker and from an external current-model change (the initial model is not recorded). Favorites are not repeated in Recent; stale provider/model entries are skipped; the list syncs across tabs.
 - **Inline context** — each row shows the model's context capacity (`1M`, `200K`) when the Host discloses it; unknown models simply have no badge, and the badge never takes space it does not need.
+- **Model badges** — the label fallback renders the catalog's optional `model.badge` alongside the name, using the shipped locale resolution and Tag tones. Provider badges such as OpenCode Go's quota multiplier and `Free` therefore remain visible when the provider no longer uses the label seat. A missing, malformed or disabled badge leaves the plain name.
 - **Typography** — sizes and weights are fixed as above; the family defaults to Source Han Sans (plus the common `Noto Sans CJK SC` / `思源黑体` fallbacks) only while DSH's own text font is untouched. The plugin reads `--dsh-font-family-text` and the resolved body font and follows them, so a font selected in DSH Settings or set by a beautification plugin wins. If Source Han Sans is not installed, the standard fallback stack applies.
 - **Hover details** — the model details card opens after 450ms of pointer dwell, after 120ms of keyboard navigation, or immediately on a touch long-press/right-click. It shows the provider, the capabilities the Host actually discloses (reasoning today; tool calling is not exposed by DSH's resolved model info), the context window and input kinds as icons: text, image, audio, video and PDF. The pointer version stays open while the pointer moves onto it (a transparent bridge covers the placement gap, plus a short leave grace); hovering an input icon pops its own tiny label tooltip. It closes when the row and card are left, on scroll, resize, menu close or Escape. A provider that does not disclose context or modalities gets no card rather than an invented value; tool calling is omitted rather than guessed.
 - **Collapsible sections** — every section caption (Favorites included) is a toggle: click it to fold or unfold the group. The collapse chevron sits at low opacity at rest, brightens on caption hover/focus, and stays visible while the section is closed. Collapsed state persists in the browser profile, and an active search always expands every section so matches never hide behind a folded group; clicking a caption while a search is active does not change the persisted collapse state.

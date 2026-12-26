@@ -102,10 +102,12 @@
       }, [restoreMenuFocus, translate]);
 
       const renderLabel = (entry, placement, selected) => {
-        const fallback = h('span', {
-          className: 'mfp-trigger-label',
-          style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-        }, entry?.model?.name ?? modelName);
+        const fallback = renderModelLabelFallback(
+          entry,
+          placement,
+          entry?.model?.name ?? modelName,
+          uiLanguage
+        );
         if (typeof renderSlot !== 'function' || entry === null) return fallback;
         try {
           return renderSlot('conversation.input.model.label', {
@@ -156,4 +158,3 @@
         }
         return choices;
       }, [effortEntry, effortMemoryEnabledValue, effortMemoryMap, translate]);
-

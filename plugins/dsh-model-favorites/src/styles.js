@@ -34,6 +34,34 @@
   color:var(--dsw-alias-label-caption);font-size:11px;line-height:16px}
 .mfp-trigger-label{display:block;flex:1 1 auto;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The shipped selector's fallback renders an optional catalog model.badge
+   beside the name: before it in the trigger, after it in menus. Reuse the
+   shipped Tag geometry and tones so provider badges look unchanged. */
+.mfp-label-badged{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;
+  vertical-align:baseline}
+.mfp-label-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfp-model-badge{display:inline-flex;align-items:center;flex:none;border-radius:999px;
+  corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;font-weight:500;
+  white-space:nowrap}
+.mfp-model-badge[data-tone="outline"]{border:0.5px solid var(--dsw-alias-border-l4);
+  color:var(--dsw-alias-label-tertiary)}
+.mfp-model-badge[data-tone="solid"]{background:var(--dsw-alias-label-primary);
+  color:var(--dsw-alias-bg-layer-3)}
+.mfp-model-badge[data-tone="neutral"]{background:var(--dsw-alias-bg-module-platform);
+  color:var(--dsw-alias-label-secondary)}
+.mfp-model-badge[data-tone="quiet"]{color:var(--dsw-alias-label-tertiary)}
+.mfp-model-badge[data-tone="success"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,transparent);
+  color:var(--dsw-alias-state-success-primary)}
+.mfp-model-badge[data-tone="info"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%,transparent);
+  color:var(--dsw-alias-state-business-primary)}
+.mfp-model-badge[data-tone="warning"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);
+  color:var(--dsw-alias-state-warn-primary)}
+.mfp-model-badge[data-tone="danger"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);
+  color:var(--dsw-alias-state-error-primary)}
 .mfp-trigger-effort{display:inline;flex:0 1000 auto;min-width:0;
   max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--dsw-alias-label-caption);font-size:12px;line-height:18px}
@@ -407,4 +435,3 @@
       document.head.appendChild(style);
       return () => { style.remove(); };
     }
-
