@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Mermaid 图表",
-    "description": "在对话和右侧栏 Markdown 预览里把 Mermaid 代码块渲染成图表，配色跟随主题，支持查看源码、放大查看、右键复制与保存为 SVG / PNG。",
+    "description": "在对话和 Markdown 预览里把 Mermaid 代码块渲染成跟随主题的图表，支持缩放、右键复制与 SVG / PNG 导出，并让 Markdown、对话和附件里的普通图片共用同一套滚轮缩放预览。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
