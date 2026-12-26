@@ -1,7 +1,7 @@
 {
   "name": "dsh-selection-tools",
   "description": "Select text in DSH chat or Markdown file previews to add quoted comments, look up words, or translate. Comments stay staged above the composer and merge with their quotes on send; word cards give offline US/UK IPA, meanings and pronunciation; sentences translate in chunks, with optional AI translation through the conversation's model.",
-  "version": "0.5.42",
+  "version": "0.5.43",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",

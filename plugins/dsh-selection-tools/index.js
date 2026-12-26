@@ -17,8 +17,8 @@ const AI_STREAM_PATH = '/selection-tools/ai-translate/stream'
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TEXT_CHARS = 8000
 const MAX_CONTEXT_CHARS = 2000
-const REQUEST_TIMEOUT_MS = 18_000
-const SERVICE_TIMEOUT_MS = 10_000
+const REQUEST_TIMEOUT_MS = 20_000
+const ATTEMPT_TIMEOUT_MS = 5_000
 const AI_TIMEOUT_MS = 120_000
 const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
 const DEFAULT_MAX_TEXT_CHARS = 4000
@@ -185,9 +185,17 @@ function endpointResult(payload, provider) {
 /** Translate through the anonymous endpoint, used only as the fallback route. */
 async function translateWithEndpoint(request, provider, signal) {
   const { url, init } = endpointRequest(request, provider)
-  const response = await fetch(url, { ...init, redirect: 'error', credentials: 'omit', signal })
-  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'TRANSLATION_HTTP_ERROR' })
-  return endpointResult(JSON.parse(await response.text()), provider)
+  return runAttempt(
+    ATTEMPT_TIMEOUT_MS,
+    `${provider} endpoint timed out`,
+    'TRANSLATION_TIMEOUT',
+    signal,
+    async (attemptSignal) => {
+      const response = await fetch(url, { ...init, redirect: 'error', credentials: 'omit', signal: attemptSignal })
+      if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'TRANSLATION_HTTP_ERROR' })
+      return endpointResult(JSON.parse(await response.text()), provider)
+    },
+  )
 }
 
 /** Translate through the mounted Host service. */
@@ -201,7 +209,7 @@ async function translateWithService(ctx, request, provider, signal) {
     provider,
   })
   const value = await runAttempt(
-    SERVICE_TIMEOUT_MS,
+    ATTEMPT_TIMEOUT_MS,
     'translator service timed out',
     'TRANSLATION_TIMEOUT',
     signal,
@@ -218,12 +226,19 @@ async function translateWithService(ctx, request, provider, signal) {
 async function runTranslation(ctx, request, signal) {
   const failures = []
   for (const provider of providersFor(request.provider)) {
+    let serviceError = null
     try {
       const text = await translateWithService(ctx, request, provider, signal)
       return { ok: true, text, route: { kind: 'service', provider } }
     } catch (error) {
       failures.push({ route: { kind: 'service', provider }, ...failureOf(error) })
+      serviceError = error
     }
+    const code = typeof serviceError?.code === 'string' ? serviceError.code : ''
+    // A timeout or transport failure in the built-in service is a failure of
+    // this provider's network route. Retrying the same provider's endpoint
+    // would burn the remaining request budget; try the next provider instead.
+    if (code === 'TRANSLATION_TIMEOUT' || code === 'TRANSLATION_REQUEST_FAILED') continue
     try {
       const text = await translateWithEndpoint(request, provider, signal)
       return { ok: true, text, route: { kind: 'fallback', provider } }
@@ -231,9 +246,12 @@ async function runTranslation(ctx, request, signal) {
       failures.push({ route: { kind: 'fallback', provider }, ...failureOf(error) })
     }
   }
+  // Prefer a real attempt failure over "service not mounted" when both exist:
+  // the latter only says why the primary route was skipped, not why translation failed.
+  const primary = failures.find((failure) => failure.code !== 'TRANSLATION_UNAVAILABLE')
   return {
     ok: false,
-    error: failures[0] ?? { code: 'TRANSLATION_UNAVAILABLE', message: 'no provider attempted' },
+    error: primary ?? failures[0] ?? { code: 'TRANSLATION_UNAVAILABLE', message: 'no provider attempted' },
     failures,
   }
 }

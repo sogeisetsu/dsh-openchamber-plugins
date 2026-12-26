@@ -92,9 +92,12 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
   is missing or fails, the plugin tries the anonymous Bing endpoint and then
   Google. The card names the route actually used, including fallback routes; on
   failure it shows the reason instead of presenting the result as coming from
-  the built-in service. Each built-in-service attempt has a 10-second deadline
-  and the whole request has a hard 18-second deadline, so a stalled service or
-  endpoint ends in a visible error instead of an endless progress line.
+  the built-in service. Each provider attempt — the built-in service or a
+  direct endpoint — has a five-second deadline, and the whole request has a
+  hard 20-second deadline. A timeout or transport failure in the built-in
+  service moves straight to the next provider, so a stalled Bing does not
+  consume the budget Google needs; if every route fails, the card shows the
+  real failure instead of an endless progress line.
 
 ### Pronunciation and offline behaviour
 

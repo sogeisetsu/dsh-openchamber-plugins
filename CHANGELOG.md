@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.42 | 0.5.38 → **0.5.42** |
+| `dsh-selection-tools` | 0.5.43 | 0.5.38 → **0.5.43** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -193,6 +193,13 @@ Not in any `v*` tag yet.
   ends in a visible error. The AI translation header and the settings model
   button show the provider plus the model display name again, and the model
   picker keeps provider group headings pinned while scrolling.
+- `dsh-selection-tools` 0.5.43 makes the automatic machine-translation fallback
+  reach Google when Bing stalls: every provider attempt (built-in service or
+  direct endpoint) is bounded at five seconds, the whole request at 20 seconds,
+  and a timeout or transport failure in the built-in service skips the same
+  provider's direct endpoint and moves to the next provider. The final error
+  no longer reports "service not mounted" when a direct endpoint actually timed
+  out.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
