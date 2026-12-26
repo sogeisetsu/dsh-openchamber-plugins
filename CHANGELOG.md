@@ -13,6 +13,10 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
   repository, `dsh-<bundle>-v<version>` marks one bundle's version.
 - Dates are tag dates. Versions are read from each tag
   (`git show v0.7.1:plugins/<bundle>/package.json`), never retyped from memory.
+- The **Change** column compares each bundle with its version in the preceding
+  `v*` release. Under **Unreleased**, the baseline is the latest `v*` tag:
+  write `**added**` when the bundle was absent from that release and `—` when
+  its version did not change. Bundle tags do not reset the baseline.
 - When cutting a release, add its entry in the same change and move anything
   already on `main` out of **Unreleased**.
 
@@ -22,18 +26,18 @@ Not in any `v*` tag yet.
 
 | Bundle | Version | Change |
 | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
-| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
-| `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.4 | 2.9.3 → **2.9.4** |
-| `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
-| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.16 | 2.4.15 → **2.4.16** |
-| `dsh-selection-tools` | 0.5.47 | 0.5.38 → **0.5.47** |
-| `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
-| `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
+| `dsh-ai-rename` | 0.2.12 | 0.2.8 → **0.2.12** |
+| `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
+| `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
+| `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
+| `dsh-git-operations` | 2.9.4 | 1.4.3 → **2.9.4** |
+| `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
+| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
+| `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
+| `dsh-model-favorites` | 2.4.16 | 2.4.2 → **2.4.16** |
+| `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
+| `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
+| `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
 - `dsh-model-favorites` 2.4.16 restores provider model badges in the picker:
   when `conversation.input.model.label` has no contribution, its fallback now
