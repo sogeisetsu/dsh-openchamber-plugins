@@ -14,7 +14,7 @@
   `node` is a shell failure, not exit 4), points to the bundled Node.js path,
   and states that retry counts depend only on `[push-retry: ...]` (legacy
   `[first-push-attempt: ...]` and newer `[push-attempt N]` archives count the
-  same). Version 2.9.1.
+  same). The README and README.zh current-version lines now report 2.9.1.
 
 ## 2.9.0 — 2026-12-26
 

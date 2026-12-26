@@ -119,7 +119,7 @@ Not in any `v*` tag yet.
   `sandbox_permissions` approval parameters, and states its failure/exit-code
   behavior accurately; `git-usage-report` describes Node exit code 4 and the
   attempt-marker-independent `[push-retry:` retry counts accurately. No tool
-  runtime behavior changed.
+  runtime behavior changed. README current-version lines are synced to 2.9.1.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds

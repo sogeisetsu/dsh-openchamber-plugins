@@ -94,7 +94,8 @@
   `load_workspace_dependencies` 提供的 Node.js 路径，写明一次性 `pwsh`
   `sandbox_permissions` 审批参数，并准确说明失败记录与退出码行为；
   `git-usage-report` 说明 Node 退出码 4 的触发条件，以及重试计数只依赖
-  `[push-retry:` 标记、与 attempt 行格式无关。工具运行行为未变。
+  `[push-retry:` 标记、与 attempt 行格式无关。工具运行行为未变。README
+  当前版本行同步为 2.9.1。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流
