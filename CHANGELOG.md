@@ -34,11 +34,15 @@ Not in any `v*` tag yet.
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.16 | 2.4.2 → **2.4.16** |
+| `dsh-model-favorites` | 2.4.17 | 2.4.2 → **2.4.17** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
+- `dsh-model-favorites` 2.4.17 moves catalog model badges out of the composer
+  trigger: the input-box button now shows only the provider, model name and
+  thinking level, while menu rows keep provider badges such as OpenCode Go's
+  quota multiplier and `Free` after the model name.
 - `dsh-model-favorites` 2.4.16 restores provider model badges in the picker:
   when `conversation.input.model.label` has no contribution, its fallback now
   renders the catalog's `model.badge` (localized text and shipped Tag tone)

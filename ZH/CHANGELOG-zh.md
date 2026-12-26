@@ -30,11 +30,14 @@
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
-| `dsh-model-favorites` | 2.4.16 | 2.4.2 → **2.4.16** |
+| `dsh-model-favorites` | 2.4.17 | 2.4.2 → **2.4.17** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
+- `dsh-model-favorites` 2.4.17 把模型目录徽章移出输入框触发按钮：按钮只显示
+  提供商、模型名与思考档位，菜单行继续在模型名后显示 OpenCode Go 的额度倍率、
+  `Free` 等提供商徽章。
 - `dsh-model-favorites` 2.4.16 恢复选择器里的提供商模型徽章：
   `conversation.input.model.label` 没有贡献时，回退会在模型名旁渲染模型目录的
   `model.badge`（按当前语言解析并沿用官方 Tag 色调）——触发按钮里徽章在模型名
