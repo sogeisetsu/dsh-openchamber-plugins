@@ -92,6 +92,7 @@ function createPreviewComponent(translate, menu) {
     root.hidden = true;
     stage.textContent = '';
     stage.classList.remove('is-pannable');
+    root.classList.remove('is-plain');
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
     opened = null;
@@ -113,6 +114,7 @@ function createPreviewComponent(translate, menu) {
     opened = viewer;
     zoom = 1;
     root.hidden = false;
+    root.classList.toggle('is-plain', viewer.presentation === 'plain');
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('wheel', wheel, { passive: false, capture: true });
     stage.appendChild(viewer.element);

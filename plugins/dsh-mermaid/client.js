@@ -4396,6 +4396,7 @@ function createPreviewComponent(translate, menu) {
     root.hidden = true;
     stage.textContent = '';
     stage.classList.remove('is-pannable');
+    root.classList.remove('is-plain');
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
     opened = null;
@@ -4417,6 +4418,7 @@ function createPreviewComponent(translate, menu) {
     opened = viewer;
     zoom = 1;
     root.hidden = false;
+    root.classList.toggle('is-plain', viewer.presentation === 'plain');
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('wheel', wheel, { passive: false, capture: true });
     stage.appendChild(viewer.element);
@@ -4526,6 +4528,7 @@ function createSvgViewer(svg, translate) {
   const natural = diagramDimensions(svg);
   return {
     element,
+    presentation: 'card',
     measure() {
       return natural;
     },
@@ -4572,6 +4575,7 @@ function createImageViewer(source, alt, translate) {
   };
   return {
     element: image,
+    presentation: 'plain',
     measure,
     fit(size) {
       return Math.min(1, Math.min(window.innerWidth * 0.92 / size.width, window.innerHeight * 0.82 / size.height)) || 1;
@@ -4784,6 +4788,17 @@ const ui = {
       { label: this.translate('savePng'), run: () => this.saveDiagram(svg, 'png') },
     ]);
   },
+  /** Offer the image actions at the pointer before the image is opened. */
+  menuForImage(event, image) {
+    if (image === null || image === undefined || !this.ready()) return;
+    const source = image.currentSrc || image.src || '';
+    if (source === '') return;
+    this.menu.open(event, [
+      { label: this.translate('copyImage'), run: () => this.copyImage(image) },
+      { label: this.translate('zoom'), run: () => this.zoomImage(source, image.alt || '') },
+      { label: this.translate('saveImage'), run: () => this.saveImage(image) },
+    ]);
+  },
 };
 /**
  * Chat fence layer: show the diagram once the fence has settled, with a toggle
@@ -4923,6 +4938,53 @@ function createHost(translate) {
   return host;
 }
 
+/** Whether one element carries a CSS-module class token ending with a suffix. */
+function hasClassSuffix(node, suffix) {
+  if (node === null || node === undefined) return false;
+  const raw = typeof node.getAttribute === 'function' ? node.getAttribute('class') : node.className;
+  if (typeof raw !== 'string' || raw === '') return false;
+  return raw.split(/\s+/).some(token => token.endsWith(suffix));
+}
+
+/** Whether one element sits inside a MarkdownText root rendered by DSH. */
+function insideMarkdownRoot(node) {
+  for (let current = node.parentNode; current !== null && current !== undefined; current = current.parentNode) {
+    if (hasClassSuffix(current, '_markdown')) return true;
+  }
+  return false;
+}
+
+/** Whether one image belongs to a DSH attachment gallery thumbnail. */
+function insideAttachmentGallery(image) {
+  const frame = image.closest('button[data-variant]');
+  if (frame === null) return false;
+  const gallery = frame.parentNode;
+  return gallery !== null && gallery !== undefined && hasClassSuffix(gallery, '_gallery');
+}
+
+/**
+ * Resolve a previewable image from an event target, or null.
+ *
+ * Covers the right-sidebar Markdown preview, images rendered by DSH's
+ * MarkdownText in the conversation (where the host otherwise opens its own
+ * non-zooming lightbox), and message attachment thumbnails. Images inside
+ * links, the plugin's own overlay, and rendered Mermaid hosts are left alone.
+ */
+function previewImageFor(target) {
+  if (!(target instanceof Element)) return null;
+  const image = target.closest('img');
+  if (image === null) return null;
+  if (image.closest('.dsh-mermaid-overlay') !== null) return null;
+  if (image.closest(`[${HOST_ATTRIBUTE}]`) !== null) return null;
+  if (image.closest('a') !== null) return null;
+  if (image.closest(PREVIEW_SELECTOR) === null
+    && !insideMarkdownRoot(image)
+    && !insideAttachmentGallery(image)) return null;
+  const source = image.currentSrc || image.src || '';
+  if (source === '') return null;
+  return { image, source, alt: image.alt || '' };
+}
+
 /**
  * Create the in-place augmenter that gives the sidebar Markdown preview the
  * diagram rendering its body does not offer.
@@ -4935,6 +4997,7 @@ function createPreviewAugmenter(translate) {
   const rejected = new WeakMap();
   let discovery = null;
   let disposed = false;
+  let draggedImage = null;
 
   /**
    * Confirm one card really holds a Mermaid diagram, then paint it.
@@ -4991,19 +5054,38 @@ function createPreviewAugmenter(translate) {
     }
   }
 
-  /** Open a Markdown image from the preview in the zoom overlay. */
-  function openImage(event) {
+  /** Forget a completed image drag; every fresh pointer gesture starts here. */
+  function resetDraggedImage() {
+    draggedImage = null;
+  }
+
+  /** Remember an image drag so its trailing synthetic click is ignored. */
+  function noteImageDrag(event) {
     const target = event.target;
-    if (!(target instanceof Element)) return;
-    const image = target.closest('img');
-    if (image === null) return;
-    if (image.closest(`[${HOST_ATTRIBUTE}]`) !== null) return;
-    if (image.closest('a') !== null) return;
-    const source = image.currentSrc || image.src;
-    if (source === '') return;
+    draggedImage = target instanceof Element ? target.closest('img') : null;
+  }
+
+  /** Open a previewable image (sidebar, conversation Markdown, or attachment). */
+  function openImage(event) {
+    if (event.defaultPrevented) return;
+    const hit = previewImageFor(event.target);
+    if (hit === null) return;
+    if (hit.image === draggedImage) return;
     if (!ui.ready()) return;
     event.preventDefault();
-    ui.zoomImage(source, image.alt || '');
+    event.stopPropagation();
+    ui.zoomImage(hit.source, hit.alt);
+  }
+
+  /** Offer copy / enlarge / save on a previewable image before it is opened. */
+  function imageMenu(event) {
+    if (event.defaultPrevented) return;
+    const hit = previewImageFor(event.target);
+    if (hit === null) return;
+    if (!ui.ready()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    ui.menuForImage(event, hit.image);
   }
 
   /** Schedule one settled pass over a preview body. */
@@ -5022,9 +5104,7 @@ function createPreviewAugmenter(translate) {
     if (observed.has(container)) return;
     const observer = new MutationObserver(() => schedule(container));
     observer.observe(container, { childList: true, characterData: true, subtree: true });
-    const imageClick = event => openImage(event);
-    container.addEventListener('click', imageClick);
-    observed.set(container, { observer, imageClick });
+    observed.set(container, { observer });
     sync(container);
   }
 
@@ -5033,7 +5113,6 @@ function createPreviewAugmenter(translate) {
     const entry = observed.get(container);
     if (entry === undefined) return;
     entry.observer.disconnect();
-    container.removeEventListener('click', entry.imageClick);
     observed.delete(container);
     const pending = timers.get(container);
     if (pending !== undefined) {
@@ -5076,6 +5155,10 @@ function createPreviewAugmenter(translate) {
     else pruneDetached();
   });
   discovery.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('pointerdown', resetDraggedImage, true);
+  document.addEventListener('dragstart', noteImageDrag, true);
+  document.addEventListener('click', openImage, true);
+  document.addEventListener('contextmenu', imageMenu, true);
   ensureWatched();
 
   return {
@@ -5091,6 +5174,10 @@ function createPreviewAugmenter(translate) {
       disposed = true;
       if (discovery !== null) discovery.disconnect();
       discovery = null;
+      document.removeEventListener('pointerdown', resetDraggedImage, true);
+      document.removeEventListener('dragstart', noteImageDrag, true);
+      document.removeEventListener('click', openImage, true);
+      document.removeEventListener('contextmenu', imageMenu, true);
       for (const container of [...observed.keys()]) {
         for (const host of [...container.querySelectorAll(`[${HOST_ATTRIBUTE}]`)]) host.remove();
         forget(container);
@@ -5221,6 +5308,16 @@ const STYLES = `
   max-height: 86vh;
   max-width: 92vw;
   overflow: hidden;
+}
+/* Images sit directly on the dimmed backdrop, without the diagram card's
+   surface, border, or padding frame. */
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-stage {
+  padding: 0 8px 8px;
 }
 .dsh-mermaid-overlay-header {
   display: flex;

@@ -20,6 +20,7 @@ function createSvgViewer(svg, translate) {
   const natural = diagramDimensions(svg);
   return {
     element,
+    presentation: 'card',
     measure() {
       return natural;
     },
@@ -66,6 +67,7 @@ function createImageViewer(source, alt, translate) {
   };
   return {
     element: image,
+    presentation: 'plain',
     measure,
     fit(size) {
       return Math.min(1, Math.min(window.innerWidth * 0.92 / size.width, window.innerHeight * 0.82 / size.height)) || 1;

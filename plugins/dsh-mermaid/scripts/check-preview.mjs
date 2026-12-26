@@ -26,7 +26,7 @@ if (!source.includes(anchor)) {
 }
 const instrumented = source.replace(
   anchor,
-  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, ui };\n" + anchor,
+  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, createPreviewAugmenter, previewImageFor, ui };\n" + anchor,
 )
 if (instrumented === source) {
   console.error('check-preview: failed to instrument the factory')
@@ -168,6 +168,9 @@ class FakeNode extends FakeEventTarget {
     if (name === 'class') this.className = String(value)
   }
   getAttribute(name) {
+    if (name === 'class') {
+      if (this.className !== undefined) return this.className
+    }
     return this.attributes.has(name) ? this.attributes.get(name) : null
   }
   hasAttribute(name) { return this.attributes.has(name) }
@@ -216,7 +219,7 @@ class FakeElement extends FakeNode {
   closest(selector) {
     let current = this
     while (current !== null && current !== undefined && current.classList !== undefined) {
-      if (selector.startsWith('.') && current.classList.contains(selector.slice(1))) return current
+      if (matchesSelector(current, selector)) return current
       current = current.parentNode
     }
     return null
@@ -292,6 +295,26 @@ class FakeDocument extends FakeEventTarget {
   createElement(tagName) {
     return tagName === 'canvas' ? new FakeCanvas() : new FakeElement(tagName)
   }
+  querySelectorAll() { return [] }
+}
+
+function matchesSelector(node, selector) {
+  if (selector.startsWith('.')) return node.classList.contains(selector.slice(1))
+  const attribute = selector.match(/^([a-zA-Z]*)\[([\w-]+)(?:="([^"]*)")?\]$/)
+  if (attribute !== null) {
+    const [, tag, name, value] = attribute
+    if (tag !== '' && node.tagName !== tag.toUpperCase()) return false
+    if (value !== undefined) return node.getAttribute(name) === value
+    return node.hasAttribute(name)
+  }
+  if (/^[a-zA-Z]+$/.test(selector)) return node.tagName === selector.toUpperCase()
+  return false
+}
+
+class FakeMutationObserver {
+  constructor(callback) { this.callback = callback }
+  observe() {}
+  disconnect() {}
 }
 
 class FakeWindow extends FakeEventTarget {
@@ -356,6 +379,7 @@ const sandbox = {
   },
   Image: FakeLoadImage,
   ClipboardItem: FakeClipboardItem,
+  MutationObserver: FakeMutationObserver,
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   URL: {
     createObjectURL: () => 'blob:fake-object-url',
@@ -369,7 +393,7 @@ loader.definition.factory(name => {
   if (name === 'react') return {}
   throw new Error(`unexpected require: ${name}`)
 })
-const { ui } = sandbox.__mermaidPreviewCheck
+const { ui, previewImageFor, createPreviewAugmenter } = sandbox.__mermaidPreviewCheck
 
 const failures = []
 let checks = 0
@@ -553,6 +577,118 @@ ui.zoomImage('blob:image-2', '')
 expect('second image opens', overlayRoot.hidden, false)
 overlayRoot.dispatchEvent(new FakeEvent('mousedown', { target: overlayRoot, bubbles: true }))
 expect('image overlay closes via backdrop', overlayRoot.hidden, true)
+
+// --- Images use the plain presentation; diagrams keep the card ---
+ui.zoomImage('blob:plain-1', 'plain')
+expect('image viewer uses plain presentation', overlayRoot.classList.contains('is-plain'), true)
+ui.overlay.close()
+expect('plain presentation clears on close', overlayRoot.classList.contains('is-plain'), false)
+ui.zoomSvg(svg)
+expect('diagram viewer keeps the card presentation', overlayRoot.classList.contains('is-plain'), false)
+ui.overlay.close()
+
+// --- Unopened image context menu ---
+function fakeImage(src = 'blob:test-image') {
+  const image = DOCUMENT.createElement('img')
+  image.src = src
+  image.alt = 'x'
+  image.complete = true
+  image.naturalWidth = 100
+  image.naturalHeight = 80
+  return image
+}
+const previewImg = fakeImage('blob:preview-image')
+ui.menuForImage(contextMenu(previewImg, 40, 40), previewImg)
+expect('unopened image menu opens', menuRoot.hidden, false)
+expect('unopened image actions', labels(menuRoot).join('|'), 'Copy image|Enlarge|Save image as PNG')
+const writesBeforeImageMenuCopy = clipboardWrites.length
+menuRoot.childNodes[0].click()
+await wait()
+await wait()
+expect('unopened image copy writes the clipboard', clipboardWrites.length, writesBeforeImageMenuCopy + 1)
+ui.menuForImage(contextMenu(previewImg, 40, 40), previewImg)
+menuRoot.childNodes[1].click()
+await wait()
+expect('Enlarge from the image menu opens a plain overlay', overlayRoot.hidden === false && overlayRoot.classList.contains('is-plain'), true)
+ui.overlay.close()
+
+// --- Which images the plugin takes over ---
+const sidebar = DOCUMENT.createElement('div')
+sidebar.setAttribute('data-document-markdown', '')
+const sideImg = fakeImage()
+sidebar.appendChild(sideImg)
+expect('previewImageFor accepts a sidebar preview image', previewImageFor(sideImg)?.source, 'blob:test-image')
+
+const link = DOCUMENT.createElement('a')
+const linkImg = fakeImage('blob:link-image')
+link.appendChild(linkImg)
+expect('previewImageFor ignores images inside links', previewImageFor(linkImg), null)
+
+const host = DOCUMENT.createElement('div')
+host.setAttribute('data-dsh-mermaid', '')
+const hostImg = fakeImage('blob:host-image')
+host.appendChild(hostImg)
+expect('previewImageFor ignores images inside Mermaid hosts', previewImageFor(hostImg), null)
+
+const markdownRoot = DOCUMENT.createElement('div')
+markdownRoot.className = 'Abc_markdown'
+const chatButton = DOCUMENT.createElement('button')
+chatButton.className = 'Abc_imageButton'
+const chatImg = fakeImage('blob:chat-image')
+chatButton.appendChild(chatImg)
+markdownRoot.appendChild(chatButton)
+DOCUMENT.body.appendChild(markdownRoot)
+expect('previewImageFor accepts a conversation Markdown image', previewImageFor(chatImg)?.source, 'blob:chat-image')
+
+const gallery = DOCUMENT.createElement('div')
+gallery.className = 'Xyz_gallery'
+const frameButton = DOCUMENT.createElement('button')
+frameButton.setAttribute('data-variant', 'single')
+const attachmentImg = fakeImage('blob:attachment-image')
+frameButton.appendChild(attachmentImg)
+gallery.appendChild(frameButton)
+DOCUMENT.body.appendChild(gallery)
+expect('previewImageFor accepts an attachment gallery image', previewImageFor(attachmentImg)?.source, 'blob:attachment-image')
+
+const otherButton = DOCUMENT.createElement('button')
+const otherImg = fakeImage('blob:other-image')
+otherButton.appendChild(otherImg)
+DOCUMENT.body.appendChild(otherButton)
+expect('previewImageFor ignores unrelated button images', previewImageFor(otherImg), null)
+
+const overlayImg = fakeImage('blob:overlay-image')
+overlayRoot.appendChild(overlayImg)
+expect('previewImageFor ignores images inside the overlay', previewImageFor(overlayImg), null)
+overlayImg.remove()
+
+// --- Document-level interception: conversation Markdown and attachments ---
+const augmenter = createPreviewAugmenter(key => key)
+chatImg.dispatchEvent(new FakeEvent('dragstart', { target: chatImg, bubbles: true }))
+chatImg.click()
+expect('click after dragging an image does not open the overlay', overlayRoot.hidden, true)
+DOCUMENT.body.dispatchEvent(new FakeEvent('pointerdown', { target: DOCUMENT.body, bubbles: true }))
+chatImg.click()
+expect('clicking a conversation image opens the plugin overlay', overlayRoot.hidden, false)
+expect('conversation image opens in the plain presentation', overlayRoot.classList.contains('is-plain'), true)
+expect('conversation image mounts its own img', stage.childNodes[0]?.src, 'blob:chat-image')
+ui.overlay.close()
+
+chatImg.dispatchEvent(contextMenu(chatImg, 100, 100))
+expect('conversation image right-click opens the plugin menu', menuRoot.hidden, false)
+expect('conversation image context actions', labels(menuRoot).join('|'), 'Copy image|Enlarge|Save image as PNG')
+ui.menu.close()
+
+attachmentImg.click()
+expect('clicking an attachment image opens the plugin overlay', overlayRoot.hidden, false)
+expect('attachment image mounts its own img', stage.childNodes[0]?.src, 'blob:attachment-image')
+ui.overlay.close()
+
+linkImg.click()
+expect('clicking an image inside a link is not intercepted', overlayRoot.hidden, true)
+
+augmenter.dispose()
+chatImg.click()
+expect('disposing the augmenter removes document image listeners', overlayRoot.hidden, true)
 
 ui.dispose()
 expect('dispose removes the overlay', byClass('dsh-mermaid-overlay'), undefined)

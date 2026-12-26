@@ -120,6 +120,16 @@ const STYLES = `
   max-width: 92vw;
   overflow: hidden;
 }
+/* Images sit directly on the dimmed backdrop, without the diagram card's
+   surface, border, or padding frame. */
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-stage {
+  padding: 0 8px 8px;
+}
 .dsh-mermaid-overlay-header {
   display: flex;
   justify-content: flex-end;

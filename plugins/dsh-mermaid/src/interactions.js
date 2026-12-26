@@ -109,4 +109,15 @@ const ui = {
       { label: this.translate('savePng'), run: () => this.saveDiagram(svg, 'png') },
     ]);
   },
+  /** Offer the image actions at the pointer before the image is opened. */
+  menuForImage(event, image) {
+    if (image === null || image === undefined || !this.ready()) return;
+    const source = image.currentSrc || image.src || '';
+    if (source === '') return;
+    this.menu.open(event, [
+      { label: this.translate('copyImage'), run: () => this.copyImage(image) },
+      { label: this.translate('zoom'), run: () => this.zoomImage(source, image.alt || '') },
+      { label: this.translate('saveImage'), run: () => this.saveImage(image) },
+    ]);
+  },
 };
