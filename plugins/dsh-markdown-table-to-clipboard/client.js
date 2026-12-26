@@ -92,6 +92,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "Model time",
 				"durationPanel.ttft": "First token wait",
 				"durationPanel.decode": "Generation time",
+				"durationPanel.speed": "Tokens per second (TPS)",
 				"durationPanel.tools": "Tool time",
 				"durationPanel.other": "Other"
 			},
@@ -115,6 +116,7 @@ window.__ModuleLoader__.load({
 				"durationPanel.model": "模型用时",
 				"durationPanel.ttft": "首 token 等待",
 				"durationPanel.decode": "生成用时",
+				"durationPanel.speed": "输出速度（TPS）",
 				"durationPanel.tools": "工具用时",
 				"durationPanel.other": "其他"
 			}
@@ -445,6 +447,29 @@ window.__ModuleLoader__.load({
 			return end - start;
 		}
 
+		/** Provider-reported completion tokens, guarded like DSH's stats projection. */
+		function usageOutputTokens(usage) {
+			if (typeof usage !== "object" || usage === null) return null;
+			const value = usage.outputTokens;
+			return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+		}
+
+		/**
+		 * Same rounding as DSH's decode-throughput reading: whole tokens from
+		 * ten up, one decimal below.
+		 */
+		function formatTokensPerSecond(tps) {
+			const clamped = Math.max(0, tps);
+			return clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10);
+		}
+
+		/** Recorded generation speed as `45 tok/s`, or empty when not derivable. */
+		function formatTokenSpeed(tokens, decodeMs) {
+			if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens <= 0) return "";
+			if (typeof decodeMs !== "number" || !Number.isFinite(decodeMs) || decodeMs <= 0) return "";
+			return `${formatTokensPerSecond(tokens / (decodeMs / 1000))} tok/s`;
+		}
+
 		/**
 		 * Format an elapsed duration exactly as the shipped Chat turn header does:
 		 * whole seconds floored, hours/minutes only when nonzero, units supplied by
@@ -531,6 +556,11 @@ window.__ModuleLoader__.load({
 				const subSeconds = allocateDisplayedSeconds([ttftMs, decodeMs], topSeconds[0]);
 				addRow("ttft", subSeconds[0], true);
 				addRow("decode", subSeconds[1], true);
+			}
+			const decodeTokenRecorded = typeof info.decodeTokenRecorded === "number" ? info.decodeTokenRecorded : 0;
+			if (modelAvailable && steps > 0 && info.decodeRecorded === steps && decodeTokenRecorded === steps) {
+				const speedText = formatTokenSpeed(info.decodeTokens, info.decodeMs);
+				if (speedText !== "") rows.push({ key: "speed", text: speedText, sub: true });
 			}
 			if (toolAvailable) addRow("tools", topSeconds[1]);
 			if (otherAvailable) addRow("other", topSeconds[2]);
@@ -650,18 +680,23 @@ window.__ModuleLoader__.load({
 					openSteps.delete(key);
 					if (typeof first !== "number" || !Number.isFinite(first)) continue;
 					if (typeof event.time !== "number" || !Number.isFinite(event.time)) continue;
-					const current = turnTimings.get(data.turn) || {
-						ttftMs: 0,
-						ttftRecorded: 0,
-						decodeMs: 0,
-						decodeRecorded: 0
-					};
-					turnTimings.set(data.turn, {
-						ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
-						ttftRecorded: current.ttftRecorded + 1,
-						decodeMs: current.decodeMs + Math.max(0, event.time - first),
-						decodeRecorded: current.decodeRecorded + 1
-					});
+				const current = turnTimings.get(data.turn) || {
+					ttftMs: 0,
+					ttftRecorded: 0,
+					decodeMs: 0,
+					decodeRecorded: 0,
+					decodeTokens: 0,
+					decodeTokenRecorded: 0
+				};
+				const tokens = usageOutputTokens(data.usage);
+				turnTimings.set(data.turn, {
+					ttftMs: current.ttftMs + Math.max(0, first - open.startTime),
+					ttftRecorded: current.ttftRecorded + 1,
+					decodeMs: current.decodeMs + Math.max(0, event.time - first),
+					decodeRecorded: current.decodeRecorded + 1,
+					decodeTokens: current.decodeTokens + (tokens !== null ? tokens : 0),
+					decodeTokenRecorded: current.decodeTokenRecorded + (tokens !== null ? 1 : 0)
+				});
 				} else if (event.type === "step/end") {
 					if (!data || typeof data.turn !== "number" || typeof data.step !== "number") continue;
 					openSteps.delete(stepKey(data.turn, data.step));
@@ -687,10 +722,21 @@ window.__ModuleLoader__.load({
 				changed = true;
 			}
 			const snapshotDecode = typeof breakdown.decodeRecorded === "number" ? breakdown.decodeRecorded : 0;
-			if (typeof timing.decodeRecorded === "number" && timing.decodeRecorded > snapshotDecode) {
+			const eventDecode = typeof timing.decodeRecorded === "number" ? timing.decodeRecorded : 0;
+			if (eventDecode > snapshotDecode) {
 				merged.decodeMs = timing.decodeMs;
-				merged.decodeRecorded = timing.decodeRecorded;
+				merged.decodeRecorded = eventDecode;
+				merged.decodeTokens = typeof timing.decodeTokens === "number" ? timing.decodeTokens : 0;
+				merged.decodeTokenRecorded = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
 				changed = true;
+			} else if (eventDecode === snapshotDecode) {
+				const snapshotTokens = typeof breakdown.decodeTokenRecorded === "number" ? breakdown.decodeTokenRecorded : 0;
+				const eventTokens = typeof timing.decodeTokenRecorded === "number" ? timing.decodeTokenRecorded : 0;
+				if (eventTokens > snapshotTokens) {
+					merged.decodeTokens = timing.decodeTokens;
+					merged.decodeTokenRecorded = eventTokens;
+					changed = true;
+				}
 			}
 			return changed ? merged : breakdown;
 		}
@@ -721,6 +767,8 @@ window.__ModuleLoader__.load({
 				ttftRecorded: 0,
 				decodeMs: 0,
 				decodeRecorded: 0,
+				decodeTokens: 0,
+				decodeTokenRecorded: 0,
 				toolMs: 0,
 				toolRecorded: 0,
 				toolCalls: 0
@@ -779,6 +827,11 @@ window.__ModuleLoader__.load({
 								if (typeof timing.firstTokenTime === "number" && typeof timing.completedTime === "number") {
 									record.decodeMs += Math.max(0, timing.completedTime - timing.firstTokenTime);
 									record.decodeRecorded += 1;
+									const tokens = usageOutputTokens(finalNode.usage ?? node.data.usage);
+									if (tokens !== null) {
+										record.decodeTokens += tokens;
+										record.decodeTokenRecorded += 1;
+									}
 								}
 							}
 						} else if (node.kind === "tool-call" && node.data && node.data.root) {
@@ -838,6 +891,8 @@ window.__ModuleLoader__.load({
 							ttftRecorded: record.ttftRecorded,
 							decodeMs: record.decodeMs,
 							decodeRecorded: record.decodeRecorded,
+							decodeTokens: record.decodeTokens,
+							decodeTokenRecorded: record.decodeTokenRecorded,
 							toolMs: record.toolMs,
 							toolRecorded: record.toolRecorded,
 							toolCalls: record.toolCalls,
@@ -2259,7 +2314,9 @@ window.__ModuleLoader__.load({
 				const other = right.get(turn);
 				if (!other) return false;
 				if (other.ttftMs !== timing.ttftMs || other.ttftRecorded !== timing.ttftRecorded
-					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded) {
+					|| other.decodeMs !== timing.decodeMs || other.decodeRecorded !== timing.decodeRecorded
+					|| other.decodeTokens !== timing.decodeTokens
+					|| other.decodeTokenRecorded !== timing.decodeTokenRecorded) {
 					return false;
 				}
 			}
