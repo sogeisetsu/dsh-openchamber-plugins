@@ -10,8 +10,9 @@
  *
  * Three child seats are rendered by this component exactly as the shipped one
  * does, so existing contributions keep working:
- *   - `conversation.input.model.label` (inline, single) — e.g. dsh-opencode-go's
- *     quota multiplier inside each row and the trigger caption;
+ *   - `conversation.input.model.label` (inline, single) — provider inline
+ *     labels; without a contribution the fallback renders the catalog
+ *     model.badge (e.g. dsh-opencode-go 0.7+'s quota multiplier);
  *   - `conversation.input.model.options` (list) — e.g. the Agent Teams switch;
  *   - `conversation.input.model.pane` (keyed) — the pane the shipped selector
  *     opens from its options row (e.g. Agent Teams settings). Omitting it
@@ -60,7 +61,6 @@ window.__ModuleLoader__.load({
     const CSS_ID = 'dsh-model-favorites/picker.v2.css';
     // Used only while DSH's text font is untouched; a user/beautifier font wins.
     const SOURCE_HAN_STACK = "'Source Han Sans SC', 'Source Han Sans', 'Source Han Sans CN', 'Noto Sans CJK SC', 'Noto Sans SC', '思源黑体'";
-
     // -------------------------------------------------------------------------
     // Locale
     // -------------------------------------------------------------------------
@@ -203,6 +203,82 @@ window.__ModuleLoader__.load({
       return tokens.every(token => fields.some(field => matchesSearchToken(field, token)));
     }
 
+    // -------------------------------------------------------------------------
+    // Model badge fallback for the inline label seat
+    // -------------------------------------------------------------------------
+    // A provider may publish a badge on its model catalog entry
+    // (LlmModelInfo.badge) instead of contributing to the label seat. The
+    // shipped ModelSelect falls back to that badge plus the model name when no
+    // plugin occupies conversation.input.model.label: the badge precedes the
+    // name in the trigger and follows it in menus. Mirror that contract here so
+    // replacing the seat does not drop provider badges such as OpenCode Go's
+    // quota multiplier (published as model.badge since its 0.7 series).
+    const MODEL_BADGE_TONES = new Set([
+      'outline',
+      'solid',
+      'neutral',
+      'quiet',
+      'success',
+      'info',
+      'warning',
+      'danger'
+    ]);
+
+    function resolveModelBadgeText(text, language) {
+      if (typeof text === 'string') return text;
+      if (text === null || typeof text !== 'object' || Array.isArray(text)) return '';
+      const preferred = language === 'zh'
+        ? ['zh', 'zh-CN', 'zh-Hans', 'en']
+        : ['en', 'en-US', 'zh'];
+      for (const key of preferred) {
+        const value = text[key];
+        if (typeof value === 'string' && value !== '') return value;
+      }
+      if (typeof language === 'string' && language !== '') {
+        for (const [key, value] of Object.entries(text)) {
+          if (key.split(/[-_]/u)[0].toLowerCase() !== language) continue;
+          if (typeof value === 'string' && value !== '') return value;
+        }
+      }
+      for (const value of Object.values(text)) {
+        if (typeof value === 'string' && value !== '') return value;
+      }
+      return '';
+    }
+
+    /** Resolve one optional model badge to visible text plus a shipped Tag tone. */
+    function modelBadgeView(badge, language) {
+      if (badge === null || typeof badge !== 'object' || Array.isArray(badge)) return null;
+      const text = resolveModelBadgeText(badge.text, language);
+      if (text === '') return null;
+      const tone = typeof badge.tone === 'string' && MODEL_BADGE_TONES.has(badge.tone)
+        ? badge.tone
+        : 'outline';
+      return { text, tone };
+    }
+
+    /**
+     * Render the label seat fallback: optional localized model badge plus name.
+     * Trigger placement puts the badge before the name; menu rows put it after.
+     */
+    function renderModelLabelFallback(entry, placement, fallbackName, language) {
+      const model = entry?.model;
+      const name = typeof model?.name === 'string' && model.name !== '' ? model.name : fallbackName;
+      const badge = modelBadgeView(model?.badge, language);
+      const style = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+      if (badge === null) {
+        return h('span', { className: 'mfp-trigger-label', style }, name);
+      }
+      const badgeNode = h('span', {
+        className: 'mfp-model-badge',
+        'data-tone': badge.tone
+      }, badge.text);
+      const nameNode = h('span', { className: 'mfp-label-name' }, name);
+      const children = placement === 'trigger'
+        ? [badgeNode, nameNode]
+        : [nameNode, badgeNode];
+      return h('span', { className: 'mfp-trigger-label mfp-label-badged', style }, ...children);
+    }
     // -------------------------------------------------------------------------
     // Favorites store (localStorage, JSON array of {provider, model})
     // -------------------------------------------------------------------------
@@ -892,6 +968,34 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-caption);font-size:11px;line-height:16px}
 .mfp-trigger-label{display:block;flex:1 1 auto;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The shipped selector's fallback renders an optional catalog model.badge
+   beside the name: before it in the trigger, after it in menus. Reuse the
+   shipped Tag geometry and tones so provider badges look unchanged. */
+.mfp-label-badged{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;
+  vertical-align:baseline}
+.mfp-label-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfp-model-badge{display:inline-flex;align-items:center;flex:none;border-radius:999px;
+  corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;font-weight:500;
+  white-space:nowrap}
+.mfp-model-badge[data-tone="outline"]{border:0.5px solid var(--dsw-alias-border-l4);
+  color:var(--dsw-alias-label-tertiary)}
+.mfp-model-badge[data-tone="solid"]{background:var(--dsw-alias-label-primary);
+  color:var(--dsw-alias-bg-layer-3)}
+.mfp-model-badge[data-tone="neutral"]{background:var(--dsw-alias-bg-module-platform);
+  color:var(--dsw-alias-label-secondary)}
+.mfp-model-badge[data-tone="quiet"]{color:var(--dsw-alias-label-tertiary)}
+.mfp-model-badge[data-tone="success"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,transparent);
+  color:var(--dsw-alias-state-success-primary)}
+.mfp-model-badge[data-tone="info"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%,transparent);
+  color:var(--dsw-alias-state-business-primary)}
+.mfp-model-badge[data-tone="warning"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);
+  color:var(--dsw-alias-state-warn-primary)}
+.mfp-model-badge[data-tone="danger"]{
+  background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);
+  color:var(--dsw-alias-state-error-primary)}
 .mfp-trigger-effort{display:inline;flex:0 1000 auto;min-width:0;
   max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--dsw-alias-label-caption);font-size:12px;line-height:18px}
@@ -1265,7 +1369,6 @@ window.__ModuleLoader__.load({
       document.head.appendChild(style);
       return () => { style.remove(); };
     }
-
     // -------------------------------------------------------------------------
     // Picker component
     // -------------------------------------------------------------------------
@@ -2130,10 +2233,12 @@ window.__ModuleLoader__.load({
       }, [restoreMenuFocus, translate]);
 
       const renderLabel = (entry, placement, selected) => {
-        const fallback = h('span', {
-          className: 'mfp-trigger-label',
-          style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-        }, entry?.model?.name ?? modelName);
+        const fallback = renderModelLabelFallback(
+          entry,
+          placement,
+          entry?.model?.name ?? modelName,
+          uiLanguage
+        );
         if (typeof renderSlot !== 'function' || entry === null) return fallback;
         try {
           return renderSlot('conversation.input.model.label', {
@@ -2184,7 +2289,6 @@ window.__ModuleLoader__.load({
         }
         return choices;
       }, [effortEntry, effortMemoryEnabledValue, effortMemoryMap, translate]);
-
       // The row chip / footer entry that opened this pane is unmounted by the
       // pane switch. Put focus on the checked level (or the first level) so
       // arrows and Enter work immediately.
@@ -3220,9 +3324,10 @@ window.__ModuleLoader__.load({
         // the supported way to own the model rows.
         //
         // The shipped child seats are DECLARED here (not just rendered): a seat
-        // registrant owns its children, so other plugins' contributions — such as
-        // dsh-opencode-go's quota multiplier on the inline label and the Agent
-        // Teams switch in the options list — keep rendering through our tree.
+        // registrant owns its children, so other plugins' contributions — inline
+        // labels (with the catalog model.badge fallback covering OpenCode Go
+        // 0.7+'s quota multiplier) and the Agent Teams switch — keep rendering
+        // through our tree.
         // Every child the shipped occupant declares must be declared here too.
         // `pane` is the one that is easy to miss: an options row opens its own
         // settings pane through `openPane`, and without this keyed child seat the
