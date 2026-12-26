@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
+| `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -180,6 +180,41 @@ Not in any `v*` tag yet.
   detail docs into two paragraphs (MIT code vs GPL-3.0-only dictionary file) and
   names `client.dictionary.js` explicitly instead of referring back to "that
   file"; no runtime behavior changed.
+- `dsh-selection-tools` 0.5.41 shows the model's display name in the AI
+  translation result header instead of the raw `provider/model` id, and keeps
+  the id in the hover tooltip. A provider can rename a model while its id stays
+  the same (for example `dsh-opencode-go/hy4-flash` is now "Hy4.1 flash"), so
+  the header could name a model the settings picker no longer shows; the
+  fallback stays the raw id when the provider returns no name.
+- `dsh-selection-tools` 0.5.42 fixes the machine-translation card staying on
+  "Translating 1/1" indefinitely: every request now has a hard 18-second
+  deadline and the built-in translator attempt is bounded at 10 seconds before
+  falling back to the anonymous endpoints, so a stalled service or endpoint
+  ends in a visible error. The AI translation header and the settings model
+  button show the provider plus the model display name again, and the model
+  picker keeps provider group headings pinned while scrolling.
+- `dsh-selection-tools` 0.5.43 makes the automatic machine-translation fallback
+  reach Google when Bing stalls: every provider attempt (built-in service or
+  direct endpoint) is bounded at five seconds, the whole request at 20 seconds,
+  and a timeout or transport failure in the built-in service skips the same
+  provider's direct endpoint and moves to the next provider. The final error
+  no longer reports "service not mounted" when a direct endpoint actually timed
+  out.
+- `dsh-selection-tools` 0.5.44 raises those per-attempt deadlines to 10 seconds
+  and the whole-request deadline to 22 seconds, so a slow proxy or node still
+  has a full attempt for Bing and for Google instead of being cut off after
+  five seconds.
+- `dsh-selection-tools` 0.5.45 keeps the translation card's target-language
+  selector editable while machine translation is running. Changing it restarts
+  machine translation, and AI translation can use the newly selected target
+  without waiting for a stalled endpoint to time out.
+- `dsh-selection-tools` 0.5.46 adds MyMemory as the first automatic
+  machine-translation provider: it is keyless and reachable directly from
+  mainland China in testing, splits requests into 500-character pieces, treats
+  a non-200 `responseStatus` or exhausted quota as a failure, and falls back to
+  Bing and Google afterwards. The engine setting offers MyMemory explicitly,
+  and the whole request deadline rises to 32 seconds so all three providers get
+  an attempt.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

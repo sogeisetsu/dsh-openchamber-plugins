@@ -3,10 +3,11 @@
  *
  * The browser half cannot call a Host service, so this half owns five
  * same-origin routes: input limits, the model list, translation, and AI
- * translation (plain and streamed). Translation prefers the mounted `ctx.translator`
- * service and only falls back to the anonymous Bing/Google endpoints when that
- * service is absent or fails; the answer names its route so the card can say
- * so. No session id is passed, so nothing reaches a Session log or the disk.
+ * translation (plain and streamed). Translation first tries the keyless
+ * MyMemory API, then the mounted `ctx.translator` service, and only falls back
+ * to the anonymous Bing/Google endpoints when the service is absent or fails;
+ * the answer names its route so the card can say so. No session id is passed,
+ * so nothing reaches a Session log or the disk.
  */
 
 const LIMITS_PATH = '/selection-tools/limits'
@@ -17,12 +18,15 @@ const AI_STREAM_PATH = '/selection-tools/ai-translate/stream'
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TEXT_CHARS = 8000
 const MAX_CONTEXT_CHARS = 2000
-const REQUEST_TIMEOUT_MS = 15_000
+const REQUEST_TIMEOUT_MS = 32_000
+const ATTEMPT_TIMEOUT_MS = 10_000
 const AI_TIMEOUT_MS = 120_000
 const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
 const DEFAULT_MAX_TEXT_CHARS = 4000
+const MYMEMORY_QUERY_LIMIT = 500
 
 const ENDPOINTS = {
+  mymemory: 'https://api.mymemory.translated.net/get',
   bing: 'https://edge.microsoft.com/translate/translatetext',
   google: 'https://translate.googleapis.com/translate_a/single',
 }
@@ -76,15 +80,37 @@ async function parseBody(req, res, parse) {
   return request
 }
 
-/** Run one request under an abort timer; failures propagate to the handler. */
-async function runWithTimeout(ms, message, run) {
+/**
+ * Run one attempt under a hard deadline, linked to an optional outer signal.
+ * Aborting only notifies abort-aware work: a collaborator that ignores signals
+ * must not keep the HTTP route pending past the deadline.
+ */
+async function runAttempt(ms, message, code, outerSignal, run) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new Error(message)), ms)
+  const onAbort = () => controller.abort(outerSignal.reason)
+  if (outerSignal !== undefined) {
+    if (outerSignal.aborted) controller.abort(outerSignal.reason)
+    else outerSignal.addEventListener('abort', onAbort, { once: true })
+  }
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = Object.assign(new Error(message), { code })
+      controller.abort(error)
+      reject(error)
+    }, ms)
+  })
   try {
-    return await run(controller.signal)
+    return await Promise.race([run(controller.signal), timeout])
   } finally {
     clearTimeout(timer)
+    outerSignal?.removeEventListener('abort', onAbort)
   }
+}
+
+/** Run one request under a hard abort timer; failures propagate to the handler. */
+async function runWithTimeout(ms, message, code, run) {
+  return runAttempt(ms, message, code, undefined, run)
 }
 
 /** One failure in the shape the client card renders. */
@@ -107,13 +133,13 @@ function parseRequest(body) {
     text,
     targetLanguage,
     sourceLanguage: typeof sourceLanguage === 'string' ? sourceLanguage : 'auto',
-    provider: provider === 'bing' || provider === 'google' ? provider : null,
+    provider: provider === 'mymemory' || provider === 'bing' || provider === 'google' ? provider : null,
   }
 }
 
 /** Providers to try, in order, for one request. */
 function providersFor(provider) {
-  return provider === null ? ['bing', 'google'] : [provider]
+  return provider === null ? ['mymemory', 'bing', 'google'] : [provider]
 }
 
 /** Provider-native language tag for the anonymous endpoints. */
@@ -126,8 +152,63 @@ function endpointLanguage(tag, provider) {
   return String(tag)
 }
 
+/** MyMemory language code for a plugin language tag. */
+function mymemoryLanguage(tag) {
+  const lower = String(tag).toLowerCase()
+  if (['zh', 'zh-cn', 'zh-sg', 'zh-hans'].includes(lower)) return 'zh-CN'
+  if (['zh-tw', 'zh-hk', 'zh-mo', 'zh-hant'].includes(lower)) return 'zh-TW'
+  if (lower.startsWith('en')) return 'en'
+  return String(tag)
+}
+
+/** Split text into MyMemory-sized pieces, preferring sentence boundaries. */
+function splitMyMemory(text) {
+  if (text.length <= MYMEMORY_QUERY_LIMIT) return [text]
+  const pieces = []
+  let current = ''
+  const append = (part) => {
+    if (current === '') {
+      current = part
+    } else if (current.length + 1 + part.length <= MYMEMORY_QUERY_LIMIT) {
+      current += ' ' + part
+    } else {
+      pieces.push(current)
+      current = part
+    }
+  }
+  for (const sentence of text.split(/(?<=[.!?。！？;；])\s+/u)) {
+    if (sentence.length <= MYMEMORY_QUERY_LIMIT) {
+      append(sentence)
+      continue
+    }
+    if (current !== '') {
+      pieces.push(current)
+      current = ''
+    }
+    let offset = 0
+    while (offset < sentence.length) {
+      let end = Math.min(offset + MYMEMORY_QUERY_LIMIT, sentence.length)
+      if (end < sentence.length) {
+        const code = sentence.charCodeAt(end - 1)
+        if (code >= 0xd800 && code <= 0xdbff) end -= 1
+      }
+      pieces.push(sentence.slice(offset, end))
+      offset = end
+    }
+  }
+  if (current !== '') pieces.push(current)
+  return pieces
+}
+
 /** Anonymous endpoint request for one provider. */
 function endpointRequest(request, provider) {
+  if (provider === 'mymemory') {
+    const url = new URL(ENDPOINTS.mymemory)
+    url.searchParams.set('q', request.text)
+    url.searchParams.set('langpair', (request.sourceLanguage === 'auto'
+      ? 'Autodetect' : mymemoryLanguage(request.sourceLanguage)) + '|' + mymemoryLanguage(request.targetLanguage))
+    return { url, init: { method: 'GET' } }
+  }
   const target = endpointLanguage(request.targetLanguage, provider)
   const source = request.sourceLanguage === 'auto'
     ? 'auto' : endpointLanguage(request.sourceLanguage, provider)
@@ -144,6 +225,25 @@ function endpointRequest(request, provider) {
 
 /** Translated text out of one provider's anonymous JSON body. */
 function endpointResult(payload, provider) {
+  if (provider === 'mymemory') {
+    if (payload === null || typeof payload !== 'object') {
+      throw Object.assign(new Error('invalid mymemory response'), { code: 'TRANSLATION_INVALID_RESPONSE' })
+    }
+    if (payload.quotaFinished === true) {
+      throw Object.assign(new Error('MyMemory daily quota finished'), { code: 'TRANSLATION_QUOTA_EXCEEDED' })
+    }
+    if (payload.responseStatus !== 200) {
+      const detail = typeof payload.responseDetails === 'string' && payload.responseDetails.trim() !== ''
+        ? payload.responseDetails.trim().slice(0, 140)
+        : `responseStatus ${payload.responseStatus}`
+      throw Object.assign(new Error(`MyMemory: ${detail}`), { code: 'TRANSLATION_HTTP_ERROR' })
+    }
+    const value = payload.responseData?.translatedText
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw Object.assign(new Error('invalid mymemory response'), { code: 'TRANSLATION_INVALID_RESPONSE' })
+    }
+    return value
+  }
   if (!Array.isArray(payload)) throw Object.assign(new Error('invalid response'), { code: 'TRANSLATION_INVALID_RESPONSE' })
   if (provider === 'google') {
     const segments = payload[0]
@@ -159,12 +259,31 @@ function endpointResult(payload, provider) {
   return value
 }
 
-/** Translate through the anonymous endpoint, used only as the fallback route. */
-async function translateWithEndpoint(request, provider, signal) {
+async function endpointTranslateOne(request, provider, signal) {
   const { url, init } = endpointRequest(request, provider)
   const response = await fetch(url, { ...init, redirect: 'error', credentials: 'omit', signal })
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'TRANSLATION_HTTP_ERROR' })
   return endpointResult(JSON.parse(await response.text()), provider)
+}
+
+/** Translate through the anonymous endpoint, used only as the fallback route. */
+async function translateWithEndpoint(request, provider, signal) {
+  return runAttempt(
+    ATTEMPT_TIMEOUT_MS,
+    `${provider} endpoint timed out`,
+    'TRANSLATION_TIMEOUT',
+    signal,
+    async (attemptSignal) => {
+      if (provider === 'mymemory') {
+        const translated = []
+        for (const piece of splitMyMemory(request.text)) {
+          translated.push(await endpointTranslateOne({ ...request, text: piece }, provider, attemptSignal))
+        }
+        return translated.join('\n')
+      }
+      return endpointTranslateOne(request, provider, attemptSignal)
+    },
+  )
 }
 
 /** Translate through the mounted Host service. */
@@ -177,7 +296,13 @@ async function translateWithService(ctx, request, provider, signal) {
     sourceLanguage: request.sourceLanguage,
     provider,
   })
-  const value = await translator.translate(spec, signal)
+  const value = await runAttempt(
+    ATTEMPT_TIMEOUT_MS,
+    'translator service timed out',
+    'TRANSLATION_TIMEOUT',
+    signal,
+    (serviceSignal) => translator.translate(spec, serviceSignal),
+  )
   if (typeof value !== 'string') throw new Error('translator returned no string')
   return value
 }
@@ -189,11 +314,20 @@ async function translateWithService(ctx, request, provider, signal) {
 async function runTranslation(ctx, request, signal) {
   const failures = []
   for (const provider of providersFor(request.provider)) {
-    try {
-      const text = await translateWithService(ctx, request, provider, signal)
-      return { ok: true, text, route: { kind: 'service', provider } }
-    } catch (error) {
-      failures.push({ route: { kind: 'service', provider }, ...failureOf(error) })
+    if (provider !== 'mymemory') {
+      let serviceError = null
+      try {
+        const text = await translateWithService(ctx, request, provider, signal)
+        return { ok: true, text, route: { kind: 'service', provider } }
+      } catch (error) {
+        failures.push({ route: { kind: 'service', provider }, ...failureOf(error) })
+        serviceError = error
+      }
+      const code = typeof serviceError?.code === 'string' ? serviceError.code : ''
+      // A timeout or transport failure in the built-in service is a failure of
+      // this provider's network route. Retrying the same provider's endpoint
+      // would burn the remaining request budget; try the next provider instead.
+      if (code === 'TRANSLATION_TIMEOUT' || code === 'TRANSLATION_REQUEST_FAILED') continue
     }
     try {
       const text = await translateWithEndpoint(request, provider, signal)
@@ -202,9 +336,12 @@ async function runTranslation(ctx, request, signal) {
       failures.push({ route: { kind: 'fallback', provider }, ...failureOf(error) })
     }
   }
+  // Prefer a real attempt failure over "service not mounted" when both exist:
+  // the latter only says why the primary route was skipped, not why translation failed.
+  const primary = failures.find((failure) => failure.code !== 'TRANSLATION_UNAVAILABLE')
   return {
     ok: false,
-    error: failures[0] ?? { code: 'TRANSLATION_UNAVAILABLE', message: 'no provider attempted' },
+    error: primary ?? failures[0] ?? { code: 'TRANSLATION_UNAVAILABLE', message: 'no provider attempted' },
     failures,
   }
 }
@@ -259,6 +396,41 @@ function modelSelectionOf(ctx, sessionId) {
   if (fallback !== undefined && fallback !== null
     && typeof fallback.provider === 'string' && typeof fallback.model === 'string') return fallback
   return null
+}
+
+/**
+ * Provider and model display names for the selected route, when the registry
+ * lists them. Model ids persist across renames (for example the id
+ * `hy4-flash` is now named "Hy4.1 flash"), so the card shows the names and
+ * keeps the raw provider/model id only in its hover title. A failed lookup
+ * falls back to the ids instead of blocking the translation.
+ */
+async function modelIdentityOf(llm, selection) {
+  let providerName = null
+  let modelName = null
+  try {
+    if (typeof llm?.listProviders === 'function') {
+      const providers = Array.from(llm.listProviders() ?? [])
+      const provider = providers.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.provider)
+      if (provider !== undefined && typeof provider.name === 'string' && provider.name.trim() !== '') {
+        providerName = provider.name.trim()
+      }
+    }
+  } catch {
+    // Fall back to the provider id.
+  }
+  try {
+    if (typeof llm?.listModels !== 'function') return { providerName, modelName }
+    const models = await llm.listModels(selection.provider)
+    if (!Array.isArray(models)) return { providerName, modelName }
+    const model = models.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.model)
+    if (model !== undefined && typeof model.name === 'string' && model.name.trim() !== '') {
+      modelName = model.name.trim()
+    }
+  } catch {
+    // Fall back to the model id.
+  }
+  return { providerName, modelName }
 }
 
 /** Translation instruction for the model; keeps formatting and refuses embedded requests. */
@@ -344,10 +516,16 @@ async function prepareAiCall(ctx, request, signal) {
   if (selection === null) {
     return { error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const { effort, mode, reason, detail } = await resolveMinEffort(llm, selection.provider, selection.model, signal)
+  const [effortInfo, identity] = await Promise.all([
+    resolveMinEffort(llm, selection.provider, selection.model, signal),
+    modelIdentityOf(llm, selection),
+  ])
+  const { effort, mode, reason, detail } = effortInfo
   return {
     llm,
     selection,
+    providerName: identity.providerName,
+    modelName: identity.modelName,
     effort,
     mode,
     reason,
@@ -380,7 +558,7 @@ function finishAiAnswer(text, finish) {
 async function runAiTranslation(ctx, request, signal) {
   const prepared = await prepareAiCall(ctx, request, signal)
   if (prepared.error !== undefined) return { ok: false, error: prepared.error }
-  const { llm, selection, options, effort, mode, reason, detail } = prepared
+  const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
   let text = ''
   let finish
   let usage = null
@@ -394,7 +572,10 @@ async function runAiTranslation(ctx, request, signal) {
   const answer = finishAiAnswer(text, finish)
   if (answer.error !== undefined) return { ok: false, error: answer.error }
   const model = `${selection.provider}/${selection.model}`
-  return { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail }
+  return {
+    ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
+    effort, effortMode: mode, effortReason: reason, effortDetail: detail,
+  }
 }
 
 /** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
@@ -459,7 +640,7 @@ export function apply(ctx) {
       const request = await parseBody(req, res, parseRequest)
       if (request === null) return
       try {
-        const result = await runWithTimeout(REQUEST_TIMEOUT_MS, 'translation timed out', (signal) => runTranslation(ctx, request, signal))
+        const result = await runWithTimeout(REQUEST_TIMEOUT_MS, 'translation timed out', 'TRANSLATION_TIMEOUT', (signal) => runTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
@@ -476,7 +657,7 @@ export function apply(ctx) {
       const request = await parseBody(req, res, parseAiRequest)
       if (request === null) return
       try {
-        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', (signal) => runAiTranslation(ctx, request, signal))
+        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', 'AI_TIMEOUT', (signal) => runAiTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
@@ -519,7 +700,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: prepared.error })
           return
         }
-        const { llm, selection, options, effort, mode, reason, detail } = prepared
+        const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
         let text = ''
         let finish
         let usage = null
@@ -542,7 +723,10 @@ export function apply(ctx) {
           return
         }
         const model = `${selection.provider}/${selection.model}`
-        sendSse(res, 'done', { ok: true, text: answer.text, model, usage, hadReasoning, effort, effortMode: mode, effortReason: reason, effortDetail: detail })
+        sendSse(res, 'done', {
+          ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
+          effort, effortMode: mode, effortReason: reason, effortDetail: detail,
+        })
       } catch (error) {
         try {
           sendSse(res, 'error', { ok: false, error: failureOf(error) })

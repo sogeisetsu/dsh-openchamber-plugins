@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
 				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
 				'card.engineService': 'Translation by the built-in service',
-				'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
+				'card.engineMyMemory': 'MyMemory', 'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
 				'card.engineFromFallback': 'Translation by {engine} (fallback)',
 				'card.engineServiceVendor': 'Translation by the built-in service ({engine})',
 				'card.sourceDict': 'Meanings from the offline dictionary',
@@ -59,7 +59,8 @@ window.__ModuleLoader__.load({
 				'settings.title': 'Selection tools', 'settings.accent': 'Default accent',
 				'settings.groupTranslate': 'Translation',
 				'settings.accentUs': 'American', 'settings.accentUk': 'British', 'settings.engine': 'Engine',
-				'settings.engineAuto': 'Auto (Bing → Google)', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
+				'settings.engineAuto': 'Auto (MyMemory → Bing → Google)',
+				'settings.engineMyMemory': 'MyMemory', 'settings.engineBing': 'Bing', 'settings.engineGoogle': 'Google',
 				'settings.target': 'Target language', 'settings.dict': 'Offline dictionary',
 				'settings.ai': 'AI translation',
 				'settings.aiModel': 'AI model', 'settings.aiModelFollow': 'Follow the conversation model',
@@ -97,7 +98,7 @@ window.__ModuleLoader__.load({
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
 				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
 				'card.engineService': '译文来自内置翻译服务',
-				'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
+				'card.engineMyMemory': 'MyMemory', 'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
 				'card.engineFromFallback': '译文来自{engine}（回落）',
 				'card.engineServiceVendor': '译文来自内置翻译服务（{engine}）',
 				'card.sourceDict': '释义来自离线词典',
@@ -121,7 +122,8 @@ window.__ModuleLoader__.load({
 				'settings.title': '划词工具', 'settings.accent': '默认口音',
 				'settings.groupTranslate': '翻译',
 				'settings.accentUs': '美音', 'settings.accentUk': '英音', 'settings.engine': '引擎',
-				'settings.engineAuto': '自动（必应 → 谷歌）', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
+				'settings.engineAuto': '自动（MyMemory → 必应 → 谷歌）',
+				'settings.engineMyMemory': 'MyMemory', 'settings.engineBing': '必应', 'settings.engineGoogle': '谷歌',
 				'settings.target': '目标语言', 'settings.dict': '离线词典',
 				'settings.ai': 'AI 翻译',
 				'settings.aiModel': 'AI 模型', 'settings.aiModelFollow': '跟随当前对话的模型',
@@ -214,7 +216,8 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:34px}
 .sr-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .sr-picker-list{min-height:0;overflow-y:auto;padding-right:2px}
-.sr-picker-group{padding:10px 10px 4px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-picker-group{position:sticky;top:0;z-index:1;padding:10px 10px 4px;
+  background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
 .sr-picker-item{display:block;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -28,7 +28,7 @@
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.40 | 0.5.38 → **0.5.40** |
+| `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -134,6 +134,27 @@
 - `dsh-selection-tools` 0.5.40 将 README 与中英文详情文档的许可证章节拆成两段
   （MIT 代码 / GPL-3.0-only 词典文件），并把“该文件”改为明确的
   `client.dictionary.js`，便于阅读；运行行为不变。
+- `dsh-selection-tools` 0.5.41 在 AI 翻译结果卡片上显示模型显示名，不再直接显示原始
+  `provider/model` ID；原始 ID 保留在悬停提示里。提供方可能只改模型显示名而保留
+  ID（例如 `dsh-opencode-go/hy4-flash` 现在名为“Hy4.1 flash”），导致卡片上的模型名
+  在设置选择器里找不到；查询不到显示名时仍回退为原始 ID。
+- `dsh-selection-tools` 0.5.42 修复机器翻译卡片一直停在“正在翻译 1/1”的问题：
+  每个请求现在有 18 秒硬超时，内置翻译服务单次尝试最多 10 秒，超时后回落到匿名
+  端点，因此服务或端点卡住时会显示明确的错误。AI 翻译标题和设置里的模型按钮重新
+  显示 Provider 与模型显示名，模型选择列表滚动时 Provider 组名吸顶。
+- `dsh-selection-tools` 0.5.43 让自动机器翻译在必应卡住时仍能尝试谷歌：每个
+  Provider 的单次尝试（内置服务或直连端点）最多 5 秒，整个请求最多 20 秒；内置
+  服务超时或传输失败时会跳过同一 Provider 的直连端点，直接切换下一个 Provider。
+  直连端点实际超时时，最终错误不再误报为“服务未挂载”。
+- `dsh-selection-tools` 0.5.44 将单次尝试上限放宽到 10 秒、整个请求上限放宽到
+  22 秒，让慢速代理或节点下必应和谷歌各自都有完整的尝试时间，而不是 5 秒就被切断。
+- `dsh-selection-tools` 0.5.45 让翻译卡的目标语言选择器在普通翻译进行中仍可操作；
+  切换语言会重启普通翻译，AI 翻译也可以直接使用新选中的目标语言，不必等待卡住的
+  端点超时。
+- `dsh-selection-tools` 0.5.46 新增 MyMemory 作为自动机器翻译的首选 Provider：
+  无需密钥，测试中可从中国大陆直连；单次请求超过 500 字符会自动拆分，`responseStatus`
+  非 200 或额度用尽都按失败处理，随后回落必应和谷歌。设置中的引擎选项新增
+  MyMemory，整个请求上限提高到 32 秒，让三个 Provider 都有尝试机会。
 - `dsh-collapse-long-user-messages` 0.1.17 折叠 Chat 里的 `/goal` 指令气泡，
   普通会话和已设定目标、正在续跑的模式都适用。新增 DOM 路径处理 Goal 自己的
   `command-input` 视图（它既没有用户消息插槽座位，也没有 `data-message-bubble`），

@@ -431,7 +431,8 @@ window.__ModuleLoader__.load({
 				const rows = [
 					['settings.accent', 'accent', [['us', api.t('settings.accentUs')], ['uk', api.t('settings.accentUk')]]],
 					['settings.engine', 'engine', [
-						['auto', api.t('settings.engineAuto')], ['bing', api.t('settings.engineBing')], ['google', api.t('settings.engineGoogle')],
+						['auto', api.t('settings.engineAuto')], ['mymemory', api.t('settings.engineMyMemory')],
+						['bing', api.t('settings.engineBing')], ['google', api.t('settings.engineGoogle')],
 					]],
 					['settings.target', 'targetLanguage', TARGETS],
 				];
@@ -616,7 +617,13 @@ window.__ModuleLoader__.load({
 						};
 					}, [open]);
 					const current = entries.find((entry) => entry.id === value);
-					const caption = value === '' ? api.t('settings.aiModelFollow') : (current?.label ?? value);
+					const caption = value === ''
+						? api.t('settings.aiModelFollow')
+						: current === undefined
+							? value
+							: current.providerName !== ''
+								? current.providerName + ' · ' + current.label
+								: current.label;
 					const pick = (id) => { onChange(id); close(); };
 					return h('span', { className: 'sr-picker', style: { flex: 1, minWidth: 0 } },
 						h('button', {
