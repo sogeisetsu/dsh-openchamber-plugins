@@ -35,7 +35,8 @@ window.__ModuleLoader__.load({
 				'card.copy': 'Copy', 'card.copied': 'Copied', 'card.retry': 'Retry', 'card.retranslate': 'Retranslate',
 				'card.target': 'Target language', 'card.progress': 'Translating {i}/{n}',
 				'card.engineService': 'Translation by the built-in service',
-				'card.engineMyMemory': 'MyMemory', 'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
+				'card.engineMyMemory': 'Translation by MyMemory (free public translation API)',
+				'card.engineBing': 'Bing', 'card.engineGoogle': 'Google',
 				'card.engineFromFallback': 'Translation by {engine} (fallback)',
 				'card.engineServiceVendor': 'Translation by the built-in service ({engine})',
 				'card.sourceDict': 'Meanings from the offline dictionary',
@@ -98,7 +99,8 @@ window.__ModuleLoader__.load({
 				'card.copy': '复制', 'card.copied': '已复制', 'card.retry': '重试', 'card.retranslate': '重译',
 				'card.target': '目标语言', 'card.progress': '正在翻译 {i}/{n} 段',
 				'card.engineService': '译文来自内置翻译服务',
-				'card.engineMyMemory': 'MyMemory', 'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
+				'card.engineMyMemory': '译文来自 MyMemory（免费公开翻译接口）',
+				'card.engineBing': '必应翻译', 'card.engineGoogle': '谷歌翻译',
 				'card.engineFromFallback': '译文来自{engine}（回落）',
 				'card.engineServiceVendor': '译文来自内置翻译服务（{engine}）',
 				'card.sourceDict': '释义来自离线词典',
@@ -187,6 +189,7 @@ window.__ModuleLoader__.load({
 .sr-spin-connecting{border-top-color:var(--dsw-alias-state-warn-primary)}
 .sr-spin-thinking{border-top-color:var(--dsw-alias-state-business-primary)}
 .sr-spin-outputting{border-top-color:var(--dsw-alias-state-success-primary)}
+.sr-spin-translating{border-top-color:var(--dsw-alias-brand-primary)}
 @keyframes sr-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.sr-spin{animation:none}}
 .sr-info{box-sizing:border-box;flex:none;width:16px;height:16px;padding:0;
@@ -279,7 +282,7 @@ window.__ModuleLoader__.load({
 				if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULTS };
 				return {
 					accent: parsed.accent === 'uk' ? 'uk' : 'us',
-					engine: ['auto', 'bing', 'google'].includes(parsed.engine) ? parsed.engine : 'auto',
+					engine: ['auto', 'mymemory', 'bing', 'google'].includes(parsed.engine) ? parsed.engine : 'auto',
 					targetLanguage: typeof parsed.targetLanguage === 'string' && /^[A-Za-z-]{2,20}$/.test(parsed.targetLanguage)
 						? parsed.targetLanguage : 'zh',
 					offlineDict: parsed.offlineDict !== false,
