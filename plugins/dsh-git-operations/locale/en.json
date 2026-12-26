@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git operations",
-    "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, Windows sandbox access provisioning (workspace root and linked-worktree Git directories), and workspace-label repair, with bundled git-usage-report and windows-workspace-write-repair skills. See the README for details.",
+    "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, retry-safe push handling (destructive pushes are never auto-retried), Windows sandbox access provisioning (workspace root and linked-worktree Git directories), and workspace-label repair, with bundled git-usage-report and windows-workspace-write-repair skills. See the README for details.",
     "detail": "README.md"
   }
 }

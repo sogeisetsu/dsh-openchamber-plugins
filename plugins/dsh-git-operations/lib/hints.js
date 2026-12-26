@@ -129,6 +129,9 @@ export function isNetworkFailure(result, context = {}) {
 /** Stable prefix of the one-line marker emitted when a push was retried automatically. */
 export const PUSH_RETRY_MARKER = '[push-retry:'
 
+/** Stable prefix of the marker emitted when a destructive push skipped the automatic retry. */
+export const PUSH_RETRY_SKIPPED_MARKER = '[push-retry-skipped:'
+
 /**
  * Build the machine-readable retry line for a push retried once automatically.
  * The line states the proxy origin and the final retry outcome; usage reports
@@ -142,6 +145,31 @@ export function buildPushRetryNote({ proxySource = 'configured', succeeded = fal
   return succeeded
     ? `${PUSH_RETRY_MARKER} transient network failure on the first attempt; retried once via ${via} and succeeded.]`
     : `${PUSH_RETRY_MARKER} transient network failure on the first attempt; retried once via ${via}, still failing.]`
+}
+
+/**
+ * Build the marker emitted when a destructive push was not retried.
+ * Reasons come from `analyzePushArgs()` and name the force/delete option.
+ */
+export function buildPushRetrySkippedNote({ reasons = [] } = {}) {
+  const detail = reasons.length > 0 ? ` (${reasons.join(', ')})` : ''
+  return `${PUSH_RETRY_SKIPPED_MARKER} destructive push${detail}; not retried automatically. Check the remote refs read-only before retrying.]`
+}
+
+/**
+ * Prefix lines that present a retried push in attempt order: attempt 1's
+ * first error line, then the attempt 2 header. When the retry could not
+ * start, the visible output still belongs to attempt 1.
+ */
+export function renderPushAttempts(pushRetry) {
+  if (pushRetry === undefined || pushRetry === null) return ''
+  if (pushRetry.launchError !== undefined) return '[push-attempt 1]\n'
+  const lines = []
+  if (typeof pushRetry.firstError === 'string' && pushRetry.firstError !== '') {
+    lines.push(`[push-attempt 1] ${pushRetry.firstError}`)
+  }
+  lines.push(`[push-attempt 2: retried via ${proxySourceLabel(pushRetry.proxySource)}]`)
+  return `${lines.join('\n')}\n`
 }
 
 export function buildNoPermissionHint(text) {
@@ -176,7 +204,7 @@ export function buildFailureHints(result, context = {}) {
   const {
     mode, assist, command, retried = false, credentialHintAdded = false, platform,
     localPath = false, localPaths = [], proxyRetried = false, proxy, proxySource = 'configured',
-    pushRetry,
+    pushRetry, pushRetrySkipped,
   } = context
   const confined = isConfinedMode(mode, platform)
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
@@ -199,7 +227,7 @@ export function buildFailureHints(result, context = {}) {
   const networkFailed = isNetworkFailure(result, { command, localPath })
   if (networkFailed) {
     lines.push(buildNetworkHint(proxy))
-    if (command === 'push' && pushRetry === undefined) {
+    if (command === 'push' && pushRetry === undefined && pushRetrySkipped === undefined) {
       lines.push('[hint: push was not retried automatically because no usable proxy was available; after the network recovers, rerun the same command, or supply an explicit proxy ("pushProxy" for a chain trailing push; "-c http.proxy=<proxy-url>" in args).]')
     }
   }
@@ -217,9 +245,8 @@ export function buildFailureHints(result, context = {}) {
 
   if (command === 'push' && pushRetry !== undefined) {
     lines.push(buildPushRetryNote(pushRetry))
-    if (typeof pushRetry.firstError === 'string' && pushRetry.firstError !== '') {
-      lines.push(`[first-push-attempt: ${pushRetry.firstError}]`)
-    }
+  } else if (command === 'push' && pushRetrySkipped !== undefined) {
+    lines.push(buildPushRetrySkippedNote(pushRetrySkipped))
   } else if (retried) {
     const stillFailing = !isSuccessfulResult(result)
     if (proxyRetried) {

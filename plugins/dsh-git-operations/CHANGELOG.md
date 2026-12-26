@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.9.2 — 2026-12-26
+
+- **The usage report leads with actual usage; compaction is supporting
+  detail.** `Output compaction` again comes after `Push proxy retries`
+  instead of opening the report, and `git-usage-report` now tells the model
+  to open with call volume, dominant modes, and the largest error class,
+  mentioning compaction only as at most one short clause. Compaction counts,
+  limitations, and savings stay in that section.
+- **Spill token-savings estimation works under DSH's sandboxed shell temp.**
+  The analyzer previously accepted only spills directly inside the analyzer
+  process's `os.tmpdir()`. DSH's shell tooling points `TEMP`/`TMP` at a
+  per-session temp subdirectory while the Host git tool writes spills to the
+  real user temp directory, so Host spills were rejected as unreadable. Spill
+  lookup now accepts regular `dsh-git-compact-*.txt` files contained in the
+  user's system temp directory (`%LOCALAPPDATA%\Temp` on Windows, `/tmp` on
+  POSIX) or the shell session temp directory, verified with realpath
+  containment, while still rejecting missing, expired, oversized, symlinked,
+  or out-of-temp files. README current-version lines are synced to 2.9.2.
+
+## 2.9.1 — 2026-12-26
+
+- **Bundled skill guidance fixes; no runtime or tool behavior changed.**
+  `windows-workspace-write-repair` now tells the agent to use the bundled
+  Node.js path from `load_workspace_dependencies` when `node` is not on
+  `PATH`, names the DSH one-shot `pwsh` `sandbox_permissions:
+  "danger-full-access"` + `justification` approval path, and describes the
+  repair script accurately (each failure is recorded while remaining items
+  continue; exit code 1 also covers directory-access check failures; use the
+  same Node.js runtime for the apply call). `git-usage-report` now says exit
+  code 4 means an older Node without `zlib.zstdDecompressSync` (a missing
+  `node` is a shell failure, not exit 4), points to the bundled Node.js path,
+  and states that retry counts depend only on `[push-retry: ...]` (legacy
+  `[first-push-attempt: ...]` and newer `[push-attempt N]` archives count the
+  same). The README and README.zh current-version lines now report 2.9.1.
+
+## 2.9.0 — 2026-12-26
+
+- **Destructive pushes are never retried automatically.** A standalone `push`
+  and a chain trailing `push` carrying `--force`/`-f` (including short-option
+  clusters), any `--force-*`, `--delete`/`-d`, `--mirror`, `--prune`, a `+`
+  forced refspec, or a `:` deleting refspec skip the automatic retry: no proxy
+  is discovered or probed, the first failure is returned, and a stable
+  `[push-retry-skipped: destructive push (…); not retried automatically. Check
+  the remote refs read-only before retrying.]` line is appended instead of the
+  misleading "no usable proxy" hint. Values of `-o`/`--push-option`, `--repo`,
+  `--receive-pack`, and `--exec` are skipped; positional arguments after `--`
+  are classified by their own `+`/`:` prefix; long-option prefixes and unknown
+  `--force-*` names are treated conservatively; `--dry-run`/`-n` (even with
+  force) keeps the normal retry because it never updates the remote.
+- **Retry output is ordered by attempt.** A retried standalone or chain
+  trailing `push` now shows `[push-attempt 1] <first error>` (URL userinfo
+  redacted) before `[push-attempt 2: retried via …]` and the retry result,
+  followed by the stable `[push-retry: …]` outcome line; when the retry cannot
+  start, the output remains under `[push-attempt 1]`. The old
+  `[first-push-attempt: …]` line is no longer emitted; archives recorded before
+  2.9.0 still parse through the unchanged `[push-retry:` marker.
+- **Compaction reporting shows the current setting and real savings.** The
+  bundled `git-usage-report` script's `Output compaction` section (now the
+  first report section) opens with the currently effective `compactOutput`
+  value, its source (explicit `--compact-output`, the selected profile's
+  `cordis.patch.yml` `git-tool` / `include: git-tool` row, or plugin default),
+  and the effect of that value, then reports compactable calls, observed
+  compaction markers, and an estimated token saving. It adds `--profile` and
+  `--compact-output` options, corrects the compactable-call scope to successful
+  `args`/`queries` calls containing at least one `status`/`log`/`diff`/`show`
+  command (`push`, `add`, `chain`, and failed calls are excluded), pairs each
+  marker with its command block (queries included), and reads only regular
+  `dsh-git-compact-*.txt` spill files directly inside the system temp
+  directory; missing, expired, oversized, or invalid spills are counted and
+  never guessed as zero. Omitted-`compact` calls are labeled with the current
+  setting while the observed compacted count comes from markers;
+  unconfirmable values (multiple profiles, `--patch`, bundle overrides,
+  anchors/tags/flow YAML) report "unconfirmed".
+- **Version bump and checks.** Version 2.9.0; `package.json` adds a `test`
+  script running all plugin test files; README, Chinese README, skill body,
+  locales, and the repository CHANGELOG are updated.
+
 ## 2.8.0 — 2026-12-25
 
 - **Push retries once through a usable proxy.** A standalone `push` (`args`)

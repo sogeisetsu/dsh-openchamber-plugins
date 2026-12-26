@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
+| `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -96,6 +96,30 @@
   （重试仍失败时用 `[first-push-attempt: …]` 保留第一次错误），网络提示不再
   要求手工添加 `-c http.proxy=...` 前缀；随包使用报告新增独立 push 代理前缀
   占比、链尾 push 次数，以及自动重试次数与成功率。
+- `dsh-git-operations` 2.9.0 不再自动重试破坏性 push：独立 `push` 或
+  `chain` 末尾 `push` 带 `--force`/`-f`、任意 `--force-*`、`--delete`/`-d`、
+  `--mirror`、`--prune`，或 `+`/`:` refspec 时永不重试，也不探测代理，改为
+  输出 `[push-retry-skipped: …]`；`-o`、`--push-option`、`--repo`、
+  `--receive-pack`、`--exec` 的取值会被跳过，`--dry-run`/`-n` 仍保留正常
+  重试。重试输出按尝试顺序展示（`[push-attempt 1]`、
+  `[push-attempt 2: retried via …]`）；随包使用报告的压缩章节开头写明当前
+  生效的 `compactOutput` 值、来源与效果（新增 `--profile` 与
+  `--compact-output`），把可压缩调用口径修正为包含
+  `status`/`log`/`diff`/`show` 的成功 `args`/`queries` 调用，并报告带
+  spill 覆盖情况的 token 节省估算。
+- `dsh-git-operations` 2.9.1 仅修正随包技能说明：
+  `windows-workspace-write-repair` 在 `node` 不在 `PATH` 时改用
+  `load_workspace_dependencies` 提供的 Node.js 路径，写明一次性 `pwsh`
+  `sandbox_permissions` 审批参数，并准确说明失败记录与退出码行为；
+  `git-usage-report` 说明 Node 退出码 4 的触发条件，以及重试计数只依赖
+  `[push-retry:` 标记、与 attempt 行格式无关。工具运行行为未变。README
+  当前版本行同步为 2.9.1。
+- `dsh-git-operations` 2.9.2 把使用报告中的 `Output compaction` 小节移回
+  `Push proxy retries` 之后，并要求模型先讲调用量、主要模式和最大错误类，
+  不再让压缩总结打头；同时修复 DSH 会话临时目录下 spill 节省估算：分析器
+  现在接受用户真实系统临时目录（以及 shell 会话临时目录）内的常规
+  `dsh-git-compact-*.txt` 文件，并用 realpath containment 校验。README
+  当前版本行同步为 2.9.2。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流

@@ -33,6 +33,23 @@ export const COMPACT_DIFF_PREVIEW_LINES = 15
 export const COMPACT_DIFF_SUMMARY_MAX_FILES = 20
 export const COMPACT_SHOW_HEADER_LINES = 20
 export const COMPACTED_OUTPUT_MARKER = '[output compacted: stdout (full output:'
+const COMPACTED_OUTPUT_LINE = /^\[output compacted: stdout \(full output: (.+)\)\]$/
+
+/** Return the spill path from one compaction marker line, or undefined. */
+export function parseCompactedOutputMarker(line) {
+  const match = COMPACTED_OUTPUT_LINE.exec(String(line ?? '').replace(/\r$/, ''))
+  return match === null ? undefined : match[1]
+}
+
+/** Return every spill path named by compaction marker lines in a result text. */
+export function extractCompactedOutputPaths(text) {
+  const paths = []
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const spillPath = parseCompactedOutputMarker(line)
+    if (spillPath !== undefined) paths.push(spillPath)
+  }
+  return paths
+}
 
 function splitOutputLines(text) {
   const normalized = String(text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
