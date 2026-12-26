@@ -457,6 +457,9 @@ test('isNetworkFailure includes timed-out network commands but excludes local an
   assert.equal(isNetworkFailure({
     stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
   }, { command: 'fetch', localPath: true }), false)
+  assert.equal(isNetworkFailure({
+    stdout: { text: 'fatal: Could not connect to server\n' }, stderr: { text: '' }, exitCode: 0,
+  }, { command: 'fetch' }), false)
   assert.equal(isSuccessfulResult(timedOut), false)
   assert.equal(isSuccessfulResult({ ...timedOut, exitCode: 0 }), false)
   assert.equal(isSuccessfulResult({ stdout: { text: '' }, stderr: { text: '' }, exitCode: 0 }), true)
@@ -466,8 +469,10 @@ test('buildFailureHints retry notes follow the final result state, not the outpu
   const succeededWithNetworkText = {
     stdout: { text: 'fatal: Could not connect to server\n' }, stderr: { text: '' }, exitCode: 0,
   }
-  assert.match(buildFailureHints(succeededWithNetworkText, { command: 'fetch', retried: true }),
-    /retried once and succeeded/)
+  const retried = buildFailureHints(succeededWithNetworkText, { command: 'fetch', retried: true })
+  assert.match(retried, /retried once and succeeded/)
+  assert.doesNotMatch(retried, /network connection failed/)
+  assert.equal(buildFailureHints(succeededWithNetworkText, { command: 'fetch' }), '')
   const timedOut = { stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true }
   assert.match(buildFailureHints(timedOut, { command: 'fetch', retried: true }),
     /retried once, still failing/)
@@ -478,6 +483,33 @@ test('buildFailureHints retry notes follow the final result state, not the outpu
     command: 'fetch', retried: true, proxyRetried: true, proxySource: 'system',
   }),
     /retried once via the detected proxy, still failing/)
+})
+
+test('buildFailureHints ignores failure-shaped content from a successful command', () => {
+  const diff = {
+    stdout: {
+      text: [
+        'diff --git a/x b/x',
+        "+error: unable to unlink old 'plugins/x.js': Invalid argument",
+        '+fatal: Authentication failed for https://example.com',
+        "+fatal: could not read Username for 'https://example.com': terminal prompts disabled",
+        '+remote: Permission denied to owner/repo.git',
+        "+fatal: unable to access 'https://example.com/': The requested URL returned error: 403",
+        '+some/dir: Permission denied',
+      ].join('\n'),
+    },
+    stderr: { text: '' },
+    exitCode: 0,
+  }
+  for (const command of ['diff', 'show', 'blame', 'fetch', 'push']) {
+    assert.equal(buildFailureHints(diff, {
+      mode: 'workspace-write', platform: 'win32', command,
+      assist: {
+        config: [], skipped: 'non-https-remote',
+        nonHttpsUrl: 'git@github.com:owner/repo.git', remoteName: 'origin',
+      },
+    }), '', command)
+  }
 })
 
 test('buildNetworkHint does not tell the model to prepend a manual proxy prefix', () => {
@@ -2530,31 +2562,57 @@ await testAsync('tool schema exposes the optional compact boolean', async () => 
   const { tool } = fakeDirectContext()
   assert.equal(tool.parameters.properties.compact.type, 'boolean')
   assert.match(tool.parameters.properties.compact.description, /compactOutput/)
-  assert.match(tool.description, /compacted by default/)
+  assert.match(tool.guidance.text, /compacted by default/)
 })
 
-test('routing prompt matches platform, limits, and config reality', () => {
-  let section
+test('routing guidance is attached to the tool and matches platform, limits, and config reality', () => {
+  let sectionCalls = 0
+  let tool
   apply({
     get: () => undefined,
-    systemPrompt: { section(value) { section = value } },
-    tools: { register() {} },
+    systemPrompt: { section() { sectionCalls += 1 } },
+    tools: { register(value) { tool = value } },
   }, {})
-  assert.equal(section.name, 'tool:git')
-  assert.match(section.text, /instead of a shell/)
-  assert.match(section.text, /exactly one of `args`, `queries`, or `chain`/)
-  assert.match(section.text, /compactOutput/)
-  assert.doesNotMatch(section.text, /stash-list|reflog-show|combine all/)
-  assert.match(section.text, /`push` uses `args` only when it stands alone/)
-  assert.doesNotMatch(section.text, /pull\/push\/ls-remote/)
+  assert.equal(sectionCalls, 0)
+  assert.equal(tool.guidance.section, 'tool:git')
+  assert.equal(tool.guidance.order, 'TOOL_PWSH')
+  const guidance = tool.guidance.text
+  assert.match(guidance, /Use the `git` tool instead of a shell for Git commands/)
+  assert.match(tool.description, /instead of pwsh or bash for Git/)
+  assert.ok(tool.description.includes('Pass exactly one of `args`'))
+  assert.ok(tool.description.includes('up to 4 independent read-only commands'))
+  assert.ok(tool.description.includes('up to 8 dependent local writes'))
+  assert.ok(guidance.includes('prefer one `queries` call for several independent read-only checks'))
+  assert.ok(guidance.includes('one `chain` call for dependent local writes'))
+  assert.ok(guidance.includes('A clean-worktree release fits in one chain'))
+  assert.ok(guidance.includes('never prepend `-c http.proxy=...`'))
+  assert.ok(guidance.includes('check remote refs read-only before retrying a destructive push'))
+  assert.match(guidance, /compacted by default/)
+  assert.doesNotMatch(guidance, /stash-list|reflog-show|combine all/)
+  assert.doesNotMatch(guidance, /pull\/push\/ls-remote/)
   if (process.platform === 'win32') {
-    assert.match(section.text, /up to 4 per call/)
-    assert.match(section.text, /up to 8 links in total/)
-    assert.match(section.text, /not rolled back/)
-    assert.match(section.text, /split them across further `queries` calls/)
+    assert.match(guidance, /A push retries once on a transient network failure/)
+    assert.match(guidance, /unless destructive/)
   } else {
-    assert.match(section.text, /`queries` and `chain` are unavailable/)
+    assert.ok(guidance.includes('`queries` and `chain` are unavailable'))
   }
+})
+
+test('git tool schema and guidance stay within the context budget', () => {
+  let tool
+  apply({
+    get: () => undefined,
+    systemPrompt: { section() {} },
+    tools: { register(value) { tool = value } },
+  }, {})
+  const schema = JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.parameters })
+  const schemaTokens = Math.ceil(schema.length / 4) + 4
+  const guidanceTokens = Math.ceil(tool.guidance.text.length / 4)
+  const budget = process.platform === 'win32' ? 1250 : 1150
+  assert.ok(
+    schemaTokens + guidanceTokens <= budget,
+    `git tool prompt uses ${schemaTokens + guidanceTokens} tokens, over the ${budget}-token budget`,
+  )
 })
 
 // --- L. chain with an optional trailing push --------------------------------
@@ -3115,26 +3173,38 @@ test('resolveWorkspaceLabelRepair defaults to detect and normalizes values', () 
   assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'nope' }), 'detect')
 })
 
-test('isWorkspaceLabelFailure recognizes label denials only in confined Windows workspace-write', () => {
+test('isWorkspaceLabelFailure recognizes label denials only on failed confined Windows workspace-write runs', () => {
   const unlink = {
     stdout: { text: '' },
     stderr: { text: "error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+    exitCode: 1,
   }
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'win32' }), true)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'linux' }), false)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'danger-full-access', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'read-only', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure({
-    stdout: { text: '' }, stderr: { text: 'fatal: Authentication failed for https://example.com\n' },
+    stdout: { text: '' }, stderr: { text: 'fatal: Authentication failed for https://example.com\n' }, exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure({
     stdout: { text: '' },
     stderr: { text: "error: unable to create file 'a.txt': Permission denied\n" },
+    exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), true)
   assert.equal(isWorkspaceLabelFailure({
     stdout: { text: "N_E_0_error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
     stderr: { text: '' },
+    exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), true)
+  assert.equal(isWorkspaceLabelFailure({
+    stdout: { text: "diff --git a/x b/x\n+error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+    stderr: { text: '' },
+    exitCode: 0,
+  }, { mode: 'workspace-write', platform: 'win32' }), false)
+  assert.equal(isWorkspaceLabelFailure({
+    ...unlink,
+    exitCode: 0,
+  }, { mode: 'workspace-write', platform: 'win32' }), false)
 })
 
 test('buildWorkspaceLabelHint points at the repair skill and config', () => {
@@ -3158,6 +3228,25 @@ if (process.platform === 'win32') {
     const off = fakeSandboxContext([failure], 'workspace-write', { workspaceLabelRepair: 'off' })
     const offText = await off.tool.execute({ args: ['switch', 'main'] }, {})
     assert.doesNotMatch(offText, /windows-workspace-write-repair/)
+  })
+
+  await testAsync('apply keeps a successful diff free of failure hints', async () => {
+    const diff = {
+      stdout: {
+        text: 'diff --git a/x b/x\n'
+          + "+error: unable to unlink old 'plugins/x.js': Invalid argument\n"
+          + '+fatal: Authentication failed for https://example.com\n'
+          + '+remote: Permission denied to owner/repo.git\n'
+          + "+fatal: unable to access 'https://example.com/': The requested URL returned error: 403\n",
+      },
+      stderr: { text: '' },
+      exitCode: 0,
+    }
+    const { tool } = fakeSandboxContext([diff], 'workspace-write', { workspaceLabelRepair: 'detect' })
+    const text = await tool.execute({ args: ['diff'] }, {})
+    assert.match(text, /unable to unlink old/)
+    assert.doesNotMatch(text, /\[hint:/)
+    assert.doesNotMatch(text, /\[note:/)
   })
 }
 

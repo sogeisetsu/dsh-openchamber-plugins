@@ -8,7 +8,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.9.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.9.4**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -113,7 +113,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。末尾 `push` 支持单次 `pushProxy` 字段（不写入 Git 配置），并且和独立 `push` 一样，在瞬时网络失败且有可用代理时自动重试一次，破坏性 push 除外；重试最多让本次调用多花一次尝试的时间，跳过破坏性重试不增加时间。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 仍失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
-- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
+- 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。失败提示只根据失败的命令结果生成，成功输出里看起来像报错的文本（例如 `git diff` / `log` / `show` 的内容）不会追加提示；重试成功与部分成功说明除外。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
 ## 源码布局
 

@@ -8,6 +8,7 @@
 import { resolve } from 'node:path'
 import { repairWorkspaceLabels } from '../assets/repair-workspace-labels.mjs'
 import { runHostGit } from './credentials.js'
+import { isSuccessfulResult } from './hints.js'
 import { isInside } from './shell.js'
 
 const WORKSPACE_LABEL_FAILURE_PATTERNS = [
@@ -25,6 +26,7 @@ export const WORKTREE_MUTATING_COMMANDS = new Set([
 export function isWorkspaceLabelFailure(result, context = {}) {
   const { mode, platform = process.platform } = context
   if (platform !== 'win32' || mode !== 'workspace-write') return false
+  if (isSuccessfulResult(result)) return false
   const stdout = typeof result?.stdout?.text === 'string' ? result.stdout.text : ''
   const stderr = typeof result?.stderr?.text === 'string' ? result.stderr.text : ''
   const text = `${stdout}\n${stderr}`

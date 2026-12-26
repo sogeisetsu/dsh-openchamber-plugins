@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.2.4 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
+| `dsh-git-operations` | 2.9.4 | 2.9.3 → **2.9.4** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -160,6 +160,21 @@ Not in any `v*` tag yet.
   `dsh-git-compact-*.txt` files inside the user's real system temp directory
   as well as the shell temp root, verified with realpath containment. README
   current-version lines are synced to 2.9.2.
+- `dsh-git-operations` 2.9.3 shrinks the model-facing prompt with no runtime
+  behavior change: the standalone `tool:git` system-prompt section becomes the
+  tool's `guidance` (rendered only while the tool is available), the tool and
+  parameter descriptions state each rule once, and the two bundled skill
+  descriptions fit DSH's 500-character skill-catalog cap. Under DSH's
+  heuristic, the fixed prompt cost drops from about 1,993 to 1,398 tokens on
+  Windows. README current-version lines are synced to 2.9.3.
+- `dsh-git-operations` 2.9.4 stops failure hints from classifying successful
+  command output: text-based diagnostics (workspace-label hint,
+  sandbox/403/auth/non-HTTPS hints, credential hints, and network-failure
+  text) now require a failed result, so error-shaped text in `git diff` /
+  `log` / `show` / `blame` output no longer appends `[hint: ...]`.
+  Retry-success, push-retry, and partial-push notes remain on successful runs;
+  real failures keep their hints. README current-version lines are synced to
+  2.9.4.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds

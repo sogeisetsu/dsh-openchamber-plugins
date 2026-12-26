@@ -67,6 +67,7 @@ test('candidate describes a bundled, model- and user-invocable skill', () => {
   assert.equal(CANDIDATE.invocation.modelInvocable, true)
   assert.equal(CANDIDATE.invocation.userInvocable, true)
   assert.ok(CANDIDATE.description.length > 40)
+  assert.ok(CANDIDATE.description.length <= 500, 'description must fit DSH catalogDescriptionMaxLength')
   assert.match(CANDIDATE.description, /git/)
 })
 

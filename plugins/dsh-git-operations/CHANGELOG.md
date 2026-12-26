@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.9.4 — 2026-12-27
+
+- **Failure hints ignore successful command output.** Text-based failure
+  classification now requires a failed result: `buildFailureHints()` gates its
+  local-transport, sandbox-path, 403, non-HTTPS, and authentication-text
+  hints; `isNetworkFailure()` ignores successful runs; both
+  `buildCredentialHint()` call sites skip successful runs; and
+  `isWorkspaceLabelFailure()` ignores results that exited 0. Successful
+  `git diff` / `log` / `show` / `blame` output containing error-shaped text
+  (for example `unable to unlink old ...`, `Authentication failed`, `403`, or
+  `Permission denied`) no longer appends `[hint: ...]` blocks. Retry-success,
+  push-retry, and partial-push notes still appear on successful runs, and real
+  failures keep the same hints.
+
+## 2.9.3 — 2026-12-27
+
+- **Smaller model-facing prompt; no runtime behavior changed.** The standalone
+  `tool:git` system-prompt section is now the `git` tool's `guidance`
+  (`section: "tool:git"`, order `TOOL_PWSH`), so DSH renders it only while the
+  scope can call the tool. The tool description, parameter descriptions, and
+  guidance were deduplicated while keeping the command allowlists, batch/chain
+  limits, push-retry and destructive-push exceptions, sandbox escalation, and
+  compaction rules. The bundled skill descriptions were shortened to fit DSH's
+  500-character skill-catalog cap (`git-usage-report`: 565 → 351 characters;
+  `windows-workspace-write-repair`: 878 → 466), preserving their trigger
+  phrases and the full-access approval requirement. Under DSH's
+  4-characters/token estimate, the fixed prompt cost for the tool schema,
+  guidance, and both skill catalog entries drops from about 1,993 to 1,398
+  tokens on Windows, and a test now guards the schema+guidance budget.
+
 ## 2.9.2 — 2026-12-26
 
 - **The usage report leads with actual usage; compaction is supporting

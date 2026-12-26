@@ -116,11 +116,12 @@ export function isSuccessfulResult(result) {
     && result.sandbox?.runnerFailed !== true
 }
 
-/** True when output names a transient network failure or a network command timed out. */
+/** True when a failed run names a transient network failure or a network command timed out. */
 export function isNetworkFailure(result, context = {}) {
   const { command, localPath = false } = context
   if (localPath === true || !NETWORK_COMMANDS.has(command)) return false
   if (result?.timedOut === true) return true
+  if (isSuccessfulResult(result)) return false
   const stdout = typeof result?.stdout?.text === 'string' ? result.stdout.text : ''
   const stderr = typeof result?.stderr?.text === 'string' ? result.stderr.text : ''
   return isTransientNetworkFailure(`${stdout}\n${stderr}`)
@@ -210,18 +211,21 @@ export function buildFailureHints(result, context = {}) {
   const stdout = typeof result.stdout?.text === 'string' ? result.stdout.text : ''
   const stderr = typeof result.stderr?.text === 'string' ? result.stderr.text : ''
   const text = `${stdout}\n${stderr}`
+  // Content from a successful command (for example `git diff`) is not a
+  // diagnostic: never classify failure signatures out of its stdout/stderr.
+  const failed = !isSuccessfulResult(result)
   const denied = result.sandbox?.denied === true
-  const localTransportFailed = localPath && LOCAL_TRANSPORT_FAILURE.test(text)
+  const localTransportFailed = failed && localPath && LOCAL_TRANSPORT_FAILURE.test(text)
   const lines = []
 
   if (confined && localTransportFailed) lines.push(buildLocalTransportHint(localPaths))
 
-  if (confined) {
+  if (confined && failed) {
     const sandboxHint = buildSandboxPathHint(text, denied)
     if (sandboxHint !== undefined) lines.push(sandboxHint)
   }
 
-  const noPermissionHint = buildNoPermissionHint(text)
+  const noPermissionHint = failed ? buildNoPermissionHint(text) : undefined
   if (noPermissionHint !== undefined) lines.push(noPermissionHint)
 
   const networkFailed = isNetworkFailure(result, { command, localPath })
@@ -234,11 +238,11 @@ export function buildFailureHints(result, context = {}) {
 
   // buildCredentialHint already supplied the concrete set-url command when it
   // matched a helper failure; do not print the same advice twice.
-  if (confined && assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
+  if (failed && confined && assist?.skipped === 'non-https-remote' && NETWORK_COMMANDS.has(command) && !credentialHintAdded) {
     lines.push(`[hint: the remote is not HTTPS, so the Host cannot inject a credential; for SSH use your agent/key, or switch the push URL to HTTPS: ${pushUrlAdvice(assist)}.]`)
   }
 
-  if (confined && !localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
+  if (failed && confined && !localTransportFailed && noPermissionHint === undefined && !credentialHintAdded
       && (AUTH_FAILURE.test(text) || HELPER_FAILURE.test(text))) {
     lines.push('[hint: authentication failed: the sandboxed Git credential helper cannot start (sh.exe cannot create its signal pipe). Save a credential for the host in a full-access session and check that the token is valid; a 403 is a permission problem, not an authentication failure.]')
   }
