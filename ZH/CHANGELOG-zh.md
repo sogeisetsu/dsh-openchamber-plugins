@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.1 | 2.9.0 → **2.9.1** |
+| `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -96,6 +96,12 @@
   `git-usage-report` 说明 Node 退出码 4 的触发条件，以及重试计数只依赖
   `[push-retry:` 标记、与 attempt 行格式无关。工具运行行为未变。README
   当前版本行同步为 2.9.1。
+- `dsh-git-operations` 2.9.2 把使用报告中的 `Output compaction` 小节移回
+  `Push proxy retries` 之后，并要求模型先讲调用量、主要模式和最大错误类，
+  不再让压缩总结打头；同时修复 DSH 会话临时目录下 spill 节省估算：分析器
+  现在接受用户真实系统临时目录（以及 shell 会话临时目录）内的常规
+  `dsh-git-compact-*.txt` 文件，并用 realpath containment 校验。README
+  当前版本行同步为 2.9.2。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流

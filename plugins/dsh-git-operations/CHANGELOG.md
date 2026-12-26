@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.9.2 — 2026-12-26
+
+- **The usage report leads with actual usage; compaction is supporting
+  detail.** `Output compaction` again comes after `Push proxy retries`
+  instead of opening the report, and `git-usage-report` now tells the model
+  to open with call volume, dominant modes, and the largest error class,
+  mentioning compaction only as at most one short clause. Compaction counts,
+  limitations, and savings stay in that section.
+- **Spill token-savings estimation works under DSH's sandboxed shell temp.**
+  The analyzer previously accepted only spills directly inside the analyzer
+  process's `os.tmpdir()`. DSH's shell tooling points `TEMP`/`TMP` at a
+  per-session temp subdirectory while the Host git tool writes spills to the
+  real user temp directory, so Host spills were rejected as unreadable. Spill
+  lookup now accepts regular `dsh-git-compact-*.txt` files contained in the
+  user's system temp directory (`%LOCALAPPDATA%\Temp` on Windows, `/tmp` on
+  POSIX) or the shell session temp directory, verified with realpath
+  containment, while still rejecting missing, expired, oversized, symlinked,
+  or out-of-temp files. README current-version lines are synced to 2.9.2.
+
 ## 2.9.1 — 2026-12-26
 
 - **Bundled skill guidance fixes; no runtime or tool behavior changed.**

@@ -8,7 +8,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
-Current version: **2.9.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.9.2** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start

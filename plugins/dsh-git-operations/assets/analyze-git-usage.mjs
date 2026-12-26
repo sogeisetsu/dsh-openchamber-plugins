@@ -240,39 +240,81 @@ const COMPACTION_SPILL_PREFIX = 'dsh-git-compact-'
 const COMPACTION_SPILL_SUFFIX = '.txt'
 const COMPACTION_SPILL_MAX_BYTES = 4 * 1024 * 1024
 
-function samePath(left, right) {
-  const first = path.resolve(left)
-  const second = path.resolve(right)
-  return process.platform === 'win32' ? first.toLowerCase() === second.toLowerCase() : first === second
-}
-
-function tempDirectory() {
-  try {
-    return realpathSync(os.tmpdir())
-  } catch {
-    return path.resolve(os.tmpdir())
-  }
+function isInsidePath(root, target) {
+  const from = path.resolve(root)
+  const to = path.resolve(target)
+  const relative = path.relative(
+    process.platform === 'win32' ? from.toLowerCase() : from,
+    process.platform === 'win32' ? to.toLowerCase() : to,
+  )
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
 }
 
 /**
- * Read one compaction spill only when it is a regular file directly inside the
- * system temp directory with the plugin's spill name. Missing, expired,
- * oversized, symlinked, or path-escaping spills return undefined and are
- * reported as unreadable instead of being guessed.
+ * Directories that may contain compaction spills written by the Host.
+ *
+ * The analyzer usually runs inside a DSH shell whose TEMP/TMP points at a
+ * per-session sandbox temp subdirectory, while the git tool (Host process)
+ * writes spills into the user's real temp directory. Both roots are valid;
+ * only regular files inside them are ever read.
  */
-function readCompactionSpill(spillPath) {
-  if (typeof spillPath !== 'string' || spillPath.trim() === '') return undefined
-  if (!path.isAbsolute(spillPath)) return undefined
+export function compactionSpillRoots() {
+  const candidates = [os.tmpdir()]
+  const home = os.homedir()
+  if (process.platform === 'win32') {
+    if (typeof process.env.LOCALAPPDATA === 'string' && process.env.LOCALAPPDATA.trim() !== '') {
+      candidates.push(path.join(process.env.LOCALAPPDATA, 'Temp'))
+    }
+    if (home !== '') candidates.push(path.join(home, 'AppData', 'Local', 'Temp'))
+  } else {
+    candidates.push('/tmp', '/var/tmp')
+  }
+  const roots = []
+  const seen = new Set()
+  for (const candidate of candidates) {
+    let resolved
+    try {
+      resolved = realpathSync(candidate)
+    } catch {
+      continue
+    }
+    let isDirectory = false
+    try {
+      isDirectory = statSync(resolved).isDirectory()
+    } catch {
+      isDirectory = false
+    }
+    if (!isDirectory) continue
+    const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved
+    if (seen.has(key)) continue
+    seen.add(key)
+    roots.push(resolved)
+  }
+  return roots
+}
+
+/**
+ * Read one compaction spill only when it is a regular file inside a system
+ * temp root with the plugin's spill name. Missing, expired, oversized,
+ * symlinked, or path-escaping spills return undefined and are reported as
+ * unreadable instead of being guessed.
+ */
+export function isCompactionSpillPath(spillPath, roots = compactionSpillRoots()) {
+  if (typeof spillPath !== 'string' || spillPath.trim() === '') return false
+  if (!path.isAbsolute(spillPath)) return false
   const base = path.basename(spillPath)
-  if (!base.startsWith(COMPACTION_SPILL_PREFIX) || !base.endsWith(COMPACTION_SPILL_SUFFIX)) return undefined
-  const root = tempDirectory()
-  if (!samePath(path.dirname(spillPath), root)) return undefined
-  const candidate = path.join(root, base)
+  if (!base.startsWith(COMPACTION_SPILL_PREFIX) || !base.endsWith(COMPACTION_SPILL_SUFFIX)) return false
+  return roots.some((root) => isInsidePath(root, spillPath))
+}
+
+function readCompactionSpill(spillPath) {
+  const roots = compactionSpillRoots()
+  if (!isCompactionSpillPath(spillPath, roots)) return undefined
   try {
-    const stats = lstatSync(candidate)
+    const stats = lstatSync(spillPath)
     if (!stats.isFile() || stats.size > COMPACTION_SPILL_MAX_BYTES) return undefined
-    const real = realpathSync(candidate)
-    if (!samePath(path.dirname(real), root)) return undefined
+    const real = realpathSync(spillPath)
+    if (!roots.some((root) => isInsidePath(root, real))) return undefined
     return readFileSync(real, 'utf8')
   } catch {
     return undefined
@@ -874,38 +916,6 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
         ? `plugin default${setting.profile ? ` (profile \`${setting.profile}\` sets no \`compactOutput\`)` : ''}`
         : `unconfirmed — ${setting.note}`
 
-  push('## Output compaction', '')
-  if (setting.value === null) {
-    push(`The effective \`compactOutput\` could not be confirmed (source: ${settingSource}). The plugin default is \`true\`, but profile configuration may override it; inspect the \`git-tool\` row's \`compactOutput\` in the current profile, or pass \`--compact-output true|false\` to this report.`, '')
-  } else if (setting.value === true) {
-    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`true\` (source: ${settingSource}).`)
-    push('Effect: in `args` / `queries`, long `status` / `log` / `diff` / `show` output is compacted by default — the model receives a summary and the full original text goes to a temp spill file; pass `compact: false` on one call to disable it; `chain` does not support compaction.', '')
-  } else {
-    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`false\` (source: ${settingSource}).`)
-    push('Effect: output is not compacted by default; only `args` / `queries` calls that explicitly pass `compact: true` are compacted, and omitting `compact` returns raw output; `chain` does not support compaction.', '')
-  }
-
-  if (compactionStats.compactableCalls === 0) {
-    push('In this window there were no compactable calls (successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), so no compaction was observed and no token savings could be estimated.', '')
-  } else {
-    push(`In this window, compactable calls (successful \`args\` / \`queries\` calls containing at least one \`status\` / \`log\` / \`diff\` / \`show\` command) totaled ${compactionStats.compactableCalls}: explicit \`compact: true\` ${compactionStats.explicitTrue}, explicit \`compact: false\` ${compactionStats.explicitFalse}, \`compact\` omitted ${compactionStats.omitted}. Actual compaction markers appeared in ${compactionStats.compactedResults} result(s) / ${compactionStats.compactedOutputs} output segment(s); ${compactionStats.omittedCompacted} omitted-parameter call(s) were compacted in practice.`)
-    if (compactionStats.compactedOutputs === 0) {
-      push('No compacted output was found in this window, so there is no token-savings estimate.', '')
-    } else if (compactionStats.estimatedSamples === 0) {
-      push(`Token savings could not be estimated: the ${compactionStats.unreadableSpills} spill file(s) named by compacted results were missing, expired, unreadable, or outside the temp directory (this does not mean nothing was saved).`, '')
-    } else {
-      const average = Math.round(compactionStats.estimatedTokensSaved / compactionStats.estimatedSamples)
-      push(`Estimated token savings from ${compactionStats.estimatedSamples} of ${compactionStats.compactedOutputs} compacted output(s) with a readable spill: about ${compactionStats.estimatedTokensSaved} tokens (average ${average} per sample; ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate, not an official tokenizer).${compactionStats.unreadableSpills > 0 ? ` ${compactionStats.unreadableSpills} spill file(s) could not be read (missing, expired, or invalid) and were not counted.` : ''}`, '')
-    }
-  }
-  push('Archives do not record the setting in force at call time, so the omitted row is labeled with the current setting; the observed compacted count is read from the result markers.', '')
-  table(['Usage', 'Calls'], [
-    ['explicit `compact: true`', compactionStats.explicitTrue],
-    ['explicit `compact: false`', compactionStats.explicitFalse],
-    [`\`compact\` omitted (current setting: ${setting.value === null ? 'unconfirmed' : setting.value ? 'on' : 'off'}; compacted in practice: ${compactionStats.omittedCompacted})`, compactionStats.omitted],
-  ])
-  push('', '> Scope: successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command; `chain` does not support compaction and is excluded; failed calls are excluded. Token estimates pair each compaction marker with its command block and compare the spill file against the model-facing block; missing or expired spills are skipped and reported, never guessed.', '')
-
   push('## Mode split', '')
   table(['Mode', 'Calls', 'Share', 'Errors'], [...modeStats.entries()]
     .sort((left, right) => right[1].calls - left[1].calls)
@@ -955,6 +965,38 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     ['push auto-retry success rate', rate(summary.push.autoRetrySuccessRate)],
   ])
   push('', 'Manual prefixes are counted from `args` tokens (`-c http.proxy=...`). Auto-retries are parsed from the stable `[push-retry:` line in tool results, so calls recorded before plugin 2.8.0 have no markers. A chain `pushProxy` is a separate parameter and is not counted as a manual prefix.', '')
+
+  push('## Output compaction', '')
+  if (setting.value === null) {
+    push(`The effective \`compactOutput\` could not be confirmed (source: ${settingSource}). The plugin default is \`true\`, but profile configuration may override it; inspect the \`git-tool\` row's \`compactOutput\` in the current profile, or pass \`--compact-output true|false\` to this report.`, '')
+  } else if (setting.value === true) {
+    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`true\` (source: ${settingSource}).`)
+    push('Effect: in `args` / `queries`, long `status` / `log` / `diff` / `show` output is compacted by default — the model receives a summary and the full original text goes to a temp spill file; pass `compact: false` on one call to disable it; `chain` does not support compaction.', '')
+  } else {
+    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`false\` (source: ${settingSource}).`)
+    push('Effect: output is not compacted by default; only `args` / `queries` calls that explicitly pass `compact: true` are compacted, and omitting `compact` returns raw output; `chain` does not support compaction.', '')
+  }
+
+  if (compactionStats.compactableCalls === 0) {
+    push('In this window there were no compactable calls (successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), so no compaction was observed and no token savings could be estimated.', '')
+  } else {
+    push(`In this window, compactable calls (successful \`args\` / \`queries\` calls containing at least one \`status\` / \`log\` / \`diff\` / \`show\` command) totaled ${compactionStats.compactableCalls}: explicit \`compact: true\` ${compactionStats.explicitTrue}, explicit \`compact: false\` ${compactionStats.explicitFalse}, \`compact\` omitted ${compactionStats.omitted}. Actual compaction markers appeared in ${compactionStats.compactedResults} result(s) / ${compactionStats.compactedOutputs} output segment(s); ${compactionStats.omittedCompacted} omitted-parameter call(s) were compacted in practice.`)
+    if (compactionStats.compactedOutputs === 0) {
+      push('No compacted output was found in this window, so there is no token-savings estimate.', '')
+    } else if (compactionStats.estimatedSamples === 0) {
+      push(`Token savings could not be estimated: the ${compactionStats.unreadableSpills} spill file(s) named by compacted results were missing, expired, unreadable, or outside the temp directory (this does not mean nothing was saved).`, '')
+    } else {
+      const average = Math.round(compactionStats.estimatedTokensSaved / compactionStats.estimatedSamples)
+      push(`Estimated token savings from ${compactionStats.estimatedSamples} of ${compactionStats.compactedOutputs} compacted output(s) with a readable spill: about ${compactionStats.estimatedTokensSaved} tokens (average ${average} per sample; ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate, not an official tokenizer).${compactionStats.unreadableSpills > 0 ? ` ${compactionStats.unreadableSpills} spill file(s) could not be read (missing, expired, or invalid) and were not counted.` : ''}`, '')
+    }
+  }
+  push('Archives do not record the setting in force at call time, so the omitted row is labeled with the current setting; the observed compacted count is read from the result markers.', '')
+  table(['Usage', 'Calls'], [
+    ['explicit `compact: true`', compactionStats.explicitTrue],
+    ['explicit `compact: false`', compactionStats.explicitFalse],
+    [`\`compact\` omitted (current setting: ${setting.value === null ? 'unconfirmed' : setting.value ? 'on' : 'off'}; compacted in practice: ${compactionStats.omittedCompacted})`, compactionStats.omitted],
+  ])
+  push('', '> Scope: successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command; `chain` does not support compaction and is excluded; failed calls are excluded. Token estimates pair each compaction marker with its command block and compare the spill file against the model-facing block; missing or expired spills are skipped and reported, never guessed.', '')
 
   if (summary.days.length > 0) {
     push('## By day', '')

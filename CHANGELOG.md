@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.1 | 2.9.0 → **2.9.1** |
+| `dsh-git-operations` | 2.9.2 | 2.9.1 → **2.9.2** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -120,6 +120,14 @@ Not in any `v*` tag yet.
   behavior accurately; `git-usage-report` describes Node exit code 4 and the
   attempt-marker-independent `[push-retry:` retry counts accurately. No tool
   runtime behavior changed. README current-version lines are synced to 2.9.1.
+- `dsh-git-operations` 2.9.2 moves the usage report's `Output compaction`
+  section back after `Push proxy retries` and tells the model to lead with
+  call volume, dominant modes, and the largest error class instead of the
+  compaction summary. It also fixes spill token-savings estimation under
+  DSH's per-session shell temp: the analyzer now accepts regular
+  `dsh-git-compact-*.txt` files inside the user's real system temp directory
+  as well as the shell temp root, verified with realpath containment. README
+  current-version lines are synced to 2.9.2.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds

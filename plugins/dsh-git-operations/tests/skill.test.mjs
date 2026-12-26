@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -127,7 +127,13 @@ test('subpath skill rows export localized display metadata', () => {
 })
 
 if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSync === 'function') {
-  const { runAnalyzer, resolveEffectiveCompactOutput, estimateTokens } = await import('../assets/analyze-git-usage.mjs')
+  const {
+    runAnalyzer,
+    resolveEffectiveCompactOutput,
+    estimateTokens,
+    compactionSpillRoots,
+    isCompactionSpillPath,
+  } = await import('../assets/analyze-git-usage.mjs')
 
   function withProfileEnvUnset(fn) {
     const saved = process.env.DSH_PROFILE
@@ -271,7 +277,8 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       assert.match(summary.errors[0].message, /only a final push/)
       let markdown = ''
       withProfileEnvUnset(() => runAnalyzer(['--home', home, '--since', '2000-01-01'], (text) => { markdown += text }))
-      assert.ok(markdown.indexOf('## Output compaction') < markdown.indexOf('## Mode split'))
+      assert.ok(markdown.indexOf('## Mode split') < markdown.indexOf('## Output compaction'))
+      assert.ok(markdown.indexOf('## Push proxy retries') < markdown.indexOf('## Output compaction'))
       assert.match(markdown, /could not be confirmed/)
       assert.match(markdown, /`compact` omitted \(current setting: unconfirmed; compacted in practice: 1\) \| 1/)
       assert.match(markdown, /Token savings could not be estimated: the 1 spill file\(s\)/)
@@ -442,8 +449,7 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
   test('analyzer refuses spill markers outside the system temp directory', () => {
     const home = mkdtempSync(join(tmpdir(), 'git-usage-outside-'))
     try {
-      const outside = join(home, 'dsh-git-compact-outside.txt')
-      writeFileSync(outside, 'secret text that must not be read\n'.repeat(50))
+      const outside = join(process.cwd(), 'dsh-git-compact-outside.txt')
       const now = Date.now()
       const text = (value) => ({ type: 'text', text: value })
       writeSession(home, [
@@ -465,6 +471,52 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       rmSync(home, { recursive: true, force: true })
     }
   })
+
+  test('compaction spill paths are limited to temp roots and spill names', () => {
+    const root = tmpdir()
+    assert.equal(isCompactionSpillPath(join(root, 'nested', 'dsh-git-compact-x.txt'), [root]), true)
+    assert.equal(isCompactionSpillPath(join(root, '..', 'dsh-git-compact-x.txt'), [root]), false)
+    assert.equal(isCompactionSpillPath(join(root, 'other.txt'), [root]), false)
+    assert.equal(isCompactionSpillPath('relative/dsh-git-compact-x.txt', [root]), false)
+  })
+
+  if (process.platform === 'win32') {
+    test('analyzer reads Host spills from the real user temp root when the shell has a session temp', () => {
+      const fakeLocal = mkdtempSync(join(tmpdir(), 'git-usage-localappdata-'))
+      const realTemp = join(fakeLocal, 'Temp')
+      mkdirSync(realTemp, { recursive: true })
+      const spill = join(realTemp, 'dsh-git-compact-host-spill.txt')
+      writeFileSync(spill, `commit 1\nAuthor: Tester\n${'x'.repeat(800)}\n`)
+      const home = mkdtempSync(join(tmpdir(), 'git-usage-host-temp-'))
+      const savedLocal = process.env.LOCALAPPDATA
+      process.env.LOCALAPPDATA = fakeLocal
+      try {
+        assert.ok(
+          compactionSpillRoots().some((root) => root.toLowerCase() === realpathSync(realTemp).toLowerCase()),
+          'LOCALAPPDATA\\Temp is a recognized spill root',
+        )
+        const now = Date.now()
+        const text = (value) => ({ type: 'text', text: value })
+        writeSession(home, [
+          { type: 'session', time: now - 4_000, cwd: 'X:\\work' },
+          { type: 'tool/call', time: now - 3_000, data: { name: 'git', callId: 'c1', arguments: JSON.stringify({ args: ['log', '-5'] }) } },
+          { type: 'tool/result', time: now - 2_000, data: { message: { toolCallId: 'c1', content: [text(`commit 1 subject\n[output compacted: stdout (full output: ${spill})]`)] } } },
+        ])
+        let output = ''
+        withProfileEnvUnset(() => runAnalyzer(['--json', '--home', home, '--since', '2000-01-01'], (value) => { output += value }))
+        const summary = JSON.parse(output)
+        assert.equal(summary.compaction.compactedOutputs, 1)
+        assert.equal(summary.compaction.unreadableSpills, 0)
+        assert.equal(summary.compaction.estimatedSamples, 1)
+        assert.ok(summary.compaction.estimatedTokensSaved > 0)
+      } finally {
+        if (savedLocal === undefined) delete process.env.LOCALAPPDATA
+        else process.env.LOCALAPPDATA = savedLocal
+        rmSync(home, { recursive: true, force: true })
+        rmSync(fakeLocal, { recursive: true, force: true })
+      }
+    })
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`)
