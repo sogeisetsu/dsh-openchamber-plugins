@@ -120,20 +120,23 @@ the clipboard.
   top-level rows add up to the shown total and first-token wait + generation
   equal model time. Each row uses the same locale units and flooring as the
   header. First-token wait and generation time are read from the durable
-  `assistant/attempt` and `assistant/message` compact streams in the Session
-  event window, the same source the shipped statistics view uses, because the
-  Chat snapshot drops its live first-token reading when a Step settles. Under
-  model time the two sub-rows (indented first-token wait and generation time)
-  appear whenever every model Step of the turn carries the stream timing; a
-  Chat snapshot reading is kept as the fallback when the event window is
-  unavailable.
+  `step/start`, `assistant/attempt`, and `assistant/message` events in the
+  Session event window, the same source the shipped statistics view uses.
+  DSH 0.3.0-rc.2 removed `finalNode.timing` from the Chat snapshot (see the
+  `v0.3.0-rc.2/chat-session-stats` upgrade guide), so model time is no longer
+  present on the snapshot either, and the snapshot also drops its live
+  first-token reading when a Step settles. Under model time the two sub-rows
+  (indented first-token wait and generation time) appear whenever every model
+  Step of the turn carries the stream timing; a Chat snapshot timing from DSH
+  <= 0.3.0-rc.1 is kept as the fallback when the event window is unavailable.
 - **Output speed**: when every model Step also reports provider usage, the
   dialog adds an indented `输出速度（TPS）` / `Tokens per second (TPS)` row
   formatted like `45 tok/s`. It divides the summed `usage.outputTokens` over
   the summed first-token → assistant-message generation time with the shipped
   statistics rounding (whole tokens from ten up, one decimal below); any Step
-  without a recorded token count hides the row. The Chat snapshot's per-Step
-  `usage` is used when the durable event window is unavailable.
+  without a recorded token count hides the row. The durable event window is
+  the current source; the Chat snapshot's per-Step `usage` is used only on DSH
+  <= 0.3.0-rc.1 when the event window is unavailable.
 - **Copy answer as image**: the picture button in the footer copies the
   closing assistant answer (headings, paragraphs, lists, code blocks, tables,
   math, images and inline SVG), not reasoning content, tool calls, or the
@@ -166,7 +169,7 @@ in the package's `client.js`; their Host halves are no-op rows.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
 `conversation.chat.markdown.fence`, intercepts code fences), so the DOM seams
-are verified against the shipped `0.3.0-rc.4` sources:
+are verified against the shipped `0.4.0-rc.1` sources:
 
 - Scope: the nearest `[data-chat-flow-kind]` ancestor must be
   `assistant-step` (ChatNodeSeat). User messages render plain text (no
@@ -208,11 +211,12 @@ inserted.
   without it keeps the table and footer features.
 - The answer footer also subscribes to the Session binding's `eventSource`
   (through the Client `sessions` service, resolved lazily) to fold durable
-  Assistant streams into first-token and generation timings and output-token
-  counts; when that service or window is absent it falls back to the Chat
-  snapshot's timing and usage, so the top-level rows still render. The duration
+  Assistant events into model, first-token, and generation timings and
+  output-token counts; when that service or window is absent it falls back to
+  the Chat snapshot's timing and usage on DSH <= 0.3.0-rc.1. The duration
   itself comes from the turn's `turn/start` and `turn/end` times, falling back
-  to the snapshot's turn timings.
+  to `snapshot.timeline.turns` (or `snapshot.legacy.turnTimings` on DSH
+  <= 0.3.0-rc.1).
 - Each subcomponent row exports its own `locale/*.json` display metadata and
   icon, so the Plugins page shows a title and description for every row.
 

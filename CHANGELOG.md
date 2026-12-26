@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
 | `dsh-git-operations` | 2.9.6 | 1.4.3 → **2.9.6** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
-| `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
+| `dsh-markdown-table-to-clipboard` | 0.5.8 | 0.1.1 → **0.5.8** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.17 | 2.4.2 → **2.4.17** |
 | `dsh-selection-tools` | 0.5.47 | 0.5.25 → **0.5.47** |
