@@ -26,7 +26,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
-| `dsh-git-operations` | 2.9.4 | 1.4.3 → **2.9.4** |
+| `dsh-git-operations` | 2.9.5 | 1.4.3 → **2.9.5** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
@@ -35,6 +35,11 @@
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
+- `dsh-git-operations` 2.9.5 不再把 `push`、`fetch`、`pull`、`ls-remote`
+  仓库参数之后的单边 refspec 当成后台本地路径。带 `refs/tags/...` 或
+  `refs/heads/...` 的非破坏性 push 遇瞬时网络失败时，会重新通过可用代理自动
+  重试一次，并输出正常的重试标记与检测到代理的提示；本地路径仓库仍保持
+  本地传输分类。
 - `dsh-model-favorites` 2.4.17 把模型目录徽章移出输入框触发按钮：按钮只显示
   提供商、模型名与思考档位，菜单行继续在模型名后显示 OpenCode Go 的额度倍率、
   `Free` 等提供商徽章。

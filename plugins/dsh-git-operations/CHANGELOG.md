@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.9.5 — 2026-12-27
+
+- **One-sided refspecs no longer hide push retries.** `localPathTargets()` now
+  checks only the repository positional of `push`, `fetch`, `pull`, and
+  `ls-remote` for a local path; refspecs such as `refs/tags/v1` and
+  `refs/heads/feature` are no longer misclassified as local targets. A
+  transient network failure during a non-destructive push that includes such a
+  refspec now triggers the normal one-time proxy retry, `[push-attempt …]` /
+  `[push-retry: …]` markers, and the detected-proxy hint again. Local-path
+  repositories keep their local-transport classification and are still not
+  retried.
+
 ## 2.9.4 — 2026-12-27
 
 - **Failure hints ignore successful command output.** Text-based failure
