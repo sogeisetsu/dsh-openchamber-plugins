@@ -258,7 +258,12 @@ window.__ModuleLoader__.load({
 									onClick: () => runSegments(segments, target, error.index, ordered.slice(0, error.index)),
 								}, api.t('card.retry')))) : null),
 					h('div', { style: footer },
-						h('span', { style: muted }, status),
+						h('span', {
+							style: { ...muted, alignItems: 'center', display: 'inline-flex' },
+							'aria-live': 'polite',
+						},
+						busy ? h('span', { className: 'sr-spin sr-spin-translating', 'aria-hidden': 'true' }) : null,
+						status),
 						h('span', { style: { flex: 1 } }),
 						aiEnabled && answer.state !== 'done'
 							? h(AiButton, { ai: answer, onClick: () => runAi(target) })

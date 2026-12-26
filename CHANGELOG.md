@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.5.6 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.46 | 0.5.38 → **0.5.46** |
+| `dsh-selection-tools` | 0.5.47 | 0.5.38 → **0.5.47** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -263,6 +263,11 @@ Not in any `v*` tag yet.
   Bing and Google afterwards. The engine setting offers MyMemory explicitly,
   and the whole request deadline rises to 32 seconds so all three providers get
   an attempt.
+- `dsh-selection-tools` 0.5.47 labels a MyMemory result with a full source
+  sentence ("Translation by MyMemory (free public translation API)") instead
+  of the bare vendor name, shows the existing spinner beside "Translating i/n"
+  while machine translation runs, and keeps an explicitly selected MyMemory
+  engine after the settings reload instead of resetting it to Auto.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the
