@@ -17,6 +17,10 @@
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 			'<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"></path>' +
 			"</svg>";
+		const ICON_SPINNER =
+			'<svg class="dsh-mtc-spinner" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' +
+			'<path d="M8 1.5a6.5 6.5 0 1 0 6.5 6.5"></path>' +
+			"</svg>";
 		/** DSH's clock-outline artwork, inlined: the answer-duration pill glyph. */
 		const ICON_TIME =
 			'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -47,14 +51,17 @@
 			`.${BTN_CLASS} svg{width:15px;height:15px;display:block;pointer-events:none}`,
 			`.${BTN_CLASS}[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.${BTN_CLASS}[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
-			`.${BTN_CLASS}[data-state="busy"]{opacity:.6}`,
+			`.${BTN_CLASS}[data-state="busy"]{opacity:.6;cursor:progress}`,
+			`@keyframes dsh-mtc-spin{to{transform:rotate(360deg)}}`,
+			`.${BTN_CLASS} svg.dsh-mtc-spinner,.dsh-mtc-answer-btn svg.dsh-mtc-spinner{animation:dsh-mtc-spin .8s linear infinite}`,
+			`@media (prefers-reduced-motion:reduce){.${BTN_CLASS} svg.dsh-mtc-spinner,.dsh-mtc-answer-btn svg.dsh-mtc-spinner{animation:none}}`,
 			`.dsh-mtc-answer-btn{display:inline-flex;align-items:center;justify-content:center;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}`,
 			`.dsh-mtc-answer-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}`,
 			`.dsh-mtc-answer-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}`,
 			`.dsh-mtc-answer-btn svg{width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px));display:block;pointer-events:none}`,
 			`.dsh-mtc-answer-btn[data-state="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}`,
 			`.dsh-mtc-answer-btn[data-state="err"]{color:var(--dsw-alias-state-error-primary,#f85149)}`,
-			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6}`,
+			`.dsh-mtc-answer-btn[data-state="busy"]{opacity:.6;cursor:progress}`,
 			`.dsh-mtc-duration-anchor{display:inline-flex;min-width:0;order:2}`,
 			`.dsh-mtc-duration-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;height:calc(28px + var(--dsh-content-font-delta,0px));padding:6px 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);font-variant-numeric:tabular-nums;line-height:calc(24px + var(--dsh-content-font-delta,0px));white-space:nowrap;cursor:pointer}`,
 			`.dsh-mtc-duration-trigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}`,
@@ -150,7 +157,7 @@
 		/** Refresh visible labels after a locale change. */
 		function refreshLabels() {
 			for (const button of document.querySelectorAll(`.${BTN_CLASS}`)) {
-				if (button.dataset.state !== "ok" && button.dataset.state !== "err") {
+				if (button.dataset.state !== "ok" && button.dataset.state !== "err" && button.dataset.state !== "busy") {
 					syncButtonLabel(button, ACTIONS[actionOf(button)].labelKey);
 				}
 			}
@@ -164,6 +171,7 @@
 		function flashButton(button, ok) {
 			const previous = flashTimers.get(button);
 			if (previous !== undefined) clearTimeout(previous);
+			button.removeAttribute("aria-busy");
 			button.dataset.state = ok ? "ok" : "err";
 			button.innerHTML = ok ? ICON_CHECK : ICON_CROSS;
 			syncButtonLabel(button, ok ? "copied" : "copyFailed");
@@ -181,6 +189,9 @@
 		async function runCopy(button, table) {
 			if (button.dataset.state === "busy") return;
 			button.dataset.state = "busy";
+			button.setAttribute("aria-busy", "true");
+			button.innerHTML = ICON_SPINNER;
+			syncButtonLabel(button, "copying");
 			let ok = false;
 			try {
 				if (actionOf(button) === "image") {
@@ -195,7 +206,10 @@
 				ok = false;
 			}
 			if (button.isConnected) flashButton(button, ok);
-			else delete button.dataset.state;
+			else {
+				delete button.dataset.state;
+				button.removeAttribute("aria-busy");
+			}
 		}
 
 		function onDocumentClick(event) {

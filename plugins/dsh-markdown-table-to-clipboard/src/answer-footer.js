@@ -331,7 +331,7 @@
 				setState("busy");
 				let blobPromise;
 				try {
-					blobPromise = renderAnswerToPng(answerKey);
+					blobPromise = waitForPaint().then(() => renderAnswerToPng(answerKey));
 				} catch (error) {
 					console.error(`[${PLUGIN}] answer image capture failed:`, error);
 					flash("err");
@@ -356,9 +356,9 @@
 					}
 				);
 			};
-			const labelKey = state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
+			const labelKey = state === "busy" ? "copying" : state === "ok" ? "copied" : state === "err" ? "copyFailed" : "copyAnswerImage";
 			const label = translate(labelKey);
-			const icon = state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
+			const icon = state === "busy" ? ICON_SPINNER : state === "ok" ? ICON_CHECK : state === "err" ? ICON_CROSS : ICON_IMAGE;
 			return h(
 				React.Fragment,
 				null,
@@ -366,6 +366,7 @@
 					type: "button",
 					className: "dsh-mtc-answer-btn",
 					"data-state": state === "idle" ? undefined : state,
+					"aria-busy": state === "busy" ? "true" : undefined,
 					"aria-label": label,
 					title: label,
 					onClick: copy,
