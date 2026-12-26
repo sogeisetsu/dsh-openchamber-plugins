@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, Windows sandbox access provisioning (workspace root and linked-worktree Git directories), and workspace-label repair, with bundled git-usage-report and windows-workspace-write-repair skills.",
   "type": "module",
   "icon": "icon.svg",

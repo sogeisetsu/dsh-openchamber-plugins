@@ -23,7 +23,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.0 | 2.8.0 → **2.9.0** |
+| `dsh-git-operations` | 2.9.1 | 2.9.0 → **2.9.1** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -89,6 +89,12 @@
   `--compact-output`），把可压缩调用口径修正为包含
   `status`/`log`/`diff`/`show` 的成功 `args`/`queries` 调用，并报告带
   spill 覆盖情况的 token 节省估算。
+- `dsh-git-operations` 2.9.1 仅修正随包技能说明：
+  `windows-workspace-write-repair` 在 `node` 不在 `PATH` 时改用
+  `load_workspace_dependencies` 提供的 Node.js 路径，写明一次性 `pwsh`
+  `sandbox_permissions` 审批参数，并准确说明失败记录与退出码行为；
+  `git-usage-report` 说明 Node 退出码 4 的触发条件，以及重试计数只依赖
+  `[push-retry:` 标记、与 attempt 行格式无关。工具运行行为未变。
 - `dsh-markdown-table-to-clipboard` 0.5.6 修复回答用时面板永远不显示首 token
   等待与生成用时：Chat 快照在步骤落定后会丢掉实时首 token 时间戳，页脚改为从
   会话事件窗口折叠持久的 `assistant/attempt` / `assistant/message` 紧凑流

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.9.1 — 2026-12-26
+
+- **Bundled skill guidance fixes; no runtime or tool behavior changed.**
+  `windows-workspace-write-repair` now tells the agent to use the bundled
+  Node.js path from `load_workspace_dependencies` when `node` is not on
+  `PATH`, names the DSH one-shot `pwsh` `sandbox_permissions:
+  "danger-full-access"` + `justification` approval path, and describes the
+  repair script accurately (each failure is recorded while remaining items
+  continue; exit code 1 also covers directory-access check failures; use the
+  same Node.js runtime for the apply call). `git-usage-report` now says exit
+  code 4 means an older Node without `zlib.zstdDecompressSync` (a missing
+  `node` is a shell failure, not exit 4), points to the bundled Node.js path,
+  and states that retry counts depend only on `[push-retry: ...]` (legacy
+  `[first-push-attempt: ...]` and newer `[push-attempt N]` archives count the
+  same). Version 2.9.1.
+
 ## 2.9.0 — 2026-12-26
 
 - **Destructive pushes are never retried automatically.** A standalone `push`

@@ -44,7 +44,9 @@ so the directory tree must be checked explicitly.
 1. Confirm the session is Windows + `workspace-write` and that the failing
    path is inside the workspace root.
 2. Run the bundled dry-run script (`--apply` is intentionally not passed) with
-   the Node 22 runtime available in the session:
+   Node.js: use `node` when it is on `PATH`, or the bundled Node.js path
+   returned by `load_workspace_dependencies` (when available) if `node` is
+   missing:
 
    ```pwsh
    node "<base directory>/repair-workspace-labels.mjs" --root "<workspaceRoot>" --target "<failingPath>"
@@ -73,14 +75,16 @@ so the directory tree must be checked explicitly.
 
 ## Repair (one explicit full-access approval)
 
-Ask the user for one full-access approval before applying changes (for example
-through a one-shot full-access `pwsh` call, or ask the user to switch the
-session to full access temporarily). Explain that the script will add the
-current user's full-control entry only where needed and set the Low
+Ask the user for one full-access approval before applying changes (in DSH,
+call `pwsh` once with `sandbox_permissions: "danger-full-access"` and a
+`justification` so the approval prompt asks the user, or ask the user to
+switch the session to full access temporarily). Explain that the script will
+add the current user's full-control entry only where needed and set the Low
 integrity label recursively for the missing items, without changing file
 contents.
 
-Run the same command with `--apply` inside that one approved call:
+Run the same command with the same Node.js runtime and `--apply` inside that
+one approved call:
 
 ```pwsh
 node "<base directory>/repair-workspace-labels.mjs" --root "<workspaceRoot>" --target "<failingPath>" --apply
@@ -100,8 +104,10 @@ What the script does for each item missing the Low label:
 4. re-reads the label and verifies it took effect.
 
 It never leaves the given root, skips symbolic links, does not delete files,
-does not change owners or file contents, and stops on failures. Exit codes:
-`0` success, `1` unsupported platform or any failed item, `2` bad arguments.
+does not change owners or file contents, and records each failure while
+continuing with the remaining items. Exit codes: `0` success, `1` unsupported
+platform, any failed item, or a directory-access check failure, `2` bad
+arguments.
 
 ## Verify and retry
 

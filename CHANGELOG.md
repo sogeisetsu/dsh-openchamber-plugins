@@ -26,7 +26,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
-| `dsh-git-operations` | 2.9.0 | 2.8.0 → **2.9.0** |
+| `dsh-git-operations` | 2.9.1 | 2.9.0 → **2.9.1** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
@@ -113,6 +113,13 @@ Not in any `v*` tag yet.
   the compactable-call scope to successful `args`/`queries` calls containing
   `status`/`log`/`diff`/`show`, and reports estimated token savings with spill
   coverage.
+- `dsh-git-operations` 2.9.1 corrects bundled skill guidance only:
+  `windows-workspace-write-repair` uses `node` or DSH's bundled Node.js path
+  from `load_workspace_dependencies`, names the one-shot `pwsh`
+  `sandbox_permissions` approval parameters, and states its failure/exit-code
+  behavior accurately; `git-usage-report` describes Node exit code 4 and the
+  attempt-marker-independent `[push-retry:` retry counts accurately. No tool
+  runtime behavior changed.
 - `dsh-markdown-table-to-clipboard` 0.5.6 fixes the answer-duration dialog
   never showing first-token wait and generation time: the Chat snapshot drops
   the live first-token timestamp once a Step settles, so the footer now folds
