@@ -8,15 +8,16 @@
  * Usage
  *   node analyze-git-usage.mjs [--hours 24] [--since 2026-12-01] [--home <dir>]
  *                              [--workspace <substr>] [--top 10] [--json]
+ *                              [--profile <name>] [--compact-output true|false]
  *
  * Exit codes: 0 ok, 2 bad arguments, 3 no session archives found.
  */
-import { readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { COMPACTED_OUTPUT_MARKER } from '../lib/compaction.js'
+import { COMPACTED_OUTPUT_MARKER, extractCompactedOutputPaths } from '../lib/compaction.js'
 import { PUSH_RETRY_MARKER } from '../lib/hints.js'
 import { hasProxyConfig } from '../lib/proxy.js'
 
@@ -43,6 +44,10 @@ Options
   --workspace <s>    only sessions whose workspace path contains s
   --top <n>          rows in the "top" tables (default 10)
   --json             print the raw aggregate instead of Markdown
+  --profile <name>   profile whose cordis.patch.yml sets compactOutput
+                     (default $DSH_PROFILE, or the only profile directory)
+  --compact-output <true|false>
+                     override the resolved compactOutput value (explicit)
   --help             show this help
 
 Requires Node 22.15+ for zstd decoding.
@@ -55,7 +60,14 @@ function fail(code, message) {
 }
 
 function parseArgs(argv) {
-  const opts = { hours: 168, home: process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), top: 10, json: false }
+  const opts = {
+    hours: 168,
+    home: process.env.DSH_HOME || path.join(os.homedir(), '.dsh'),
+    top: 10,
+    json: false,
+    profile: undefined,
+    compactOutput: undefined,
+  }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--hours') opts.hours = Number(argv[++i])
@@ -64,6 +76,15 @@ function parseArgs(argv) {
     else if (arg === '--workspace') opts.workspace = argv[++i]
     else if (arg === '--top') opts.top = Number(argv[++i])
     else if (arg === '--json') opts.json = true
+    else if (arg === '--profile') {
+      const value = argv[++i]
+      if (typeof value !== 'string' || value.trim() === '') fail(2, '--profile requires a profile name')
+      opts.profile = value.trim()
+    } else if (arg === '--compact-output') {
+      const value = argv[++i]
+      if (value !== 'true' && value !== 'false') fail(2, '--compact-output must be true or false')
+      opts.compactOutput = value === 'true'
+    }
     else if (arg === '--help' || arg === '-h') { process.stdout.write(`${HELP}\n`); process.exit(0) }
     else fail(2, `unknown argument: ${arg}`)
   }
@@ -77,6 +98,20 @@ function parseArgs(argv) {
     opts.cutoff = Date.now() - opts.hours * 3600_000
   }
   return opts
+}
+
+/**
+ * Rough token estimate: ASCII ~4 chars/token, non-ASCII ~1 char/token.
+ * Deliberately simple and dependency-free; report it as an estimate.
+ */
+export function estimateTokens(text) {
+  let ascii = 0
+  let nonAscii = 0
+  for (const char of String(text ?? '')) {
+    if (char.codePointAt(0) <= 0x7f) ascii += 1
+    else nonAscii += 1
+  }
+  return Math.ceil(ascii / 4 + nonAscii)
 }
 
 /** Decode every zstd frame in the archive and return one UTF-8 string. */
@@ -200,8 +235,375 @@ function percentile(sorted, ratio) {
   return sorted[position]
 }
 
+const COMPACTABLE_COMMANDS = new Set(['status', 'log', 'diff', 'show'])
+const COMPACTION_SPILL_PREFIX = 'dsh-git-compact-'
+const COMPACTION_SPILL_SUFFIX = '.txt'
+const COMPACTION_SPILL_MAX_BYTES = 4 * 1024 * 1024
+
+function samePath(left, right) {
+  const first = path.resolve(left)
+  const second = path.resolve(right)
+  return process.platform === 'win32' ? first.toLowerCase() === second.toLowerCase() : first === second
+}
+
+function tempDirectory() {
+  try {
+    return realpathSync(os.tmpdir())
+  } catch {
+    return path.resolve(os.tmpdir())
+  }
+}
+
+/**
+ * Read one compaction spill only when it is a regular file directly inside the
+ * system temp directory with the plugin's spill name. Missing, expired,
+ * oversized, symlinked, or path-escaping spills return undefined and are
+ * reported as unreadable instead of being guessed.
+ */
+function readCompactionSpill(spillPath) {
+  if (typeof spillPath !== 'string' || spillPath.trim() === '') return undefined
+  if (!path.isAbsolute(spillPath)) return undefined
+  const base = path.basename(spillPath)
+  if (!base.startsWith(COMPACTION_SPILL_PREFIX) || !base.endsWith(COMPACTION_SPILL_SUFFIX)) return undefined
+  const root = tempDirectory()
+  if (!samePath(path.dirname(spillPath), root)) return undefined
+  const candidate = path.join(root, base)
+  try {
+    const stats = lstatSync(candidate)
+    if (!stats.isFile() || stats.size > COMPACTION_SPILL_MAX_BYTES) return undefined
+    const real = realpathSync(candidate)
+    if (!samePath(path.dirname(real), root)) return undefined
+    return readFileSync(real, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+/** Split a result text into per-command blocks for `queries`, or one block for `args`. */
+export function splitCompactionSegments(resultText, mode) {
+  const text = String(resultText ?? '')
+  if (mode !== 'queries') return [text]
+  const segments = []
+  let current = []
+  const label = /^\[\d+\/\d+\] git /
+  for (const line of text.split('\n')) {
+    if (label.test(line) && current.length > 0) {
+      segments.push(current.join('\n'))
+      current = []
+    }
+    current.push(line)
+  }
+  if (current.length > 0) segments.push(current.join('\n'))
+  return segments
+}
+
+/**
+ * Estimate saved tokens by pairing each compaction marker with its command
+ * block. The spill holds the uncompacted text; the block holds what the model
+ * actually received (label, compacted output, hints, marker). Missing or
+ * unreadable spills are counted, never replaced with an estimate.
+ */
+function estimateCompactionForCall(call) {
+  const segments = splitCompactionSegments(call.resultText, call.mode)
+  let compactedOutputs = 0
+  let estimatedSamples = 0
+  let unreadableSpills = 0
+  let estimatedTokensSaved = 0
+  for (const segment of segments) {
+    const paths = extractCompactedOutputPaths(segment)
+    if (paths.length === 0) continue
+    const blockTokens = estimateTokens(segment)
+    for (const spillPath of paths) {
+      compactedOutputs += 1
+      const spillText = readCompactionSpill(spillPath)
+      if (spillText === undefined) {
+        unreadableSpills += 1
+        continue
+      }
+      estimatedSamples += 1
+      estimatedTokensSaved += Math.max(0, estimateTokens(spillText) - blockTokens)
+    }
+  }
+  return { compactedOutputs, estimatedSamples, unreadableSpills, estimatedTokensSaved }
+}
+
+function stripYamlComment(raw) {
+  const value = String(raw ?? '')
+  let quote
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]
+    if (quote !== undefined) {
+      if (quote === "'" && char === "'" && value[index + 1] === "'") {
+        index += 1
+        continue
+      }
+      if (char === '\\' && quote === '"') {
+        index += 1
+        continue
+      }
+      if (char === quote) quote = undefined
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      continue
+    }
+    if (char === '#' && (index === 0 || /\s/.test(value[index - 1]))) {
+      return value.slice(0, index).trimEnd()
+    }
+  }
+  return value.trimEnd()
+}
+
+function parsePlainScalar(raw) {
+  const value = stripYamlComment(raw).trim()
+  if (value === '') return { kind: 'empty' }
+  if (value.startsWith('"') || value.startsWith("'")) {
+    const quote = value[0]
+    if (value.length >= 2 && value.endsWith(quote)) return { kind: 'quoted', value: value.slice(1, -1) }
+    return { kind: 'unknown' }
+  }
+  if (/^[&*!|>{}[\],]/.test(value) || value.includes('!!')) return { kind: 'unknown' }
+  return { kind: 'plain', value }
+}
+
+function parseConfigBlock(childLines) {
+  if (childLines.length === 0) return { kind: 'map', compactOutput: undefined }
+  const keyIndent = Math.min(...childLines.map((line) => line.indent))
+  let seenCompactOutput = false
+  let rawCompactOutput
+  for (const line of childLines) {
+    if (line.indent !== keyIndent) continue
+    if (line.content.trim() === '' || line.content.trim().startsWith('#')) continue
+    if (line.content.startsWith('- ')) return { kind: 'unknown' }
+    const match = /^([A-Za-z_][\w-]*|<<)\s*:\s*(.*)$/.exec(line.content)
+    if (match === null) return { kind: 'unknown' }
+    const [, key, rest] = match
+    if (key === '<<') return { kind: 'unknown' }
+    if (key !== 'compactOutput') continue
+    if (seenCompactOutput) return { kind: 'unknown' }
+    seenCompactOutput = true
+    rawCompactOutput = rest
+  }
+  if (!seenCompactOutput) return { kind: 'map', compactOutput: undefined }
+  const value = stripYamlComment(rawCompactOutput).trim()
+  if (value === '') return { kind: 'unknown' }
+  if (/^(?:true|false)$/i.test(value)) return { kind: 'map', compactOutput: value.toLowerCase() === 'true' }
+  if (value.startsWith('"') || value.startsWith("'")) return { kind: 'map', compactOutput: undefined }
+  return { kind: 'unknown' }
+}
+
+function splitTopLevelEntries(lines) {
+  const entries = []
+  let current
+  let sawContent = false
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) {
+      if (current !== undefined) current.lines.push(raw)
+      continue
+    }
+    if (/^[ \t]/.test(raw)) {
+      if (current !== undefined) current.lines.push(raw)
+      else entries.push({ lines: [raw], topLevelInvalid: true })
+      sawContent = true
+      continue
+    }
+    if (trimmed === '[]') {
+      if (sawContent) entries.push({ lines: [raw], topLevelInvalid: true })
+      sawContent = true
+      current = undefined
+      continue
+    }
+    if (trimmed === '---' || trimmed === '...') continue
+    if (trimmed.startsWith('- ') || trimmed === '-') {
+      sawContent = true
+      current = { lines: [raw] }
+      entries.push(current)
+      continue
+    }
+    entries.push({ lines: [raw], topLevelInvalid: true })
+    current = undefined
+    sawContent = true
+  }
+  return entries
+}
+
+function parsePatchEntry(rawLines) {
+  const first = rawLines[0]
+  const dash = first.indexOf('-')
+  const afterDash = first.slice(dash + 1)
+  const spaces = /^[ \t]*/.exec(afterDash)[0].length
+  const firstContent = afterDash.slice(spaces)
+  const baseIndent = dash + 1 + spaces
+  const props = []
+  if (firstContent.trim() !== '') props.push({ indent: baseIndent, content: firstContent, raw: first })
+  for (const raw of rawLines.slice(1)) {
+    if (raw.includes('\t')) return { target: false, unknown: true, config: { kind: 'unknown' } }
+    const trimmed = raw.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const indent = /^[ \t]*/.exec(raw)[0].length
+    props.push({ indent, content: raw.slice(indent), raw })
+  }
+  const result = { id: undefined, include: undefined, config: { kind: 'absent' }, unknown: false }
+  if (props.length === 0) {
+    result.target = false
+    return result
+  }
+  const base = Math.min(...props.map((line) => line.indent))
+  for (let index = 0; index < props.length; index += 1) {
+    const line = props[index]
+    if (line.indent !== base) continue
+    const match = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line.content)
+    if (match === null) {
+      result.unknown = true
+      continue
+    }
+    const [, key, rest] = match
+    if (key === 'id' || key === 'include') {
+      const scalar = parsePlainScalar(rest)
+      if (scalar.kind === 'plain' || scalar.kind === 'quoted') result[key] = scalar.value
+      else result.unknown = true
+      continue
+    }
+    if (key !== 'config') continue
+    const inline = stripYamlComment(rest).trim()
+    if (inline === '{}') {
+      result.config = { kind: 'map', compactOutput: undefined }
+      continue
+    }
+    if (inline !== '') {
+      result.config = { kind: 'unknown' }
+      result.unknown = true
+      continue
+    }
+    const childLines = []
+    let scan = index + 1
+    while (scan < props.length && props[scan].indent > base) {
+      childLines.push(props[scan])
+      scan += 1
+    }
+    result.config = parseConfigBlock(childLines)
+    if (result.config.kind === 'unknown') result.unknown = true
+    index = scan - 1
+  }
+  result.target = result.id === 'git-tool' || result.include === 'git-tool'
+  return result
+}
+
+function readProfileCompactOutput(patchPath) {
+  let text
+  try {
+    text = readFileSync(patchPath, 'utf8')
+  } catch {
+    return { ok: false, reason: 'the profile cordis.patch.yml could not be read' }
+  }
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+  const entries = splitTopLevelEntries(lines)
+  let effective
+  for (const entry of entries) {
+    const rawText = entry.lines.join('\n')
+    const parsed = entry.topLevelInvalid === true
+      ? { target: false, unknown: true, config: { kind: 'unknown' } }
+      : parsePatchEntry(entry.lines)
+    if (!parsed.target) {
+      if (parsed.unknown === true && rawText.includes('git-tool')) {
+        return { ok: false, reason: 'the profile patch contains an unreadable git-tool entry' }
+      }
+      continue
+    }
+    if (parsed.unknown === true || parsed.config.kind === 'unknown') {
+      return {
+        ok: false,
+        reason: 'the profile git-tool row uses YAML the restricted reader cannot resolve (anchor, tag, flow mapping, or complex value)',
+      }
+    }
+    if (parsed.config.kind === 'map' && parsed.config.compactOutput !== undefined) {
+      effective = { value: parsed.config.compactOutput, source: 'profile' }
+    } else {
+      // Config is replaced wholesale by each higher layer: a row without
+      // compactOutput falls back to the plugin default instead of inheriting.
+      effective = { value: true, source: 'plugin-default' }
+    }
+  }
+  return { ok: true, effective: effective ?? { value: true, source: 'plugin-default' } }
+}
+
+function listProfileNames(home) {
+  const root = path.join(home, 'profiles')
+  let entries
+  try {
+    entries = readdirSync(root, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && (
+      existsSync(path.join(root, entry.name, 'cordis.patch.yml'))
+      || existsSync(path.join(root, entry.name, 'cordis.yml'))
+      || existsSync(path.join(root, entry.name, 'package.json'))
+    ))
+    .map((entry) => entry.name)
+    .sort()
+}
+
+/**
+ * Resolve the currently effective `compactOutput` without guessing:
+ * explicit flag > the selected profile's cordis.patch.yml git-tool row >
+ * plugin default true. Profile selection: `--profile` > `$DSH_PROFILE` >
+ * the only profile directory; otherwise unconfirmed.
+ */
+export function resolveEffectiveCompactOutput(options = {}) {
+  const home = typeof options.home === 'string' && options.home !== ''
+    ? options.home
+    : (process.env.DSH_HOME || path.join(os.homedir(), '.dsh'))
+  if (typeof options.explicit === 'boolean') {
+    return { value: options.explicit, source: 'explicit', profile: null, note: '' }
+  }
+  const names = listProfileNames(home)
+  let profile = typeof options.profile === 'string' && options.profile.trim() !== ''
+    ? options.profile.trim()
+    : undefined
+  if (profile === undefined) {
+    const envProfile = typeof options.envProfile === 'string' ? options.envProfile.trim() : ''
+    if (envProfile !== '') profile = envProfile
+  }
+  if (profile === undefined) {
+    if (names.length === 1) {
+      profile = names[0]
+    } else {
+      const note = names.length === 0
+        ? `no profile directory found under ${path.join(home, 'profiles')}`
+        : `multiple profile directories exist (${names.join(', ')}) and neither --profile nor DSH_PROFILE selects one`
+      return { value: null, source: 'unconfirmed', profile: null, note }
+    }
+  }
+  const profileDir = path.join(home, 'profiles', profile)
+  try {
+    if (!statSync(profileDir).isDirectory()) throw new Error('not a directory')
+  } catch {
+    return {
+      value: null,
+      source: 'unconfirmed',
+      profile,
+      note: `profile "${profile}" was not found under ${path.join(home, 'profiles')}`,
+    }
+  }
+  const patchPath = path.join(profileDir, 'cordis.patch.yml')
+  if (!existsSync(patchPath)) return { value: true, source: 'plugin-default', profile, note: '' }
+  const parsed = readProfileCompactOutput(patchPath)
+  if (!parsed.ok) return { value: null, source: 'unconfirmed', profile, note: parsed.reason }
+  return { ...parsed.effective, profile, note: '' }
+}
+
 export function runAnalyzer(argv = process.argv.slice(2), write = (text) => process.stdout.write(text)) {
   const opts = parseArgs(argv)
+  const compactSetting = resolveEffectiveCompactOutput({
+    home: opts.home,
+    profile: opts.profile,
+    explicit: opts.compactOutput,
+    envProfile: process.env.DSH_PROFILE,
+  })
   const sessionsRoot = path.join(opts.home, 'sessions')
   if (!existsSync(sessionsRoot)) fail(3, `no session archives under ${sessionsRoot}`)
 
@@ -260,6 +662,11 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
         const resultText = resultTextOf(event)
         call.compacted = resultText.includes(COMPACTED_OUTPUT_MARKER)
         call.pushRetry = pushRetryOutcome(resultText)
+        call.compactable = call.error !== true
+          && (call.mode === 'args' || call.mode === 'queries')
+          && Array.isArray(call.units)
+          && call.units.some((unit) => COMPACTABLE_COMMANDS.has(commandOf(unit)))
+        if (call.compactable) call.resultText = resultText
         if (call.error === true) call.errorText = errorTextOf(event)
         local.push(call)
         pending.delete(id)
@@ -287,7 +694,18 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
   let standalonePushWithProxyPrefix = 0
   let pushAutoRetries = 0
   let pushAutoRetriesSucceeded = 0
-  const compaction = { compactableCalls: 0, explicitTrue: 0, explicitFalse: 0, omitted: 0, compactedResults: 0 }
+  const compaction = {
+    compactableCalls: 0,
+    explicitTrue: 0,
+    explicitFalse: 0,
+    omitted: 0,
+    omittedCompacted: 0,
+    compactedResults: 0,
+    compactedOutputs: 0,
+    estimatedSamples: 0,
+    unreadableSpills: 0,
+    estimatedTokensSaved: 0,
+  }
   const errors = new Map()
 
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
@@ -327,12 +745,20 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
       pushAutoRetries += 1
       if (call.pushRetry === 'succeeded') pushAutoRetriesSucceeded += 1
     }
-    if (call.mode !== 'chain' && call.error !== true) {
+    if (call.compactable === true) {
       compaction.compactableCalls += 1
       if (call.compactParam === 'true') compaction.explicitTrue += 1
       else if (call.compactParam === 'false') compaction.explicitFalse += 1
-      else compaction.omitted += 1
+      else {
+        compaction.omitted += 1
+        if (call.compacted === true) compaction.omittedCompacted += 1
+      }
       if (call.compacted === true) compaction.compactedResults += 1
+      const estimate = estimateCompactionForCall(call)
+      compaction.compactedOutputs += estimate.compactedOutputs
+      compaction.estimatedSamples += estimate.estimatedSamples
+      compaction.unreadableSpills += estimate.unreadableSpills
+      compaction.estimatedTokensSaved += estimate.estimatedTokensSaved
     }
     if (call.error === true) {
       const key = `${call.mode}\t${call.errorText ?? '(no error text)'}`
@@ -405,7 +831,12 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
       autoRetriesFailed: pushAutoRetries - pushAutoRetriesSucceeded,
       autoRetrySuccessRate: pushAutoRetries === 0 ? null : pushAutoRetriesSucceeded / pushAutoRetries,
     },
-    compaction,
+    compaction: {
+      effectiveCompactOutput: compactSetting.value,
+      effectiveCompactOutputSource: compactSetting.source,
+      effectiveCompactOutputProfile: compactSetting.profile,
+      ...compaction,
+    },
     errors: [...errors.entries()]
       .map(([key, count]) => {
         const [mode, message] = key.split('\t')
@@ -432,6 +863,48 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
   push(`Window: ${summary.since} → ${summary.until} (${summary.hours}h)`)
   push(`Sessions on disk: ${summary.sessionsOnDisk}; active in window: ${summary.sessionsInWindow}; with git calls: ${summary.sessionsWithGit}`)
   push(`Total git calls: ${summary.totalCalls}`, '')
+
+  const setting = compactSetting
+  const compactionStats = summary.compaction
+  const settingSource = setting.source === 'explicit'
+    ? 'explicit `--compact-output`'
+    : setting.source === 'profile'
+      ? `profile \`${setting.profile}\` configuration`
+      : setting.source === 'plugin-default'
+        ? `plugin default${setting.profile ? ` (profile \`${setting.profile}\` sets no \`compactOutput\`)` : ''}`
+        : `unconfirmed — ${setting.note}`
+
+  push('## Output compaction', '')
+  if (setting.value === null) {
+    push(`The effective \`compactOutput\` could not be confirmed (source: ${settingSource}). The plugin default is \`true\`, but profile configuration may override it; inspect the \`git-tool\` row's \`compactOutput\` in the current profile, or pass \`--compact-output true|false\` to this report.`, '')
+  } else if (setting.value === true) {
+    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`true\` (source: ${settingSource}).`)
+    push('Effect: in `args` / `queries`, long `status` / `log` / `diff` / `show` output is compacted by default — the model receives a summary and the full original text goes to a temp spill file; pass `compact: false` on one call to disable it; `chain` does not support compaction.', '')
+  } else {
+    push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`false\` (source: ${settingSource}).`)
+    push('Effect: output is not compacted by default; only `args` / `queries` calls that explicitly pass `compact: true` are compacted, and omitting `compact` returns raw output; `chain` does not support compaction.', '')
+  }
+
+  if (compactionStats.compactableCalls === 0) {
+    push('In this window there were no compactable calls (successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), so no compaction was observed and no token savings could be estimated.', '')
+  } else {
+    push(`In this window, compactable calls (successful \`args\` / \`queries\` calls containing at least one \`status\` / \`log\` / \`diff\` / \`show\` command) totaled ${compactionStats.compactableCalls}: explicit \`compact: true\` ${compactionStats.explicitTrue}, explicit \`compact: false\` ${compactionStats.explicitFalse}, \`compact\` omitted ${compactionStats.omitted}. Actual compaction markers appeared in ${compactionStats.compactedResults} result(s) / ${compactionStats.compactedOutputs} output segment(s); ${compactionStats.omittedCompacted} omitted-parameter call(s) were compacted in practice.`)
+    if (compactionStats.compactedOutputs === 0) {
+      push('No compacted output was found in this window, so there is no token-savings estimate.', '')
+    } else if (compactionStats.estimatedSamples === 0) {
+      push(`Token savings could not be estimated: the ${compactionStats.unreadableSpills} spill file(s) named by compacted results were missing, expired, unreadable, or outside the temp directory (this does not mean nothing was saved).`, '')
+    } else {
+      const average = Math.round(compactionStats.estimatedTokensSaved / compactionStats.estimatedSamples)
+      push(`Estimated token savings from ${compactionStats.estimatedSamples} of ${compactionStats.compactedOutputs} compacted output(s) with a readable spill: about ${compactionStats.estimatedTokensSaved} tokens (average ${average} per sample; ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate, not an official tokenizer).${compactionStats.unreadableSpills > 0 ? ` ${compactionStats.unreadableSpills} spill file(s) could not be read (missing, expired, or invalid) and were not counted.` : ''}`, '')
+    }
+  }
+  push('Archives do not record the setting in force at call time, so the omitted row is labeled with the current setting; the observed compacted count is read from the result markers.', '')
+  table(['Usage', 'Calls'], [
+    ['explicit `compact: true`', compactionStats.explicitTrue],
+    ['explicit `compact: false`', compactionStats.explicitFalse],
+    [`\`compact\` omitted (current setting: ${setting.value === null ? 'unconfirmed' : setting.value ? 'on' : 'off'}; compacted in practice: ${compactionStats.omittedCompacted})`, compactionStats.omitted],
+  ])
+  push('', '> Scope: successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command; `chain` does not support compaction and is excluded; failed calls are excluded. Token estimates pair each compaction marker with its command block and compare the spill file against the model-facing block; missing or expired spills are skipped and reported, never guessed.', '')
 
   push('## Mode split', '')
   table(['Mode', 'Calls', 'Share', 'Errors'], [...modeStats.entries()]
@@ -482,16 +955,6 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     ['push auto-retry success rate', rate(summary.push.autoRetrySuccessRate)],
   ])
   push('', 'Manual prefixes are counted from `args` tokens (`-c http.proxy=...`). Auto-retries are parsed from the stable `[push-retry:` line in tool results, so calls recorded before plugin 2.8.0 have no markers. A chain `pushProxy` is a separate parameter and is not counted as a manual prefix.', '')
-
-  push('## Output compaction', '')
-  table(['Signal', 'Value'], [
-    ['args/queries calls', summary.compaction.compactableCalls],
-    ['`compact: true`', summary.compaction.explicitTrue],
-    ['`compact: false`', summary.compaction.explicitFalse],
-    ['`compact` omitted', summary.compaction.omitted],
-    ['results with `[output compacted`', summary.compaction.compactedResults],
-  ])
-  push('', '`compact` omitted follows the plugin/profile default (compaction is on by default since 2.0.0). Archives do not record the plugin version or profile config, so omitted calls cannot be split retroactively.', '')
 
   if (summary.days.length > 0) {
     push('## By day', '')

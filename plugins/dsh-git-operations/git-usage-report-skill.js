@@ -24,7 +24,8 @@ const BUNDLED_SKILL_RANK = 600
 
 const DESCRIPTION = 'Analyze how the git tool has actually been used: call counts, args/queries/chain split, '
   + 'command mix, error rate, round-trip latency, and whether batching, fail-fast chains, trailing chain pushes, '
-  + 'push proxy retries, or output compaction are being adopted. '
+  + 'push proxy retries, or output compaction are being adopted, plus the currently effective compactOutput '
+  + 'setting, its source and effect, and an estimated token saving with coverage. '
   + 'Use when the user asks how often the git tool is used, requests a usage or adoption report, asks why git '
   + 'calls are slow, or wants to know whether queries/chain/compaction are worth keeping.'
 
