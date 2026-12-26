@@ -563,9 +563,11 @@ export function apply(ctx, config = {}) {
               }
             }
             const pushBase = renderGitResult(pushResult)
-            const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
-              localPath: pushLocalPaths.length > 0,
-            })
+            const pushWithCredential = isSuccessfulResult(pushResult)
+              ? pushBase
+              : buildCredentialHint(pushBase, pushAssist, mode, {
+                localPath: pushLocalPaths.length > 0,
+              })
             if (pushRetrySkipped === undefined && !pushProxyResolved && isNetworkFailure(pushResult, {
               command: 'push',
               localPath: pushLocalPaths.length > 0,
@@ -723,7 +725,9 @@ export function apply(ctx, config = {}) {
 
       const renderResult = compact ? compactResultForCommand(args.args, result) : result
       const base = renderGitResult(renderResult)
-      const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
+      const withCredential = isSuccessfulResult(result)
+        ? base
+        : buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
       const hintProxyInfo = proxyInfo ?? (!pushRetrySkipped && !proxyResolved
         && isNetworkFailure(result, { command, localPath: localPaths.length > 0 })
         ? await resolveNetworkProxy()

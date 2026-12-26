@@ -457,6 +457,9 @@ test('isNetworkFailure includes timed-out network commands but excludes local an
   assert.equal(isNetworkFailure({
     stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
   }, { command: 'fetch', localPath: true }), false)
+  assert.equal(isNetworkFailure({
+    stdout: { text: 'fatal: Could not connect to server\n' }, stderr: { text: '' }, exitCode: 0,
+  }, { command: 'fetch' }), false)
   assert.equal(isSuccessfulResult(timedOut), false)
   assert.equal(isSuccessfulResult({ ...timedOut, exitCode: 0 }), false)
   assert.equal(isSuccessfulResult({ stdout: { text: '' }, stderr: { text: '' }, exitCode: 0 }), true)
@@ -466,8 +469,10 @@ test('buildFailureHints retry notes follow the final result state, not the outpu
   const succeededWithNetworkText = {
     stdout: { text: 'fatal: Could not connect to server\n' }, stderr: { text: '' }, exitCode: 0,
   }
-  assert.match(buildFailureHints(succeededWithNetworkText, { command: 'fetch', retried: true }),
-    /retried once and succeeded/)
+  const retried = buildFailureHints(succeededWithNetworkText, { command: 'fetch', retried: true })
+  assert.match(retried, /retried once and succeeded/)
+  assert.doesNotMatch(retried, /network connection failed/)
+  assert.equal(buildFailureHints(succeededWithNetworkText, { command: 'fetch' }), '')
   const timedOut = { stdout: { text: '' }, stderr: { text: '' }, exitCode: null, timedOut: true }
   assert.match(buildFailureHints(timedOut, { command: 'fetch', retried: true }),
     /retried once, still failing/)
@@ -478,6 +483,33 @@ test('buildFailureHints retry notes follow the final result state, not the outpu
     command: 'fetch', retried: true, proxyRetried: true, proxySource: 'system',
   }),
     /retried once via the detected proxy, still failing/)
+})
+
+test('buildFailureHints ignores failure-shaped content from a successful command', () => {
+  const diff = {
+    stdout: {
+      text: [
+        'diff --git a/x b/x',
+        "+error: unable to unlink old 'plugins/x.js': Invalid argument",
+        '+fatal: Authentication failed for https://example.com',
+        "+fatal: could not read Username for 'https://example.com': terminal prompts disabled",
+        '+remote: Permission denied to owner/repo.git',
+        "+fatal: unable to access 'https://example.com/': The requested URL returned error: 403",
+        '+some/dir: Permission denied',
+      ].join('\n'),
+    },
+    stderr: { text: '' },
+    exitCode: 0,
+  }
+  for (const command of ['diff', 'show', 'blame', 'fetch', 'push']) {
+    assert.equal(buildFailureHints(diff, {
+      mode: 'workspace-write', platform: 'win32', command,
+      assist: {
+        config: [], skipped: 'non-https-remote',
+        nonHttpsUrl: 'git@github.com:owner/repo.git', remoteName: 'origin',
+      },
+    }), '', command)
+  }
 })
 
 test('buildNetworkHint does not tell the model to prepend a manual proxy prefix', () => {
@@ -3141,26 +3173,38 @@ test('resolveWorkspaceLabelRepair defaults to detect and normalizes values', () 
   assert.equal(resolveWorkspaceLabelRepair({ workspaceLabelRepair: 'nope' }), 'detect')
 })
 
-test('isWorkspaceLabelFailure recognizes label denials only in confined Windows workspace-write', () => {
+test('isWorkspaceLabelFailure recognizes label denials only on failed confined Windows workspace-write runs', () => {
   const unlink = {
     stdout: { text: '' },
     stderr: { text: "error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+    exitCode: 1,
   }
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'win32' }), true)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'workspace-write', platform: 'linux' }), false)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'danger-full-access', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure(unlink, { mode: 'read-only', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure({
-    stdout: { text: '' }, stderr: { text: 'fatal: Authentication failed for https://example.com\n' },
+    stdout: { text: '' }, stderr: { text: 'fatal: Authentication failed for https://example.com\n' }, exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), false)
   assert.equal(isWorkspaceLabelFailure({
     stdout: { text: '' },
     stderr: { text: "error: unable to create file 'a.txt': Permission denied\n" },
+    exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), true)
   assert.equal(isWorkspaceLabelFailure({
     stdout: { text: "N_E_0_error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
     stderr: { text: '' },
+    exitCode: 1,
   }, { mode: 'workspace-write', platform: 'win32' }), true)
+  assert.equal(isWorkspaceLabelFailure({
+    stdout: { text: "diff --git a/x b/x\n+error: unable to unlink old 'plugins/x.js': Invalid argument\n" },
+    stderr: { text: '' },
+    exitCode: 0,
+  }, { mode: 'workspace-write', platform: 'win32' }), false)
+  assert.equal(isWorkspaceLabelFailure({
+    ...unlink,
+    exitCode: 0,
+  }, { mode: 'workspace-write', platform: 'win32' }), false)
 })
 
 test('buildWorkspaceLabelHint points at the repair skill and config', () => {
@@ -3184,6 +3228,25 @@ if (process.platform === 'win32') {
     const off = fakeSandboxContext([failure], 'workspace-write', { workspaceLabelRepair: 'off' })
     const offText = await off.tool.execute({ args: ['switch', 'main'] }, {})
     assert.doesNotMatch(offText, /windows-workspace-write-repair/)
+  })
+
+  await testAsync('apply keeps a successful diff free of failure hints', async () => {
+    const diff = {
+      stdout: {
+        text: 'diff --git a/x b/x\n'
+          + "+error: unable to unlink old 'plugins/x.js': Invalid argument\n"
+          + '+fatal: Authentication failed for https://example.com\n'
+          + '+remote: Permission denied to owner/repo.git\n'
+          + "+fatal: unable to access 'https://example.com/': The requested URL returned error: 403\n",
+      },
+      stderr: { text: '' },
+      exitCode: 0,
+    }
+    const { tool } = fakeSandboxContext([diff], 'workspace-write', { workspaceLabelRepair: 'detect' })
+    const text = await tool.execute({ args: ['diff'] }, {})
+    assert.match(text, /unable to unlink old/)
+    assert.doesNotMatch(text, /\[hint:/)
+    assert.doesNotMatch(text, /\[note:/)
   })
 }
 
