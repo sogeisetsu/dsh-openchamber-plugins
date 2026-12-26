@@ -88,8 +88,9 @@ function checkWorkdir(workdir, policy) {
 }
 
 /**
- * Register the `git` tool and its short routing prompt. Disposal follows the
- * plugin fiber: both registrations are effect-owned by the Cordis context.
+ * Register the `git` tool and its routing guidance. Disposal follows the
+ * plugin fiber: the tool registration and its guidance are effect-owned by the
+ * Cordis context.
  */
 export function apply(ctx, config = {}) {
   const sandboxPolicy = ctx.get('sandboxPolicy')
@@ -108,95 +109,67 @@ export function apply(ctx, config = {}) {
   })
 
   const isWindows = process.platform === 'win32'
-  ctx.systemPrompt.section({
-    name: PROMPT_SECTION,
-    order: 1011,
-    text: 'Use the `git` tool instead of a shell for Git commands; it runs Git under the current file policy. '
-      + 'Pass exactly one of `args`, `queries`, or `chain` per call. '
-      + (isWindows
-        ? `On Windows, pass several independent read-only checks in one call as \`queries\` `
-          + `(up to ${limits.batchMax} per call, allowlisted forms only; see the tool description). `
-          + 'If more checks are needed than fit, split them across further `queries` calls; '
-          + 'read-only commands outside the allowlist use `args`, one command per call. '
-          + `For dependent local write steps (add then commit, switch then merge), pass them as \`chain\` `
-          + `(up to ${limits.chainMax} links in total: allowlisted local writes plus an optional final \`push\`); `
-          + 'a failed step stops the rest, but earlier successful steps are not rolled back. '
-          + 'The final `push` link runs only after every local step succeeds. '
-          + 'A chain trailing push and a standalone push retry once automatically on a transient network failure when a usable proxy is available, '
-          + 'except a destructive push (force, delete, mirror, prune, or a forced/deleting refspec), which is never retried automatically and is marked `[push-retry-skipped:`; '
-          + 'check remote refs read-only before retrying it. Never prepend a manual "-c http.proxy=..." prefix. Pass `pushProxy` on a chain call to use an explicit per-call proxy for its trailing push. '
-          + 'A clean-worktree release fits in one chain when it fits the limit: '
-          + '`switch main`, `merge --no-ff <branch>`, `tag -a <name> -m <msg>`, then `push --follow-tags`. '
-        : 'On this platform `queries` and `chain` are unavailable; use `args` with one command per call. ')
-      + 'All other network commands (clone/fetch/pull/ls-remote) use `args`, one command per call; '
-      + '`push` uses `args` only when it stands alone. '
-      + 'Read-only status/log/diff/show output is compacted by default '
-      + '(plugin config `compactOutput` can disable this) with full output in a spill file; '
-      + 'pass `compact: false` when you need the raw output.',
-  })
+  const guidanceText = 'Use the `git` tool instead of a shell for Git commands. '
+    + (isWindows
+      ? 'On Windows, prefer one `queries` call for several independent read-only checks and one `chain` call '
+        + 'for dependent local writes plus an optional final `push`; use `args` for anything outside those allowlists '
+        + 'and for other network commands. '
+        + 'A clean-worktree release fits in one chain: `switch main`, `merge --no-ff <branch>`, '
+        + '`tag -a <name> -m <msg>`, `push --follow-tags`. '
+        + 'A push retries once on a transient network failure through a usable proxy unless destructive '
+        + '(force, delete, mirror, prune, or a forced/deleting refspec); never prepend `-c http.proxy=...`; '
+        + 'check remote refs read-only before retrying a destructive push. '
+      : 'On this platform `queries` and `chain` are unavailable; use `args` with one command per call. ')
+    + 'status/log/diff/show output is compacted by default; pass `compact: false` for raw output.'
 
   ctx.tools.register({
     name: TOOL_NAME,
     description: 'Run Git commands in the session workspace. Use this tool instead of pwsh or bash for Git: '
       + 'it uses an HTTPS setup that works inside the file sandbox and keeps writes inside the workspace. '
-      + `Provide exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands `
-      + `in one shell call), or \`chain\` (up to ${limits.chainMax} dependent local write commands that stop on first failure). `
-      + 'Batch modes work in any Windows session; network commands are not allowed in batch modes, except a final `push` link in `chain`. '
-      + 'Arguments are passed to Git verbatim; use `-c key=value` in `args` for per-command configuration '
-      + 'because global/system config writes are outside the sandbox. '
-      + 'A sandbox-denied call may be retried once with `sandbox_permissions` ("danger-full-access") and '
-      + '`justification`; the approval prompt asks the user and the wider mode applies only to that call. '
-      + 'A transient network failure on a standalone `push` or a chain trailing `push` is retried once automatically through a usable proxy when one is available, '
-      + 'so do not prepend `-c http.proxy=...`; `pushProxy` sets a per-call proxy for a chain trailing push. '
-      + 'A destructive push (`--force`, `--delete`, `--mirror`, `--prune`, or a forced/deleting refspec) is never retried automatically; '
-      + 'check remote refs read-only before retrying it. '
-      + 'status/log/diff/show output in args and queries is compacted by default (full output goes to a spill file); '
-      + 'pass compact: false for raw output.',
+      + `Pass exactly one of \`args\` (one Git command), \`queries\` (up to ${limits.batchMax} independent read-only commands in one shell call), `
+      + `or \`chain\` (up to ${limits.chainMax} dependent local writes plus an optional final \`push\`). `
+      + 'Batch modes work in Windows sessions only; other network commands are not allowed in batch modes, except a final `push` in `chain`.',
     parameters: {
       type: 'object',
       properties: {
         args: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Git arguments after the executable, for example ["status","--short"] '
-            + 'or ["clone","--depth","1","https://example.com/repo.git","checkout"]. '
-            + 'Mutually exclusive with queries.',
+          description: 'One Git command: arguments after the executable, passed verbatim, e.g. '
+            + '["status","--short"] or ["clone","--depth","1","https://example.com/repo.git","checkout"]. '
+            + 'Use `-c key=value` for per-command config; global/system config writes are outside the sandbox.',
         },
         queries: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: `Up to ${limits.batchMax} independent read-only Git commands to run in one shell call on Windows, `
-            + 'for example [["status","--short"],["log","--oneline","-3"]]. '
-            + 'Allowed: status/log/diff/show/branch/remote/tag (list forms), stash list/ls, reflog show/list/exists, rev-list, '
-            + 'rev-parse, worktree list, config --get/--list, ls-files, ls-tree, for-each-ref, show-ref, '
-            + 'symbolic-ref (read form), cat-file (explicit objects, no --batch), describe, shortlog, name-rev, '
-            + 'blame, check-ignore <path>, merge-base. '
-            + '`branch --list --all <pattern>` and `branch --remotes` are listing forms. '
-            + 'No leading global options, stdin, network commands, or write commands; tag creation/deletion '
-            + 'and bare branch names are rejected. Results are returned per command with exit codes. '
-            + 'Mutually exclusive with args.',
+          description: `Up to ${limits.batchMax} independent read-only Git commands in one Windows shell call, `
+            + 'e.g. [["status","--short"],["log","--oneline","-3"]]. '
+            + 'Allowed: status/log/diff/show/blame/describe/shortlog/name-rev/rev-list/rev-parse/merge-base/ls-files/ls-tree/for-each-ref/show-ref; '
+            + 'branch (list forms, also --remotes), remote, tag (list), stash list/ls, reflog show/list/exists, '
+            + 'worktree list, config --get/--list, cat-file (explicit objects, no --batch), '
+            + 'symbolic-ref (read form), check-ignore <path>. '
+            + 'No leading global options, stdin, network, or write commands; tag creation/deletion and bare branch names are rejected. '
+            + 'Results come per command with exit codes.',
         },
         chain: {
           type: 'array',
           items: { type: 'array', items: { type: 'string' } },
-          description: `Up to ${limits.chainMax} dependent Git commands in one shell call on Windows, `
-            + 'for example [["add","README.md"],["commit","-m","update"]]. '
-            + 'Runs in order and STOPS at the first non-zero exit; later commands are not run. '
-            + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore, tag (creation only: no -d/-s), '
+          description: `Up to ${limits.chainMax} dependent local commands in one Windows shell call, `
+            + 'e.g. [["add","README.md"],["commit","-m","update"]]. '
+            + 'Runs in order and STOPS at the first non-zero exit; earlier successful steps remain (Git has no rollback). '
+            + 'Allowed: add/commit/switch/checkout/merge/mv/rm/apply/restore; tag (create only, no -d/-s); '
             + 'stash push/pop/apply (no clear/drop/--patch), branch -d/--delete (--force/-D rejected); '
             + 'switch -c/-C create a branch and are accepted. '
-            + 'A single final `push` link is allowed: it runs as a separate credentialed Git invocation only after every local link succeeds. '
-            + 'No network commands besides the final push, no global config options, no interactive editors; file-option values '
-            + '(-F/--file/-t/--template) and path arguments must stay inside the workspace '
-            + '(inside the cwd repo under full access). '
-            + 'Git has no transaction rollback: changes from earlier successful steps remain. '
-            + 'Mutually exclusive with args and queries.',
+            + 'An optional final `push` runs as a separate credentialed call only after every local step succeeds. '
+            + 'No other network commands, global config options, or interactive editors; file-option values '
+            + '(-F/--file, -t/--template), paths, and the optional push must stay inside the workspace '
+            + '(inside the cwd repo under full access).',
         },
         pushProxy: {
           type: 'string',
-          description: 'Optional proxy URL used only for the trailing push of this chain (for example "http://127.0.0.1:7890"). '
-            + 'Applies to this call only and is never written to Git config; requires a chain ending in a trailing push. '
-            + 'Use it instead of adding "-c http.proxy=..." to args.',
+          description: 'Optional proxy URL (e.g. "http://127.0.0.1:7890") for this chain\'s trailing `push` only; '
+            + 'requires a chain ending in `push`, applies to this call only, and is never written to Git config. '
+            + 'Use it instead of adding `-c http.proxy=...` to args.',
         },
         cwd: {
           type: 'string',
@@ -214,23 +187,27 @@ export function apply(ctx, config = {}) {
         },
         compact: {
           type: 'boolean',
-          description: 'For args and queries, compact status/log/diff/show output and write the full text '
-            + 'to a spill file. Omit to use the plugin config compactOutput (default true); '
-            + 'false forces raw output, true forces compaction. Ignored for chain.',
+          description: 'For args/queries only: compact status/log/diff/show output and save the full text to a spill file. '
+            + 'Omit to use plugin config `compactOutput` (default true); false returns raw output. Ignored for chain.',
         },
         sandbox_permissions: {
           type: 'string',
           enum: [...ESCALATION_TARGETS],
-          description: 'The narrowest wider sandbox mode for a one-shot retry of the exact Git operation '
-            + 'the sandbox just denied; the retry asks the user for approval.',
+          description: 'Wider sandbox mode for a one-shot retry of the exact Git call the sandbox just denied; '
+            + 'the retry asks the user for approval.',
         },
         justification: {
           type: 'string',
-          description: 'Required with sandbox_permissions: one sentence for the user explaining why this '
-            + 'exact Git operation needs the wider access. Use the language of the user\'s current request.',
+          description: 'Required with `sandbox_permissions`: one sentence for the user explaining why this exact call needs wider access, '
+            + 'in the user\'s language.',
         },
       },
       additionalProperties: false,
+    },
+    guidance: {
+      section: PROMPT_SECTION,
+      order: 'TOOL_PWSH',
+      text: guidanceText,
     },
     output: {
       schema: { type: 'string' },

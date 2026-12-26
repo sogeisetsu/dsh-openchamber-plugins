@@ -19,7 +19,7 @@
  */
 
 export const name = 'git-tool'
-export const inject = ['tools', 'shell', 'workingDirectory', 'systemPrompt']
+export const inject = ['tools', 'shell', 'workingDirectory']
 
 export { apply } from './lib/tool.js'
 export {

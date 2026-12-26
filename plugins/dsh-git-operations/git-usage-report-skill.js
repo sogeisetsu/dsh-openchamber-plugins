@@ -22,12 +22,10 @@ const BODY_PATH = join(ASSETS_DIR, 'git-usage-report.md')
 /** `BUNDLED_SKILL_RANK` from @deepseek-ai/dsh-skill; hardcoded to stay dependency-free. */
 const BUNDLED_SKILL_RANK = 600
 
-const DESCRIPTION = 'Analyze how the git tool has actually been used: call counts, args/queries/chain split, '
-  + 'command mix, error rate, round-trip latency, and whether batching, fail-fast chains, trailing chain pushes, '
-  + 'push proxy retries, or output compaction are being adopted, plus the currently effective compactOutput '
-  + 'setting, its source and effect, and an estimated token saving with coverage. '
-  + 'Use when the user asks how often the git tool is used, requests a usage or adoption report, asks why git '
-  + 'calls are slow, or wants to know whether queries/chain/compaction are worth keeping.'
+const DESCRIPTION = 'Report actual `git` tool usage and the effective `compactOutput` setting: call volume, '
+  + 'args/queries/chain split, command and error breakdown, latency, batching, push-retry and compaction '
+  + 'adoption, and estimated token savings. Use when asked how often the git tool is used, why git calls are '
+  + 'slow, or whether queries/chain/compaction are worth keeping.'
 
 const CANDIDATE = {
   name: SKILL_NAME,
