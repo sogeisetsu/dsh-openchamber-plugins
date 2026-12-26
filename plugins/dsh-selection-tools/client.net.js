@@ -109,6 +109,7 @@ window.__ModuleLoader__.load({
 			function aiResult(value) {
 				return {
 					text: value.text, model: value.model,
+					providerName: typeof value.providerName === 'string' ? value.providerName : '',
 					modelName: typeof value.modelName === 'string' ? value.modelName : '',
 					usage: value.usage ?? null,
 					hadReasoning: value.hadReasoning ?? false, effort: value.effort,

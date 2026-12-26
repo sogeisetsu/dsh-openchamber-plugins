@@ -31,7 +31,7 @@ Not in any `v*` tag yet.
 | `dsh-markdown-table-to-clipboard` | 0.5.6 | 0.5.4 → **0.5.6** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.6 → **1.0.7** |
 | `dsh-model-favorites` | 2.4.15 | 2.4.14 → **2.4.15** |
-| `dsh-selection-tools` | 0.5.41 | 0.5.38 → **0.5.41** |
+| `dsh-selection-tools` | 0.5.42 | 0.5.38 → **0.5.42** |
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
@@ -186,6 +186,13 @@ Not in any `v*` tag yet.
   the same (for example `dsh-opencode-go/hy4-flash` is now "Hy4.1 flash"), so
   the header could name a model the settings picker no longer shows; the
   fallback stays the raw id when the provider returns no name.
+- `dsh-selection-tools` 0.5.42 fixes the machine-translation card staying on
+  "Translating 1/1" indefinitely: every request now has a hard 18-second
+  deadline and the built-in translator attempt is bounded at 10 seconds before
+  falling back to the anonymous endpoints, so a stalled service or endpoint
+  ends in a visible error. The AI translation header and the settings model
+  button show the provider plus the model display name again, and the model
+  picker keeps provider group headings pinned while scrolling.
 - `dsh-collapse-long-user-messages` 0.1.17 folds `/goal` command bubbles in the
   Chat flow, both in an ordinary conversation and while a goal is active and
   its continuation rounds are running. A dedicated DOM path reaches the

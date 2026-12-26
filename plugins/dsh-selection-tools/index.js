@@ -17,7 +17,8 @@ const AI_STREAM_PATH = '/selection-tools/ai-translate/stream'
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_TEXT_CHARS = 8000
 const MAX_CONTEXT_CHARS = 2000
-const REQUEST_TIMEOUT_MS = 15_000
+const REQUEST_TIMEOUT_MS = 18_000
+const SERVICE_TIMEOUT_MS = 10_000
 const AI_TIMEOUT_MS = 120_000
 const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
 const DEFAULT_MAX_TEXT_CHARS = 4000
@@ -76,15 +77,37 @@ async function parseBody(req, res, parse) {
   return request
 }
 
-/** Run one request under an abort timer; failures propagate to the handler. */
-async function runWithTimeout(ms, message, run) {
+/**
+ * Run one attempt under a hard deadline, linked to an optional outer signal.
+ * Aborting only notifies abort-aware work: a collaborator that ignores signals
+ * must not keep the HTTP route pending past the deadline.
+ */
+async function runAttempt(ms, message, code, outerSignal, run) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new Error(message)), ms)
+  const onAbort = () => controller.abort(outerSignal.reason)
+  if (outerSignal !== undefined) {
+    if (outerSignal.aborted) controller.abort(outerSignal.reason)
+    else outerSignal.addEventListener('abort', onAbort, { once: true })
+  }
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = Object.assign(new Error(message), { code })
+      controller.abort(error)
+      reject(error)
+    }, ms)
+  })
   try {
-    return await run(controller.signal)
+    return await Promise.race([run(controller.signal), timeout])
   } finally {
     clearTimeout(timer)
+    outerSignal?.removeEventListener('abort', onAbort)
   }
+}
+
+/** Run one request under a hard abort timer; failures propagate to the handler. */
+async function runWithTimeout(ms, message, code, run) {
+  return runAttempt(ms, message, code, undefined, run)
 }
 
 /** One failure in the shape the client card renders. */
@@ -177,7 +200,13 @@ async function translateWithService(ctx, request, provider, signal) {
     sourceLanguage: request.sourceLanguage,
     provider,
   })
-  const value = await translator.translate(spec, signal)
+  const value = await runAttempt(
+    SERVICE_TIMEOUT_MS,
+    'translator service timed out',
+    'TRANSLATION_TIMEOUT',
+    signal,
+    (serviceSignal) => translator.translate(spec, serviceSignal),
+  )
   if (typeof value !== 'string') throw new Error('translator returned no string')
   return value
 }
@@ -262,24 +291,38 @@ function modelSelectionOf(ctx, sessionId) {
 }
 
 /**
- * Display name of the selected route, when the provider lists the model.
- * Model ids persist across renames (for example the id `hy4-flash` is now
- * named "Hy4.1 flash"), so the card shows this name and keeps the raw
- * provider/model id only in its hover title. A failed lookup falls back to
- * the id instead of blocking the translation.
+ * Provider and model display names for the selected route, when the registry
+ * lists them. Model ids persist across renames (for example the id
+ * `hy4-flash` is now named "Hy4.1 flash"), so the card shows the names and
+ * keeps the raw provider/model id only in its hover title. A failed lookup
+ * falls back to the ids instead of blocking the translation.
  */
-async function modelDisplayNameOf(llm, selection) {
+async function modelIdentityOf(llm, selection) {
+  let providerName = null
+  let modelName = null
   try {
-    if (typeof llm?.listModels !== 'function') return null
-    const models = await llm.listModels(selection.provider)
-    if (!Array.isArray(models)) return null
-    const model = models.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.model)
-    return model !== undefined && typeof model.name === 'string' && model.name.trim() !== ''
-      ? model.name.trim()
-      : null
+    if (typeof llm?.listProviders === 'function') {
+      const providers = Array.from(llm.listProviders() ?? [])
+      const provider = providers.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.provider)
+      if (provider !== undefined && typeof provider.name === 'string' && provider.name.trim() !== '') {
+        providerName = provider.name.trim()
+      }
+    }
   } catch {
-    return null
+    // Fall back to the provider id.
   }
+  try {
+    if (typeof llm?.listModels !== 'function') return { providerName, modelName }
+    const models = await llm.listModels(selection.provider)
+    if (!Array.isArray(models)) return { providerName, modelName }
+    const model = models.find((entry) => entry !== null && typeof entry === 'object' && entry.id === selection.model)
+    if (model !== undefined && typeof model.name === 'string' && model.name.trim() !== '') {
+      modelName = model.name.trim()
+    }
+  } catch {
+    // Fall back to the model id.
+  }
+  return { providerName, modelName }
 }
 
 /** Translation instruction for the model; keeps formatting and refuses embedded requests. */
@@ -365,15 +408,16 @@ async function prepareAiCall(ctx, request, signal) {
   if (selection === null) {
     return { error: { code: 'AI_NO_MODEL', message: 'no model is selected for this conversation' } }
   }
-  const [effortInfo, modelName] = await Promise.all([
+  const [effortInfo, identity] = await Promise.all([
     resolveMinEffort(llm, selection.provider, selection.model, signal),
-    modelDisplayNameOf(llm, selection),
+    modelIdentityOf(llm, selection),
   ])
   const { effort, mode, reason, detail } = effortInfo
   return {
     llm,
     selection,
-    modelName,
+    providerName: identity.providerName,
+    modelName: identity.modelName,
     effort,
     mode,
     reason,
@@ -406,7 +450,7 @@ function finishAiAnswer(text, finish) {
 async function runAiTranslation(ctx, request, signal) {
   const prepared = await prepareAiCall(ctx, request, signal)
   if (prepared.error !== undefined) return { ok: false, error: prepared.error }
-  const { llm, selection, options, effort, mode, reason, detail, modelName } = prepared
+  const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
   let text = ''
   let finish
   let usage = null
@@ -421,7 +465,7 @@ async function runAiTranslation(ctx, request, signal) {
   if (answer.error !== undefined) return { ok: false, error: answer.error }
   const model = `${selection.provider}/${selection.model}`
   return {
-    ok: true, text: answer.text, model, modelName, usage, hadReasoning,
+    ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
     effort, effortMode: mode, effortReason: reason, effortDetail: detail,
   }
 }
@@ -488,7 +532,7 @@ export function apply(ctx) {
       const request = await parseBody(req, res, parseRequest)
       if (request === null) return
       try {
-        const result = await runWithTimeout(REQUEST_TIMEOUT_MS, 'translation timed out', (signal) => runTranslation(ctx, request, signal))
+        const result = await runWithTimeout(REQUEST_TIMEOUT_MS, 'translation timed out', 'TRANSLATION_TIMEOUT', (signal) => runTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
@@ -505,7 +549,7 @@ export function apply(ctx) {
       const request = await parseBody(req, res, parseAiRequest)
       if (request === null) return
       try {
-        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', (signal) => runAiTranslation(ctx, request, signal))
+        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', 'AI_TIMEOUT', (signal) => runAiTranslation(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
@@ -548,7 +592,7 @@ export function apply(ctx) {
           sendSse(res, 'error', { ok: false, error: prepared.error })
           return
         }
-        const { llm, selection, options, effort, mode, reason, detail, modelName } = prepared
+        const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
         let text = ''
         let finish
         let usage = null
@@ -572,7 +616,7 @@ export function apply(ctx) {
         }
         const model = `${selection.provider}/${selection.model}`
         sendSse(res, 'done', {
-          ok: true, text: answer.text, model, modelName, usage, hadReasoning,
+          ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
           effort, effortMode: mode, effortReason: reason, effortDetail: detail,
         })
       } catch (error) {

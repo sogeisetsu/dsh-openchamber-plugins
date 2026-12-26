@@ -214,7 +214,8 @@ window.__ModuleLoader__.load({
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:34px}
 .sr-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .sr-picker-list{min-height:0;overflow-y:auto;padding-right:2px}
-.sr-picker-group{padding:10px 10px 4px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
+.sr-picker-group{position:sticky;top:0;z-index:1;padding:10px 10px 4px;
+  background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600}
 .sr-picker-item{display:block;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;
   color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
