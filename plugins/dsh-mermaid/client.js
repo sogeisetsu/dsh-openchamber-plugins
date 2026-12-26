@@ -3686,6 +3686,11 @@ const EN = {
   zoom: 'Enlarge',
   saveSvg: 'Save as SVG',
   savePng: 'Save as PNG',
+  copyImage: 'Copy image',
+  copyDone: 'Image copied to clipboard',
+  copyFailed: 'Could not copy the image',
+  saveImage: 'Save image as PNG',
+  saveFailed: 'Could not save the image',
   close: 'Close',
   zoomHint: 'Drag to pan, scroll to zoom, Esc to close',
 };
@@ -3697,6 +3702,11 @@ const ZH = {
   zoom: '放大查看',
   saveSvg: '保存为 SVG',
   savePng: '保存为 PNG',
+  copyImage: '复制图片',
+  copyDone: '已复制图片到剪贴板',
+  copyFailed: '复制图片失败',
+  saveImage: '保存图片为 PNG',
+  saveFailed: '保存图片失败',
   close: '关闭',
   zoomHint: '按住拖动可平移，滚轮缩放，Esc 关闭',
 };
@@ -3771,7 +3781,6 @@ function whenBodyReady(start) {
     document.removeEventListener('DOMContentLoaded', run);
   };
 }
-
 // ---------------------------------------------------------------------------
 // Colour helpers: turn DSH theme tokens into a Mermaid palette.
 // ---------------------------------------------------------------------------
@@ -4171,8 +4180,18 @@ async function loadDiagramImage(text) {
   });
 }
 
-/** Save one diagram as a PNG, painted over the current surface colour. */
-async function savePng(svg) {
+/** Encode one canvas as a PNG blob. */
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob === null) reject(new Error('the image could not be encoded'));
+      else resolve(blob);
+    }, 'image/png');
+  });
+}
+
+/** Paint one diagram to a PNG blob, over the current surface colour. */
+async function diagramPngBlob(svg) {
   const { text, width, height } = serializeSvg(svg);
   const scale = Math.min(3, Math.max(1, 1600 / width));
   const image = await loadDiagramImage(text);
@@ -4184,11 +4203,105 @@ async function savePng(svg) {
   context.fillStyle = tokenColor('--dsw-alias-bg-layer-1', darkAppearance() ? '#212124' : '#ffffff');
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (blob === null) throw new Error('the diagram could not be encoded');
+  return await canvasToPngBlob(canvas);
+}
+
+/** Save one diagram as a PNG, painted over the current surface colour. */
+async function savePng(svg) {
+  const blob = await diagramPngBlob(svg);
   download(blob, `mermaid-${Date.now()}.png`);
 }
 
+/** Wait until one image element has decoded or failed. */
+function settleImage(image) {
+  if (image.complete === true) {
+    return image.naturalWidth > 0
+      ? Promise.resolve()
+      : Promise.reject(new Error('the image could not be loaded'));
+  }
+  return new Promise((resolve, reject) => {
+    image.addEventListener('load', () => resolve(), { once: true });
+    image.addEventListener('error', () => reject(new Error('the image could not be loaded')), { once: true });
+  });
+}
+
+/** Draw one loaded image source to a PNG blob at the given pixel size. */
+async function rasterizeImage(source, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('the image could not be rasterized');
+  context.drawImage(source, 0, 0, width, height);
+  return await canvasToPngBlob(canvas);
+}
+
+/** Decode a fetched blob into an image element, releasing the object URL. */
+function loadBlobImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('the image could not be decoded'));
+    };
+    image.src = url;
+  });
+}
+
+/**
+ * Encode one displayed image as PNG. A same-origin image can be drawn
+ * directly; a cross-origin image that taints the canvas falls back to a CORS
+ * fetch so its bytes can still be decoded.
+ */
+async function imagePngBlob(image) {
+  await settleImage(image);
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!(width > 0 && height > 0)) throw new Error('the image has no size');
+  try {
+    return await rasterizeImage(image, width, height);
+  } catch (error) {
+    const source = image.currentSrc || image.src;
+    if (!source) throw error;
+    const response = await fetch(source);
+    if (!response.ok) throw error;
+    const blob = await response.blob();
+    if (blob.type === 'image/png') return blob;
+    const decoded = await loadBlobImage(blob);
+    return await rasterizeImage(decoded, decoded.naturalWidth, decoded.naturalHeight);
+  }
+}
+
+/** Save one displayed image as a PNG file. */
+async function saveImagePng(image) {
+  const blob = await imagePngBlob(image);
+  download(blob, `image-${Date.now()}.png`);
+}
+
+/**
+ * Write a promised PNG blob to the clipboard. `navigator.clipboard.write` is
+ * called synchronously so the menu click's user activation is still valid
+ * while the blob is being rasterized.
+ * @param blobPromise - resolves to the PNG blob.
+ * @returns the clipboard write promise.
+ */
+function copyPngBlob(blobPromise) {
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+  if (clipboard === null || clipboard === undefined
+    || typeof clipboard.write !== 'function'
+    || typeof ClipboardItem === 'undefined') {
+    return Promise.reject(new Error('the image clipboard is unavailable'));
+  }
+  // The clipboard write may reject before it observes this promise; avoid an
+  // unhandled rejection while the rasterization is still running.
+  void blobPromise.catch(() => {});
+  return clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+}
 /**
  * Reusable preview surface shared by diagrams and images.
  *
@@ -4196,11 +4309,17 @@ async function savePng(svg) {
  * pointer-anchored wheel zoom, and drag panning. A viewer adapter supplies the
  * content element, its natural size, how to resize it, and an optional
  * readiness hook; the surface itself knows nothing about Mermaid or images, so
- * other previewable content can reuse it.
+ * other previewable content can reuse it. Right-clicking opened content opens
+ * the shared context menu with the viewer's own actions.
+ *
+ * While the overlay is open the wheel listener sits on the window in capture
+ * phase, so a context menu above the overlay cannot swallow zooming; the menu
+ * itself ignores scrolls of the overlay stage, so zooming does not dismiss it.
  * @param translate - localized text lookup.
+ * @param menu - context-menu controller created by the interaction service.
  * @returns the preview controller.
  */
-function createPreviewComponent(translate) {
+function createPreviewComponent(translate, menu) {
   const root = document.createElement('div');
   root.className = 'dsh-mermaid-overlay';
   root.setAttribute('role', 'dialog');
@@ -4273,6 +4392,7 @@ function createPreviewComponent(translate) {
   const closeOverlay = () => {
     if (root.hidden) return;
     endDrag({ pointerId: -1 });
+    if (menu !== null && menu !== undefined) menu.close();
     root.hidden = true;
     stage.textContent = '';
     stage.classList.remove('is-pannable');
@@ -4281,6 +4401,7 @@ function createPreviewComponent(translate) {
     opened = null;
     zoom = 1;
     document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('wheel', wheel, true);
   };
 
   function onKey(event) {
@@ -4297,6 +4418,7 @@ function createPreviewComponent(translate) {
     zoom = 1;
     root.hidden = false;
     document.addEventListener('keydown', onKey, true);
+    window.addEventListener('wheel', wheel, { passive: false, capture: true });
     stage.appendChild(viewer.element);
     if (typeof viewer.whenReady === 'function') {
       viewer.whenReady(() => {
@@ -4309,6 +4431,16 @@ function createPreviewComponent(translate) {
 
   const backdrop = event => {
     if (event.target === root) closeOverlay();
+  };
+  const onContextMenu = event => {
+    if (root.hidden || opened === null) return;
+    const target = event.target;
+    if (!(target instanceof Node) || !stage.contains(target)) return;
+    const items = typeof opened.actions === 'function' ? opened.actions() : [];
+    if (items.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open(event, items);
   };
   const wheel = event => {
     if (root.hidden || opened === null) return;
@@ -4350,7 +4482,7 @@ function createPreviewComponent(translate) {
   };
   close.addEventListener('click', closeOverlay);
   root.addEventListener('mousedown', backdrop);
-  root.addEventListener('wheel', wheel, { passive: false });
+  root.addEventListener('contextmenu', onContextMenu);
   stage.addEventListener('pointerdown', pointerDown);
   stage.addEventListener('pointermove', pointerMove);
   stage.addEventListener('pointerup', endDrag);
@@ -4363,7 +4495,7 @@ function createPreviewComponent(translate) {
       closeOverlay();
       close.removeEventListener('click', closeOverlay);
       root.removeEventListener('mousedown', backdrop);
-      root.removeEventListener('wheel', wheel);
+      root.removeEventListener('contextmenu', onContextMenu);
       stage.removeEventListener('pointerdown', pointerDown);
       stage.removeEventListener('pointermove', pointerMove);
       stage.removeEventListener('pointerup', endDrag);
@@ -4377,15 +4509,15 @@ function createPreviewComponent(translate) {
  *
  * Each factory returns the small viewer contract createPreviewComponent
  * consumes: the element to mount, natural sizing, fit/resize, and an optional
- * readiness hook. The Mermaid diagram and ordinary images therefore share the
- * same open, close, zoom, and pan behavior.
+ * readiness hook plus right-click actions. The Mermaid diagram and ordinary
+ * images therefore share the same open, close, zoom, pan, and menu behavior.
  */
 
 /**
  * Viewer for one rendered Mermaid diagram; the overlay works on a clone so the
  * live diagram keeps its own size and state.
  * @param svg - the live rendered diagram.
- * @param translate - localized text lookup (reserved for viewer actions).
+ * @param translate - localized text lookup.
  * @returns the viewer contract.
  */
 function createSvgViewer(svg, translate) {
@@ -4404,6 +4536,13 @@ function createSvgViewer(svg, translate) {
       element.setAttribute('width', String(width));
       element.setAttribute('height', String(height));
     },
+    actions() {
+      return [
+        { label: translate('copyImage'), run: () => ui.copyDiagram(svg) },
+        { label: translate('saveSvg'), run: () => ui.saveDiagram(svg, 'svg') },
+        { label: translate('savePng'), run: () => ui.saveDiagram(svg, 'png') },
+      ];
+    },
   };
 }
 
@@ -4413,7 +4552,7 @@ function createSvgViewer(svg, translate) {
  * lets the surface fit it then.
  * @param source - image URL.
  * @param alt - alternative text.
- * @param translate - localized text lookup (reserved for viewer actions).
+ * @param translate - localized text lookup.
  * @returns the viewer contract.
  */
 function createImageViewer(source, alt, translate) {
@@ -4445,6 +4584,12 @@ function createImageViewer(source, alt, translate) {
     },
     whenReady(callback) {
       if (image.complete !== true) image.addEventListener('load', callback, { once: true });
+    },
+    actions() {
+      return [
+        { label: translate('copyImage'), run: () => ui.copyImage(image) },
+        { label: translate('saveImage'), run: () => ui.saveImage(image) },
+      ];
     },
   };
 }
@@ -4478,6 +4623,13 @@ function createContextMenu(translate) {
   const onKey = event => {
     if (event.key === 'Escape') close();
   };
+  const onScroll = event => {
+    const target = event.target;
+    // The preview stage scrolls on wheel zoom and drag pan; those belong to
+    // the open preview and must not dismiss its own context menu.
+    if (target instanceof Element && target.closest('.dsh-mermaid-overlay-stage') !== null) return;
+    close();
+  };
 
   return {
     open(event, items) {
@@ -4503,15 +4655,15 @@ function createContextMenu(translate) {
       const top = Math.min(event.clientY, window.innerHeight - rect.height - 8);
       root.style.left = `${Math.max(8, left)}px`;
       root.style.top = `${Math.max(8, top)}px`;
-      document.addEventListener('mousedown', onPointerDown, true);
+      document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('keydown', onKey, true);
       window.addEventListener('resize', close);
-      window.addEventListener('scroll', close, true);
+      window.addEventListener('scroll', onScroll, true);
       dismiss = () => {
-        document.removeEventListener('mousedown', onPointerDown, true);
+        document.removeEventListener('pointerdown', onPointerDown, true);
         document.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', close);
-        window.removeEventListener('scroll', close, true);
+        window.removeEventListener('scroll', onScroll, true);
       };
     },
     close,
@@ -4521,23 +4673,96 @@ function createContextMenu(translate) {
     },
   };
 }
-
 /** Interaction services shared by both surfaces; created on first use. */
 const ui = {
   translate: key => EN[key] ?? key,
   overlay: null,
   menu: null,
+  toast: null,
+  toastTimer: null,
   ready() {
     if (document.body === null) return false;
-    if (this.overlay === null) this.overlay = createPreviewComponent(this.translate);
     if (this.menu === null) this.menu = createContextMenu(this.translate);
+    if (this.overlay === null) this.overlay = createPreviewComponent(this.translate, this.menu);
+    if (this.toast === null) {
+      const toast = document.createElement('div');
+      toast.className = 'dsh-mermaid-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      toast.hidden = true;
+      document.body.appendChild(toast);
+      this.toast = toast;
+    }
     return true;
   },
   dispose() {
+    if (this.toastTimer !== null) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    if (this.toast !== null) {
+      this.toast.remove();
+      this.toast = null;
+    }
     if (this.overlay !== null) this.overlay.dispose();
     this.overlay = null;
     if (this.menu !== null) this.menu.dispose();
     this.menu = null;
+  },
+  /** Show a short-lived status message above the preview surfaces. */
+  notice(text, failed = false) {
+    if (document.body === null || !this.ready()) return;
+    const toast = this.toast;
+    if (toast === null) return;
+    toast.textContent = text;
+    if (failed) toast.setAttribute('data-failed', '');
+    else toast.removeAttribute('data-failed');
+    toast.hidden = false;
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      toast.hidden = true;
+      this.toastTimer = null;
+    }, 1800);
+  },
+  /** Report a failed copy or save without leaving an unhandled rejection. */
+  reportFailure(action, error) {
+    console.warn(`dsh-mermaid: ${action} failed`, error);
+    this.notice(this.translate(action === 'copy' ? 'copyFailed' : 'saveFailed'), true);
+  },
+  copyDiagram(svg) {
+    let blob;
+    try {
+      blob = diagramPngBlob(svg);
+    } catch (error) {
+      this.reportFailure('copy', error);
+      return;
+    }
+    copyPngBlob(blob).then(
+      () => this.notice(this.translate('copyDone')),
+      error => this.reportFailure('copy', error),
+    );
+  },
+  copyImage(image) {
+    let blob;
+    try {
+      blob = imagePngBlob(image);
+    } catch (error) {
+      this.reportFailure('copy', error);
+      return;
+    }
+    copyPngBlob(blob).then(
+      () => this.notice(this.translate('copyDone')),
+      error => this.reportFailure('copy', error),
+    );
+  },
+  saveDiagram(svg, format) {
+    const task = format === 'svg'
+      ? Promise.resolve().then(() => saveSvg(svg))
+      : savePng(svg);
+    task.catch(error => this.reportFailure('save', error));
+  },
+  saveImage(image) {
+    saveImagePng(image).catch(error => this.reportFailure('save', error));
   },
   /** Open one rendered diagram in the overlay. */
   zoomSvg(svg) {
@@ -4553,9 +4778,10 @@ const ui = {
   menuFor(event, svg) {
     if (svg === null || svg === undefined || !this.ready()) return;
     this.menu.open(event, [
+      { label: this.translate('copyImage'), run: () => this.copyDiagram(svg) },
       { label: this.translate('zoom'), run: () => this.zoomSvg(svg) },
-      { label: this.translate('saveSvg'), run: () => saveSvg(svg) },
-      { label: this.translate('savePng'), run: () => savePng(svg) },
+      { label: this.translate('saveSvg'), run: () => this.saveDiagram(svg, 'svg') },
+      { label: this.translate('savePng'), run: () => this.saveDiagram(svg, 'png') },
     ]);
   },
 };
@@ -5027,6 +5253,27 @@ const STYLES = `
   position: fixed;
   transform: translateX(-50%);
 }
+.dsh-mermaid-toast {
+  background: var(--dsw-alias-bg-overlay);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  bottom: 48px;
+  box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  left: 50%;
+  padding: 6px 12px;
+  pointer-events: none;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 2147483002;
+}
+.dsh-mermaid-toast[hidden] {
+  display: none;
+}
+.dsh-mermaid-toast[data-failed] {
+  color: var(--dsw-alias-state-error-primary);
+}
 .dsh-mermaid-menu {
   background: var(--dsw-alias-bg-overlay);
   border: 1px solid var(--dsw-alias-border-l2);
@@ -5056,7 +5303,6 @@ const STYLES = `
   background: var(--dsw-alias-interactive-bg-hover);
 }
 `;
-
 return {
   inject: ['slots', 'locale'],
   apply(ctx) {

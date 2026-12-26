@@ -5,11 +5,17 @@
  * pointer-anchored wheel zoom, and drag panning. A viewer adapter supplies the
  * content element, its natural size, how to resize it, and an optional
  * readiness hook; the surface itself knows nothing about Mermaid or images, so
- * other previewable content can reuse it.
+ * other previewable content can reuse it. Right-clicking opened content opens
+ * the shared context menu with the viewer's own actions.
+ *
+ * While the overlay is open the wheel listener sits on the window in capture
+ * phase, so a context menu above the overlay cannot swallow zooming; the menu
+ * itself ignores scrolls of the overlay stage, so zooming does not dismiss it.
  * @param translate - localized text lookup.
+ * @param menu - context-menu controller created by the interaction service.
  * @returns the preview controller.
  */
-function createPreviewComponent(translate) {
+function createPreviewComponent(translate, menu) {
   const root = document.createElement('div');
   root.className = 'dsh-mermaid-overlay';
   root.setAttribute('role', 'dialog');
@@ -82,6 +88,7 @@ function createPreviewComponent(translate) {
   const closeOverlay = () => {
     if (root.hidden) return;
     endDrag({ pointerId: -1 });
+    if (menu !== null && menu !== undefined) menu.close();
     root.hidden = true;
     stage.textContent = '';
     stage.classList.remove('is-pannable');
@@ -90,6 +97,7 @@ function createPreviewComponent(translate) {
     opened = null;
     zoom = 1;
     document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('wheel', wheel, true);
   };
 
   function onKey(event) {
@@ -106,6 +114,7 @@ function createPreviewComponent(translate) {
     zoom = 1;
     root.hidden = false;
     document.addEventListener('keydown', onKey, true);
+    window.addEventListener('wheel', wheel, { passive: false, capture: true });
     stage.appendChild(viewer.element);
     if (typeof viewer.whenReady === 'function') {
       viewer.whenReady(() => {
@@ -118,6 +127,16 @@ function createPreviewComponent(translate) {
 
   const backdrop = event => {
     if (event.target === root) closeOverlay();
+  };
+  const onContextMenu = event => {
+    if (root.hidden || opened === null) return;
+    const target = event.target;
+    if (!(target instanceof Node) || !stage.contains(target)) return;
+    const items = typeof opened.actions === 'function' ? opened.actions() : [];
+    if (items.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open(event, items);
   };
   const wheel = event => {
     if (root.hidden || opened === null) return;
@@ -159,7 +178,7 @@ function createPreviewComponent(translate) {
   };
   close.addEventListener('click', closeOverlay);
   root.addEventListener('mousedown', backdrop);
-  root.addEventListener('wheel', wheel, { passive: false });
+  root.addEventListener('contextmenu', onContextMenu);
   stage.addEventListener('pointerdown', pointerDown);
   stage.addEventListener('pointermove', pointerMove);
   stage.addEventListener('pointerup', endDrag);
@@ -172,7 +191,7 @@ function createPreviewComponent(translate) {
       closeOverlay();
       close.removeEventListener('click', closeOverlay);
       root.removeEventListener('mousedown', backdrop);
-      root.removeEventListener('wheel', wheel);
+      root.removeEventListener('contextmenu', onContextMenu);
       stage.removeEventListener('pointerdown', pointerDown);
       stage.removeEventListener('pointermove', pointerMove);
       stage.removeEventListener('pointerup', endDrag);

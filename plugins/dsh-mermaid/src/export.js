@@ -87,8 +87,18 @@ async function loadDiagramImage(text) {
   });
 }
 
-/** Save one diagram as a PNG, painted over the current surface colour. */
-async function savePng(svg) {
+/** Encode one canvas as a PNG blob. */
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob === null) reject(new Error('the image could not be encoded'));
+      else resolve(blob);
+    }, 'image/png');
+  });
+}
+
+/** Paint one diagram to a PNG blob, over the current surface colour. */
+async function diagramPngBlob(svg) {
   const { text, width, height } = serializeSvg(svg);
   const scale = Math.min(3, Math.max(1, 1600 / width));
   const image = await loadDiagramImage(text);
@@ -100,8 +110,102 @@ async function savePng(svg) {
   context.fillStyle = tokenColor('--dsw-alias-bg-layer-1', darkAppearance() ? '#212124' : '#ffffff');
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (blob === null) throw new Error('the diagram could not be encoded');
+  return await canvasToPngBlob(canvas);
+}
+
+/** Save one diagram as a PNG, painted over the current surface colour. */
+async function savePng(svg) {
+  const blob = await diagramPngBlob(svg);
   download(blob, `mermaid-${Date.now()}.png`);
 }
 
+/** Wait until one image element has decoded or failed. */
+function settleImage(image) {
+  if (image.complete === true) {
+    return image.naturalWidth > 0
+      ? Promise.resolve()
+      : Promise.reject(new Error('the image could not be loaded'));
+  }
+  return new Promise((resolve, reject) => {
+    image.addEventListener('load', () => resolve(), { once: true });
+    image.addEventListener('error', () => reject(new Error('the image could not be loaded')), { once: true });
+  });
+}
+
+/** Draw one loaded image source to a PNG blob at the given pixel size. */
+async function rasterizeImage(source, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('the image could not be rasterized');
+  context.drawImage(source, 0, 0, width, height);
+  return await canvasToPngBlob(canvas);
+}
+
+/** Decode a fetched blob into an image element, releasing the object URL. */
+function loadBlobImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('the image could not be decoded'));
+    };
+    image.src = url;
+  });
+}
+
+/**
+ * Encode one displayed image as PNG. A same-origin image can be drawn
+ * directly; a cross-origin image that taints the canvas falls back to a CORS
+ * fetch so its bytes can still be decoded.
+ */
+async function imagePngBlob(image) {
+  await settleImage(image);
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!(width > 0 && height > 0)) throw new Error('the image has no size');
+  try {
+    return await rasterizeImage(image, width, height);
+  } catch (error) {
+    const source = image.currentSrc || image.src;
+    if (!source) throw error;
+    const response = await fetch(source);
+    if (!response.ok) throw error;
+    const blob = await response.blob();
+    if (blob.type === 'image/png') return blob;
+    const decoded = await loadBlobImage(blob);
+    return await rasterizeImage(decoded, decoded.naturalWidth, decoded.naturalHeight);
+  }
+}
+
+/** Save one displayed image as a PNG file. */
+async function saveImagePng(image) {
+  const blob = await imagePngBlob(image);
+  download(blob, `image-${Date.now()}.png`);
+}
+
+/**
+ * Write a promised PNG blob to the clipboard. `navigator.clipboard.write` is
+ * called synchronously so the menu click's user activation is still valid
+ * while the blob is being rasterized.
+ * @param blobPromise - resolves to the PNG blob.
+ * @returns the clipboard write promise.
+ */
+function copyPngBlob(blobPromise) {
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+  if (clipboard === null || clipboard === undefined
+    || typeof clipboard.write !== 'function'
+    || typeof ClipboardItem === 'undefined') {
+    return Promise.reject(new Error('the image clipboard is unavailable'));
+  }
+  // The clipboard write may reject before it observes this promise; avoid an
+  // unhandled rejection while the rasterization is still running.
+  void blobPromise.catch(() => {});
+  return clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+}

@@ -3,15 +3,15 @@
  *
  * Each factory returns the small viewer contract createPreviewComponent
  * consumes: the element to mount, natural sizing, fit/resize, and an optional
- * readiness hook. The Mermaid diagram and ordinary images therefore share the
- * same open, close, zoom, and pan behavior.
+ * readiness hook plus right-click actions. The Mermaid diagram and ordinary
+ * images therefore share the same open, close, zoom, pan, and menu behavior.
  */
 
 /**
  * Viewer for one rendered Mermaid diagram; the overlay works on a clone so the
  * live diagram keeps its own size and state.
  * @param svg - the live rendered diagram.
- * @param translate - localized text lookup (reserved for viewer actions).
+ * @param translate - localized text lookup.
  * @returns the viewer contract.
  */
 function createSvgViewer(svg, translate) {
@@ -30,6 +30,13 @@ function createSvgViewer(svg, translate) {
       element.setAttribute('width', String(width));
       element.setAttribute('height', String(height));
     },
+    actions() {
+      return [
+        { label: translate('copyImage'), run: () => ui.copyDiagram(svg) },
+        { label: translate('saveSvg'), run: () => ui.saveDiagram(svg, 'svg') },
+        { label: translate('savePng'), run: () => ui.saveDiagram(svg, 'png') },
+      ];
+    },
   };
 }
 
@@ -39,7 +46,7 @@ function createSvgViewer(svg, translate) {
  * lets the surface fit it then.
  * @param source - image URL.
  * @param alt - alternative text.
- * @param translate - localized text lookup (reserved for viewer actions).
+ * @param translate - localized text lookup.
  * @returns the viewer contract.
  */
 function createImageViewer(source, alt, translate) {
@@ -71,6 +78,12 @@ function createImageViewer(source, alt, translate) {
     },
     whenReady(callback) {
       if (image.complete !== true) image.addEventListener('load', callback, { once: true });
+    },
+    actions() {
+      return [
+        { label: translate('copyImage'), run: () => ui.copyImage(image) },
+        { label: translate('saveImage'), run: () => ui.saveImage(image) },
+      ];
     },
   };
 }
