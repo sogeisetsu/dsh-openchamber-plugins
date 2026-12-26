@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, rmSync } from 'node:fs'
 import {
   apply,
+  analyzePushArgs,
   BATCH_LIMIT_MAX,
   BATCH_MAX,
   CHAIN_MAX,
@@ -23,6 +24,7 @@ import {
   buildNetworkHint,
   buildNoPermissionHint,
   buildPushRetryNote,
+  buildPushRetrySkippedNote,
   buildProxyRetryArgs,
   buildSandboxPathHint,
   buildWorkspaceLabelHint,
@@ -44,6 +46,7 @@ import {
   classifySandboxRunnerFailure,
   compactGitStdout,
   compactResultForCommand,
+  extractCompactedOutputPaths,
   finalizeToolText,
   matchesSandboxDenial,
   parseSegments,
@@ -52,9 +55,11 @@ import {
   parseBatchResult,
   looksLikeRemote,
   parseCredentialFill,
+  parseCompactedOutputMarker,
   parseHttpsUrl,
   parseWindowsProxyServer,
   PUSH_RETRY_MARKER,
+  PUSH_RETRY_SKIPPED_MARKER,
   pickHttpsUrl,
   proxySourceLabel,
   quotePosix,
@@ -62,6 +67,7 @@ import {
   redactRemoteUrls,
   remoteUrlCommand,
   renderGitResult,
+  renderPushAttempts,
   resolveBatchLimits,
   resolveSystemProxy,
   resolveWorkspaceLabelRepair,
@@ -519,7 +525,92 @@ test('buildPushRetryNote emits stable retry markers with the proxy source', () =
   )
 })
 
-test('buildFailureHints reports push retries, first-attempt errors and no-proxy skips', () => {
+test('analyzePushArgs classifies force/delete/mirror and refspec forms', () => {
+  for (const args of [
+    ['push', '--force', 'origin', 'main'],
+    ['push', '-f', 'origin', 'main'],
+    ['push', '-uf', 'origin', 'main'],
+    ['-c', 'http.proxy=http://127.0.0.1:7890', 'push', '-f'],
+    ['push', '--force-with-lease', 'origin', 'main'],
+    ['push', '--force-with-lease=refs/heads/main:abc', 'origin', 'main'],
+    ['push', '--force-if-includes', 'origin', 'main'],
+    ['push', '--mirror'],
+    ['push', '--prune', 'origin'],
+    ['push', '--delete', 'origin', 'feature'],
+    ['push', '-d', 'origin', 'feature'],
+    ['push', '--forc', 'origin', 'main'],
+    ['push', '--force-anything', 'origin', 'main'],
+    ['push', 'origin', '+main'],
+    ['push', 'origin', '+refs/heads/*:refs/heads/*'],
+    ['push', 'origin', ':feature'],
+    ['push', '--', 'origin', '+main'],
+  ]) {
+    assert.equal(analyzePushArgs(args).destructive, true, args.join(' '))
+  }
+  for (const args of [
+    ['push'],
+    ['push', '--follow-tags'],
+    ['push', '-u', 'origin', 'HEAD:main'],
+    ['push', '-o', '--force', 'origin', 'main'],
+    ['push', '-o--force', 'origin', 'main'],
+    ['push', '--push-option=--force', 'origin', 'main'],
+    ['push', '--push-option', '--force', 'origin', 'main'],
+    ['push', '--repo', '--force', 'origin', 'main'],
+    ['push', '--receive-pack', '--force', 'origin', 'main'],
+    ['push', '--exec', '--force', 'origin', 'main'],
+    ['push', '--', 'origin', '--force'],
+    ['push', 'origin', 'refs/heads/main:refs/heads/main'],
+    ['push', '--dry-run', '--force', 'origin', 'main'],
+    ['push', '-n', '--force', 'origin', 'main'],
+    ['fetch', '--force', 'origin'],
+  ]) {
+    assert.equal(analyzePushArgs(args).destructive, false, args.join(' '))
+  }
+  assert.equal(analyzePushArgs(['push', '--dry-run', '--force']).dryRun, true)
+  assert.equal(analyzePushArgs(['push', '--mirror']).reasons.includes('--mirror'), true)
+  assert.equal(analyzePushArgs(['push', 'origin', '+main']).reasons.includes('+refspec'), true)
+  assert.equal(analyzePushArgs(['push', 'origin', ':feature']).reasons.includes(':refspec'), true)
+})
+
+test('buildPushRetrySkippedNote keeps a stable destructive marker', () => {
+  assert.equal(PUSH_RETRY_SKIPPED_MARKER, '[push-retry-skipped:')
+  assert.equal(
+    buildPushRetrySkippedNote({ reasons: ['--force'] }),
+    '[push-retry-skipped: destructive push (--force); not retried automatically. Check the remote refs read-only before retrying.]',
+  )
+  assert.equal(
+    buildPushRetrySkippedNote({ reasons: ['-f', '+refspec'] }),
+    '[push-retry-skipped: destructive push (-f, +refspec); not retried automatically. Check the remote refs read-only before retrying.]',
+  )
+})
+
+test('renderPushAttempts renders attempt 1 before attempt 2', () => {
+  assert.equal(renderPushAttempts(undefined), '')
+  assert.equal(
+    renderPushAttempts({ proxySource: 'system', succeeded: false, firstError: 'fatal: reset' }),
+    '[push-attempt 1] fatal: reset\n[push-attempt 2: retried via the detected proxy]\n',
+  )
+  assert.equal(
+    renderPushAttempts({ proxySource: 'explicit', succeeded: true, firstError: 'fatal: reset' }),
+    '[push-attempt 1] fatal: reset\n[push-attempt 2: retried via the explicitly supplied proxy]\n',
+  )
+  assert.equal(
+    renderPushAttempts({ proxySource: 'configured', succeeded: false, launchError: 'spawn failed' }),
+    '[push-attempt 1]\n',
+  )
+})
+
+test('compaction marker helpers parse spill paths safely', () => {
+  const marker = '[output compacted: stdout (full output: C:\\Users\\me\\Temp\\dsh-git-compact-abc.txt)]'
+  assert.equal(parseCompactedOutputMarker(marker), 'C:\\Users\\me\\Temp\\dsh-git-compact-abc.txt')
+  assert.equal(parseCompactedOutputMarker('not a marker'), undefined)
+  assert.deepEqual(
+    extractCompactedOutputPaths(`a\n${marker}\nb`),
+    ['C:\\Users\\me\\Temp\\dsh-git-compact-abc.txt'],
+  )
+})
+
+test('buildFailureHints reports push retries and no-proxy skips', () => {
   const failure = {
     stdout: { text: '' }, stderr: { text: 'fatal: Could not connect to server\n' }, exitCode: 128,
   }
@@ -535,8 +626,14 @@ test('buildFailureHints reports push retries, first-attempt errors and no-proxy 
     command: 'push',
     pushRetry: { proxySource: 'configured', succeeded: false, firstError: 'fatal: Could not connect to server' },
   })
-  assert.match(first, /\[first-push-attempt: fatal: Could not connect to server\]/)
+  assert.doesNotMatch(first, /\[first-push-attempt:/)
   assert.match(first, /still failing\.\]/)
+  const destructiveSkipped = buildFailureHints(failure, {
+    command: 'push',
+    pushRetrySkipped: { reasons: ['--force'] },
+  })
+  assert.match(destructiveSkipped, /\[push-retry-skipped: destructive push \(--force\)/)
+  assert.doesNotMatch(destructiveSkipped, /no usable proxy was available/)
 })
 
 await testAsync('createNetworkProxyResolver prefers configured proxies and re-probes after an empty system probe', async () => {
@@ -722,10 +819,10 @@ await testAsync('apply retries a hard timeout on push once through the configure
     'workspace-write',
     { fallbackProxy: 'http://proxy.example:8080' },
   )
-  const text = await tool.execute({ args: ['push', '--dry-run'] }, {})
+  const text = await tool.execute({ args: ['push', '--dry-run', '--force'] }, {})
   assert.equal(state.executions, 2)
   assert.ok(
-    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' '--dry-run'"),
+    state.commands[1].includes("'-c' 'http.proxy=http://proxy.example:8080' 'push' '--dry-run' '--force'"),
     state.commands[1],
   )
   assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
@@ -746,6 +843,9 @@ await testAsync('apply retries a transient standalone push once through the conf
   )
   assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
   assert.doesNotMatch(text, /push was not retried automatically/)
+  assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+  assert.match(text, /\[push-attempt 2: retried via the configured fallback proxy\]/)
+  assert.ok(text.indexOf('[push-attempt 1]') < text.indexOf('[push-attempt 2:'))
 })
 
 await testAsync('apply does not retry a standalone push when no usable proxy exists', async () => {
@@ -759,6 +859,54 @@ await testAsync('apply does not retry a standalone push when no usable proxy exi
   assert.match(text, /Could not connect to server/)
   assert.match(text, /push was not retried automatically because no usable proxy was available/)
   assert.doesNotMatch(text, /\[push-retry:/)
+})
+
+await testAsync('apply never retries a destructive standalone push and does not probe proxies', async () => {
+  const saved = process.env.HTTPS_PROXY
+  process.env.HTTPS_PROXY = 'http://probe.example:9999'
+  try {
+    const { tool, state } = fakeSandboxContext(
+      [networkFailure(), networkSuccess()],
+      'workspace-write',
+      { fallbackProxy: 'http://proxy.example:8080' },
+    )
+    const text = await tool.execute({ args: ['push', '--force', 'origin', 'main'] }, {})
+    assert.equal(state.executions, 1)
+    assert.match(text, /Could not connect to server/)
+    assert.match(text, /\[push-retry-skipped: destructive push \(--force\); not retried automatically\. Check the remote refs read-only before retrying\.\]/)
+    assert.doesNotMatch(text, /\[push-retry:/)
+    assert.doesNotMatch(text, /push was not retried automatically because no usable proxy was available/)
+    assert.doesNotMatch(text, /proxy\.example:8080|probe\.example:9999/)
+  } finally {
+    if (saved === undefined) delete process.env.HTTPS_PROXY
+    else process.env.HTTPS_PROXY = saved
+  }
+})
+
+await testAsync('apply skips retry for forced/deleting refspecs and skips system proxy probing', async () => {
+  const savedProxy = {
+    https: process.env.HTTPS_PROXY,
+    fallback: process.env.DSH_GIT_FALLBACK_PROXY,
+  }
+  process.env.HTTPS_PROXY = 'http://probe.example:9999'
+  delete process.env.DSH_GIT_FALLBACK_PROXY
+  try {
+    for (const [args, reason] of [
+      [['push', 'origin', '+main'], '+refspec'],
+      [['push', 'origin', ':feature'], ':refspec'],
+    ]) {
+      const { tool, state } = fakeSandboxContext([networkFailure(), networkSuccess()], 'workspace-write')
+      const text = await tool.execute({ args }, {})
+      assert.equal(state.executions, 1, args.join(' '))
+      assert.ok(text.includes(`[push-retry-skipped: destructive push (${reason})`), text)
+      assert.doesNotMatch(text, /probe\.example:9999|usable proxy was detected/)
+    }
+  } finally {
+    if (savedProxy.https === undefined) delete process.env.HTTPS_PROXY
+    else process.env.HTTPS_PROXY = savedProxy.https
+    if (savedProxy.fallback === undefined) delete process.env.DSH_GIT_FALLBACK_PROXY
+    else process.env.DSH_GIT_FALLBACK_PROXY = savedProxy.fallback
+  }
 })
 
 await testAsync('apply retries read-only network commands under full access', async () => {
@@ -1832,7 +1980,8 @@ await testAsync('apply keeps an explicit proxy on a standalone push retry and re
   assert.ok(state.commands[1].includes('http://user-proxy:8080'), state.commands[1])
   assert.doesNotMatch(state.commands[1], /proxy\.example:8080/)
   assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the explicitly supplied proxy, still failing\.\]/)
-  assert.match(text, /\[first-push-attempt: fatal: Could not connect to server\]/)
+  assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+  assert.ok(text.indexOf('[push-attempt 1]') < text.indexOf('[push-attempt 2:'))
 })
 
 await testAsync('apply keeps the first push error when the proxied retry still fails', async () => {
@@ -1852,7 +2001,8 @@ await testAsync('apply keeps the first push error when the proxied retry still f
   assert.equal(state.executions, 2)
   assert.match(text, /Failed to connect to 127\.0\.0\.1 port 7897/)
   assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy, still failing\.\]/)
-  assert.match(text, /\[first-push-attempt: fatal: Could not connect to server\]/)
+  assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+  assert.ok(text.indexOf('[push-attempt 1]') < text.indexOf('[push-attempt 2:'))
   assert.doesNotMatch(text, /and succeeded/)
 })
 
@@ -2668,6 +2818,9 @@ if (process.platform === 'win32') {
     )
     assert.match(text, /\[3\/3\] git push origin main \(exit 0\)/)
     assert.match(text, /\[push-retry: transient network failure on the first attempt; retried once via the configured fallback proxy and succeeded\.\]/)
+    assert.match(text, /\[push-attempt 1\] fatal: Could not connect to server/)
+    assert.match(text, /\[push-attempt 2: retried via the configured fallback proxy\]/)
+    assert.ok(text.indexOf('[push-attempt 1]') < text.indexOf('[push-attempt 2:'))
     assert.match(text, /\[chain: 3 commands, 0 failed\]/)
     assert.doesNotMatch(text, /the trailing push failed/)
     assert.doesNotMatch(text, /Check the remote refs read-only/)
@@ -2691,6 +2844,36 @@ if (process.platform === 'win32') {
     assert.match(text, /push was not retried automatically because no usable proxy was available/)
     assert.match(text, /the trailing push failed; local steps above already took effect, remote state is unconfirmed/)
     assert.doesNotMatch(text, /\[push-retry:/)
+  })
+
+  await testAsync('apply does not retry a destructive chain trailing push', async () => {
+    const saved = process.env.HTTPS_PROXY
+    process.env.HTTPS_PROXY = 'http://probe.example:9999'
+    try {
+      const { tool, state } = fakeChainPushContext({
+        localCodes: [0],
+        config: { fallbackProxy: 'http://proxy.example:8080' },
+        pushResult: {
+          stdout: { text: '' },
+          stderr: { text: 'fatal: Could not connect to server\n' },
+          exitCode: 128,
+        },
+      })
+      const text = await tool.execute({
+        chain: [['commit', '-m', 'msg'], ['push', '--force', 'origin', 'main']],
+      }, {})
+      assert.equal(state.executions, 2)
+      assert.match(text, /\[2\/2\] git push --force origin main \(exit 128\)/)
+      assert.match(text, /\[push-retry-skipped: destructive push \(--force\); not retried automatically\. Check the remote refs read-only before retrying\.\]/)
+      assert.doesNotMatch(text, /\[push-retry:/)
+      assert.doesNotMatch(text, /push was not retried automatically because no usable proxy was available/)
+      assert.doesNotMatch(text, /proxy\.example:8080|probe\.example:9999/)
+      assert.match(text, /the trailing push failed; local steps above already took effect, remote state is unconfirmed/)
+      assert.match(text, /\[chain: 2 commands, 1 failed\]/)
+    } finally {
+      if (saved === undefined) delete process.env.HTTPS_PROXY
+      else process.env.HTTPS_PROXY = saved
+    }
   })
 
   await testAsync('apply uses pushProxy only for the chain trailing push and keeps it out of the label', async () => {

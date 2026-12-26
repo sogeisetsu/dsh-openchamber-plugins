@@ -76,14 +76,18 @@ export {
   buildLocalTransportHint,
   buildNoPermissionHint,
   buildPushRetryNote,
+  buildPushRetrySkippedNote,
   buildSandboxPathHint,
   isPartialPushFailure,
   isNetworkFailure,
   isSuccessfulResult,
   isTransientNetworkFailure,
   PUSH_RETRY_MARKER,
+  PUSH_RETRY_SKIPPED_MARKER,
+  renderPushAttempts,
   sandboxDeniedPath,
 } from './lib/hints.js'
+export { analyzePushArgs } from './lib/push-policy.js'
 export {
   buildNetworkHint,
   buildProxyRetryArgs,
@@ -113,6 +117,8 @@ export {
   COMPACT_STATUS_MAX_LINES,
   compactGitStdout,
   compactResultForCommand,
+  extractCompactedOutputPaths,
+  parseCompactedOutputMarker,
   writeCompactSpill,
 } from './lib/compaction.js'
 export { finalizeToolText, renderGitResult } from './lib/render.js'

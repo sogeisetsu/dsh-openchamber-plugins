@@ -36,6 +36,7 @@ import {
   isNetworkFailure,
   isSuccessfulResult,
   isTransientNetworkFailure,
+  renderPushAttempts,
 } from './hints.js'
 import {
   buildProxyRetryArgs,
@@ -47,6 +48,7 @@ import {
 import { directRuntimeFor, runDirectGit } from './direct.js'
 import { BATCH_MODES, parseBatchResult, renderBatchBlocks } from './batch-output.js'
 import { compactResultForCommand } from './compaction.js'
+import { analyzePushArgs } from './push-policy.js'
 import { finalizeToolText, renderGitResult } from './render.js'
 import { abortError, wrapFailure } from './errors.js'
 import { createRemoteUrlCache, redactRemoteUrls } from './urls.js'
@@ -120,8 +122,9 @@ export function apply(ctx, config = {}) {
           + `(up to ${limits.chainMax} links in total: allowlisted local writes plus an optional final \`push\`); `
           + 'a failed step stops the rest, but earlier successful steps are not rolled back. '
           + 'The final `push` link runs only after every local step succeeds. '
-          + 'A chain trailing push and a standalone push retry once automatically on a transient network failure when a usable proxy is available; '
-          + 'never prepend a manual "-c http.proxy=..." prefix. Pass `pushProxy` on a chain call to use an explicit per-call proxy for its trailing push. '
+          + 'A chain trailing push and a standalone push retry once automatically on a transient network failure when a usable proxy is available, '
+          + 'except a destructive push (force, delete, mirror, prune, or a forced/deleting refspec), which is never retried automatically and is marked `[push-retry-skipped:`; '
+          + 'check remote refs read-only before retrying it. Never prepend a manual "-c http.proxy=..." prefix. Pass `pushProxy` on a chain call to use an explicit per-call proxy for its trailing push. '
           + 'A clean-worktree release fits in one chain when it fits the limit: '
           + '`switch main`, `merge --no-ff <branch>`, `tag -a <name> -m <msg>`, then `push --follow-tags`. '
         : 'On this platform `queries` and `chain` are unavailable; use `args` with one command per call. ')
@@ -145,6 +148,8 @@ export function apply(ctx, config = {}) {
       + '`justification`; the approval prompt asks the user and the wider mode applies only to that call. '
       + 'A transient network failure on a standalone `push` or a chain trailing `push` is retried once automatically through a usable proxy when one is available, '
       + 'so do not prepend `-c http.proxy=...`; `pushProxy` sets a per-call proxy for a chain trailing push. '
+      + 'A destructive push (`--force`, `--delete`, `--mirror`, `--prune`, or a forced/deleting refspec) is never retried automatically; '
+      + 'check remote refs read-only before retrying it. '
       + 'status/log/diff/show output in args and queries is compacted by default (full output goes to a spill file); '
       + 'pass compact: false for raw output.',
     parameters: {
@@ -267,6 +272,7 @@ export function apply(ctx, config = {}) {
       const chainHasPush = chained && args.chain.at(-1)?.[0] === 'push'
       const localChain = chainHasPush ? args.chain.slice(0, -1) : (chained ? args.chain : undefined)
       const pushArgs = chainHasPush ? args.chain.at(-1) : undefined
+      const trailingPushPolicy = chainHasPush ? analyzePushArgs(pushArgs) : undefined
       // A per-call proxy for the trailing push becomes a leading `-c` option
       // on the effective push argv only; labels keep showing the caller's push
       // args so a credential-bearing proxy URL is never echoed back.
@@ -534,41 +540,47 @@ export function apply(ctx, config = {}) {
               && pushResult.sandbox?.denied !== true
               && (pushTimedOut || isTransientNetworkFailure(`${pushStdout}\n${pushStderr}`))
             let pushRetry
+            let pushRetrySkipped
             let pushProxyInfo
             let pushProxyResolved = false
             if (pushTransient) {
-              const explicit = explicitChainProxy !== undefined || hasProxyConfig(pushArgs)
-              let retryArgs
-              if (explicit) {
-                pushProxyInfo = {
-                  proxy: explicitChainProxy ?? explicitProxyValue(pushArgs),
-                  source: 'explicit',
-                }
-                pushProxyResolved = true
-                retryArgs = chainPushArgs
+              if (trailingPushPolicy?.destructive) {
+                // A destructive push never retries and never probes a proxy.
+                pushRetrySkipped = { reasons: trailingPushPolicy.reasons }
               } else {
-                pushProxyInfo = await resolveNetworkProxy()
-                pushProxyResolved = true
-                retryArgs = buildProxyRetryArgs(pushArgs, pushProxyInfo?.proxy)
-              }
-              if (retryArgs !== undefined && pushProxyInfo !== undefined) {
-                const firstError = firstPushErrorLine(pushResult)
-                try {
-                  const retried = await runPushStep(retryArgs)
-                  pushResult = retried.result
-                  pushAssist = retried.assist
-                  pushRetry = {
-                    proxySource: pushProxyInfo.source,
-                    succeeded: isSuccessfulResult(pushResult),
-                    ...(isSuccessfulResult(pushResult) ? {} : { firstError }),
+                const explicit = explicitChainProxy !== undefined || hasProxyConfig(pushArgs)
+                let retryArgs
+                if (explicit) {
+                  pushProxyInfo = {
+                    proxy: explicitChainProxy ?? explicitProxyValue(pushArgs),
+                    source: 'explicit',
                   }
-                } catch (error) {
-                  if (signal && signal.aborted) throw abortError()
-                  if (error && error.name === 'AbortError') throw error
-                  pushRetry = {
-                    proxySource: pushProxyInfo.source,
-                    succeeded: false,
-                    launchError: error instanceof Error ? error.message : String(error),
+                  pushProxyResolved = true
+                  retryArgs = chainPushArgs
+                } else {
+                  pushProxyInfo = await resolveNetworkProxy()
+                  pushProxyResolved = true
+                  retryArgs = buildProxyRetryArgs(pushArgs, pushProxyInfo?.proxy)
+                }
+                if (retryArgs !== undefined && pushProxyInfo !== undefined) {
+                  const firstError = firstPushErrorLine(pushResult)
+                  try {
+                    const retried = await runPushStep(retryArgs)
+                    pushResult = retried.result
+                    pushAssist = retried.assist
+                    pushRetry = {
+                      proxySource: pushProxyInfo.source,
+                      succeeded: isSuccessfulResult(pushResult),
+                      ...(firstError !== undefined ? { firstError } : {}),
+                    }
+                  } catch (error) {
+                    if (signal && signal.aborted) throw abortError()
+                    if (error && error.name === 'AbortError') throw error
+                    pushRetry = {
+                      proxySource: pushProxyInfo.source,
+                      succeeded: false,
+                      launchError: error instanceof Error ? error.message : String(error),
+                    }
                   }
                 }
               }
@@ -577,7 +589,7 @@ export function apply(ctx, config = {}) {
             const pushWithCredential = buildCredentialHint(pushBase, pushAssist, mode, {
               localPath: pushLocalPaths.length > 0,
             })
-            if (!pushProxyResolved && isNetworkFailure(pushResult, {
+            if (pushRetrySkipped === undefined && !pushProxyResolved && isNetworkFailure(pushResult, {
               command: 'push',
               localPath: pushLocalPaths.length > 0,
             })) {
@@ -594,8 +606,9 @@ export function apply(ctx, config = {}) {
               proxySource: pushRetry?.proxySource ?? pushProxyInfo?.source,
               proxy: pushProxyInfo?.proxy,
               pushRetry,
+              pushRetrySkipped,
             })
-            blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${pushWithCredential}${pushHints}`)
+            blocks.push(`${pushLabel} (exit ${pushResult.exitCode})\n${renderPushAttempts(pushRetry)}${pushWithCredential}${pushHints}`)
             if (pushResult.timedOut === true || pushResult.exitCode !== 0) {
               failedCount += 1
               pushFailureNote = `[chain: the trailing push ${pushResult.timedOut === true ? 'timed out' : 'failed'}; local steps above already took effect, remote state is unconfirmed. Check the remote refs read-only (for example ["ls-remote","origin"]) before retrying the push.]`
@@ -660,7 +673,9 @@ export function apply(ctx, config = {}) {
       let proxyInfo
       let proxyResolved = false
       let pushRetry
+      let pushRetrySkipped
       const isPush = command === 'push'
+      const pushPolicy = isPush ? analyzePushArgs(args.args) : undefined
       const retryable = command === 'fetch' || command === 'ls-remote'
         || (isPush && localPaths.length === 0)
       if (retryable && !(signal && signal.aborted)) {
@@ -675,37 +690,42 @@ export function apply(ctx, config = {}) {
         if (failed && !result.sandbox?.denied
           && (timedOut || isTransientNetworkFailure(`${stdout}\n${stderr}`))) {
           if (isPush) {
-            // A push retries once only when a proxy is usable: either the
-            // caller already supplied one in args, or configured/system
-            // discovery finds one. Without a proxy the first error is returned.
-            const explicit = hasProxyConfig(args.args)
-            let retryArgs
-            if (explicit) {
-              proxyInfo = { proxy: explicitProxyValue(args.args), source: 'explicit' }
-              retryArgs = args.args
+            // A destructive push never retries: the first attempt may already
+            // have changed the remote. Ordinary pushes retry once only when a
+            // proxy is usable: explicit in args, or found by discovery.
+            if (pushPolicy?.destructive) {
+              pushRetrySkipped = { reasons: pushPolicy.reasons }
             } else {
-              proxyInfo = await resolveNetworkProxy()
-              retryArgs = buildProxyRetryArgs(args.args, proxyInfo?.proxy)
-            }
-            proxyResolved = true
-            if (retryArgs !== undefined && proxyInfo !== undefined) {
-              proxyRetried = true
-              const firstError = firstPushErrorLine(result)
-              try {
-                const retryResult = await runOnce(buildArgsRequest(retryArgs), retryArgs)
-                pushRetry = {
-                  proxySource: proxyInfo.source,
-                  succeeded: isSuccessfulResult(retryResult),
-                  ...(isSuccessfulResult(retryResult) ? {} : { firstError }),
-                }
-                result = retryResult
-              } catch (error) {
-                if (signal && signal.aborted) throw abortError()
-                if (error && error.name === 'AbortError') throw error
-                pushRetry = {
-                  proxySource: proxyInfo.source,
-                  succeeded: false,
-                  launchError: error instanceof Error ? error.message : String(error),
+              // Without a proxy the first error is returned.
+              const explicit = hasProxyConfig(args.args)
+              let retryArgs
+              if (explicit) {
+                proxyInfo = { proxy: explicitProxyValue(args.args), source: 'explicit' }
+                retryArgs = args.args
+              } else {
+                proxyInfo = await resolveNetworkProxy()
+                retryArgs = buildProxyRetryArgs(args.args, proxyInfo?.proxy)
+              }
+              proxyResolved = true
+              if (retryArgs !== undefined && proxyInfo !== undefined) {
+                proxyRetried = true
+                const firstError = firstPushErrorLine(result)
+                try {
+                  const retryResult = await runOnce(buildArgsRequest(retryArgs), retryArgs)
+                  pushRetry = {
+                    proxySource: proxyInfo.source,
+                    succeeded: isSuccessfulResult(retryResult),
+                    ...(firstError !== undefined ? { firstError } : {}),
+                  }
+                  result = retryResult
+                } catch (error) {
+                  if (signal && signal.aborted) throw abortError()
+                  if (error && error.name === 'AbortError') throw error
+                  pushRetry = {
+                    proxySource: proxyInfo.source,
+                    succeeded: false,
+                    launchError: error instanceof Error ? error.message : String(error),
+                  }
                 }
               }
             }
@@ -727,15 +747,15 @@ export function apply(ctx, config = {}) {
       const renderResult = compact ? compactResultForCommand(args.args, result) : result
       const base = renderGitResult(renderResult)
       const withCredential = buildCredentialHint(base, assist, mode, { localPath: localPaths.length > 0 })
-      const hintProxyInfo = proxyInfo ?? (!proxyResolved
+      const hintProxyInfo = proxyInfo ?? (!pushRetrySkipped && !proxyResolved
         && isNetworkFailure(result, { command, localPath: localPaths.length > 0 })
         ? await resolveNetworkProxy()
         : undefined)
-      return finalizeToolText(withCredential + buildFailureHints(result, {
+      return finalizeToolText(renderPushAttempts(pushRetry) + withCredential + buildFailureHints(result, {
         mode, assist, command, retried, proxyRetried,
         proxySource: pushRetry?.proxySource ?? hintProxyInfo?.source,
         proxy: hintProxyInfo?.proxy, credentialHintAdded: withCredential !== base,
-        localPath: localPaths.length > 0, localPaths, pushRetry,
+        localPath: localPaths.length > 0, localPaths, pushRetry, pushRetrySkipped,
       }) + workspaceLabelHint + labelRepairNote + provisioningNote)
     },
   })
