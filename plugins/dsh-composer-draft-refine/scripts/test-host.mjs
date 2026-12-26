@@ -7,19 +7,34 @@
  *   node plugins/dsh-composer-draft-refine/scripts/test-host.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_MODE,
+  ENHANCE_MODES,
+  MAX_CONTEXT_IMAGES,
   MAX_DRAFT_CHARS,
   buildSystemPrompt,
+  buildUserContent,
   buildUserText,
+  capContextImages,
   cleanEnhanced,
   enhance,
   excerpt,
   foldSession,
+  imagesOf,
+  normalizeMode,
   redactToolText,
+  saveDraftImages,
+  selectToolTurn,
+  summarizeToolArguments,
   summarizeToolOutputs,
   textOf,
   TOOL_SUMMARY_CAP_CHARS,
 } from '../index.js';
+
+const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 let passed = 0;
 function check(name, fn) {
@@ -42,6 +57,55 @@ check('zh system prompt keeps the output-language rule pointed at the draft', ()
 check('en system prompt mirrors the rules and defaults from unknown locales', () => {
   assert.equal(buildSystemPrompt('fr'), buildSystemPrompt('en'));
   assert.match(buildSystemPrompt('en'), /SAME request/);
+});
+
+check('default mode is polish and buildSystemPrompt without a mode keeps the polish rules', () => {
+  assert.equal(DEFAULT_MODE, 'polish');
+  assert.deepEqual(ENHANCE_MODES, ['polish', 'expand']);
+  assert.equal(normalizeMode(undefined), 'polish');
+  assert.equal(normalizeMode('polish'), 'polish');
+  assert.equal(normalizeMode('expand'), 'expand');
+  assert.equal(normalizeMode('aggressive'), 'polish');
+  assert.equal(normalizeMode(null), 'polish');
+  assert.equal(buildSystemPrompt('zh'), buildSystemPrompt('zh', 'polish'));
+  assert.equal(buildSystemPrompt('en', 'unknown'), buildSystemPrompt('en'));
+});
+
+check('expand mode has its own zh/en prompts that ask for substantive, scope-bounded expansion', () => {
+  const zh = buildSystemPrompt('zh', 'expand');
+  assert.match(zh, /扩写/);
+  assert.match(zh, /实质性增强/);
+  assert.match(zh, /功能模块|界面区域/);
+  assert.match(zh, /期望产出/);
+  assert.match(zh, /绝不回答它/);
+  assert.match(zh, /不得引入用户没有提到的具体技术栈/);
+  assert.ok(!zh.includes('只允许根据草稿或近期对话中已有的信息做澄清'), 'expand must not reuse the polish-only rule');
+  assert.ok(!zh.includes('无法安全改进时原样返回草稿'), 'expand must not reuse the polish-only fallback');
+  const en = buildSystemPrompt('en', 'expand');
+  assert.match(en, /expand/i);
+  assert.match(en, /substantive enhancement/i);
+  assert.match(en, /SAME task/);
+  assert.match(en, /never introduce a specific tech stack/i);
+  assert.ok(!en.includes('Only clarify from what is already stated'), 'expand must not reuse the polish-only rule');
+  assert.equal(buildSystemPrompt('fr', 'expand'), buildSystemPrompt('en', 'expand'));
+});
+
+check('expand user text asks for expansion while polish keeps the rewrite wording', () => {
+  const polish = buildUserText(undefined, 'draft');
+  const expand = buildUserText(undefined, 'draft', 'expand');
+  assert.match(polish, /Rewrite this draft/);
+  assert.match(expand, /Expand this draft/);
+  assert.ok(expand.includes('draft'));
+  assert.ok(expand.endsWith('draft\n<<<END DRAFT>>>'));
+});
+
+check('plugin text files never name the external reference product', () => {
+  const names = ['index.js', 'client.js', 'README.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'locale/en.json', 'locale/zh.json'];
+  const term = ['work', 'buddy'].join('');
+  for (const name of names) {
+    const text = readFileSync(join(pluginDir, name), 'utf8');
+    assert.ok(!text.toLowerCase().includes(term), `${name} names the external reference product`);
+  }
 });
 
 check('zh prompt forbids scope expansion by best practice and gives positive/negative examples', () => {
@@ -259,10 +323,75 @@ check('draft cap is a sane positive bound', () => {
   assert.ok(Number.isInteger(MAX_DRAFT_CHARS) && MAX_DRAFT_CHARS >= 1000);
 });
 
+function imageBlock(id) {
+  return { type: 'image', attachment: { attachmentId: id, mediaType: 'image/png', bytes: 8, width: 10, height: 10 } };
+}
+
+check('imagesOf keeps only plain non-offloaded images', () => {
+  const kept = imageBlock('kept');
+  const offloaded = { ...imageBlock('offloaded'), offloaded: true };
+  assert.deepEqual(imagesOf([kept, offloaded, { type: 'text', text: 'x' }, null]), [kept]);
+  assert.deepEqual(imagesOf('plain text'), []);
+});
+
+check('folding keeps user images per turn and preserves an image-only turn', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [imageBlock('early')] } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'user/message', data: { content: [imageBlock('latest'), { type: 'text', text: '改这张图' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '好的' }] } } },
+    { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } },
+  ];
+  const folded = foldSession(events);
+  assert.equal(folded.turns.length, 2);
+  assert.equal(folded.turns[0].user, '改这张图');
+  assert.equal(folded.turns[0].images[0].attachment.attachmentId, 'latest');
+  assert.equal(folded.turns[1].user, '');
+  assert.equal(folded.turns[1].images[0].attachment.attachmentId, 'early');
+  assert.equal(buildUserText(folded, 'draft').includes('--- Completed turn 1 ---'), true);
+  const content = buildUserContent(folded, 'draft');
+  assert.equal(content.filter(block => block.type === 'image').length, 2);
+});
+
+check('capContextImages keeps newest images and never changes the text budget', () => {
+  const context = {
+    turns: [
+      { turn: 2, user: 'new', assistant: '', images: [imageBlock('a'), imageBlock('b')] },
+      { turn: 1, user: 'old', assistant: '', images: [imageBlock('c')] },
+    ],
+  };
+  const capped = capContextImages(context, 2);
+  assert.deepEqual(capped.turns[0].images.map(image => image.attachment.attachmentId), ['a', 'b']);
+  assert.deepEqual(capped.turns[1].images, []);
+  assert.equal(capped.contextImagesUsed, 2);
+  assert.equal(capped.turns[0].user, 'new');
+  assert.equal(capped.turns[1].user, 'old');
+  assert.equal(MAX_CONTEXT_IMAGES, 2);
+});
+
+check('buildUserContent places context images after their user text and draft images at the end', () => {
+  const context = {
+    turns: [{ turn: 1, user: 'look', assistant: 'ok', images: [imageBlock('history')], current: false }],
+  };
+  const content = buildUserContent(context, 'draft', 'polish', [imageBlock('draft-image')]);
+  const imageIndex = content.findIndex(block => block.type === 'image');
+  assert.ok(imageIndex > 0);
+  assert.equal(content[imageIndex].attachment.attachmentId, 'history');
+  assert.equal(content[content.length - 1].type, 'image');
+  assert.equal(content[content.length - 1].attachment.attachmentId, 'draft-image');
+  const draftLabel = content.find(block => block.type === 'text' && block.text.includes('Reference images attached to the current draft'));
+  assert.ok(draftLabel);
+  assert.ok(content.some(block => block.type === 'text' && block.text.includes('User: look')));
+});
+
 function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'stop', resolved = [] }) {
   const configs = [];
+  const calls = [];
   return {
     configs,
+    calls,
     resolved,
     async resolveModelInfo(provider, model) {
       resolved.push({ provider, model });
@@ -273,7 +402,8 @@ function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'sto
       configs.push(config);
       return {
         config,
-        async *stream() {
+        async *stream(request) {
+          calls.push(request);
           yield { type: 'text-delta', text };
           yield { type: 'finish', reason: { kind: finish } };
         },
@@ -282,15 +412,99 @@ function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'sto
   };
 }
 
-function fakeCtx(llm, sessionEvents, readSession) {
+function fakeCtx(llm, sessionEvents, readSession, attachments) {
   const services = {
     llm,
     agentDefaultModel: { currentSelection: () => ({ provider: 'default', model: 'fallback' }) },
   };
+  if (attachments !== undefined) services.attachments = attachments;
   if (readSession !== undefined) services.sessionQuery = { readSession };
   else if (sessionEvents !== undefined) services.sessionQuery = { readSession: async () => ({ events: sessionEvents }) };
   return { get: (key) => services[key] };
 }
+
+function fakeAttachments() {
+  const saved = [];
+  return {
+    saved,
+    imageLimits: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
+    async saveImages(inputs) {
+      saved.push(...inputs);
+      const start = saved.length - inputs.length;
+      return inputs.map((input, index) => ({
+        attachmentId: `saved-${start + index}`,
+        mediaType: input.mediaType,
+        bytes: input.data.length,
+        width: 10,
+        height: 10,
+      }));
+    },
+  };
+}
+
+function draftImagePayload(id) {
+  return {
+    mediaType: 'image/png',
+    data: Buffer.from(`image-${id}`).toString('base64'),
+    name: `${id}.png`,
+  };
+}
+
+await asyncCheck('enhance saves draft images and hands them to an image-capable model', async () => {
+  const llm = fakeLlm({ info: { inputModalities: ['text', 'image'] } });
+  const attachments = fakeAttachments();
+  const result = await enhance(fakeCtx(llm, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one')],
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.draftImagesUsed, 1);
+  assert.equal(attachments.saved.length, 1);
+  const imageBlocks = llm.calls[0].messages[0].content.filter(block => block.type === 'image');
+  assert.equal(imageBlocks.length, 1);
+  assert.equal(imageBlocks[0].attachment.attachmentId, 'saved-0');
+});
+
+await asyncCheck('draft images are refused for a text-only model and capped at two', async () => {
+  const llm = fakeLlm({ info: { inputModalities: ['text'] } });
+  const attachments = fakeAttachments();
+  const refused = await enhance(fakeCtx(llm, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one')],
+  });
+  assert.equal(refused.ok, true);
+  assert.equal(refused.draftImagesUsed, 0);
+  assert.equal(refused.imageSkipReason, 'unsupported');
+  assert.equal(attachments.saved.length, 0);
+  assert.equal(llm.calls[0].messages[0].content.some(block => block.type === 'image'), false);
+  const supported = fakeLlm({ info: { inputModalities: ['image'] } });
+  const capped = await enhance(fakeCtx(supported, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one'), draftImagePayload('two'), draftImagePayload('three')],
+  });
+  assert.equal(capped.draftImagesUsed, 2);
+  assert.equal(attachments.saved.length, 2);
+});
+
+await asyncCheck('session user images enter the model content for an image-capable model', async () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [{ type: 'image', attachment: imageBlock('history').attachment }, { type: 'text', text: '看这张' }] } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const capable = fakeLlm({ info: { inputModalities: ['text', 'image'] } });
+  const result = await enhance(fakeCtx(capable, events), { sessionId: 's1', draft: '继续改' });
+  assert.equal(result.ok, true);
+  assert.equal(result.contextImagesUsed, 1);
+  assert.equal(capable.calls[0].messages[0].content.filter(block => block.type === 'image').length, 1);
+  const textOnly = fakeLlm({ info: { inputModalities: ['text'] } });
+  const refused = await enhance(fakeCtx(textOnly, events), { sessionId: 's1', draft: '继续改' });
+  assert.equal(refused.contextImagesUsed, 0);
+  assert.equal(textOnly.calls[0].messages[0].content.some(block => block.type === 'image'), false);
+});
 
 await asyncCheck('enhance passes the lowest advertised effort id to prepareCall', async () => {
   const llm = fakeLlm({ info: { reasoning: { efforts: [{ id: 'minimal' }, { id: 'high' }] } } });
@@ -298,6 +512,32 @@ await asyncCheck('enhance passes the lowest advertised effort id to prepareCall'
   assert.equal(result.ok, true);
   assert.deepEqual(llm.configs[0], { provider: 'default', model: 'fallback', maxTokens: 2048, reasoningEffort: 'minimal' });
   assert.equal(llm.resolved[0].provider, 'default');
+});
+
+await asyncCheck('enhance defaults to polish and echoes the mode in the result', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'my draft' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'polish');
+  assert.match(llm.calls[0].system, /只允许根据草稿或近期对话中已有的信息做澄清|Only clarify from what is already stated/);
+  assert.match(llm.calls[0].messages[0].content[0].text, /Rewrite this draft/);
+});
+
+await asyncCheck('enhance uses the expand prompt when mode is expand', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'build a workbench', mode: 'expand' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'expand');
+  assert.match(llm.calls[0].system, /实质性增强|substantive enhancement/i);
+  assert.match(llm.calls[0].messages[0].content[0].text, /Expand this draft/);
+});
+
+await asyncCheck('unknown mode falls back to polish instead of failing the request', async () => {
+  const llm = fakeLlm({ info: {} });
+  const result = await enhance(fakeCtx(llm), { sessionId: 's1', draft: 'my draft', mode: 'nope' });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'polish');
+  assert.match(llm.calls[0].system, /只允许根据草稿或近期对话中已有的信息做澄清|Only clarify from what is already stated/);
 });
 
 await asyncCheck('enhance omits reasoningEffort when reasoning is missing, empty or lookup fails', async () => {
@@ -373,6 +613,88 @@ check('tool summarization redacts URL userinfo and token/credential patterns', (
   assert.ok(summary.text.includes('https://***@example.com/repo'));
   assert.ok(summary.text.includes('[REDACTED]'));
   assert.ok(redactToolText('git@github.com:user/repo.git') === 'git@github.com:user/repo.git');
+});
+
+check('summarizeToolArguments describes command/path on one redacted line', () => {
+  assert.equal(
+    summarizeToolArguments('{"command":"npm test -- src/a.test.js"}', 'bash'),
+    'command: npm test -- src/a.test.js',
+  );
+  assert.equal(summarizeToolArguments({ file_path: 'src/foo.js' }, 'read'), 'path: src/foo.js');
+  assert.equal(summarizeToolArguments({ pattern: 'foldSession', path: 'src' }, 'grep'), 'pattern: foldSession');
+  const secret = summarizeToolArguments({ command: 'TOKEN=sk-abcdefgh12345678 npm test' }, 'bash');
+  assert.ok(!secret.includes('sk-abcdefgh12345678'));
+  assert.ok(secret.includes('[REDACTED]'));
+  assert.equal(summarizeToolArguments('not json', 'bash'), '');
+  assert.equal(summarizeToolArguments(undefined), '');
+  const long = summarizeToolArguments({ command: 'x'.repeat(400) }, 'bash');
+  assert.ok(long.endsWith('…'));
+  assert.ok(long.length <= 'command: '.length + 241);
+});
+
+check('tool summary puts the call line before the output signal lines', () => {
+  const summary = summarizeToolOutputs([{
+    name: 'bash',
+    arguments: '{"command":"npm test"}',
+    text: 'error: assertion failed\nexit code: 1',
+    isError: true,
+  }]);
+  assert.match(summary.text, /\[tool: bash\]\ncommand: npm test\nerror: assertion failed/);
+});
+
+check('selectToolTurn prefers a recent tool turn sharing clues with the draft and keeps newest on ties', () => {
+  const newer = {
+    turn: 2,
+    user: 'list files',
+    assistant: '',
+    toolOutputs: [{ name: 'bash', arguments: '{"command":"ls"}', text: 'src' }],
+  };
+  const older = {
+    turn: 1,
+    user: 'run tests',
+    assistant: '',
+    toolOutputs: [{ name: 'bash', arguments: '{"command":"npm test src/a.test.js"}', text: 'error: expected 2 got 3' }],
+  };
+  assert.equal(selectToolTurn([newer, older], '修复 src/a.test.js 的测试报错'), older);
+  assert.equal(selectToolTurn([newer, older], '帮我看看现在有哪些文件夹'), newer);
+  assert.equal(selectToolTurn([], 'anything'), undefined);
+});
+
+check('folding uses the draft to pick the relevant recent tool turn and keeps its call line', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: 'run tests' } },
+    { type: 'tool/call', data: { callId: 'c1', name: 'bash', arguments: '{"command":"npm test src/a.test.js"}' } },
+    { type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'c1', content: [{ type: 'text', text: 'error: assertion failed\nexit code: 1' }], isError: true } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'tests failed' }] } } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'user/message', data: { content: 'list files' } },
+    { type: 'tool/call', data: { callId: 'c2', name: 'bash', arguments: '{"command":"ls"}' } },
+    { type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'c2', content: [{ type: 'text', text: 'src\nerror: nothing' }] } } },
+    { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } },
+  ];
+  const relevant = foldSession(events, '修复 src/a.test.js 的测试报错');
+  assert.match(relevant.toolSummary, /command: npm test src\/a\.test\.js/);
+  assert.match(relevant.toolSummary, /error: assertion failed/);
+  assert.ok(!relevant.toolSummary.includes('command: ls'));
+  const fallback = foldSession(events, '帮我看看现在有哪些文件夹');
+  assert.match(fallback.toolSummary, /command: ls/);
+  assert.ok(!fallback.toolSummary.includes('npm test'));
+});
+
+check('tool selection never reaches past the recent eight turns', () => {
+  const events = [];
+  for (let turn = 1; turn <= 9; turn += 1) {
+    events.push({ type: 'turn/start', data: { turn } });
+    events.push({ type: 'user/message', data: { content: `ask ${turn}` } });
+    if (turn === 1) {
+      events.push({ type: 'tool/call', data: { callId: 'old', name: 'bash', arguments: '{"command":"npm test"}' } });
+      events.push({ type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'old', content: [{ type: 'text', text: 'error: old failure' }], isError: true } } });
+    }
+    events.push({ type: 'turn/end', data: { turn, reason: { kind: 'completed' } } });
+  }
+  assert.ok(!foldSession(events, 'fix old failure').toolSummary.includes('old failure'));
 });
 
 check('tool summary has its own cap and is counted in the total context budget', () => {

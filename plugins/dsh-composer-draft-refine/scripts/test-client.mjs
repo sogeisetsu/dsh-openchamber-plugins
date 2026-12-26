@@ -22,9 +22,18 @@ const beginAt = source.indexOf(BEGIN);
 const endAt = source.indexOf(END);
 assert.ok(beginAt !== -1 && endAt > beginAt, 'PURE REFINE markers not found in client.js');
 const build = new Function(
-  `${source.slice(beginAt + BEGIN.length, endAt)}\nreturn { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor }`,
+  `${source.slice(beginAt + BEGIN.length, endAt)}\nreturn { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor, normalizeEnhanceMode, draftAttachmentKey, pickDraftImageIds, normalizeDraftImagePayloads }`,
 );
-const { isPlainDraft, wholeDraftSpan, discardReason, hintKeyFor } = build();
+const {
+  isPlainDraft,
+  wholeDraftSpan,
+  discardReason,
+  hintKeyFor,
+  normalizeEnhanceMode,
+  draftAttachmentKey,
+  pickDraftImageIds,
+  normalizeDraftImagePayloads,
+} = build();
 
 let passed = 0;
 function check(name, fn) {
@@ -53,6 +62,9 @@ check('discard reasons: session switch and any draft/rev change discard', () => 
   assert.equal(discardReason(snap, { sessionId: 's1', draft: 'abc!', draftRev: 4 }), 'draft');
   assert.equal(discardReason(snap, { sessionId: 's1', draft: 'abc', draftRev: 4 }), 'draft');
   assert.equal(discardReason(snap, null), 'session');
+  const withAttachments = { ...snap, attachmentKey: 'a' };
+  assert.equal(discardReason(withAttachments, { ...snap, attachmentKey: 'a' }), null);
+  assert.equal(discardReason(withAttachments, { ...snap, attachmentKey: 'b' }), 'draft');
 });
 
 check('every host reason maps to a hint key, unknown falls back to failed', () => {
@@ -62,6 +74,72 @@ check('every host reason maps to a hint key, unknown falls back to failed', () =
   assert.equal(hintKeyFor('context-error'), 'hintContextError');
   assert.equal(hintKeyFor(undefined), 'failed');
   assert.equal(hintKeyFor('whatever'), 'failed');
+});
+
+check('mode normalization defaults to polish and accepts only expand', () => {
+  assert.equal(normalizeEnhanceMode(undefined), 'polish');
+  assert.equal(normalizeEnhanceMode('polish'), 'polish');
+  assert.equal(normalizeEnhanceMode('expand'), 'expand');
+  assert.equal(normalizeEnhanceMode('aggressive'), 'polish');
+  assert.equal(normalizeEnhanceMode(null), 'polish');
+  assert.equal(normalizeEnhanceMode({ mode: 'expand' }), 'polish');
+});
+
+check('draft image helpers pick images in order, cap them, and keep only valid payloads', () => {
+  const attachments = [
+    { kind: 'image', id: 'i1' },
+    { kind: 'file', id: 'f1' },
+    { kind: 'image', id: 'i2' },
+    { kind: 'image', id: 'i3' },
+  ];
+  assert.deepEqual(pickDraftImageIds(attachments), ['i1', 'i2']);
+  assert.deepEqual(pickDraftImageIds(attachments, 1), ['i1']);
+  assert.deepEqual(pickDraftImageIds(undefined), []);
+  const serialized = {
+    attachments: [
+      { type: 'image', mediaType: 'image/png', data: 'AAA', name: 'a.png' },
+      { type: 'image', mediaType: 'text/plain', data: 'BBB' },
+      { type: 'file', receiptId: 'r' },
+      { type: 'image', mediaType: 'image/jpeg', data: '' },
+      { type: 'image', mediaType: 'image/webp', data: 'CCC' },
+    ],
+  };
+  assert.deepEqual(normalizeDraftImagePayloads(serialized, 2), [
+    { mediaType: 'image/png', data: 'AAA', name: 'a.png' },
+    { mediaType: 'image/webp', data: 'CCC' },
+  ]);
+  assert.deepEqual(normalizeDraftImagePayloads(undefined), []);
+  assert.equal(draftAttachmentKey(['a', 'b']), 'a\u0000b');
+  assert.equal(draftAttachmentKey(undefined), '');
+});
+
+check('General settings row is registered, defaults to polish, and the request carries the mode', () => {
+  assert.match(source, /name: "settings\.general\.item"/);
+  assert.match(source, /id: "composer-draft-refine"/);
+  assert.match(source, /const DEFAULT_ENHANCE_MODE = "polish";/);
+  assert.match(source, /const ENHANCE_MODES = \["polish", "expand"\];/);
+  assert.match(source, /localStorage\.getItem\(SETTINGS_KEY\)/);
+  assert.match(source, /localStorage\.setItem\(SETTINGS_KEY, JSON\.stringify\(\{ mode: next \}\)\)/);
+  assert.match(source, /mode: requestedMode/);
+  assert.match(source, /const requestedMode = getEnhanceMode\(\);/);
+  assert.match(source, /draftImages/);
+  assert.match(source, /resolveDraftAttachments/);
+  assert.match(source, /serializeDraftAttachments/);
+  assert.match(source, /conversationService\(\)/);
+  assert.match(source, /className: "dsh-cdr-settings-row"/);
+  assert.match(source, /\.dsh-cdr-settings-select option\{background:var\(--dsw-alias-bg-layer-1\);color:var\(--dsw-alias-label-primary\)\}/);
+  // No extra composer control is added: only the existing sparkle slot remains.
+  const inputSlots = source.match(/name: "conversation\.input\.[a-z]+"/g) ?? [];
+  assert.deepEqual([...new Set(inputSlots)], ['name: "conversation.input.right"']);
+});
+
+check('client reads draft images and no longer displays the context-trim notice', () => {
+  assert.ok(!source.includes('contextTruncated'), 'context trim notice must be gone from the client');
+  assert.ok(!source.includes('本次优化已裁剪较早的上下文'));
+  assert.match(source, /hintImagesUnsupported/);
+  assert.match(source, /hintImagesUnread/);
+  assert.match(source, /draftAttachmentKey/);
+  assert.match(source, /attachmentIds/);
 });
 
 check('en and zh dictionaries carry identical keys and cover every used key', () => {
@@ -75,7 +153,14 @@ check('en and zh dictionaries carry identical keys and cover every used key', ()
   const enKeys = keysOf(enBlock);
   const zhKeys = keysOf(zhBlock);
   assert.deepEqual(enKeys, zhKeys);
-  assert.ok(enKeys.includes('hintContextError') && enKeys.includes('contextTruncated'));
+  assert.ok(enKeys.includes('hintContextError'));
+  assert.ok(!enKeys.includes('contextTruncated'));
+  for (const key of ['hintImagesUnsupported', 'hintImagesUnread']) {
+    assert.ok(enKeys.includes(key), `missing image hint key: ${key}`);
+  }
+  for (const key of ['settingsTitle', 'settingsDescription', 'settingsAria', 'modePolish', 'modeExpand']) {
+    assert.ok(enKeys.includes(key), `missing settings locale key: ${key}`);
+  }
   const used = new Set([...source.matchAll(/(?:translate|showStatus)\("(\w+)"/g)].map((m) => m[1]));
   for (const key of used) assert.ok(enKeys.includes(key), `missing locale key: ${key}`);
   for (const key of enKeys) {

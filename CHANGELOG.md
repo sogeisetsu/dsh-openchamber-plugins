@@ -24,7 +24,7 @@ Not in any `v*` tag yet.
 | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.12 | 0.2.11 → **0.2.12** |
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.16 → **0.1.17** |
-| `dsh-composer-draft-refine` | 0.2.4 | 0.2.0 → **0.2.4** |
+| `dsh-composer-draft-refine` | 0.5.0 | 0.2.4 → **0.5.0** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.9 → **0.2.0** |
 | `dsh-git-operations` | 2.8.0 | 2.7.0 → **2.8.0** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.10 → **0.4.11** |
@@ -35,6 +35,29 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.18.5 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.6 → **2.1.7** |
 
+- `dsh-composer-draft-refine` 0.5.0 makes tool context point at the right
+  operation: the tool/command summary is chosen from the most recent eight
+  turns by matching the draft's paths, identifiers, numbers and phrases
+  (newest tool-bearing turn on a tie or no match), and each tool group
+  gains one redacted `command:`/`path:` line from the call arguments.
+  The 1,200-character summary cap and the 6,000-character text budget are
+  unchanged.
+- `dsh-composer-draft-refine` 0.4.0 reads images during refinement:
+  image attachments on the current draft are read through the conversation
+  service, recent human-message images ride along, at most 2 images are
+  attached per request (draft images first), and they are separate content
+  blocks outside the 6,000-character text budget. Images are attached only
+  when the resolved model route declares the `image` input modality. The
+  context-trim toast is removed, and status hints now state what was left
+  unchanged and what to do next.
+- `dsh-composer-draft-refine` 0.3.0 adds a **Settings → General → Draft
+  refinement style** choice with two rewrite styles: **Conservative
+  polish** (default, previous behaviour) and **Expand requirements**
+  (fills in task-relevant scope, execution requirements and expected
+  output without inventing an unstated tech stack). The style travels
+  with each request, missing or unknown values fall back to polish, the
+  composer gains no extra control, and the button tooltip names the
+  current style.
 - `dsh-composer-draft-refine` 0.2.4 moves its transient status and error
   hints out of the composer toolbar into a separate body-level fixed popup
   anchored just above the refine button, so the feedback appears where the
