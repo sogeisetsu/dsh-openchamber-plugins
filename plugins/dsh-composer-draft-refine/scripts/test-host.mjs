@@ -13,15 +13,20 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_MODE,
   ENHANCE_MODES,
+  MAX_CONTEXT_IMAGES,
   MAX_DRAFT_CHARS,
   buildSystemPrompt,
+  buildUserContent,
   buildUserText,
+  capContextImages,
   cleanEnhanced,
   enhance,
   excerpt,
   foldSession,
+  imagesOf,
   normalizeMode,
   redactToolText,
+  saveDraftImages,
   summarizeToolOutputs,
   textOf,
   TOOL_SUMMARY_CAP_CHARS,
@@ -316,6 +321,69 @@ check('draft cap is a sane positive bound', () => {
   assert.ok(Number.isInteger(MAX_DRAFT_CHARS) && MAX_DRAFT_CHARS >= 1000);
 });
 
+function imageBlock(id) {
+  return { type: 'image', attachment: { attachmentId: id, mediaType: 'image/png', bytes: 8, width: 10, height: 10 } };
+}
+
+check('imagesOf keeps only plain non-offloaded images', () => {
+  const kept = imageBlock('kept');
+  const offloaded = { ...imageBlock('offloaded'), offloaded: true };
+  assert.deepEqual(imagesOf([kept, offloaded, { type: 'text', text: 'x' }, null]), [kept]);
+  assert.deepEqual(imagesOf('plain text'), []);
+});
+
+check('folding keeps user images per turn and preserves an image-only turn', () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [imageBlock('early')] } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'user/message', data: { content: [imageBlock('latest'), { type: 'text', text: '改这张图' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '好的' }] } } },
+    { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } },
+  ];
+  const folded = foldSession(events);
+  assert.equal(folded.turns.length, 2);
+  assert.equal(folded.turns[0].user, '改这张图');
+  assert.equal(folded.turns[0].images[0].attachment.attachmentId, 'latest');
+  assert.equal(folded.turns[1].user, '');
+  assert.equal(folded.turns[1].images[0].attachment.attachmentId, 'early');
+  assert.equal(buildUserText(folded, 'draft').includes('--- Completed turn 1 ---'), true);
+  const content = buildUserContent(folded, 'draft');
+  assert.equal(content.filter(block => block.type === 'image').length, 2);
+});
+
+check('capContextImages keeps newest images and never changes the text budget', () => {
+  const context = {
+    turns: [
+      { turn: 2, user: 'new', assistant: '', images: [imageBlock('a'), imageBlock('b')] },
+      { turn: 1, user: 'old', assistant: '', images: [imageBlock('c')] },
+    ],
+  };
+  const capped = capContextImages(context, 2);
+  assert.deepEqual(capped.turns[0].images.map(image => image.attachment.attachmentId), ['a', 'b']);
+  assert.deepEqual(capped.turns[1].images, []);
+  assert.equal(capped.contextImagesUsed, 2);
+  assert.equal(capped.turns[0].user, 'new');
+  assert.equal(capped.turns[1].user, 'old');
+  assert.equal(MAX_CONTEXT_IMAGES, 2);
+});
+
+check('buildUserContent places context images after their user text and draft images at the end', () => {
+  const context = {
+    turns: [{ turn: 1, user: 'look', assistant: 'ok', images: [imageBlock('history')], current: false }],
+  };
+  const content = buildUserContent(context, 'draft', 'polish', [imageBlock('draft-image')]);
+  const imageIndex = content.findIndex(block => block.type === 'image');
+  assert.ok(imageIndex > 0);
+  assert.equal(content[imageIndex].attachment.attachmentId, 'history');
+  assert.equal(content[content.length - 1].type, 'image');
+  assert.equal(content[content.length - 1].attachment.attachmentId, 'draft-image');
+  const draftLabel = content.find(block => block.type === 'text' && block.text.includes('Reference images attached to the current draft'));
+  assert.ok(draftLabel);
+  assert.ok(content.some(block => block.type === 'text' && block.text.includes('User: look')));
+});
+
 function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'stop', resolved = [] }) {
   const configs = [];
   const calls = [];
@@ -342,15 +410,99 @@ function fakeLlm({ info, throws = false, text = 'rewritten draft', finish = 'sto
   };
 }
 
-function fakeCtx(llm, sessionEvents, readSession) {
+function fakeCtx(llm, sessionEvents, readSession, attachments) {
   const services = {
     llm,
     agentDefaultModel: { currentSelection: () => ({ provider: 'default', model: 'fallback' }) },
   };
+  if (attachments !== undefined) services.attachments = attachments;
   if (readSession !== undefined) services.sessionQuery = { readSession };
   else if (sessionEvents !== undefined) services.sessionQuery = { readSession: async () => ({ events: sessionEvents }) };
   return { get: (key) => services[key] };
 }
+
+function fakeAttachments() {
+  const saved = [];
+  return {
+    saved,
+    imageLimits: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
+    async saveImages(inputs) {
+      saved.push(...inputs);
+      const start = saved.length - inputs.length;
+      return inputs.map((input, index) => ({
+        attachmentId: `saved-${start + index}`,
+        mediaType: input.mediaType,
+        bytes: input.data.length,
+        width: 10,
+        height: 10,
+      }));
+    },
+  };
+}
+
+function draftImagePayload(id) {
+  return {
+    mediaType: 'image/png',
+    data: Buffer.from(`image-${id}`).toString('base64'),
+    name: `${id}.png`,
+  };
+}
+
+await asyncCheck('enhance saves draft images and hands them to an image-capable model', async () => {
+  const llm = fakeLlm({ info: { inputModalities: ['text', 'image'] } });
+  const attachments = fakeAttachments();
+  const result = await enhance(fakeCtx(llm, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one')],
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.draftImagesUsed, 1);
+  assert.equal(attachments.saved.length, 1);
+  const imageBlocks = llm.calls[0].messages[0].content.filter(block => block.type === 'image');
+  assert.equal(imageBlocks.length, 1);
+  assert.equal(imageBlocks[0].attachment.attachmentId, 'saved-0');
+});
+
+await asyncCheck('draft images are refused for a text-only model and capped at two', async () => {
+  const llm = fakeLlm({ info: { inputModalities: ['text'] } });
+  const attachments = fakeAttachments();
+  const refused = await enhance(fakeCtx(llm, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one')],
+  });
+  assert.equal(refused.ok, true);
+  assert.equal(refused.draftImagesUsed, 0);
+  assert.equal(refused.imageSkipReason, 'unsupported');
+  assert.equal(attachments.saved.length, 0);
+  assert.equal(llm.calls[0].messages[0].content.some(block => block.type === 'image'), false);
+  const supported = fakeLlm({ info: { inputModalities: ['image'] } });
+  const capped = await enhance(fakeCtx(supported, [], undefined, attachments), {
+    sessionId: 's1',
+    draft: '按图改',
+    draftImages: [draftImagePayload('one'), draftImagePayload('two'), draftImagePayload('three')],
+  });
+  assert.equal(capped.draftImagesUsed, 2);
+  assert.equal(attachments.saved.length, 2);
+});
+
+await asyncCheck('session user images enter the model content for an image-capable model', async () => {
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [{ type: 'image', attachment: imageBlock('history').attachment }, { type: 'text', text: '看这张' }] } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const capable = fakeLlm({ info: { inputModalities: ['text', 'image'] } });
+  const result = await enhance(fakeCtx(capable, events), { sessionId: 's1', draft: '继续改' });
+  assert.equal(result.ok, true);
+  assert.equal(result.contextImagesUsed, 1);
+  assert.equal(capable.calls[0].messages[0].content.filter(block => block.type === 'image').length, 1);
+  const textOnly = fakeLlm({ info: { inputModalities: ['text'] } });
+  const refused = await enhance(fakeCtx(textOnly, events), { sessionId: 's1', draft: '继续改' });
+  assert.equal(refused.contextImagesUsed, 0);
+  assert.equal(textOnly.calls[0].messages[0].content.some(block => block.type === 'image'), false);
+});
 
 await asyncCheck('enhance passes the lowest advertised effort id to prepareCall', async () => {
   const llm = fakeLlm({ info: { reasoning: { efforts: [{ id: 'minimal' }, { id: 'high' }] } } });

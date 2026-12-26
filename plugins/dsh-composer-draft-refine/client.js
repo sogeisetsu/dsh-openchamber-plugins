@@ -47,22 +47,23 @@ window.__ModuleLoader__.load({
 				pending: "Refining draft…",
 				undo: "Undo refinement",
 				failed: "Refinement failed; draft unchanged.",
-				stale: "Draft changed; result discarded.",
-				hasRefs: "Draft contains references; not refining whole draft.",
-				applyFailed: "Could not replace the draft; nothing was sent.",
-				unavailable: "Refinement unavailable.",
+				stale: "Draft changed; result not applied.",
+				hasRefs: "The draft contains references; whole-draft refinement is not supported yet. Remove the references and try again.",
+				applyFailed: "The draft changed or could not be written; the result was not applied.",
+				unavailable: "Refinement is unavailable right now; try again.",
 				hintBadRequest: "Refinement request was rejected.",
 				hintEmptyDraft: "Nothing to refine yet.",
-				hintTooLong: "Draft is too long to refine.",
-				hintNotFound: "Session not found.",
-				hintNoModel: "No model available for refinement.",
-				hintAiUnavailable: "AI service unavailable.",
-				hintEmptyOutput: "The model returned no rewrite; try again.",
-				hintTokenLimit: "The model ran out of output budget; try again.",
-				hintTimeout: "Refinement timed out; try again.",
-				hintProviderError: "The model request failed; try again.",
-				hintContextError: "Could not read session context; try again.",
-				contextTruncated: "Older context was trimmed for this refinement.",
+				hintTooLong: "The draft is too long to refine; shorten it and try again.",
+				hintNotFound: "The session does not exist or is closed.",
+				hintNoModel: "No model is available; choose a model for the conversation first.",
+				hintAiUnavailable: "The AI service is temporarily unavailable; try again later.",
+				hintEmptyOutput: "The model returned no rewrite; draft unchanged. Try again.",
+				hintTokenLimit: "The rewrite did not finish; draft unchanged. Try again or shorten the draft.",
+				hintTimeout: "Refinement timed out; draft unchanged. Try again.",
+				hintProviderError: "The model request failed; draft unchanged. Try again.",
+				hintContextError: "Could not read the session context; draft unchanged. Try again.",
+				hintImagesUnsupported: "The current model does not accept images; only the text was refined.",
+				hintImagesUnread: "The images could not be read; only the text was refined.",
 				settingsTitle: "Draft refinement style",
 				settingsDescription: "How the sparkle button rewrites your draft. Conservative polish keeps the draft's scope and only clarifies what it already says. Expand adds task-relevant scope, requirements and expected output.",
 				settingsAria: "Draft refinement style",
@@ -74,22 +75,23 @@ window.__ModuleLoader__.load({
 				pending: "正在优化草稿…",
 				undo: "撤销优化",
 				failed: "优化失败，草稿未改动。",
-				stale: "草稿已变化，结果已丢弃。",
-				hasRefs: "草稿含引用，本版本不优化整稿。",
-				applyFailed: "无法替换草稿，什么都没有发送。",
-				unavailable: "优化不可用。",
+				stale: "草稿已变化，结果没有应用。",
+				hasRefs: "草稿里有引用，暂不支持整稿优化；请移除引用后再试。",
+				applyFailed: "草稿已变化或无法写入，结果没有应用。",
+				unavailable: "当前无法优化，请稍后重试。",
 				hintBadRequest: "优化请求被拒绝。",
 				hintEmptyDraft: "还没有可优化的内容。",
-				hintTooLong: "草稿太长，无法优化。",
-				hintNotFound: "找不着该会话。",
-				hintNoModel: "没有可用的优化模型。",
-				hintAiUnavailable: "AI 服务不可用。",
-				hintEmptyOutput: "模型没有返回改写，请重试。",
-				hintTokenLimit: "模型输出额度不足，请重试。",
-				hintTimeout: "优化超时，请重试。",
-				hintProviderError: "模型请求失败，请重试。",
-				hintContextError: "读取会话上下文失败，请重试。",
-				contextTruncated: "本次优化已裁剪较早的上下文。",
+				hintTooLong: "草稿太长，无法优化；请精简后再试。",
+				hintNotFound: "会话不存在或已关闭。",
+				hintNoModel: "没有可用的模型，请先在会话里选择模型。",
+				hintAiUnavailable: "AI 服务暂时不可用，请稍后重试。",
+				hintEmptyOutput: "模型没有返回改写，草稿未改动；请重试。",
+				hintTokenLimit: "改写没有写完，草稿未改动；请重试或缩短草稿。",
+				hintTimeout: "优化超时，草稿未改动；请重试。",
+				hintProviderError: "模型请求失败，草稿未改动；请重试。",
+				hintContextError: "读取会话上下文失败，草稿未改动；请重试。",
+				hintImagesUnsupported: "当前模型不支持图片，本次只优化了文字。",
+				hintImagesUnread: "图片未能读取，本次只优化了文字。",
 				settingsTitle: "草稿优化风格",
 				settingsDescription: "决定星星按钮如何改写草稿。保守润色只在草稿已有内容内做清晰化，不扩展范围；扩写会补全任务范围、执行要求与期望产出。",
 				settingsAria: "草稿优化风格",
@@ -117,6 +119,7 @@ window.__ModuleLoader__.load({
 
 		/** Live faces captured in `apply`. */
 		const services = {
+			ctx: null,
 			locale: null,
 			translate: fallbackTranslate,
 		};
@@ -127,6 +130,8 @@ window.__ModuleLoader__.load({
 
 		const ENHANCE_MODES = ["polish", "expand"];
 		const DEFAULT_ENHANCE_MODE = "polish";
+		const MAX_DRAFT_IMAGES = 2;
+		const IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 		/** True when the draft carries no reference occurrences. */
 		function isPlainDraft(state) {
@@ -145,6 +150,42 @@ window.__ModuleLoader__.load({
 			return value === "expand" ? "expand" : DEFAULT_ENHANCE_MODE;
 		}
 
+		/** Stable key for the composer's attachment list, so an in-flight result is dropped when it changes. */
+		function draftAttachmentKey(ids) {
+			return Array.isArray(ids) ? ids.join("\u0000") : "";
+		}
+
+		/** Ids of the image drafts to read, in draft order, capped at the image budget. */
+		function pickDraftImageIds(attachments, limit = MAX_DRAFT_IMAGES) {
+			if (!Array.isArray(attachments)) return [];
+			const ids = [];
+			for (const attachment of attachments) {
+				if (ids.length >= limit) break;
+				if (attachment && attachment.kind === "image" && typeof attachment.id === "string" && attachment.id !== "") {
+					ids.push(attachment.id);
+				}
+			}
+			return ids;
+		}
+
+		/** Keep only usable serialized images in the wire shape the Host accepts. */
+		function normalizeDraftImagePayloads(serialized, limit = MAX_DRAFT_IMAGES) {
+			const list = Array.isArray(serialized?.attachments) ? serialized.attachments : [];
+			const images = [];
+			for (const item of list) {
+				if (images.length >= limit) break;
+				if (item === null || typeof item !== "object" || item.type !== "image") continue;
+				if (typeof item.mediaType !== "string" || !IMAGE_MEDIA_TYPES.includes(item.mediaType)) continue;
+				if (typeof item.data !== "string" || item.data === "") continue;
+				images.push({
+					mediaType: item.mediaType,
+					data: item.data,
+					...(typeof item.name === "string" && item.name !== "" ? { name: item.name } : {}),
+				});
+			}
+			return images;
+		}
+
 		/**
 		 * Why a captured snapshot no longer matches the live input, if at
 		 * all. `snapshot` is `{ sessionId, draft, draftRev }` at click time.
@@ -153,6 +194,7 @@ window.__ModuleLoader__.load({
 			if (snapshot === null || now === null || typeof now !== "object") return "session";
 			if (now.sessionId !== snapshot.sessionId) return "session";
 			if (now.draft !== snapshot.draft || now.draftRev !== snapshot.draftRev) return "draft";
+			if (snapshot.attachmentKey !== undefined && now.attachmentKey !== snapshot.attachmentKey) return "draft";
 			return null;
 		}
 
@@ -240,6 +282,48 @@ window.__ModuleLoader__.load({
 				return subscribeEnhanceMode(() => setMode(getEnhanceMode()));
 			}, []);
 			return mode;
+		}
+
+		/** Resolve the live conversation service lazily, so a replaced service is never held stale. */
+		function conversationService() {
+			try {
+				const ctx = services.ctx;
+				if (!ctx || typeof ctx.get !== "function") return undefined;
+				return ctx.get("conversation");
+			} catch {
+				return undefined;
+			}
+		}
+
+		/**
+		 * Read the current draft's image attachments through the conversation
+		 * service. Returns `{ images, failed }`: missing draft helpers degrade to
+		 * no images without failing the refinement; a known image list that
+		 * cannot be serialized reports `failed` so the caller can hint once.
+		 */
+		async function collectDraftImages(attachmentIds, limit = MAX_DRAFT_IMAGES) {
+			if (!Array.isArray(attachmentIds) || attachmentIds.length === 0) return { images: [], failed: false };
+			const conversation = conversationService();
+			if (!conversation
+				|| typeof conversation.resolveDraftAttachments !== "function"
+				|| typeof conversation.serializeDraftAttachments !== "function") {
+				return { images: [], failed: false };
+			}
+			let attachments;
+			try {
+				attachments = conversation.resolveDraftAttachments(attachmentIds);
+			} catch {
+				return { images: [], failed: false };
+			}
+			const imageIds = pickDraftImageIds(attachments, limit);
+			if (imageIds.length === 0) return { images: [], failed: false };
+			try {
+				const serialized = await conversation.serializeDraftAttachments(imageIds);
+				const images = normalizeDraftImagePayloads(serialized, limit);
+				return { images, failed: images.length === 0 };
+			} catch {
+				return { images: [], failed: true };
+			}
 		}
 
 		const STYLES = [
@@ -383,6 +467,7 @@ window.__ModuleLoader__.load({
 			const draftRev = useInputHook ? useInputHook((state) => state.draftRev) : undefined;
 			const phase = useInputHook ? useInputHook((state) => state.phase) : undefined;
 			const occurrences = useInputHook ? useInputHook((state) => state.occurrences) : undefined;
+			const attachmentIds = useInputHook ? useInputHook((state) => state.attachmentIds) : undefined;
 
 			const latestRef = React.useRef(null);
 			latestRef.current = {
@@ -390,6 +475,8 @@ window.__ModuleLoader__.load({
 				draft: typeof draft === "string" ? draft : "",
 				draftRev,
 				occurrences,
+				attachmentIds,
+				attachmentKey: draftAttachmentKey(attachmentIds),
 				inputActions: props.inputActions,
 			};
 
@@ -445,13 +532,26 @@ window.__ModuleLoader__.load({
 				if (!isPlainDraft(atClick)) { showStatus("hasRefs"); return; }
 				const original = atClick.draft;
 				if (original.trim() === "") return;
-				const snapshot = { sessionId: atClick.sessionId, draft: original, draftRev: atClick.draftRev };
+				const snapshot = {
+					sessionId: atClick.sessionId,
+					draft: original,
+					draftRev: atClick.draftRev,
+					attachmentKey: draftAttachmentKey(atClick.attachmentIds),
+				};
 				const requestedMode = getEnhanceMode();
 				setMode("pending");
 				setStatus(null);
 				const controller = new AbortController();
 				abortRef.current = controller;
 				try {
+					const draftImageResult = await collectDraftImages(atClick.attachmentIds, MAX_DRAFT_IMAGES);
+					if (!mountedRef.current) return;
+					if (discardReason(snapshot, latestRef.current) !== null) {
+						setMode("optimize");
+						showStatus("stale");
+						return;
+					}
+					const draftImages = draftImageResult.images;
 					const response = await fetch(ENHANCE_PATH, {
 						method: "POST",
 						headers: { "content-type": "application/json" },
@@ -460,6 +560,7 @@ window.__ModuleLoader__.load({
 							draft: original,
 							locale: currentLocale(),
 							mode: requestedMode,
+							draftImages,
 						}),
 						signal: controller.signal,
 					});
@@ -492,7 +593,11 @@ window.__ModuleLoader__.load({
 					}
 					cacheRef.current = { sessionId: snapshot.sessionId, original, enhanced };
 					setMode("undo");
-					if (data.contextTruncated === true) showStatus("contextTruncated");
+					if (draftImageResult.failed) {
+						showStatus("hintImagesUnread");
+					} else if (draftImages.length > 0 && (typeof data.draftImagesUsed !== "number" || data.draftImagesUsed === 0)) {
+						showStatus(data.imageSkipReason === "unsupported" ? "hintImagesUnsupported" : "hintImagesUnread");
+					}
 				} catch {
 					if (!mountedRef.current) return;
 					setMode("optimize");
@@ -542,6 +647,7 @@ window.__ModuleLoader__.load({
 		return {
 			inject: ["slots", "locale"],
 			apply(ctx) {
+				services.ctx = ctx;
 				services.locale = ctx.locale ?? null;
 				try {
 					ctx.effect(() => ctx.locale.register(NS, DICTS));
