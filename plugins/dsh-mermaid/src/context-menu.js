@@ -28,6 +28,13 @@ function createContextMenu(translate) {
   const onKey = event => {
     if (event.key === 'Escape') close();
   };
+  const onScroll = event => {
+    const target = event.target;
+    // The preview stage scrolls on wheel zoom and drag pan; those belong to
+    // the open preview and must not dismiss its own context menu.
+    if (target instanceof Element && target.closest('.dsh-mermaid-overlay-stage') !== null) return;
+    close();
+  };
 
   return {
     open(event, items) {
@@ -53,15 +60,15 @@ function createContextMenu(translate) {
       const top = Math.min(event.clientY, window.innerHeight - rect.height - 8);
       root.style.left = `${Math.max(8, left)}px`;
       root.style.top = `${Math.max(8, top)}px`;
-      document.addEventListener('mousedown', onPointerDown, true);
+      document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('keydown', onKey, true);
       window.addEventListener('resize', close);
-      window.addEventListener('scroll', close, true);
+      window.addEventListener('scroll', onScroll, true);
       dismiss = () => {
-        document.removeEventListener('mousedown', onPointerDown, true);
+        document.removeEventListener('pointerdown', onPointerDown, true);
         document.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', close);
-        window.removeEventListener('scroll', close, true);
+        window.removeEventListener('scroll', onScroll, true);
       };
     },
     close,
@@ -71,4 +78,3 @@ function createContextMenu(translate) {
     },
   };
 }
-

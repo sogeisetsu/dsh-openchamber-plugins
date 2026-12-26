@@ -120,6 +120,16 @@ const STYLES = `
   max-width: 92vw;
   overflow: hidden;
 }
+/* Images sit directly on the dimmed backdrop, without the diagram card's
+   surface, border, or padding frame. */
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.dsh-mermaid-overlay.is-plain .dsh-mermaid-overlay-stage {
+  padding: 0 8px 8px;
+}
 .dsh-mermaid-overlay-header {
   display: flex;
   justify-content: flex-end;
@@ -151,6 +161,27 @@ const STYLES = `
   position: fixed;
   transform: translateX(-50%);
 }
+.dsh-mermaid-toast {
+  background: var(--dsw-alias-bg-overlay);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  bottom: 48px;
+  box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  left: 50%;
+  padding: 6px 12px;
+  pointer-events: none;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 2147483002;
+}
+.dsh-mermaid-toast[hidden] {
+  display: none;
+}
+.dsh-mermaid-toast[data-failed] {
+  color: var(--dsw-alias-state-error-primary);
+}
 .dsh-mermaid-menu {
   background: var(--dsw-alias-bg-overlay);
   border: 1px solid var(--dsw-alias-border-l2);
@@ -180,4 +211,3 @@ const STYLES = `
   background: var(--dsw-alias-interactive-bg-hover);
 }
 `;
-

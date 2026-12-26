@@ -32,6 +32,11 @@ const EN = {
   zoom: 'Enlarge',
   saveSvg: 'Save as SVG',
   savePng: 'Save as PNG',
+  copyImage: 'Copy image',
+  copyDone: 'Image copied to clipboard',
+  copyFailed: 'Could not copy the image',
+  saveImage: 'Save image as PNG',
+  saveFailed: 'Could not save the image',
   close: 'Close',
   zoomHint: 'Drag to pan, scroll to zoom, Esc to close',
 };
@@ -43,6 +48,11 @@ const ZH = {
   zoom: '放大查看',
   saveSvg: '保存为 SVG',
   savePng: '保存为 PNG',
+  copyImage: '复制图片',
+  copyDone: '已复制图片到剪贴板',
+  copyFailed: '复制图片失败',
+  saveImage: '保存图片为 PNG',
+  saveFailed: '保存图片失败',
   close: '关闭',
   zoomHint: '按住拖动可平移，滚轮缩放，Esc 关闭',
 };
@@ -117,4 +127,3 @@ function whenBodyReady(start) {
     document.removeEventListener('DOMContentLoaded', run);
   };
 }
-

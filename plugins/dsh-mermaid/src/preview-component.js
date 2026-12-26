@@ -1,13 +1,21 @@
 /**
- * Create the zoom overlay shared by diagrams and preview images.
+ * Reusable preview surface shared by diagrams and images.
  *
- * The stage scrolls, and dragging anywhere on it moves that scroll position, so
- * an enlarged diagram can be pushed around with the mouse. Wheel zoom re-anchors
- * the diagram point under the pointer, which keeps zooming predictable.
+ * The component owns the modal overlay, open/close/Esc/backdrop handling,
+ * pointer-anchored wheel zoom, and drag panning. A viewer adapter supplies the
+ * content element, its natural size, how to resize it, and an optional
+ * readiness hook; the surface itself knows nothing about Mermaid or images, so
+ * other previewable content can reuse it. Right-clicking opened content opens
+ * the shared context menu with the viewer's own actions.
+ *
+ * While the overlay is open the wheel listener sits on the window in capture
+ * phase, so a context menu above the overlay cannot swallow zooming; the menu
+ * itself ignores scrolls of the overlay stage, so zooming does not dismiss it.
  * @param translate - localized text lookup.
- * @returns the overlay controller.
+ * @param menu - context-menu controller created by the interaction service.
+ * @returns the preview controller.
  */
-function createOverlay(translate) {
+function createPreviewComponent(translate, menu) {
   const root = document.createElement('div');
   root.className = 'dsh-mermaid-overlay';
   root.setAttribute('role', 'dialog');
@@ -37,7 +45,6 @@ function createOverlay(translate) {
   document.body.appendChild(root);
 
   let zoom = 1;
-  let natural = { width: 0, height: 0 };
   let opened = null;
   let drag = null;
 
@@ -49,19 +56,19 @@ function createOverlay(translate) {
   };
 
   const applyZoom = () => {
-    if (opened === null || natural.width <= 0 || natural.height <= 0) return;
-    const width = Math.round(natural.width * zoom);
-    const height = Math.round(natural.height * zoom);
-    if (opened.tagName.toLowerCase() === 'svg') {
-      opened.setAttribute('width', String(width));
-      opened.setAttribute('height', String(height));
-    } else {
-      opened.style.maxWidth = 'none';
-      opened.style.maxHeight = 'none';
-      opened.style.width = `${width}px`;
-      opened.style.height = `${height}px`;
-    }
+    if (opened === null) return;
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
+    opened.resize(Math.round(natural.width * zoom), Math.round(natural.height * zoom));
     markPannable();
+  };
+
+  const fit = () => {
+    if (opened === null) return;
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
+    zoom = opened.fit(natural) || 1;
+    applyZoom();
   };
 
   const endDrag = event => {
@@ -81,14 +88,17 @@ function createOverlay(translate) {
   const closeOverlay = () => {
     if (root.hidden) return;
     endDrag({ pointerId: -1 });
+    if (menu !== null && menu !== undefined) menu.close();
     root.hidden = true;
     stage.textContent = '';
     stage.classList.remove('is-pannable');
+    root.classList.remove('is-plain');
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
     opened = null;
     zoom = 1;
     document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('wheel', wheel, true);
   };
 
   function onKey(event) {
@@ -98,25 +108,46 @@ function createOverlay(translate) {
     }
   }
 
-  const open = (content, naturalSize) => {
+  const open = viewer => {
+    if (root.hidden === false) closeOverlay();
     stage.textContent = '';
-    natural = naturalSize;
-    opened = content;
-    stage.appendChild(content);
+    opened = viewer;
+    zoom = 1;
     root.hidden = false;
+    root.classList.toggle('is-plain', viewer.presentation === 'plain');
     document.addEventListener('keydown', onKey, true);
+    window.addEventListener('wheel', wheel, { passive: false, capture: true });
+    stage.appendChild(viewer.element);
+    if (typeof viewer.whenReady === 'function') {
+      viewer.whenReady(() => {
+        if (opened === viewer) fit();
+      });
+    }
+    fit();
     markPannable();
   };
 
   const backdrop = event => {
     if (event.target === root) closeOverlay();
   };
+  const onContextMenu = event => {
+    if (root.hidden || opened === null) return;
+    const target = event.target;
+    if (!(target instanceof Node) || !stage.contains(target)) return;
+    const items = typeof opened.actions === 'function' ? opened.actions() : [];
+    if (items.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open(event, items);
+  };
   const wheel = event => {
     if (root.hidden || opened === null) return;
     event.preventDefault();
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
     const pointerX = event.clientX;
     const pointerY = event.clientY;
-    const before = opened.getBoundingClientRect();
+    const before = opened.element.getBoundingClientRect();
     // Share of the diagram under the pointer, kept under it after the zoom.
     const ratioX = before.width > 0 ? (pointerX - before.left) / before.width : 0.5;
     const ratioY = before.height > 0 ? (pointerY - before.top) / before.height : 0.5;
@@ -124,7 +155,7 @@ function createOverlay(translate) {
     if (next === zoom) return;
     zoom = next;
     applyZoom();
-    const after = opened.getBoundingClientRect();
+    const after = opened.element.getBoundingClientRect();
     stage.scrollLeft += after.left + ratioX * after.width - pointerX;
     stage.scrollTop += after.top + ratioY * after.height - pointerY;
   };
@@ -149,50 +180,20 @@ function createOverlay(translate) {
   };
   close.addEventListener('click', closeOverlay);
   root.addEventListener('mousedown', backdrop);
-  root.addEventListener('wheel', wheel, { passive: false });
+  root.addEventListener('contextmenu', onContextMenu);
   stage.addEventListener('pointerdown', pointerDown);
   stage.addEventListener('pointermove', pointerMove);
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
 
   return {
-    openSvg(svg) {
-      const clone = svg.cloneNode(true);
-      clone.style.maxWidth = 'none';
-      const { width, height } = diagramDimensions(svg);
-      natural = { width, height };
-      zoom = Math.min(1, Math.min(window.innerWidth * 0.92 / width, window.innerHeight * 0.86 / height)) || 1;
-      open(clone, natural);
-      applyZoom();
-    },
-    openImage(source, alt) {
-      const image = document.createElement('img');
-      image.src = source;
-      image.alt = alt;
-      image.className = 'dsh-mermaid-overlay-image';
-      image.draggable = false;
-      natural = { width: 0, height: 0 };
-      zoom = 1;
-      open(image, natural);
-      // The natural size is only known after the image decodes; fit it then and
-      // size it explicitly, so wheel zoom and dragging behave as for diagrams.
-      const fit = () => {
-        const width = Math.max(1, image.naturalWidth || Math.round(image.getBoundingClientRect().width) || 320);
-        const height = Math.max(1, image.naturalHeight || Math.round(image.getBoundingClientRect().height) || 200);
-        if (opened !== image) return;
-        natural = { width, height };
-        zoom = Math.min(1, Math.min(window.innerWidth * 0.92 / width, window.innerHeight * 0.82 / height)) || 1;
-        applyZoom();
-      };
-      if (image.complete === true) fit();
-      else image.addEventListener('load', fit, { once: true });
-    },
+    open,
     close: closeOverlay,
     dispose() {
       closeOverlay();
       close.removeEventListener('click', closeOverlay);
       root.removeEventListener('mousedown', backdrop);
-      root.removeEventListener('wheel', wheel);
+      root.removeEventListener('contextmenu', onContextMenu);
       stage.removeEventListener('pointerdown', pointerDown);
       stage.removeEventListener('pointermove', pointerMove);
       stage.removeEventListener('pointerup', endDrag);
@@ -201,4 +202,3 @@ function createOverlay(translate) {
     },
   };
 }
-
