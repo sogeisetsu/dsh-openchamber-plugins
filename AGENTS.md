@@ -102,6 +102,19 @@ Test: remove a plugin with `plugin_manager` `remove_bundle`; confirm profile sta
 - Text files LF (`.gitattributes` `* text=auto eol=lf`); avoid CRLF-writing tools.
 - Skill frontmatter strict YAML: quote `description` containing `: `; run `node scripts/check-skills.mjs` on touched `SKILL.md`. Installed-skill edits don't refresh the current session's `/` menu; verify in a new session.
 
+### Local file links
+
+When linking to an existing local file in Markdown (in replies and committed
+docs), on Windows begin the destination with the drive letter and use forward
+slashes, with no extra leading `/`; enclose it in angle brackets when the path
+contains spaces: `[file](<C:/path/to/project/file.md>)`. Never write
+`[file](</C:/...>)` or `/C:/...`: the added slash makes DSH treat the
+destination as a slash-rooted path, the file opener resolves a nonexistent
+path, and clicks report the file as missing. Add `#L24` or `#L24-L30` (or
+`:24`) after the path before the closing `>` to open a line or range, for
+example `<C:/path/to/project/file.md#L24>`. POSIX absolute paths still start
+with `/`.
+
 ### UI pass
 
 Before calling UI done: (1) copy shipped affordances/tokens from installed `app.asar`; (2) use host tokens (`--dsw-alias-bg-layer-*` surfaces, `--dsw-alias-bg-overlay` inset tint, label ramp, `--dsw-alias-link` only for product-decided headings; record trade-offs); (3) style native controls in both palettes (`<select>`/`<option>` need `background` + `color`); (4) floating layers `position: fixed`, clamped to viewport; (5) setting copy uses shared `ⓘ`; progress follows run state in a host-styled overlay.
