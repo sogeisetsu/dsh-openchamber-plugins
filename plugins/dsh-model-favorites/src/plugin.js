@@ -96,8 +96,8 @@
         //
         // The shipped child seats are DECLARED here (not just rendered): a seat
         // registrant owns its children, so other plugins' contributions — inline
-        // labels (with the catalog model.badge fallback covering OpenCode Go
-        // 0.7+'s quota multiplier) and the Agent Teams switch — keep rendering
+        // labels (with the menu-row catalog model.badge fallback covering
+        // OpenCode Go 0.7+'s quota multiplier) and the Agent Teams switch — keep rendering
         // through our tree.
         // Every child the shipped occupant declares must be declared here too.
         // `pane` is the one that is easy to miss: an options row opens its own

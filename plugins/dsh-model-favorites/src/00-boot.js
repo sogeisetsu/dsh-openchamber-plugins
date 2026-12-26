@@ -10,7 +10,7 @@
  * Three child seats are rendered by this component exactly as the shipped one
  * does, so existing contributions keep working:
  *   - `conversation.input.model.label` (inline, single) — provider inline
- *     labels; without a contribution the fallback renders the catalog
+ *     labels; without a contribution, menu rows render the catalog
  *     model.badge (e.g. dsh-opencode-go 0.7+'s quota multiplier);
  *   - `conversation.input.model.options` (list) — e.g. the Agent Teams switch;
  *   - `conversation.input.model.pane` (keyed) — the pane the shipped selector

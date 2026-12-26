@@ -2,12 +2,12 @@
     // Model badge fallback for the inline label seat
     // -------------------------------------------------------------------------
     // A provider may publish a badge on its model catalog entry
-    // (LlmModelInfo.badge) instead of contributing to the label seat. The
-    // shipped ModelSelect falls back to that badge plus the model name when no
-    // plugin occupies conversation.input.model.label: the badge precedes the
-    // name in the trigger and follows it in menus. Mirror that contract here so
-    // replacing the seat does not drop provider badges such as OpenCode Go's
-    // quota multiplier (published as model.badge since its 0.7 series).
+    // (LlmModelInfo.badge) instead of contributing to the label seat. This
+    // picker keeps those badges in menu rows only: the composer trigger stays
+    // provider + model name + thinking level so the input-box button remains
+    // compact. Menu rows follow the shipped order (name, then badge), keeping
+    // provider badges such as OpenCode Go's quota multiplier (published as
+    // model.badge since its 0.7 series) available while choosing a model.
     const MODEL_BADGE_TONES = new Set([
       'outline',
       'solid',
@@ -53,14 +53,14 @@
     }
 
     /**
-     * Render the label seat fallback: optional localized model badge plus name.
-     * Trigger placement puts the badge before the name; menu rows put it after.
+     * Render the label seat fallback. Menu rows show the name followed by the
+     * optional localized model badge; the composer trigger is name-only.
      */
     function renderModelLabelFallback(entry, placement, fallbackName, language) {
       const model = entry?.model;
       const name = typeof model?.name === 'string' && model.name !== '' ? model.name : fallbackName;
-      const badge = modelBadgeView(model?.badge, language);
       const style = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+      const badge = placement === 'trigger' ? null : modelBadgeView(model?.badge, language);
       if (badge === null) {
         return h('span', { className: 'mfp-trigger-label', style }, name);
       }
@@ -69,8 +69,5 @@
         'data-tone': badge.tone
       }, badge.text);
       const nameNode = h('span', { className: 'mfp-label-name' }, name);
-      const children = placement === 'trigger'
-        ? [badgeNode, nameNode]
-        : [nameNode, badgeNode];
-      return h('span', { className: 'mfp-trigger-label mfp-label-badged', style }, ...children);
+      return h('span', { className: 'mfp-trigger-label mfp-label-badged', style }, nameNode, badgeNode);
     }
