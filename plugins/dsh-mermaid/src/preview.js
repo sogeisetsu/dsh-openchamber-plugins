@@ -78,7 +78,7 @@ function createPreviewAugmenter(translate) {
     if (source === '') return;
     if (!ui.ready()) return;
     event.preventDefault();
-    ui.overlay.openImage(source, image.alt || '');
+    ui.zoomImage(source, image.alt || '');
   }
 
   /** Schedule one settled pass over a preview body. */
@@ -175,4 +175,3 @@ function createPreviewAugmenter(translate) {
     },
   };
 }
-

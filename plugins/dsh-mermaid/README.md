@@ -41,7 +41,8 @@ node build.mjs --check  # verify committed client.js
 | `palette.js` | DSH token colour helpers and Mermaid theme variables |
 | `engine.js` | Mermaid API init, appearance invalidation, render into a target |
 | `export.js` | SVG/PNG serialization and download helpers |
-| `overlay.js` | zoom/pan overlay |
+| `preview-component.js` | reusable zoom/pan preview surface |
+| `preview-viewers.js` | diagram and image adapters for the preview surface |
 | `context-menu.js` | diagram context menu |
 | `interactions.js` | shared overlay/menu service |
 | `fence.js` | Chat fence React component |

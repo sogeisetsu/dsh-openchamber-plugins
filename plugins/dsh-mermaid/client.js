@@ -4190,15 +4190,17 @@ async function savePng(svg) {
 }
 
 /**
- * Create the zoom overlay shared by diagrams and preview images.
+ * Reusable preview surface shared by diagrams and images.
  *
- * The stage scrolls, and dragging anywhere on it moves that scroll position, so
- * an enlarged diagram can be pushed around with the mouse. Wheel zoom re-anchors
- * the diagram point under the pointer, which keeps zooming predictable.
+ * The component owns the modal overlay, open/close/Esc/backdrop handling,
+ * pointer-anchored wheel zoom, and drag panning. A viewer adapter supplies the
+ * content element, its natural size, how to resize it, and an optional
+ * readiness hook; the surface itself knows nothing about Mermaid or images, so
+ * other previewable content can reuse it.
  * @param translate - localized text lookup.
- * @returns the overlay controller.
+ * @returns the preview controller.
  */
-function createOverlay(translate) {
+function createPreviewComponent(translate) {
   const root = document.createElement('div');
   root.className = 'dsh-mermaid-overlay';
   root.setAttribute('role', 'dialog');
@@ -4228,7 +4230,6 @@ function createOverlay(translate) {
   document.body.appendChild(root);
 
   let zoom = 1;
-  let natural = { width: 0, height: 0 };
   let opened = null;
   let drag = null;
 
@@ -4240,19 +4241,19 @@ function createOverlay(translate) {
   };
 
   const applyZoom = () => {
-    if (opened === null || natural.width <= 0 || natural.height <= 0) return;
-    const width = Math.round(natural.width * zoom);
-    const height = Math.round(natural.height * zoom);
-    if (opened.tagName.toLowerCase() === 'svg') {
-      opened.setAttribute('width', String(width));
-      opened.setAttribute('height', String(height));
-    } else {
-      opened.style.maxWidth = 'none';
-      opened.style.maxHeight = 'none';
-      opened.style.width = `${width}px`;
-      opened.style.height = `${height}px`;
-    }
+    if (opened === null) return;
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
+    opened.resize(Math.round(natural.width * zoom), Math.round(natural.height * zoom));
     markPannable();
+  };
+
+  const fit = () => {
+    if (opened === null) return;
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
+    zoom = opened.fit(natural) || 1;
+    applyZoom();
   };
 
   const endDrag = event => {
@@ -4289,13 +4290,20 @@ function createOverlay(translate) {
     }
   }
 
-  const open = (content, naturalSize) => {
+  const open = viewer => {
+    if (root.hidden === false) closeOverlay();
     stage.textContent = '';
-    natural = naturalSize;
-    opened = content;
-    stage.appendChild(content);
+    opened = viewer;
+    zoom = 1;
     root.hidden = false;
     document.addEventListener('keydown', onKey, true);
+    stage.appendChild(viewer.element);
+    if (typeof viewer.whenReady === 'function') {
+      viewer.whenReady(() => {
+        if (opened === viewer) fit();
+      });
+    }
+    fit();
     markPannable();
   };
 
@@ -4305,9 +4313,11 @@ function createOverlay(translate) {
   const wheel = event => {
     if (root.hidden || opened === null) return;
     event.preventDefault();
+    const natural = opened.measure();
+    if (natural === null || natural.width <= 0 || natural.height <= 0) return;
     const pointerX = event.clientX;
     const pointerY = event.clientY;
-    const before = opened.getBoundingClientRect();
+    const before = opened.element.getBoundingClientRect();
     // Share of the diagram under the pointer, kept under it after the zoom.
     const ratioX = before.width > 0 ? (pointerX - before.left) / before.width : 0.5;
     const ratioY = before.height > 0 ? (pointerY - before.top) / before.height : 0.5;
@@ -4315,7 +4325,7 @@ function createOverlay(translate) {
     if (next === zoom) return;
     zoom = next;
     applyZoom();
-    const after = opened.getBoundingClientRect();
+    const after = opened.element.getBoundingClientRect();
     stage.scrollLeft += after.left + ratioX * after.width - pointerX;
     stage.scrollTop += after.top + ratioY * after.height - pointerY;
   };
@@ -4347,37 +4357,7 @@ function createOverlay(translate) {
   stage.addEventListener('pointercancel', endDrag);
 
   return {
-    openSvg(svg) {
-      const clone = svg.cloneNode(true);
-      clone.style.maxWidth = 'none';
-      const { width, height } = diagramDimensions(svg);
-      natural = { width, height };
-      zoom = Math.min(1, Math.min(window.innerWidth * 0.92 / width, window.innerHeight * 0.86 / height)) || 1;
-      open(clone, natural);
-      applyZoom();
-    },
-    openImage(source, alt) {
-      const image = document.createElement('img');
-      image.src = source;
-      image.alt = alt;
-      image.className = 'dsh-mermaid-overlay-image';
-      image.draggable = false;
-      natural = { width: 0, height: 0 };
-      zoom = 1;
-      open(image, natural);
-      // The natural size is only known after the image decodes; fit it then and
-      // size it explicitly, so wheel zoom and dragging behave as for diagrams.
-      const fit = () => {
-        const width = Math.max(1, image.naturalWidth || Math.round(image.getBoundingClientRect().width) || 320);
-        const height = Math.max(1, image.naturalHeight || Math.round(image.getBoundingClientRect().height) || 200);
-        if (opened !== image) return;
-        natural = { width, height };
-        zoom = Math.min(1, Math.min(window.innerWidth * 0.92 / width, window.innerHeight * 0.82 / height)) || 1;
-        applyZoom();
-      };
-      if (image.complete === true) fit();
-      else image.addEventListener('load', fit, { once: true });
-    },
+    open,
     close: closeOverlay,
     dispose() {
       closeOverlay();
@@ -4392,7 +4372,82 @@ function createOverlay(translate) {
     },
   };
 }
+/**
+ * Viewer adapters for the reusable preview surface.
+ *
+ * Each factory returns the small viewer contract createPreviewComponent
+ * consumes: the element to mount, natural sizing, fit/resize, and an optional
+ * readiness hook. The Mermaid diagram and ordinary images therefore share the
+ * same open, close, zoom, and pan behavior.
+ */
 
+/**
+ * Viewer for one rendered Mermaid diagram; the overlay works on a clone so the
+ * live diagram keeps its own size and state.
+ * @param svg - the live rendered diagram.
+ * @param translate - localized text lookup (reserved for viewer actions).
+ * @returns the viewer contract.
+ */
+function createSvgViewer(svg, translate) {
+  const element = svg.cloneNode(true);
+  element.style.maxWidth = 'none';
+  const natural = diagramDimensions(svg);
+  return {
+    element,
+    measure() {
+      return natural;
+    },
+    fit(size) {
+      return Math.min(1, Math.min(window.innerWidth * 0.92 / size.width, window.innerHeight * 0.86 / size.height)) || 1;
+    },
+    resize(width, height) {
+      element.setAttribute('width', String(width));
+      element.setAttribute('height', String(height));
+    },
+  };
+}
+
+/**
+ * Viewer for one image URL (for example an image in the Markdown preview).
+ * The natural size is known only after the image decodes, so `whenReady`
+ * lets the surface fit it then.
+ * @param source - image URL.
+ * @param alt - alternative text.
+ * @param translate - localized text lookup (reserved for viewer actions).
+ * @returns the viewer contract.
+ */
+function createImageViewer(source, alt, translate) {
+  const image = document.createElement('img');
+  image.src = source;
+  image.alt = alt;
+  image.className = 'dsh-mermaid-overlay-image';
+  image.draggable = false;
+  let natural = null;
+  const measure = () => {
+    if (natural !== null) return natural;
+    if (image.complete !== true) return null;
+    const width = Math.max(1, image.naturalWidth || Math.round(image.getBoundingClientRect().width) || 320);
+    const height = Math.max(1, image.naturalHeight || Math.round(image.getBoundingClientRect().height) || 200);
+    natural = { width, height };
+    return natural;
+  };
+  return {
+    element: image,
+    measure,
+    fit(size) {
+      return Math.min(1, Math.min(window.innerWidth * 0.92 / size.width, window.innerHeight * 0.82 / size.height)) || 1;
+    },
+    resize(width, height) {
+      image.style.maxWidth = 'none';
+      image.style.maxHeight = 'none';
+      image.style.width = `${width}px`;
+      image.style.height = `${height}px`;
+    },
+    whenReady(callback) {
+      if (image.complete !== true) image.addEventListener('load', callback, { once: true });
+    },
+  };
+}
 /**
  * Create the right-click menu for a rendered diagram.
  * @param translate - localized text lookup.
@@ -4474,7 +4529,7 @@ const ui = {
   menu: null,
   ready() {
     if (document.body === null) return false;
-    if (this.overlay === null) this.overlay = createOverlay(this.translate);
+    if (this.overlay === null) this.overlay = createPreviewComponent(this.translate);
     if (this.menu === null) this.menu = createContextMenu(this.translate);
     return true;
   },
@@ -4487,19 +4542,23 @@ const ui = {
   /** Open one rendered diagram in the overlay. */
   zoomSvg(svg) {
     if (svg === null || svg === undefined || !this.ready()) return;
-    this.overlay.openSvg(svg);
+    this.overlay.open(createSvgViewer(svg, this.translate));
+  },
+  /** Open one image URL in the overlay. */
+  zoomImage(source, alt) {
+    if (source === null || source === undefined || source === '' || !this.ready()) return;
+    this.overlay.open(createImageViewer(source, alt, this.translate));
   },
   /** Offer the diagram actions at the pointer. */
   menuFor(event, svg) {
     if (svg === null || svg === undefined || !this.ready()) return;
     this.menu.open(event, [
-      { label: this.translate('zoom'), run: () => this.overlay.openSvg(svg) },
+      { label: this.translate('zoom'), run: () => this.zoomSvg(svg) },
       { label: this.translate('saveSvg'), run: () => saveSvg(svg) },
       { label: this.translate('savePng'), run: () => savePng(svg) },
     ]);
   },
 };
-
 /**
  * Chat fence layer: show the diagram once the fence has settled, with a toggle
  * that swaps it for the plain code block; while the message streams, keep the
@@ -4718,7 +4777,7 @@ function createPreviewAugmenter(translate) {
     if (source === '') return;
     if (!ui.ready()) return;
     event.preventDefault();
-    ui.overlay.openImage(source, image.alt || '');
+    ui.zoomImage(source, image.alt || '');
   }
 
   /** Schedule one settled pass over a preview body. */
@@ -4815,7 +4874,6 @@ function createPreviewAugmenter(translate) {
     },
   };
 }
-
 /** Page-wide styles for both surfaces; removed with the plugin. */
 const STYLES = `
 .dsh-mermaid-wrap {
