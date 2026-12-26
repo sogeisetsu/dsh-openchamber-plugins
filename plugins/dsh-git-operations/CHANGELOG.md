@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.9.6 — 2026-12-27
+
+- **Compact and inline tag query filters pass the read-only whitelist.**
+  `isAllowedBatchQuery()` now accepts `git tag -n<number> <pattern>` (for
+  example `-n1` and `-n99`) plus the inline filters `--contains=`,
+  `--no-contains=`, `--merged=`, and `--no-merged=`. Malformed `-n...` tokens
+  and tag writes/deletes/signing remain rejected, so `queries` no longer needs
+  single-command `args` or split `-n` tokens for these read-only listings.
+
 ## 2.9.5 — 2026-12-27
 
 - **One-sided refspecs no longer hide push retries.** `localPathTargets()` now

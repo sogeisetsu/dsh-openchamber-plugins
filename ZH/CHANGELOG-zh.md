@@ -26,7 +26,7 @@
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
-| `dsh-git-operations` | 2.9.5 | 1.4.3 → **2.9.5** |
+| `dsh-git-operations` | 2.9.6 | 1.4.3 → **2.9.6** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
@@ -35,6 +35,10 @@
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
+- `dsh-git-operations` 2.9.6 在只读 `queries` 白名单中接受紧凑写法
+  `git tag -n<数字> <模式>`，以及内联的 `--contains=`、`--no-contains=`、
+  `--merged=`、`--no-merged=` 过滤参数；格式错误的 `-n...` 与改动/删除/签名
+  tag 的参数仍会被拒绝。
 - `dsh-git-operations` 2.9.5 不再把 `push`、`fetch`、`pull`、`ls-remote`
   仓库参数之后的单边 refspec 当成后台本地路径。带 `refs/tags/...` 或
   `refs/heads/...` 的非破坏性 push 遇瞬时网络失败时，会重新通过可用代理自动
