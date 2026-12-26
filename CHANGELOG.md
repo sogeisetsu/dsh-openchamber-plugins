@@ -30,7 +30,7 @@ Not in any `v*` tag yet.
 | `dsh-collapse-long-user-messages` | 0.1.17 | 0.1.12 → **0.1.17** |
 | `dsh-composer-draft-refine` | 0.5.2 | 0.1.1 → **0.5.2** |
 | `dsh-files-show-hidden` | 0.2.0 | 0.1.5 → **0.2.0** |
-| `dsh-git-operations` | 2.9.5 | 1.4.3 → **2.9.5** |
+| `dsh-git-operations` | 2.9.6 | 1.4.3 → **2.9.6** |
 | `dsh-large-text-paste` | 0.4.11 | 0.4.8 → **0.4.11** |
 | `dsh-markdown-table-to-clipboard` | 0.5.7 | 0.1.1 → **0.5.7** |
 | `@sogeisetsu/dsh-mermaid` | 1.0.7 | 1.0.1 → **1.0.7** |
@@ -39,6 +39,10 @@ Not in any `v*` tag yet.
 | `dsh-style-switcher` | 1.19.0 | 1.9.7 → **1.19.0** |
 | `dsh-summary-command` | 2.1.7 | 2.1.4 → **2.1.7** |
 
+- `dsh-git-operations` 2.9.6 accepts compact `git tag -n<number> <pattern>`
+  queries and inline `--contains=`, `--no-contains=`, `--merged=` and
+  `--no-merged=` filters in the read-only `queries` whitelist; malformed
+  `-n...` forms and mutating tag options remain rejected.
 - `dsh-git-operations` 2.9.5 stops treating one-sided refspecs after the
   repository as local paths for `push`, `fetch`, `pull`, and `ls-remote`. A
   non-destructive push carrying `refs/tags/...` or `refs/heads/...` now
