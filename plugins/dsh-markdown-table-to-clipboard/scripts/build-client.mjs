@@ -26,6 +26,7 @@ export const PARTS = [
   '00-boot.js',
   'serializer.js',
   'hide-feedback.js',
+  'linebreaks.js',
   'table-read.js',
   'table-png.js',
   'answer-export.js',

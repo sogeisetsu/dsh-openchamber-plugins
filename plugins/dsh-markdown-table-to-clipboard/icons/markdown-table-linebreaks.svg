@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Markdown table cell line breaks">
+  <rect x="5.5" y="7.5" width="25" height="21" rx="3" stroke="url(#linebreaks-mark)" stroke-width="2.5"/>
+  <path d="M5.5 14.5h25M14.5 14.5v14" stroke="url(#linebreaks-mark)" stroke-width="2.5"/>
+  <path d="M19 18.5h6.5M19 23.5h6.5" stroke="url(#linebreaks-mark)" stroke-width="2.5" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="linebreaks-mark" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+  </defs>
+</svg>

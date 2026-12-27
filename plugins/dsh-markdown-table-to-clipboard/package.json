@@ -1,7 +1,7 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
-  "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, an answer footer with exact turn duration (clickable for model/tool/output-speed breakdown) and whole-answer PNG copy, and a General setting to hide like and dislike buttons.",
-  "version": "0.5.9",
+  "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, an answer footer with exact turn duration (clickable for model/tool/output-speed breakdown) and whole-answer PNG copy, a General setting to hide like and dislike buttons, and table-cell line-break rendering for literal <br> tags.",
+  "version": "0.6.0",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -9,10 +9,13 @@
     ".": "./index.js",
     "./answer-footer": "./answer-footer.js",
     "./hide-message-feedback": "./hide-message-feedback.js",
+    "./markdown-table-linebreaks": "./markdown-table-linebreaks.js",
     "./answer-footer/icon": "./icons/answer-footer.svg",
     "./hide-message-feedback/icon": "./icons/hide-feedback.svg",
+    "./markdown-table-linebreaks/icon": "./icons/markdown-table-linebreaks.svg",
     "./answer-footer/locale/*.json": "./locale/answer-footer/*.json",
     "./hide-message-feedback/locale/*.json": "./locale/hide-message-feedback/*.json",
+    "./markdown-table-linebreaks/locale/*.json": "./locale/markdown-table-linebreaks/*.json",
     "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
@@ -22,6 +25,7 @@
     "index.js",
     "answer-footer.js",
     "hide-message-feedback.js",
+    "markdown-table-linebreaks.js",
     "client.js",
     "src",
     "scripts/*.mjs",
@@ -46,7 +50,8 @@
     "answer",
     "duration",
     "image",
-    "feedback"
+    "feedback",
+    "linebreak"
   ],
   "license": "MIT",
   "engines": {

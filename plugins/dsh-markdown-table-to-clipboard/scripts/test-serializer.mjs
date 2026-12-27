@@ -30,9 +30,10 @@ if (beginAt === -1 || endAt === -1 || endAt <= beginAt) {
 }
 const section = source.slice(beginAt + BEGIN.length, endAt)
 const build = new Function(
-  `${section}\nreturn { normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, shouldSkipFrozenBoxProperty, elapsedBetween, usageOutputTokens, formatTokensPerSecond, formatTokenSpeed, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
+  `${section}\nreturn { replaceTableBrWithNewline, normalizeCellText, escapeMarkdownCell, cellNodeToMarkdown, rowsToMarkdown, parseCssColor, compositeColor, cssColor, wrapStyledRuns, isCopyableTableScope, shouldSkipFrozenBoxProperty, elapsedBetween, usageOutputTokens, formatTokensPerSecond, formatTokenSpeed, formatAnswerDuration, formatDurationBreakdown, assistantStreamFirstTokenTime, turnTokenTimingsFromEvents, mergeBreakdownTokenTimings, resolveExportScale, answerFactsFor }`
 )
 const {
+  replaceTableBrWithNewline,
   normalizeCellText,
   escapeMarkdownCell,
   cellNodeToMarkdown,
@@ -89,8 +90,14 @@ const el = (name, children = [], attrs = {}) => ({
 })
 
 // --- normalize / escape -----------------------------------------------------
-test('normalizeCellText collapses whitespace and NBSP', () => {
-  eq(normalizeCellText('  a \n\t b\u00a0 c '), 'a b c')
+test('replaceTableBrWithNewline handles literal br variants', () => {
+  eq(replaceTableBrWithNewline('a<br>b<BR/>c<br />d'), 'a\nb\nc\nd')
+  eq(replaceTableBrWithNewline('a < b > c'), 'a < b > c')
+  eq(replaceTableBrWithNewline(null), '')
+})
+test('normalizeCellText collapses spaces and NBSP while preserving line breaks', () => {
+  eq(normalizeCellText('  a \n\t b\u00a0 c '), 'a\nb c')
+  eq(normalizeCellText('a\n\n b'), 'a\n\nb')
 })
 test('normalizeCellText tolerates nullish input', () => {
   eq(normalizeCellText(null), '')
@@ -115,6 +122,9 @@ test('basic table serializes with header separator', () => {
 })
 test('cells are normalized and escaped', () => {
   eq(rowsToMarkdown([[' a  b ', 'x|y']]), '| a b | x\\|y |\n| --- | --- |')
+})
+test('cell line breaks serialize as literal br inside Markdown cells', () => {
+  eq(rowsToMarkdown([['a\nb', 'c\n\nd']]), '| a<br>b | c<br><br>d |\n| --- | --- |')
 })
 test('ragged rows are padded to the widest row', () => {
   eq(
@@ -173,8 +183,8 @@ test('inline code keeps backticks, drops them when text contains one', () => {
   eq(cellNodeToMarkdown(el('code', [text('x.y')])), '`x.y`')
   eq(cellNodeToMarkdown(el('code', [text('a`b')])), 'a`b')
 })
-test('br becomes a space', () => {
-  eq(cellNodeToMarkdown(el('div', [text('a'), el('br'), text('b')])), 'a b')
+test('br becomes a line break', () => {
+  eq(cellNodeToMarkdown(el('div', [text('a'), el('br'), text('b')])), 'a\nb')
 })
 test('img contributes alt text or nothing', () => {
   eq(cellNodeToMarkdown(el('img', [], { alt: 'chart' })), 'chart')
@@ -293,6 +303,14 @@ test('wrapStyledRuns honours explicit breaks and collapses whitespace', () => {
     measureUnit
   )
   deepEq(lineTexts(lines), ['a b', 'c'])
+})
+test('wrapStyledRuns turns newlines inside a text run into line breaks', () => {
+  const lines = wrapStyledRuns([run('a\nb\r\nc')], 100, measureUnit)
+  deepEq(lineTexts(lines), ['a', 'b', 'c'])
+})
+test('wrapStyledRuns keeps an empty line between consecutive newlines', () => {
+  const lines = wrapStyledRuns([run('a\n\nb')], 100, measureUnit)
+  deepEq(lineTexts(lines), ['a', '', 'b'])
 })
 test('wrapStyledRuns returns one empty line for empty runs', () => {
   const lines = wrapStyledRuns([], 100, measureUnit)

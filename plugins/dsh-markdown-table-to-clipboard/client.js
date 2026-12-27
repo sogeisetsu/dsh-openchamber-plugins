@@ -17,9 +17,11 @@
  * sticky-pinned to the right edge so the button stays reachable while a wide
  * table scrolls horizontally.
  *
- * The feature is additive and fails soft: it never moves or rewrites shipped
- * nodes beyond inserting its own caption, and a DSH upgrade that renames the
- * row seams below just leaves tables undecorated.
+ * The copy toolbar is additive and fails soft: it never moves or rewrites
+ * shipped nodes beyond inserting its own caption, and a DSH upgrade that
+ * renames the row seams below just leaves tables undecorated. The separate
+ * line-break pass rewrites only literal `<br>` text in scoped table cells and
+ * restores it on cleanup.
  *
  * Serializer rules (aligned with OpenChamber's table copy): links survive as
  * `[label](url)`, inline code keeps its backticks, bold/italic markers are
@@ -137,10 +139,20 @@ window.__ModuleLoader__.load({
 		// lift it out of this file and exercise it under Node.
 		const CAPTION_CLASS = "dsh-mtc-caption";
 		const GROUP_CLASS = "dsh-mtc-group";
+		const TABLE_BR_RE = /<\s*br\s*\/?\s*>/giu;
 
-		/** Collapse every whitespace run (including NBSP) to one space and trim. */
+		/** Convert literal `<br>` tags inside one text value to line breaks. */
+		function replaceTableBrWithNewline(text) {
+			return String(text ?? "").replace(TABLE_BR_RE, "\n");
+		}
+
+		/** Collapse spaces per line while preserving explicit line breaks. */
 		function normalizeCellText(text) {
-			return String(text ?? "").replace(/\s+/g, " ").trim();
+			return String(text ?? "")
+				.replace(/\r\n?/g, "\n")
+				.split("\n")
+				.map((line) => line.replace(/\s+/g, " ").trim())
+				.join("\n");
 		}
 
 		/** Escape the two characters that would break a Markdown table cell. */
@@ -157,7 +169,7 @@ window.__ModuleLoader__.load({
 		 * - text nodes contribute their text;
 		 * - `<a href>` becomes `[label](url)` (a bare URL becomes both parts);
 		 * - `<code>` keeps backticks when its text has none;
-		 * - `<br>` becomes a space; images contribute their alt text;
+		 * - `<br>` becomes a newline; images contribute their alt text;
 		 * - script/style/our own toolbar nodes contribute nothing;
 		 * - every other element (bold, italic, spans, paragraphs, …) is
 		 *   unwrapped to its children, so inline styling is dropped.
@@ -167,7 +179,7 @@ window.__ModuleLoader__.load({
 			if (node.nodeType === 3) return node.textContent ?? "";
 			if (node.nodeType !== 1) return "";
 			const name = String(node.nodeName ?? "").toUpperCase();
-			if (name === "BR") return " ";
+			if (name === "BR") return "\n";
 			if (name === "SCRIPT" || name === "STYLE" || name === "BUTTON") return "";
 			const classText = typeof node.className === "string" ? node.className : "";
 			if (classText.includes(CAPTION_CLASS) || classText.includes(GROUP_CLASS)) return "";
@@ -221,7 +233,7 @@ window.__ModuleLoader__.load({
 				const cells = [];
 				for (let i = 0; i < width; i += 1) {
 					const value = Array.isArray(row) && i < row.length ? row[i] : "";
-					cells.push(escapeMarkdownCell(normalizeCellText(value)));
+					cells.push(escapeMarkdownCell(normalizeCellText(value).replace(/\n/g, "<br>")));
 				}
 				return `| ${cells.join(" | ")} |`;
 			};
@@ -351,45 +363,49 @@ window.__ModuleLoader__.load({
 					finishLine();
 					continue;
 				}
-				const normalized = String(run.text ?? "").replace(/\s+/g, " ");
-				if (normalized === "") continue;
-				const font = run.font ?? "";
-				let index = 0;
-				while (index < normalized.length) {
-					const ch = normalized[index];
-					if (ch === " ") {
-						pendingSpace = true;
-						index += 1;
-						continue;
-					}
-					let token = ch;
-					if (CJK_BREAK_RE.test(ch)) {
-						index += 1;
-					} else {
-						let next = index + 1;
-						while (next < normalized.length) {
-							const cj = normalized[next];
-							if (cj === " " || CJK_BREAK_RE.test(cj)) break;
-							token += cj;
-							next += 1;
+				const pieces = String(run.text ?? "").split(/\r\n?|\n/);
+				for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex += 1) {
+					if (pieceIndex > 0) finishLine();
+					const normalized = pieces[pieceIndex].replace(/\s+/g, " ");
+					if (normalized === "") continue;
+					const font = run.font ?? "";
+					let index = 0;
+					while (index < normalized.length) {
+						const ch = normalized[index];
+						if (ch === " ") {
+							pendingSpace = true;
+							index += 1;
+							continue;
 						}
-						index = next;
-					}
-					const tokenWidth = measure(token, font);
-					const spaceWidth = pendingSpace && line.length > 0 ? measure(" ", font) : 0;
-					if (line.length > 0 && lineWidth + spaceWidth + tokenWidth > maxWidth + 0.01) {
-						finishLine();
-					}
-					if (pendingSpace && line.length > 0) appendSpace(font);
-					pendingSpace = false;
-					if (maxWidth > 0 && line.length === 0 && tokenWidth > maxWidth + 0.01) {
-						for (const char of token) {
-							const charWidth = measure(char, font);
-							if (line.length > 0 && lineWidth + charWidth > maxWidth + 0.01) finishLine();
-							appendSegment(char, run, charWidth);
+						let token = ch;
+						if (CJK_BREAK_RE.test(ch)) {
+							index += 1;
+						} else {
+							let next = index + 1;
+							while (next < normalized.length) {
+								const cj = normalized[next];
+								if (cj === " " || CJK_BREAK_RE.test(cj)) break;
+								token += cj;
+								next += 1;
+							}
+							index = next;
 						}
-					} else {
-						appendSegment(token, run, tokenWidth);
+						const tokenWidth = measure(token, font);
+						const spaceWidth = pendingSpace && line.length > 0 ? measure(" ", font) : 0;
+						if (line.length > 0 && lineWidth + spaceWidth + tokenWidth > maxWidth + 0.01) {
+							finishLine();
+						}
+						if (pendingSpace && line.length > 0) appendSpace(font);
+						pendingSpace = false;
+						if (maxWidth > 0 && line.length === 0 && tokenWidth > maxWidth + 0.01) {
+							for (const char of token) {
+								const charWidth = measure(char, font);
+								if (line.length > 0 && lineWidth + charWidth > maxWidth + 0.01) finishLine();
+								appendSegment(char, run, charWidth);
+							}
+						} else {
+							appendSegment(token, run, tokenWidth);
+						}
 					}
 				}
 			}
@@ -1036,6 +1052,99 @@ window.__ModuleLoader__.load({
 			notifyHideFeedback();
 		}
 
+		// ---------------------------------------------------------------------------
+		// Table-cell literal <br> line breaks
+		// ---------------------------------------------------------------------------
+		const LINE_BREAK_ATTR = "data-dsh-mtc-linebreak";
+		const LINE_BREAK_SKIP_TAGS = new Set([
+			"CODE", "PRE", "SCRIPT", "STYLE", "BUTTON", "TEXTAREA", "INPUT", "SELECT", "TABLE"
+		]);
+
+		function isLineBreakSkippedElement(element) {
+			const name = String(element.nodeName ?? "").toUpperCase();
+			if (LINE_BREAK_SKIP_TAGS.has(name)) return true;
+			const classText = typeof element.className === "string" ? element.className : "";
+			return classText.includes(CAPTION_CLASS) || classText.includes(GROUP_CLASS);
+		}
+
+		function normalizeCellLineBreaks(cell) {
+			let changed = false;
+			const visit = (node) => {
+				if (node.nodeType === 3) {
+					const value = node.nodeValue ?? "";
+					const next = replaceTableBrWithNewline(value);
+					if (next !== value) {
+						node.nodeValue = next;
+						changed = true;
+					}
+					return;
+				}
+				if (node.nodeType !== 1) return;
+				if (isLineBreakSkippedElement(node)) return;
+				const children = node.childNodes ?? [];
+				for (let index = 0; index < children.length; index += 1) visit(children[index]);
+			};
+			const children = cell.childNodes ?? [];
+			for (let index = 0; index < children.length; index += 1) visit(children[index]);
+			if (changed) cell.setAttribute(LINE_BREAK_ATTR, "");
+		}
+
+		function normalizeTableLineBreaks(table) {
+			for (const row of table.rows) {
+				for (const cell of row.cells) normalizeCellLineBreaks(cell);
+			}
+		}
+
+		function restoreCellLineBreaks(cell) {
+			const visit = (node) => {
+				if (node.nodeType === 3) {
+					const value = node.nodeValue ?? "";
+					if (value.includes("\n")) node.nodeValue = value.replace(/\n/g, "<br>");
+					return;
+				}
+				if (node.nodeType !== 1) return;
+				if (isLineBreakSkippedElement(node)) return;
+				const children = node.childNodes ?? [];
+				for (let index = 0; index < children.length; index += 1) visit(children[index]);
+			};
+			const children = cell.childNodes ?? [];
+			for (let index = 0; index < children.length; index += 1) visit(children[index]);
+			cell.removeAttribute(LINE_BREAK_ATTR);
+		}
+
+		function restoreAllTableLineBreaks() {
+			if (typeof document === "undefined") return;
+			for (const cell of document.querySelectorAll(`[${LINE_BREAK_ATTR}]`)) {
+				restoreCellLineBreaks(cell);
+			}
+		}
+
+		/** Replace text-node newlines with real <br> elements on an export clone only. */
+		function expandCellLineBreaksForExport(root) {
+			for (const cell of root.querySelectorAll(`th[${LINE_BREAK_ATTR}], td[${LINE_BREAK_ATTR}]`)) {
+				const visit = (node) => {
+					if (node.nodeType === 3) {
+						const value = node.nodeValue ?? "";
+						if (!value.includes("\n")) return;
+						const parent = node.parentNode;
+						if (parent === null) return;
+						const parts = value.split("\n");
+						for (let index = 0; index < parts.length; index += 1) {
+							if (index > 0) parent.insertBefore(document.createElement("br"), node);
+							if (parts[index] !== "") parent.insertBefore(document.createTextNode(parts[index]), node);
+						}
+						parent.removeChild(node);
+						return;
+					}
+					if (node.nodeType !== 1) return;
+					if (isLineBreakSkippedElement(node)) return;
+					const children = [...(node.childNodes ?? [])];
+					for (const child of children) visit(child);
+				};
+				const children = [...(cell.childNodes ?? [])];
+				for (const child of children) visit(child);
+			}
+		}
 		/** Read a rendered `<table>` into rows + header alignments for the serializer. */
 		function readRenderedTable(table) {
 			const rows = [];
@@ -1121,7 +1230,7 @@ window.__ModuleLoader__.load({
 		 * Collect the inline text runs of one cell with their computed fonts and
 		 * colours. Inline `<code>` keeps its background pill; links keep their
 		 * colour and underline; bold/italic keep their face. Our toolbar is
-		 * skipped, and `<br>` becomes an explicit line break.
+		 * skipped, and `<br>` or a newline inside text becomes an explicit line break.
 		 */
 		function collectCellRuns(cell) {
 			const runs = [];
@@ -1168,7 +1277,6 @@ window.__ModuleLoader__.load({
 			visit(cell);
 			return runs;
 		}
-
 		/**
 		 * Read the rendered table into a measured layout: column widths from the
 		 * DOM, per-cell padding/borders/fonts/colours, and wrapped lines.
@@ -1819,6 +1927,7 @@ window.__ModuleLoader__.load({
 			const clone = source.cloneNode(true);
 			const { sourceElements, cloneElements } = inlineCloneStyles(source, clone);
 			revealExportOverflow(sourceElements, cloneElements);
+			expandCellLineBreaksForExport(clone);
 			stripExportNoise(clone);
 			await inlineExportImages(clone);
 			const fontCss = await collectExportFontCss(sourceElements);
@@ -1985,6 +2094,7 @@ window.__ModuleLoader__.load({
 
 		const STYLES = [
 			`table > caption.${CAPTION_CLASS}{caption-side:top;position:sticky;right:0;width:100%;height:28px;margin:0;padding:0;line-height:0;text-align:right;border:0;z-index:2}`,
+			`table :is(th, td)[${LINE_BREAK_ATTR}]{white-space:pre-line}`,
 			`table > caption.${CAPTION_CLASS} > .${GROUP_CLASS}{position:sticky;right:0;margin-left:auto;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--dsw-alias-border-l3,rgba(128,128,128,.35));background:var(--dsw-alias-bg-layer-3,rgba(32,34,40,.92));box-shadow:0 8px 24px rgba(0,0,0,.22),0 1px 2px rgba(0,0,0,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:0;transform:translateY(2px);pointer-events:none;transition:opacity .12s ease,transform .12s ease;white-space:nowrap}`,
 			`table:hover > caption.${CAPTION_CLASS} > .${GROUP_CLASS},table:focus-within > caption.${CAPTION_CLASS} > .${GROUP_CLASS},caption.${CAPTION_CLASS}:focus-within > .${GROUP_CLASS}{opacity:1;transform:none;pointer-events:auto}`,
 			`@media (hover:none){table > caption.${CAPTION_CLASS} > .${GROUP_CLASS}{opacity:1;transform:none;pointer-events:auto}}`,
@@ -2095,6 +2205,7 @@ window.__ModuleLoader__.load({
 			const selector = `${ASSISTANT_STEP_SELECTOR} table, ${PREVIEW_SELECTOR} table`;
 			for (const table of document.querySelectorAll(selector)) {
 				if (!isCopyableTable(table)) continue;
+				normalizeTableLineBreaks(table);
 				decorateTable(table);
 			}
 		}
@@ -2608,7 +2719,7 @@ window.__ModuleLoader__.load({
 			};
 			scanTables();
 			const observer = new MutationObserver(schedule);
-			observer.observe(root, { childList: true, subtree: true });
+			observer.observe(root, { childList: true, subtree: true, characterData: true });
 			document.addEventListener("click", onDocumentClick, true);
 			let unsubscribeLocale = () => {};
 			if (services.locale && typeof services.locale.subscribe === "function") {
@@ -2624,6 +2735,7 @@ window.__ModuleLoader__.load({
 				document.removeEventListener("click", onDocumentClick, true);
 				unsubscribeLocale();
 				for (const caption of document.querySelectorAll(`caption.${CAPTION_CLASS}`)) caption.remove();
+				restoreAllTableLineBreaks();
 			};
 		}
 

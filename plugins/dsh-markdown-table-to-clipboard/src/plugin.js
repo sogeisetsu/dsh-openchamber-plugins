@@ -18,7 +18,7 @@
 			};
 			scanTables();
 			const observer = new MutationObserver(schedule);
-			observer.observe(root, { childList: true, subtree: true });
+			observer.observe(root, { childList: true, subtree: true, characterData: true });
 			document.addEventListener("click", onDocumentClick, true);
 			let unsubscribeLocale = () => {};
 			if (services.locale && typeof services.locale.subscribe === "function") {
@@ -34,6 +34,7 @@
 				document.removeEventListener("click", onDocumentClick, true);
 				unsubscribeLocale();
 				for (const caption of document.querySelectorAll(`caption.${CAPTION_CLASS}`)) caption.remove();
+				restoreAllTableLineBreaks();
 			};
 		}
 
