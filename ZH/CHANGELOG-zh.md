@@ -14,26 +14,28 @@
 - **变更**列把每个 bundle 与上一个 `v*` 发布里的版本比较。**未发布**部分的基线是
   最新的 `v*` tag：该发布里没有这个 bundle 时写 `**新增**`，版本没变时写 `—`。
   bundle 自己的 tag 不会重置基线。
+- **总体更新内容**列用简短文字汇总该 bundle 在这次发布里改了什么；未变化的行
+  写“无变化。”。
 - 切发布时在同一个改动里补上条目，并把已经进了 `main` 的改动从**未发布**里挪出去。
 
 ## 未发布
 
 尚未进入任何 `v*` tag。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** |
-| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** |
-| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** |
-| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
-| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
-| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
-| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** |
-| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
-| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
-| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
-| `dsh-style-switcher` | 1.19.5 | 1.9.7 → **1.19.5** |
-| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** | 修复 fenced 代码块标题，把 locale 清理移到 `ctx.effect`，合并去重辅助函数，修正重试次数，并更新兼容元数据/图标/许可。 |
+| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** | 折叠普通对话和 goal 续跑中的 `/goal` 命令气泡，修复省略号重复测量，去重翻译器/DOM 记录，并更新元数据/图标。 |
+| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** | 新增保守润色/扩展需求风格、图片读取、按草稿选相关的工具上下文和脱敏调用行，改进上下文/错误上报，状态提示改为锚定浮层，并更新 DSH 元数据。 |
+| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** | 在文件页头部和预览文件树搜索栏新增“折叠全部文件夹”，修复 StrictMode 下 `aliveRef` 重置，共用眼睛图标轮廓，并更新元数据。 |
+| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** | 新增 Windows 沙箱供给和 linked worktree 修复、修复技能/配置、代理感知重试和 push 防护、默认开启输出压缩、扩展只读查询、英文提示、usage-report/技能更新，并拆分代码结构。 |
+| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** | 无功能变化；简化辅助逻辑，补安装说明并对齐引擎下限，更新元数据和图标。 |
+| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** | 新增表格单元格字面 `<br>` 换行，复制 Markdown/PNG/回答图片时保留换行，新增回答用时/明细/PNG 复制、预览表格工具和隐藏反馈设置。 |
+| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** | 包名改为带 scope 的名称，加固预览更新，新增右键复制/导出和普通图片预览接管，拆分 client 分片并更新元数据。 |
+| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** | 恢复并调整模型徽章，扩展 thinking 提示与审计修复，优化分组顶部滚轮滚动，修复刷新闪烁和搜索匹配，新增 DSH 0.4 `teamIcon` 槽位并拆分 client 分片。 |
+| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** | 新增 MyMemory 优先翻译、超时/回退和运行中切换目标语言，改进翻译 UI、文件链接/混合选区/右侧预览翻译，修复评论问题，并更新 GPL 合规与文档。 |
+| `dsh-style-switcher` | 1.19.5 | 1.9.7 → **1.19.5** | 用 IBM 外观替换 Terminal，重做字体选择器/字体栈和标题字重，优化霓虹/思考区表面和 Claude/ZCode 暗色，并刷新 DSH 0.4 token。 |
+| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** | 共享 token 匹配器并预编译正则，移除冗余 locale 状态，内联菜单图标，对齐引擎下限与文档，并更新元数据。 |
 
 - `dsh-style-switcher` 1.19.5 为 IBM 外观补上真正的 IBM Plex Sans 700（用于
   Markdown h1–h3）并柔化浅色配色：对话画布改为紧贴白色侧栏的 `#fafafa`，
@@ -478,20 +480,20 @@
 `dsh-mermaid` 只是清单上的引擎声明。共 13 个附件：每个 bundle 一个 tarball，
 外加 `dsh-skills-0.7.2.tar.gz`。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | — |
-| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
-| `dsh-composer-draft-refine` | 0.1.1 | **新增** |
-| `dsh-files-show-hidden` | 0.1.5 | — |
-| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
-| `dsh-large-text-paste` | 0.4.8 | — |
-| `dsh-markdown-table-to-clipboard` | 0.1.1 | **新增** |
-| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
-| `dsh-model-favorites` | 2.4.2 | — |
-| `dsh-selection-tools` | 0.5.25 | — |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | — |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — | 无变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** | 折叠 Question 回答气泡，并把 steering 控件放回气泡下方、时钟/复制行上方。 |
+| `dsh-composer-draft-refine` | 0.1.1 | **新增** | 新增输入框旁的星星改写按钮，支持一键撤销、草稿变化时丢弃结果，并仅处理纯文本草稿。 |
+| `dsh-files-show-hidden` | 0.1.5 | — | 无变化。 |
+| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** | 只读查询接受 `check-ignore` 和 `branch --all/--remotes`；在 manifest 中声明 `engines.dsh >=0.3.0-rc.1`。 |
+| `dsh-large-text-paste` | 0.4.8 | — | 无变化。 |
+| `dsh-markdown-table-to-clipboard` | 0.1.1 | **新增** | 新增助手回复表格复制按钮，只复制该表格的 Markdown 文本。 |
+| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** | 在 manifest 中声明 `dsh.engines.dsh >=0.3.0-rc.1`；无运行时变化。 |
+| `dsh-model-favorites` | 2.4.2 | — | 无变化。 |
+| `dsh-selection-tools` | 0.5.25 | — | 无变化。 |
+| `dsh-style-switcher` | 1.9.7 | — | 无变化。 |
+| `dsh-summary-command` | 2.1.4 | — | 无变化。 |
 
 - `dsh-collapse-long-user-messages` 0.1.11 折叠「问题回答」的回显气泡。那个视图没有
   `data-message-bubble`，正文是逐个「问题 + 回答」的 `<dl>`，所以原有两条路径都够不到它。
@@ -518,98 +520,98 @@ DSH 0.3.0 兼容性修复。两处「静默失效」被修好：模型选择器�
 （clamp 现在能压过槽位锚点的内联 `display:contents`）。共 11 个附件：每个 bundle 一个
 tarball，外加 `dsh-skills-0.7.1.tar.gz`。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | — |
-| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** |
-| `dsh-files-show-hidden` | 0.1.5 | — |
-| `dsh-git-operations` | 1.4.1 | — |
-| `dsh-large-text-paste` | 0.4.8 | — |
-| `dsh-mermaid` | 1.0.0 | — |
-| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** |
-| `dsh-selection-tools` | 0.5.25 | — |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | — |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — | 无变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** | DSH 0.3.0 兼容：让折叠 clamp 胜过 slot anchor 的内联 `display: contents`。 |
+| `dsh-files-show-hidden` | 0.1.5 | — | 无变化。 |
+| `dsh-git-operations` | 1.4.1 | — | 无变化。 |
+| `dsh-large-text-paste` | 0.4.8 | — | 无变化。 |
+| `dsh-mermaid` | 1.0.0 | — | 无变化。 |
+| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** | DSH 0.3.0 兼容：恢复 Agent Teams 面板，并声明它遮蔽的所有子槽位。 |
+| `dsh-selection-tools` | 0.5.25 | — | 无变化。 |
+| `dsh-style-switcher` | 1.9.7 | — | 无变化。 |
+| `dsh-summary-command` | 2.1.4 | — | 无变化。 |
 
 ## v0.7.0 — 2026-12-13
 
 git 插件从 `dsh-git-tool` 改名为 `dsh-git-operations`，同时有三个 bundle 加入：
 `dsh-git-operations`、`dsh-mermaid`、`dsh-selection-tools`。另有五个既有 bundle 前进。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** |
-| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** |
-| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** |
-| `dsh-git-operations` | 1.4.1 | **新增** |
-| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** |
-| `dsh-mermaid` | 1.0.0 | **新增** |
-| `dsh-model-favorites` | 2.3.18 | — |
-| `dsh-selection-tools` | 0.5.25 | **新增** |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** | 新增中文 DETAIL 文档并打包中英文详情文档；无运行时变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** | 补充并打包中英文 DETAIL 文档；无运行时变化。 |
+| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** | 补充并打包中英文 DETAIL 文档；无运行时变化。 |
+| `dsh-git-operations` | 1.4.1 | **新增** | 新增更名后的 `dsh-git-operations` bundle，包含工作区写权限 Git 工具、查询批处理、失败即停链和 usage-report 技能。 |
+| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** | 补充并打包中英文 DETAIL 文档；无运行时变化。 |
+| `dsh-mermaid` | 1.0.0 | **新增** | 新增 Mermaid 围栏渲染器，支持对话和侧栏预览、缩放浮层、源码切换以及 SVG/PNG 导出。 |
+| `dsh-model-favorites` | 2.3.18 | — | 无变化。 |
+| `dsh-selection-tools` | 0.5.25 | **新增** | 新增更名后的 selection-tools bundle，包含离线单词卡/IPA、分段与 AI 翻译、引用评论、文件预览评论和队列 steering。 |
+| `dsh-style-switcher` | 1.9.7 | — | 无变化。 |
+| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** | 补充并打包中英文 DETAIL 文档；无运行时变化。 |
 
 ## v0.6.3 — 2026-12-13
 
 加入 `dsh-style-switcher`，并回溯性地给每个 bundle 版本打 tag，让每个 bundle 自己的历史可定位。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.8 | — |
-| `dsh-files-show-hidden` | 0.1.4 | — |
-| `dsh-large-text-paste` | 0.4.7 | — |
-| `dsh-model-favorites` | 2.3.18 | — |
-| `dsh-style-switcher` | 1.9.7 | **新增** |
-| `dsh-summary-command` | 2.1.3 | — |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | 无变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.8 | — | 无变化。 |
+| `dsh-files-show-hidden` | 0.1.4 | — | 无变化。 |
+| `dsh-large-text-paste` | 0.4.7 | — | 无变化。 |
+| `dsh-model-favorites` | 2.3.18 | — | 无变化。 |
+| `dsh-style-switcher` | 1.9.7 | **新增** | 新增视觉样式面板，包含精选外观、按角色字体控制、连字处理、预览和内置字体。 |
+| `dsh-summary-command` | 2.1.3 | — | 无变化。 |
 
 ## v0.6.2 — 2026-12-13
 
 共享的 `ⓘ` 信息控件、选择器强调色、`/summary` 引用守卫，以及两个通过审查的 bundle。
 除 `dsh-collapse-long-user-messages` 外还有四个 bundle 前进。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** |
-| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** |
-| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** |
-| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** |
-| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | 无变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** | 把折叠提示改为共享的宿主风格 ⓘ 信息气泡和规范信息控件；折叠行为不变。 |
+| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** | 通过 `ctx.effect` 管理 locale 清理，收紧翻译回退，并记录 rc.5 验证限制；无功能变化。 |
+| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** | 用宿主规范的 ⓘ 信息控件替换自定义帮助标记。 |
+| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** | 用主题链接强调色给提供商分组标题着色，移除硬编码蓝色和自定义 CSS 变量。 |
+| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** | 扩展 `/summary` 引用与附件守卫以拒绝粘贴文件、内联文件和目录引用，并修复 claim 路径附件处理。 |
 
 ## v0.6.1 — 2026-12-12
 
 加入 `dsh-collapse-long-user-messages`；其他没有变动。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.4 | **新增** |
-| `dsh-files-show-hidden` | 0.1.2 | — |
-| `dsh-large-text-paste` | 0.4.3 | — |
-| `dsh-model-favorites` | 2.3.13 | — |
-| `dsh-summary-command` | 2.0.0 | — |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | 无变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.4 | **新增** | 新增长用户消息折叠，支持可配置行数、Show more/Show less、`/plan` steering 折叠和常规设置。 |
+| `dsh-files-show-hidden` | 0.1.2 | — | 无变化。 |
+| `dsh-large-text-paste` | 0.4.3 | — | 无变化。 |
+| `dsh-model-favorites` | 2.3.13 | — | 无变化。 |
+| `dsh-summary-command` | 2.0.0 | — | 无变化。 |
 
 ## v0.6.0 — 2026-12-12
 
 这一版由侧边栏 AI 重命名和模型选择器带动；另外三个 bundle 未变。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** |
-| `dsh-files-show-hidden` | 0.1.2 | — |
-| `dsh-large-text-paste` | 0.4.3 | — |
-| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** |
-| `dsh-summary-command` | 2.0.0 | — |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** | 改进重命名进度反馈：起始横幅绑定到本次运行、进度标记与行状态点区分，并加强尾部标记。 |
+| `dsh-files-show-hidden` | 0.1.2 | — | 无变化。 |
+| `dsh-large-text-paste` | 0.4.3 | — | 无变化。 |
+| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** | 扩展模型选择器：Recent、行内上下文、模糊搜索、按模型记忆思考档位、键盘/拖拽排序、空/错误状态和卡片本地化。 |
+| `dsh-summary-command` | 2.0.0 | — | 无变化。 |
 
 ## v0.5.0 — 2026-12-01
 
 第一个整仓快照：五个 bundle，此前没有仓库级发布。
 
-| Bundle | 版本 | 变更 |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.2 | **新增** |
-| `dsh-files-show-hidden` | 0.1.2 | **新增** |
-| `dsh-large-text-paste` | 0.4.3 | **新增** |
-| `dsh-model-favorites` | 2.1.2 | **新增** |
-| `dsh-summary-command` | 2.0.0 | **新增** |
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.2 | **新增** | 侧栏会话菜单的初始 AI 重命名；标题由最近轮次生成。 |
+| `dsh-files-show-hidden` | 0.1.2 | **新增** | 右侧文件页头部初始隐藏文件眼睛开关。 |
+| `dsh-large-text-paste` | 0.4.3 | **新增** | 初始大段粘贴转文件，支持 ask/attach/inline 偏好、附件预览和未发送附件保留。 |
+| `dsh-model-favorites` | 2.1.2 | **新增** | 初始 OpenChamber 风格模型选择器：每行星标、收藏、可折叠提供商分组，并保留 label/options 座位。 |
+| `dsh-summary-command` | 2.0.0 | **新增** | 初始 `/summary` 斜杠菜单行，生成非破坏性、可交接的会话摘要。 |

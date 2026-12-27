@@ -17,6 +17,8 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
   `v*` release. Under **Unreleased**, the baseline is the latest `v*` tag:
   write `**added**` when the bundle was absent from that release and `—` when
   its version did not change. Bundle tags do not reset the baseline.
+- The **Overall update content** column is a concise prose summary of what
+  changed for that bundle in that release; unchanged rows say `No change.`.
 - When cutting a release, add its entry in the same change and move anything
   already on `main` out of **Unreleased**.
 
@@ -24,20 +26,20 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** |
-| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** |
-| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** |
-| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
-| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
-| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
-| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** |
-| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
-| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
-| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
-| `dsh-style-switcher` | 1.19.5 | 1.9.7 → **1.19.5** |
-| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** | Fixed fenced-code titles, moved locale cleanup to `ctx.effect`, deduplicated helpers, corrected retry counts, and refreshed compatibility/icon/license metadata. |
+| `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** | Folded `/goal` command bubbles in normal and goal-continuation turns, fixed ellipsis re-measurement, deduplicated translator/DOM bookkeeping, and refreshed metadata/icon. |
+| `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** | Added conservative/expand rewrite styles, image-aware refinement, relevant tool-context selection with redacted call lines, better context/error reporting, anchored status popup, and DSH metadata. |
+| `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** | Added Collapse-all-folders in the files header and preview tree search bar, fixed StrictMode alive-ref reset, shared eye outlines, and refreshed metadata. |
+| `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** | Added Windows sandbox provisioning and linked-worktree repair, the repair skill/config, proxy-aware retries and push guards, default-on output compaction, broader read-only queries, English hints, usage-report/skill updates, and a modular source layout. |
+| `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** | No feature change; simplified helpers, added install docs and engine-floor alignment, and refreshed metadata/icon. |
+| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** | Added literal `<br>` line breaks in table cells, kept them in copied Markdown/PNG/answer exports, added answer duration/breakdown/PNG copy, preview table tools and a hide-feedback setting. |
+| `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** | Scoped package rename, hardened preview updates, added right-click copy/export and ordinary-image preview takeover, split client slices, and refreshed metadata. |
+| `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** | Restored and adjusted model badges, expanded thinking chips and audit fixes, smoothed group-top wheel scrolling, fixed warm-refresh flicker and search matching, added the DSH 0.4 `teamIcon` slot, and split client slices. |
+| `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** | Added MyMemory-first translation with timeout/fallback and live target switching, improved translation UI, link/mixed/file-preview selections, fixed comment issues, and updated GPL compliance and docs. |
+| `dsh-style-switcher` | 1.19.5 | 1.9.7 → **1.19.5** | Replaced Terminal with the IBM look, reworked font pickers/font stacks and title weights, refined neon/thinking surfaces and Claude/ZCode dark colors, and refreshed DSH 0.4 tokens. |
+| `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** | Shared the token matcher and precompiled regex, removed redundant locale state, inlined the menu icon, aligned the engine floor and docs, and refreshed metadata. |
 
 - `dsh-style-switcher` 1.19.5 gives the IBM look a real IBM Plex Sans 700 face
   for Markdown h1–h3 and softens the light palette: the conversation canvas
@@ -637,20 +639,20 @@ steering toggle placement fix; `dsh-git-operations` and `dsh-mermaid` are
 manifest-only engine declarations. Thirteen assets: one tarball per bundle
 plus `dsh-skills-0.7.2.tar.gz`.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | — |
-| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** |
-| `dsh-composer-draft-refine` | 0.1.1 | **added** |
-| `dsh-files-show-hidden` | 0.1.5 | — |
-| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** |
-| `dsh-large-text-paste` | 0.4.8 | — |
-| `dsh-markdown-table-to-clipboard` | 0.1.1 | **added** |
-| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** |
-| `dsh-model-favorites` | 2.4.2 | — |
-| `dsh-selection-tools` | 0.5.25 | — |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | — |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — | No change. |
+| `dsh-collapse-long-user-messages` | 0.1.12 | 0.1.10 → **0.1.12** | Folded the Question-answer bubble and placed steering controls above the clock/copy row. |
+| `dsh-composer-draft-refine` | 0.1.1 | **added** | Added the composer sparkle button with draft rewrite, one-click undo, stale-draft discard and plain-text-only enforcement. |
+| `dsh-files-show-hidden` | 0.1.5 | — | No change. |
+| `dsh-git-operations` | 1.4.3 | 1.4.1 → **1.4.3** | Accepted `check-ignore` and `branch --all/--remotes` in read-only queries; declared `engines.dsh >=0.3.0-rc.1` in the manifest. |
+| `dsh-large-text-paste` | 0.4.8 | — | No change. |
+| `dsh-markdown-table-to-clipboard` | 0.1.1 | **added** | Added the assistant-reply Markdown table copy button (table-only Markdown copy). |
+| `dsh-mermaid` | 1.0.1 | 1.0.0 → **1.0.1** | Declared `dsh.engines.dsh >=0.3.0-rc.1` in the manifest; no runtime change. |
+| `dsh-model-favorites` | 2.4.2 | — | No change. |
+| `dsh-selection-tools` | 0.5.25 | — | No change. |
+| `dsh-style-switcher` | 1.9.7 | — | No change. |
+| `dsh-summary-command` | 2.1.4 | — | No change. |
 
 - `dsh-collapse-long-user-messages` 0.1.11 folds the bubble that echoes a
   Question answer. That view has no `data-message-bubble` and lists each question
@@ -686,18 +688,18 @@ and the long-user-message folding (the clamp now wins over the slot anchor's
 inline `display:contents`). Eleven assets: one tarball per bundle plus
 `dsh-skills-0.7.1.tar.gz`.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | — |
-| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** |
-| `dsh-files-show-hidden` | 0.1.5 | — |
-| `dsh-git-operations` | 1.4.1 | — |
-| `dsh-large-text-paste` | 0.4.8 | — |
-| `dsh-mermaid` | 1.0.0 | — |
-| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** |
-| `dsh-selection-tools` | 0.5.25 | — |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | — |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | — | No change. |
+| `dsh-collapse-long-user-messages` | 0.1.10 | 0.1.9 → **0.1.10** | DSH 0.3.0 compatibility: made the fold clamp win over the slot anchor inline `display: contents`. |
+| `dsh-files-show-hidden` | 0.1.5 | — | No change. |
+| `dsh-git-operations` | 1.4.1 | — | No change. |
+| `dsh-large-text-paste` | 0.4.8 | — | No change. |
+| `dsh-mermaid` | 1.0.0 | — | No change. |
+| `dsh-model-favorites` | 2.4.2 | 2.3.18 → **2.4.2** | DSH 0.3.0 compatibility: restored the Agent Teams pane and declared every child seat it shadows. |
+| `dsh-selection-tools` | 0.5.25 | — | No change. |
+| `dsh-style-switcher` | 1.9.7 | — | No change. |
+| `dsh-summary-command` | 2.1.4 | — | No change. |
 
 ## v0.7.0 — 2026-12-13
 
@@ -705,83 +707,83 @@ The git bundle was renamed `dsh-git-tool` → `dsh-git-operations`, and three
 bundles joined the set: `dsh-git-operations`, `dsh-mermaid`, `dsh-selection-tools`.
 Five existing bundles advanced.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** |
-| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** |
-| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** |
-| `dsh-git-operations` | 1.4.1 | **added** |
-| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** |
-| `dsh-mermaid` | 1.0.0 | **added** |
-| `dsh-model-favorites` | 2.3.18 | — |
-| `dsh-selection-tools` | 0.5.25 | **added** |
-| `dsh-style-switcher` | 1.9.7 | — |
-| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.8 | 0.2.7 → **0.2.8** | Added a Chinese DETAIL doc and packaged bilingual detail docs; no runtime change. |
+| `dsh-collapse-long-user-messages` | 0.1.9 | 0.1.8 → **0.1.9** | Packaged bilingual DETAIL docs; no runtime change. |
+| `dsh-files-show-hidden` | 0.1.5 | 0.1.4 → **0.1.5** | Packaged bilingual DETAIL docs; no runtime change. |
+| `dsh-git-operations` | 1.4.1 | **added** | Added the renamed `dsh-git-operations` bundle with workspace-write Git tool, query batching, fail-fast chains and usage-report skill. |
+| `dsh-large-text-paste` | 0.4.8 | 0.4.7 → **0.4.8** | Packaged bilingual DETAIL docs; no runtime change. |
+| `dsh-mermaid` | 1.0.0 | **added** | Added the Mermaid fence renderer for chat and sidebar preview with zoom overlay, source toggle and SVG/PNG export. |
+| `dsh-model-favorites` | 2.3.18 | — | No change. |
+| `dsh-selection-tools` | 0.5.25 | **added** | Added the renamed selection-tools bundle with offline word cards/IPA, chunked and AI translation, quote comments, file-preview comments and queue steering. |
+| `dsh-style-switcher` | 1.9.7 | — | No change. |
+| `dsh-summary-command` | 2.1.4 | 2.1.3 → **2.1.4** | Packaged bilingual DETAIL docs; no runtime change. |
 
 ## v0.6.3 — 2026-12-13
 
 Adds `dsh-style-switcher`, and tags every bundle version retroactively so each
 bundle's own history is addressable.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.8 | — |
-| `dsh-files-show-hidden` | 0.1.4 | — |
-| `dsh-large-text-paste` | 0.4.7 | — |
-| `dsh-model-favorites` | 2.3.18 | — |
-| `dsh-style-switcher` | 1.9.7 | **added** |
-| `dsh-summary-command` | 2.1.3 | — |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | No change. |
+| `dsh-collapse-long-user-messages` | 0.1.8 | — | No change. |
+| `dsh-files-show-hidden` | 0.1.4 | — | No change. |
+| `dsh-large-text-paste` | 0.4.7 | — | No change. |
+| `dsh-model-favorites` | 2.3.18 | — | No change. |
+| `dsh-style-switcher` | 1.9.7 | **added** | Added the visual styles panel with curated looks, per-role font controls, ligature handling, previews and bundled fonts. |
+| `dsh-summary-command` | 2.1.3 | — | No change. |
 
 ## v0.6.2 — 2026-12-13
 
 Shared `ⓘ` info control, a picker accent, a `/summary` reference guard, and two
 reviewed bundles. Four bundles advanced alongside `dsh-collapse-long-user-messages`.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** |
-| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** |
-| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** |
-| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** |
-| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | No change. |
+| `dsh-collapse-long-user-messages` | 0.1.8 | 0.1.4 → **0.1.8** | Switched fold messaging to the shared host-style info bubble and canonical info control; folding behavior unchanged. |
+| `dsh-files-show-hidden` | 0.1.4 | 0.1.2 → **0.1.4** | Owned locale cleanup through `ctx.effect`, tightened translation fallback, and documented rc.5 verification limits; no feature change. |
+| `dsh-large-text-paste` | 0.4.7 | 0.4.3 → **0.4.7** | Replaced the custom help marker with the host canonical info control. |
+| `dsh-model-favorites` | 2.3.18 | 2.3.13 → **2.3.18** | Tinted provider group headings with the theme link accent and removed hardcoded blue/custom CSS variables. |
+| `dsh-summary-command` | 2.1.3 | 2.0.0 → **2.1.3** | Extended the summary reference and attachment guards to pasted-file, inline-file and directory references, and fixed claim-path attachment handling. |
 
 ## v0.6.1 — 2026-12-12
 
 Adds `dsh-collapse-long-user-messages`; nothing else moved.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | — |
-| `dsh-collapse-long-user-messages` | 0.1.4 | **added** |
-| `dsh-files-show-hidden` | 0.1.2 | — |
-| `dsh-large-text-paste` | 0.4.3 | — |
-| `dsh-model-favorites` | 2.3.13 | — |
-| `dsh-summary-command` | 2.0.0 | — |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | — | No change. |
+| `dsh-collapse-long-user-messages` | 0.1.4 | **added** | Added long user-message folding with configurable line count, Show more/Show less, `/plan` steering folding and General settings. |
+| `dsh-files-show-hidden` | 0.1.2 | — | No change. |
+| `dsh-large-text-paste` | 0.4.3 | — | No change. |
+| `dsh-model-favorites` | 2.3.13 | — | No change. |
+| `dsh-summary-command` | 2.0.0 | — | No change. |
 
 ## v0.6.0 — 2026-12-12
 
 The sidebar AI rename and the model picker carried this snapshot; the other three
 bundles were unchanged.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** |
-| `dsh-files-show-hidden` | 0.1.2 | — |
-| `dsh-large-text-paste` | 0.4.3 | — |
-| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** |
-| `dsh-summary-command` | 2.0.0 | — |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.7 | 0.2.2 → **0.2.7** | Polished rename progress feedback with a run-bound start banner, distinct progress mark and stronger trailing mark. |
+| `dsh-files-show-hidden` | 0.1.2 | — | No change. |
+| `dsh-large-text-paste` | 0.4.3 | — | No change. |
+| `dsh-model-favorites` | 2.3.13 | 2.1.2 → **2.3.13** | Expanded the model picker with Recent, inline context, fuzzy search, per-model thinking memory, keyboard/drag reordering, empty/error states and card localization. |
+| `dsh-summary-command` | 2.0.0 | — | No change. |
 
 ## v0.5.0 — 2026-12-01
 
 The first whole-repository snapshot: five bundles, no repository release before
 it.
 
-| Bundle | Version | Change |
-| --- | --- | --- |
-| `dsh-ai-rename` | 0.2.2 | **added** |
-| `dsh-files-show-hidden` | 0.1.2 | **added** |
-| `dsh-large-text-paste` | 0.4.3 | **added** |
-| `dsh-model-favorites` | 2.1.2 | **added** |
-| `dsh-summary-command` | 2.0.0 | **added** |
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.2 | **added** | Initial AI rename action for the sidebar session menu; title generated from recent turns. |
+| `dsh-files-show-hidden` | 0.1.2 | **added** | Initial hidden-files eye toggle in the right-sidebar files page header. |
+| `dsh-large-text-paste` | 0.4.3 | **added** | Initial large-paste-to-file conversion with ask/attach/inline preference, attachment preview and unsent-attachment persistence. |
+| `dsh-model-favorites` | 2.1.2 | **added** | Initial OpenChamber-style model picker with per-row stars, favorites, collapsible provider groups and intact label/options seats. |
+| `dsh-summary-command` | 2.0.0 | **added** | Initial `/summary` slash-menu row for non-destructive, hand-off-ready conversation summaries. |
