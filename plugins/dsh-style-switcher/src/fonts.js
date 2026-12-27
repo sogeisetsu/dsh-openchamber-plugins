@@ -62,14 +62,6 @@
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/500.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
-      // IBM Plex Sans SC (simplified Chinese), only the chinese-simplified
-      // subset per weight: the `ibm` look falls back to it before Noto Sans SC.
-      // Latin glyphs stay on the bundled IBM Plex Sans; the CDN serves the woff2
-      // files only for the weights and ranges the page actually draws.
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-400.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-500.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-600.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-700.css',
       // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
       'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
     ].map(function (href) {
@@ -103,7 +95,6 @@
       'Source Serif 4',
       'Sarasa Mono SC',
       'PlemoCJK Term SC',
-      'IBM Plex Sans SC',
     ];
 
     const REMOTE_FONT_CSS = REMOTE_FONT_FACES.map(function (face) {
@@ -122,7 +113,6 @@
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
-      { id: 'ibm-plex-sans-sc', family: 'IBM Plex Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
       { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },

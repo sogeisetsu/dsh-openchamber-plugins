@@ -24,9 +24,8 @@ and is saved on this device.
   preview.
 - **Fourteen bundled OFL font files across eight families** (Noto Sans/Serif SC,
   Fusion Pixel, IBM Plex Sans/Mono, JetBrains Mono, Fira Code and Inter)
-  plus open-source style families fetched on demand from public CDNs (including
-  IBM Plex Sans SC, which gives the IBM look its Chinese glyphs) and everything
-  installed on this machine.
+  plus open-source style families fetched on demand from public CDNs and
+  everything installed on this machine.
 - **Settings stay in charge of their own fonts**: **Settings → General** is the
   baseline this panel reads, never writes. The sidebar terminal is managed there
   too, because DSH's xterm takes its family from the theme snapshot.

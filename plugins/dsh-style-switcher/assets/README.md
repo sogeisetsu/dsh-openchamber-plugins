@@ -30,9 +30,9 @@ are not bundled.
 
 IBM Plex Sans ships four weights (400/500/600/700) because the `ibm` look is
 built on it: the host draws headings at 600, and its Markdown h1-h3 tokens ask
-for 700, which a three-weight family would collapse onto 600. The Chinese glyphs
-of that look use IBM Plex Sans SC, declared from the CDN (chinese-simplified
-subsets for 400/500/600/700) instead of being bundled.
+for 700, which a three-weight family would collapse onto 600. The look's Chinese
+text stays on the bundled Noto Sans SC; IBM Plex Sans SC's Regular strokes read
+too light at UI text sizes.
 
 Inter ships 400/500/600 for the same reason: the Claude look uses Inter when
 Anthropic Sans is not installed, and headings and strong labels should not be

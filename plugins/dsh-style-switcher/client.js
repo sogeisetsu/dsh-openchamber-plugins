@@ -687,17 +687,17 @@ window.__ModuleLoader__.load({
       // IBM's own Carbon Design System: one interactive blue (#0f62fe) on the
       // ten-step grey ladder, square corners and no decorative wash. The type is
       // IBM Plex, which this bundle ships, so the look is complete on a machine
-      // that has never installed an IBM font. Chinese text uses IBM Plex Sans SC
-      // loaded from the public CDN, so its CJK glyphs stay inside the Plex family
-      // instead of falling to Noto Sans SC first.
+      // that has never installed an IBM font. Chinese text falls back to Noto
+      // Sans SC: IBM Plex Sans SC's Regular strokes read too light beside the
+      // bundled Latin Plex at UI text sizes.
       {
         id: 'ibm',
         shadow: 'soft',
         fonts: {
-          ui: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          body: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          heading: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          sessionTitle: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          ui: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
@@ -1385,14 +1385,6 @@ window.__ModuleLoader__.load({
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/500.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
-      // IBM Plex Sans SC (simplified Chinese), only the chinese-simplified
-      // subset per weight: the `ibm` look falls back to it before Noto Sans SC.
-      // Latin glyphs stay on the bundled IBM Plex Sans; the CDN serves the woff2
-      // files only for the weights and ranges the page actually draws.
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-400.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-500.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-600.css',
-      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-700.css',
       // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
       'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
     ].map(function (href) {
@@ -1426,7 +1418,6 @@ window.__ModuleLoader__.load({
       'Source Serif 4',
       'Sarasa Mono SC',
       'PlemoCJK Term SC',
-      'IBM Plex Sans SC',
     ];
 
     const REMOTE_FONT_CSS = REMOTE_FONT_FACES.map(function (face) {
@@ -1445,7 +1436,6 @@ window.__ModuleLoader__.load({
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
-      { id: 'ibm-plex-sans-sc', family: 'IBM Plex Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
       { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },
