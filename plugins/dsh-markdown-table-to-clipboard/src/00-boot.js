@@ -16,9 +16,11 @@
  * sticky-pinned to the right edge so the button stays reachable while a wide
  * table scrolls horizontally.
  *
- * The feature is additive and fails soft: it never moves or rewrites shipped
- * nodes beyond inserting its own caption, and a DSH upgrade that renames the
- * row seams below just leaves tables undecorated.
+ * The copy toolbar is additive and fails soft: it never moves or rewrites
+ * shipped nodes beyond inserting its own caption, and a DSH upgrade that
+ * renames the row seams below just leaves tables undecorated. The separate
+ * line-break pass rewrites only literal `<br>` text in scoped table cells and
+ * restores it on cleanup.
  *
  * Serializer rules (aligned with OpenChamber's table copy): links survive as
  * `[label](url)`, inline code keeps its backticks, bold/italic markers are

@@ -4,10 +4,20 @@
 		// lift it out of this file and exercise it under Node.
 		const CAPTION_CLASS = "dsh-mtc-caption";
 		const GROUP_CLASS = "dsh-mtc-group";
+		const TABLE_BR_RE = /<\s*br\s*\/?\s*>/giu;
 
-		/** Collapse every whitespace run (including NBSP) to one space and trim. */
+		/** Convert literal `<br>` tags inside one text value to line breaks. */
+		function replaceTableBrWithNewline(text) {
+			return String(text ?? "").replace(TABLE_BR_RE, "\n");
+		}
+
+		/** Collapse spaces per line while preserving explicit line breaks. */
 		function normalizeCellText(text) {
-			return String(text ?? "").replace(/\s+/g, " ").trim();
+			return String(text ?? "")
+				.replace(/\r\n?/g, "\n")
+				.split("\n")
+				.map((line) => line.replace(/\s+/g, " ").trim())
+				.join("\n");
 		}
 
 		/** Escape the two characters that would break a Markdown table cell. */
@@ -24,7 +34,7 @@
 		 * - text nodes contribute their text;
 		 * - `<a href>` becomes `[label](url)` (a bare URL becomes both parts);
 		 * - `<code>` keeps backticks when its text has none;
-		 * - `<br>` becomes a space; images contribute their alt text;
+		 * - `<br>` becomes a newline; images contribute their alt text;
 		 * - script/style/our own toolbar nodes contribute nothing;
 		 * - every other element (bold, italic, spans, paragraphs, …) is
 		 *   unwrapped to its children, so inline styling is dropped.
@@ -34,7 +44,7 @@
 			if (node.nodeType === 3) return node.textContent ?? "";
 			if (node.nodeType !== 1) return "";
 			const name = String(node.nodeName ?? "").toUpperCase();
-			if (name === "BR") return " ";
+			if (name === "BR") return "\n";
 			if (name === "SCRIPT" || name === "STYLE" || name === "BUTTON") return "";
 			const classText = typeof node.className === "string" ? node.className : "";
 			if (classText.includes(CAPTION_CLASS) || classText.includes(GROUP_CLASS)) return "";
@@ -88,7 +98,7 @@
 				const cells = [];
 				for (let i = 0; i < width; i += 1) {
 					const value = Array.isArray(row) && i < row.length ? row[i] : "";
-					cells.push(escapeMarkdownCell(normalizeCellText(value)));
+					cells.push(escapeMarkdownCell(normalizeCellText(value).replace(/\n/g, "<br>")));
 				}
 				return `| ${cells.join(" | ")} |`;
 			};
@@ -218,45 +228,49 @@
 					finishLine();
 					continue;
 				}
-				const normalized = String(run.text ?? "").replace(/\s+/g, " ");
-				if (normalized === "") continue;
-				const font = run.font ?? "";
-				let index = 0;
-				while (index < normalized.length) {
-					const ch = normalized[index];
-					if (ch === " ") {
-						pendingSpace = true;
-						index += 1;
-						continue;
-					}
-					let token = ch;
-					if (CJK_BREAK_RE.test(ch)) {
-						index += 1;
-					} else {
-						let next = index + 1;
-						while (next < normalized.length) {
-							const cj = normalized[next];
-							if (cj === " " || CJK_BREAK_RE.test(cj)) break;
-							token += cj;
-							next += 1;
+				const pieces = String(run.text ?? "").split(/\r\n?|\n/);
+				for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex += 1) {
+					if (pieceIndex > 0) finishLine();
+					const normalized = pieces[pieceIndex].replace(/\s+/g, " ");
+					if (normalized === "") continue;
+					const font = run.font ?? "";
+					let index = 0;
+					while (index < normalized.length) {
+						const ch = normalized[index];
+						if (ch === " ") {
+							pendingSpace = true;
+							index += 1;
+							continue;
 						}
-						index = next;
-					}
-					const tokenWidth = measure(token, font);
-					const spaceWidth = pendingSpace && line.length > 0 ? measure(" ", font) : 0;
-					if (line.length > 0 && lineWidth + spaceWidth + tokenWidth > maxWidth + 0.01) {
-						finishLine();
-					}
-					if (pendingSpace && line.length > 0) appendSpace(font);
-					pendingSpace = false;
-					if (maxWidth > 0 && line.length === 0 && tokenWidth > maxWidth + 0.01) {
-						for (const char of token) {
-							const charWidth = measure(char, font);
-							if (line.length > 0 && lineWidth + charWidth > maxWidth + 0.01) finishLine();
-							appendSegment(char, run, charWidth);
+						let token = ch;
+						if (CJK_BREAK_RE.test(ch)) {
+							index += 1;
+						} else {
+							let next = index + 1;
+							while (next < normalized.length) {
+								const cj = normalized[next];
+								if (cj === " " || CJK_BREAK_RE.test(cj)) break;
+								token += cj;
+								next += 1;
+							}
+							index = next;
 						}
-					} else {
-						appendSegment(token, run, tokenWidth);
+						const tokenWidth = measure(token, font);
+						const spaceWidth = pendingSpace && line.length > 0 ? measure(" ", font) : 0;
+						if (line.length > 0 && lineWidth + spaceWidth + tokenWidth > maxWidth + 0.01) {
+							finishLine();
+						}
+						if (pendingSpace && line.length > 0) appendSpace(font);
+						pendingSpace = false;
+						if (maxWidth > 0 && line.length === 0 && tokenWidth > maxWidth + 0.01) {
+							for (const char of token) {
+								const charWidth = measure(char, font);
+								if (line.length > 0 && lineWidth + charWidth > maxWidth + 0.01) finishLine();
+								appendSegment(char, run, charWidth);
+							}
+						} else {
+							appendSegment(token, run, tokenWidth);
+						}
 					}
 				}
 			}

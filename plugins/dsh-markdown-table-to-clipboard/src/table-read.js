@@ -83,7 +83,7 @@
 		 * Collect the inline text runs of one cell with their computed fonts and
 		 * colours. Inline `<code>` keeps its background pill; links keep their
 		 * colour and underline; bold/italic keep their face. Our toolbar is
-		 * skipped, and `<br>` becomes an explicit line break.
+		 * skipped, and `<br>` or a newline inside text becomes an explicit line break.
 		 */
 		function collectCellRuns(cell) {
 			const runs = [];
@@ -130,4 +130,3 @@
 			visit(cell);
 			return runs;
 		}
-

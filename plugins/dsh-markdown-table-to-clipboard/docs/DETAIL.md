@@ -14,6 +14,10 @@ answer's duration (formatted exactly like the shipped Chat turn header, e.g.
 "Duration" / "用时", clicking it opens a timing breakdown, and a picture button
 copies the closing answer as a PNG image.
 
+A fourth component renders literal `<br>` tags inside Markdown table cells on
+the same two surfaces as line breaks. Inline code, preformatted text, buttons,
+and the plugin's own toolbar keep the tag literal.
+
 ## Usage
 
 - Hover a table in an assistant reply or in the right-sidebar Markdown file
@@ -60,6 +64,11 @@ copies the closing answer as a PNG image.
   output-speed row (`45 tok/s`) divides the summed `usage.outputTokens` over
   the summed first-token → assistant-message time with the shipped statistics
   rounding; a Step without a token count hides it.
+- A table cell written with literal `<br>`, `<br/>`, or `<br />` wraps onto
+  multiple lines. The rendered text node becomes the source of truth for the
+  line breaks: copying the table as Markdown writes `<br>` back into that cell,
+  table PNG rows draw the break, and the copied answer image expands it into a
+  real `<br>` element. Unloading the bundle restores the literal tag.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
@@ -75,6 +84,8 @@ copies the closing answer as a PNG image.
   marks it; otherwise the separator is plain `---`.
 - Pipes and backslashes inside cells are escaped. `colspan`/`rowspan` are
   flattened to ordinary cells.
+- Cell line breaks — from a literal `<br>` tag or a rendered `<br>` element —
+  serialize as `<br>` inside the Markdown cell.
 
 ## Image copy
 
@@ -84,7 +95,8 @@ copies the closing answer as a PNG image.
   custom fonts.
 - Inline formatting survives: bold/italic faces, link colours and underlines,
   and inline-code background pills. Text wraps inside its cell (CJK per
-  character, Latin at spaces) and over-long words split.
+  character, Latin at spaces), over-long words split, and explicit cell line
+  breaks start a new line.
 - The image includes padding around the table and never includes the toolbar.
   Writing it needs the async Clipboard API with `ClipboardItem`; the item is
   created synchronously from the click with a promise-valued blob so user
@@ -92,16 +104,27 @@ copies the closing answer as a PNG image.
 
 ## Requirements and notes
 
-- DSH `>= 0.4.0-rc.1` with the shipped Chat view. The plugin is Client-only
-  and additive: a DOM observer inserts its own `<caption>` into rendered
-  tables in assistant replies and the sidebar Markdown preview and never
-  moves or rewrites shipped nodes.
+- DSH `>= 0.4.0-rc.1` with the shipped Chat view. The plugin is Client-only:
+  a DOM observer inserts its own `<caption>` into rendered tables in assistant
+  replies and the sidebar Markdown preview. The table-copy toolbar never moves
+  or rewrites shipped nodes; the line-break component rewrites only literal
+  `<br>` text inside scoped table cells, marks those cells, and restores the
+  exact rewritten text values on cleanup.
 - There is no public table slot in the shipped Chat contracts, so the plugin
   relies on the assistant row seam (`data-chat-flow-kind="assistant-step"`,
   excluding reasoning seats) and the sidebar Markdown preview body wrapper
   (`[data-document-markdown]`) documented in the repository README. A DSH
   upgrade that renames either seam fails soft: no buttons, messages and
   previews unaffected.
+- DSH renders raw Markdown HTML as literal text, so the line-break component
+  is a DOM post-process, not an HTML parser: only literal `<br>`, `<br/>`,
+  and `<br />` in table-cell text nodes are recognized, with `code`, `pre`,
+  buttons, scripts/styles, and the plugin's toolbar skipped. Marked cells use
+  `white-space: pre-line`; cleanup removes the marker and restores the exact
+  rewritten text values. DSH puts raw HTML and decoded entities in the same
+  literal text node, so `&lt;br&gt;` is also treated as `<br>`; inline code and
+  preformatted text are the supported ways to keep the tag visible. A future
+  DSH table-level Markdown hook can replace this pass.
 - Not the same as the community `dsh-table-copy` (hover toolbar on every
   Markdown table, Markdown + PNG image export) or `dsh-plugin-table-zoom`
   (oversized-table preview popup): this plugin decorates assistant replies
@@ -118,15 +141,20 @@ copies the closing answer as a PNG image.
   <= 0.3.0-rc.1. A DSH upgrade that removes the slot leaves the table buttons
   working without footer actions, and one that renames `eventSource` fails
   soft to the snapshot timing.
-- The bundle declares a second component row, `hide-message-feedback`, which
-  registers the `settings.general.item` row in the browser half. Its Host
-  module is a no-op stub like the first component; disabling that row removes
-  the component entry but the client half still owns the preference.
-- The bundle declares three component rows in total:
+- The bundle declares a component row `hide-message-feedback`, which registers
+  the `settings.general.item` row in the browser half. Its Host module is a
+  no-op stub like the first component; disabling that row removes the component
+  entry but the client half still owns the preference.
+- The bundle declares four component rows in total:
   `markdown-table-to-clipboard` (table copy), `answer-footer` (duration,
-  breakdown, and answer image), and `hide-message-feedback` (feedback
-  visibility setting). Each subpath row exports its own locale display metadata
-  and icon so the Plugins page shows a title and description for every row.
+  breakdown, and answer image), `hide-message-feedback` (feedback visibility
+  setting), and `markdown-table-linebreaks` (table-cell line breaks). Each
+  subpath row exports its own locale display metadata and icon so the Plugins
+  page shows a title and description for every row.
+- The `markdown-table-linebreaks` row is display metadata like
+  `hide-message-feedback`: disabling only that row removes the component entry
+  but the shared browser scan keeps running. Unload or disable the bundle to
+  restore literal `<br>` text.
 
 ## License
 

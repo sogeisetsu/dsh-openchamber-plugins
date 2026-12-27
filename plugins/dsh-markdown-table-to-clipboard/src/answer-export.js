@@ -315,6 +315,7 @@
 			const clone = source.cloneNode(true);
 			const { sourceElements, cloneElements } = inlineCloneStyles(source, clone);
 			revealExportOverflow(sourceElements, cloneElements);
+			expandCellLineBreaksForExport(clone);
 			stripExportNoise(clone);
 			await inlineExportImages(clone);
 			const fontCss = await collectExportFontCss(sourceElements);
