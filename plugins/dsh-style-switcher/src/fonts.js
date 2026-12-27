@@ -10,7 +10,7 @@
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.8.0';
+    const FONT_FACE_VERSION = '1.9.0';
     const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
@@ -24,9 +24,12 @@
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
       // synthesised into a fake bold. The `ibm` look is built on IBM Plex Sans,
-      // so it carries the real SemiBold steps instead.
+      // so it carries the real Medium/SemiBold steps instead. Bold 700 serves
+      // the host's Markdown h1-h3 tokens (weight 700), keeping them distinct
+      // from h4 and strong text at 600.
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-700.woff2', weight: 700 },
       { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
       { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
       { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
@@ -59,6 +62,14 @@
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.2/600.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/500.css',
       'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.2/600.css',
+      // IBM Plex Sans SC (simplified Chinese), only the chinese-simplified
+      // subset per weight: the `ibm` look falls back to it before Noto Sans SC.
+      // Latin glyphs stay on the bundled IBM Plex Sans; the CDN serves the woff2
+      // files only for the weights and ranges the page actually draws.
+      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-400.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-500.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-600.css',
+      'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-sc@6.0.0/chinese-simplified-700.css',
       // PlemoCJK Term SC (IBM Plex Mono + IBM Plex Sans SC, SIL OFL), Regular.
       'https://cdn.jsdelivr.net/npm/plemocjk-term-sc@0.0.5/PlemoCJK-Term-SC-Regular.css',
     ].map(function (href) {
@@ -92,6 +103,7 @@
       'Source Serif 4',
       'Sarasa Mono SC',
       'PlemoCJK Term SC',
+      'IBM Plex Sans SC',
     ];
 
     const REMOTE_FONT_CSS = REMOTE_FONT_FACES.map(function (face) {
@@ -110,6 +122,7 @@
     const BUILTIN_FONTS = [
       { id: 'inter', family: 'Inter', kinds: ['text'] },
       { id: 'ibm-plex-sans', family: 'IBM Plex Sans', kinds: ['text'] },
+      { id: 'ibm-plex-sans-sc', family: 'IBM Plex Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-sans-sc', family: 'Noto Sans SC', kinds: ['text'], cjk: true },
       { id: 'noto-serif-sc', family: 'Noto Serif SC', kinds: ['text', 'heading'], cjk: true },
       { id: 'fusion-pixel', family: 'Fusion Pixel 12px Mono zh-Hans', kinds: ['text', 'code', 'mono'], cjk: true },

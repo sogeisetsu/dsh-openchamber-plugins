@@ -32,9 +32,13 @@
 | `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
 | `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
 | `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
-| `dsh-style-switcher` | 1.19.3 | 1.9.7 → **1.19.3** |
+| `dsh-style-switcher` | 1.19.4 | 1.9.7 → **1.19.4** |
 | `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
 
+- `dsh-style-switcher` 1.19.4 为 IBM 外观补上真正的 IBM Plex Sans 700（用于
+  Markdown h1–h3），中文优先回退到从 CDN 加载的 IBM Plex Sans SC，并柔化浅色
+  配色：对话画布改为紧贴白色侧栏的 `#fafafa`，第 2/3 层降到
+  `#f4f4f4`/`#ebebeb`，浅色模式的细线与选中外观描边也更柔和。
 - 全部 12 个 bundle 为 DSH 0.4.0 兼容元数据更新做 patch 版本号提升：
   `engines.dsh` 迁到每个 manifest 的顶层（原先嵌套在 DSH 不读的 `dsh.engines`
   下），声明 `>=0.4.0-rc.1`，DSH 0.4.0-rc.1 会在安装或激活插件时校验它。

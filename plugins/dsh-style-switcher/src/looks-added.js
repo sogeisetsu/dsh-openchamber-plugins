@@ -347,21 +347,32 @@
       // IBM's own Carbon Design System: one interactive blue (#0f62fe) on the
       // ten-step grey ladder, square corners and no decorative wash. The type is
       // IBM Plex, which this bundle ships, so the look is complete on a machine
-      // that has never installed an IBM font.
+      // that has never installed an IBM font. Chinese text uses IBM Plex Sans SC
+      // loaded from the public CDN, so its CJK glyphs stay inside the Plex family
+      // instead of falling to Noto Sans SC first.
       {
         id: 'ibm',
         shadow: 'soft',
         fonts: {
-          ui: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          body: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          heading: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
-          sessionTitle: '"IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          ui: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          body: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          heading: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+          sessionTitle: '"IBM Plex Sans", "IBM Plex Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
           code: '"IBM Plex Mono", "Sarasa Mono SC", Consolas, "Courier New", monospace',
         },
         radiusScale: { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, panel: 0 },
         light: {
           dark: false,
-          bg: '#f4f4f4', surface: '#ffffff', surface2: '#e0e0e0', surface3: '#c6c6c6',
+          // The light rungs stay close to white: a canvas a hair below the
+          // white sidebar, mid surfaces for cards and settings panels, and a
+          // soft third step for selected tiles. The older #f4f4f4/#e0e0e0/#c6c6c6
+          // ladder read as harsh blocks against the white controls everywhere.
+          bg: '#fafafa', surface: '#ffffff', surface2: '#f4f4f4', surface3: '#ebebeb',
+          // Softer hairlines and a gentler selected-appearance outline than the
+          // host's fixed dark blue-grey, so fields do not draw hard edges on the
+          // near-white panel.
+          lines: [0.04, 0.07, 0.12, 0.16],
+          appearanceSelectedBorder: '#8d8d8d',
           ink: '#161616', ink2: '#393939', ink3: '#525252', caption: '#6f6f6f',
           accent: '#0f62fe', accent2: '#8a3ffc', link: '#0043ce',
           // Status colours are foregrounds here (dots and labels), so they take
@@ -370,7 +381,7 @@
           // green-60 both clear 4.5:1 on the page, yellow-20 and green-50 do not.
           success: '#198038', warn: '#8e6a00', error: '#da1e28', idle: '#c6c6c6',
           primaryFill: '#0f62fe', onPrimary: '#ffffff',
-          codeBg: '#e0e0e0', inlineCodeBg: '#e0e0e0', module: '#ffffff',
+          codeBg: '#f2f2f2', inlineCodeBg: '#e9e9e9', module: '#ffffff',
           sidebarFill: '#ffffff',
           syntax: {
             keyword: '#8a3ffc', constant: '#0043ce', string: '#24a148', function: '#ee5396',

@@ -4,7 +4,7 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, thirteen bundled SIL OFL 1.1 webfont files across eight
+and dark picks, fourteen bundled SIL OFL 1.1 webfont files across eight
 families, open-source look fonts fetched from public CDNs on demand, and a
 five-slot CSS-only font override (interface chrome, conversation body, body
 headings, session title, and code and tools) that takes a single family per
@@ -183,9 +183,19 @@ the sidebar terminal remains theirs.
       list Chinese families. A `cjk` value stored by an older version still
       applies; there is just no control for it. The code slot still filters to
       families built for it.
-    - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
-      it and the host draws headings at 600, so a 400-only family would have been
-      synthesised into a fake bold on every heading in that look.
+    - IBM Plex Sans ships four weights (400/500/600/700). The `ibm` look is built
+      on it: the host draws headings at 600, and its Markdown h1-h3 tokens ask
+      for 700, so the 700 face keeps those headings distinct from h4 and strong
+      text. The `ibm` look also names IBM Plex Sans SC before Noto Sans SC for
+      Chinese text; that family is loaded from the CDN (chinese-simplified
+      subsets for 400/500/600/700), so the Plex look covers Chinese without
+      adding megabytes to the bundle. The light `ibm` canvas sits just below the
+      white sidebar (`#fafafa` instead of the darker `#f4f4f4` grey step), and
+      the rest of its grey ladder is softened too: layers 2/3 are `#f4f4f4` and
+      `#ebebeb` instead of `#e0e0e0`/`#c6c6c6`, and the mode's optional `lines`
+      plus `appearanceSelectedBorder` fields lower the border hairlines and the
+      selected-appearance outline so white controls no longer sit as harsh
+      blocks on the settings panel.
     - All five slots are CSS-only, under `html[data-dsh-fonts]`. The interface
       face writes `--dsw-font-family` on `body`; the conversation body re-states
       its family on `[data-message-bubble]` and on the assistant Markdown root
@@ -203,20 +213,23 @@ the sidebar terminal remains theirs.
       generic fallback (`serif`, `sans-serif` or `monospace`). Open-source
       families already bundled with the plugin stay local; open-source families
       that are not bundled (Linux Biolinum, Liberation Serif,
-      Source Serif 4, Sarasa Mono SC, plus
+      Source Serif 4, IBM Plex Sans SC, Sarasa Mono SC, plus
       PlemoCJK Term SC for the Claude code stack) are
       declared from public CDNs (`@import` / remote
       `@font-face`) and are not downloaded into the package. The bundled CJK
       families also fetch their missing faces remotely: Noto Sans SC gets
       400/500 locally plus 600 from the CDN, and Noto Serif SC gets 400 locally
       plus 500/600 from the CDN; Source Serif 4 ships 400/500/600 from the CDN.
+      IBM Plex Sans SC is fetched entirely from the CDN (chinese-simplified
+      subsets for 400/500/600/700).
       Claude's fallback stack uses Inter in place of the removed DM Sans.
       Closed-source
       families such as Times New Roman, Anthropic Sans/Serif/Mono, Segoe UI or
       Cascadia Code appear as plain names in the stacks only.
     - The remote-declared families are also listed in `BUILTIN_FONTS`, so the
       custom font picker offers and searches them (Linux
-      Biolinum, Liberation Serif, Source Serif 4, Sarasa Mono SC, PlemoCJK Term SC)
+      Biolinum, Liberation Serif, Source Serif 4, IBM Plex Sans SC, Sarasa Mono SC,
+      PlemoCJK Term SC)
       instead of only making them
       available inside the looks that name them. Sarasa Mono SC is marked as
       ligature-capable in `LIGATURE_KNOWN` (it is built on Iosevka), while

@@ -36,9 +36,14 @@ Not in any `v*` tag yet.
 | `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
 | `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
 | `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
-| `dsh-style-switcher` | 1.19.3 | 1.9.7 → **1.19.3** |
+| `dsh-style-switcher` | 1.19.4 | 1.9.7 → **1.19.4** |
 | `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** |
 
+- `dsh-style-switcher` 1.19.4 gives the IBM look a real IBM Plex Sans 700 face
+  for Markdown h1–h3, adds IBM Plex Sans SC from the CDN as its first Chinese
+  fallback, and softens the light palette: the conversation canvas sits just
+  below the white sidebar at `#fafafa`, layers 2/3 drop to `#f4f4f4`/`#ebebeb`,
+  and the light mode's hairlines and selected-appearance outline are gentler.
 - All twelve bundles bump a patch version for the DSH 0.4.0 compatibility
   metadata update: `engines.dsh` moves to the top level of each manifest (it
   was nested under `dsh.engines`, which DSH ignores) and now declares
