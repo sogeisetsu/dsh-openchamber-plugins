@@ -69,7 +69,7 @@ and the plugin's own toolbar keep the tag literal.
   line breaks: copying the table as Markdown writes `<br>` back into that cell,
   table PNG rows draw the break, and the copied answer image expands it into a
   real `<br>` element. Unloading the bundle restores the literal tag.
-- **Settings → General → Message feedback buttons** offers **Hide like and
+- **Settings → Session preferences → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
   (`dsh.markdown-table-to-clipboard.hide-feedback.v1`), applies immediately,
@@ -142,7 +142,7 @@ and the plugin's own toolbar keep the tag literal.
   working without footer actions, and one that renames `eventSource` fails
   soft to the snapshot timing.
 - The bundle declares a component row `hide-message-feedback`, which registers
-  the `settings.general.item` row in the browser half. Its Host module is a
+  the `settings.general.group.display.item` row in the browser half. Its Host module is a
   no-op stub like the first component; disabling that row removes the component
   entry but the client half still owns the preference.
 - The bundle declares four component rows in total:

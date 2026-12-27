@@ -22,7 +22,7 @@ what was sent to the model or stored in the Session.
 
 ## Usage
 
-- Open **Settings → General** and find **Long user messages**.
+- Open **Settings → Session preferences** and find **Long user messages**.
 - Turn the row on or off with **Enable**.
 - Choose **Lines** from 2 to 10. The same number is both the trigger and the
   folded height: a message longer than `N` lines is shown as `N` lines. The
@@ -100,7 +100,7 @@ The plugin is additive and does not replace any shipped component.
    `MutationObserver`, and a window-resize listener keep that decision current.
    Nothing is written into the shipped bubble's DOM; the component only reads
    its dimensions.
-6. The General row is registered through `settings.general.item`. It reads and
+6. The Session preferences row is registered through `settings.general.group.display.item`. It reads and
    writes the same small store and subscribes to locale changes. Same-window
    changes notify every mounted message row directly; changes from another
    window arrive through the browser `storage` event.
@@ -193,7 +193,7 @@ after touching `client.js`.
 ## Uninstall
 
 Disable or remove the bundle in **Settings → Plugins**. The style element, the
-General row, and the slot entry disappear, and every message returns to its
+Session preferences row, and the slot entry disappear, and every message returns to its
 original height. The `localStorage` preference key remains but is inert; clear
 site data if you also want to remove it.
 

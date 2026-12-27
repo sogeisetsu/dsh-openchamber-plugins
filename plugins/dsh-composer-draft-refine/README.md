@@ -15,7 +15,7 @@ repository's one-capability rule and the backlog idea in
 
 ## Rewrite styles
 
-Choose the style under **Settings → General → Draft refinement style**:
+Choose the style under **Settings → Interaction & shortcuts → Draft refinement style**:
 
 - **Conservative polish** (default) — keeps the draft's scope and only
   clarifies what the draft already says; it adds no new steps, coverage,
