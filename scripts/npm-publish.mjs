@@ -9,12 +9,12 @@
  * to publish fails the run (exit 1) after the rest were attempted, and a
  * re-run picks up exactly where it stopped.
  *
- * Authentication comes from the environment: `NODE_AUTH_TOKEN` (the
- * NPM_TOKEN repository secret in GitHub Actions, see
- * .github/workflows/publish-npm.yml), or a local `npm login` session when
- * run by hand. In Actions the publish also requests a provenance
- * attestation. `--dry-run` prints the plan (including the registry
- * existence check) without publishing.
+ * Authentication comes from the environment: in GitHub Actions the job
+ * exchanges its OIDC token through npm trusted publishing (see
+ * .github/workflows/publish-npm.yml) and stores no npm token; when run by
+ * hand it uses a local `npm login` session. In Actions the publish also
+ * requests a provenance attestation. `--dry-run` prints the plan
+ * (including the registry existence check) without publishing.
  *
  * Zero dependencies, Node >= 22. Run from the repository root:
  *   node scripts/npm-publish.mjs [--dry-run]
