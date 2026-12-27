@@ -12,8 +12,8 @@
  * measures the real overflow and owns the Show more / Show less control; it never
  * writes to the shipped bubble.
  *
- * The preference lives in General settings (`settings.general.item`) and is
- * stored in browser localStorage, matching the other feature-owned General rows.
+ * The preference lives in Session preferences (`settings.general.group.display.item`)
+ * and is stored in browser localStorage, matching the other feature-owned rows.
  *
  * Feature originated in OpenChamber's collapsible user messages.
  */
@@ -1158,6 +1158,232 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+		// Matches the shipped preference-row dropdown (dsh-client-ui-chat's
+		// PreferenceRow): a 36px selector pill with a chevron and a portalled
+		// Menu (4px padded translucent card, 34px check-marked rows). The host
+		// Menu primitive cannot be imported, so its markup, tokens, and keyboard
+		// model are copied here.
+		function createMenuSelect(classes) {
+			function ChevronDown() {
+				return h(
+					"svg",
+					{
+						width: 14,
+						height: 14,
+						viewBox: "1 1 14 14",
+						fill: "none",
+						strokeWidth: 1,
+						"aria-hidden": "true",
+						className: classes.chevron
+					},
+					h("path", {
+						d: "M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6",
+						stroke: "currentColor",
+						vectorEffect: "non-scaling-stroke"
+					})
+				);
+			}
+			function Check() {
+				return h(
+					"svg",
+					{
+						width: 14,
+						height: 14,
+						viewBox: "0 0 16 16",
+						fill: "none",
+						strokeWidth: 1,
+						"aria-hidden": "true",
+						className: classes.check
+					},
+					h("path", {
+						d: "M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4",
+						stroke: "currentColor",
+						vectorEffect: "non-scaling-stroke"
+					})
+				);
+			}
+			return function MenuSelect({ value, options, onChange, ariaLabel, disabled, className }) {
+				const [open, setOpen] = React.useState(false);
+				const buttonRef = React.useRef(null);
+				const menuRef = React.useRef(null);
+				const menuId = React.useId();
+				const selected = value === undefined || value === null ? "" : String(value);
+				const current = options.find((option) => String(option.value) === selected);
+
+				const close = (returnFocus) => {
+					setOpen(false);
+					if (returnFocus && buttonRef.current !== null) buttonRef.current.focus({ preventScroll: true });
+				};
+				const pick = (next) => {
+					// PreferenceRow restores selector focus before publishing the value.
+					if (buttonRef.current !== null) buttonRef.current.focus({ preventScroll: true });
+					setOpen(false);
+					if (String(next) !== selected) onChange(next);
+				};
+				const place = () => {
+					const button = buttonRef.current;
+					const menu = menuRef.current;
+					if (button === null || menu === null || typeof window === "undefined") return;
+					const anchor = button.getBoundingClientRect();
+					const rect = menu.getBoundingClientRect();
+					const margin = 12;
+					const gap = 4;
+					const width = Math.min(rect.width, window.innerWidth - margin * 2);
+					const height = Math.min(rect.height, window.innerHeight - margin * 2);
+					const left = Math.max(margin, Math.min(anchor.right - width, window.innerWidth - margin - width));
+					let top = anchor.bottom + gap;
+					if (top + height > window.innerHeight - margin) {
+						const above = anchor.top - gap - height;
+						top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - height);
+					}
+					menu.style.left = left + "px";
+					menu.style.top = top + "px";
+					menu.style.visibility = "visible";
+				};
+
+				React.useLayoutEffect(() => {
+					if (!open) return undefined;
+					const menu = menuRef.current;
+					if (menu === null) return undefined;
+					place();
+					const first = menu.querySelector('[role="menuitem"]');
+					if (first !== null && typeof first.focus === "function") first.focus({ preventScroll: true });
+					window.addEventListener("resize", place);
+					window.addEventListener("scroll", place, true);
+					const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+					if (observer !== null) observer.observe(menu);
+					return () => {
+						window.removeEventListener("resize", place);
+						window.removeEventListener("scroll", place, true);
+						if (observer !== null) observer.disconnect();
+					};
+				}, [open]);
+
+				React.useEffect(() => {
+					if (!open) return undefined;
+					const onPointerDown = (event) => {
+						const target = event.target;
+						if (target instanceof Node) {
+							if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+							if (menuRef.current !== null && menuRef.current.contains(target)) return;
+						}
+						close(false);
+					};
+					const onKeyDown = (event) => {
+						if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+						const menu = menuRef.current;
+						if (menu === null) return;
+						const items = Array.from(menu.querySelectorAll('[role="menuitem"]:not(:disabled)'));
+						const focused = document.activeElement;
+						const inMenu = focused instanceof Element && menu.contains(focused);
+						const onAnchor = focused === buttonRef.current;
+						if (!inMenu && !onAnchor) return;
+						if (event.key === "Escape" && !event.shiftKey) {
+							event.preventDefault();
+							close(true);
+							return;
+						}
+						if (event.key === "Tab") {
+							if (event.shiftKey) {
+								event.preventDefault();
+								close(true);
+								return;
+							}
+							if (inMenu && focused instanceof HTMLButtonElement) {
+								event.preventDefault();
+								focused.click();
+								return;
+							}
+							if (onAnchor && items.length > 0) {
+								event.preventDefault();
+								items[0].focus({ preventScroll: true });
+							}
+							return;
+						}
+						if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+						if (items.length === 0) return;
+						event.preventDefault();
+						let next;
+						if (event.key === "Home") next = 0;
+						else if (event.key === "End") next = items.length - 1;
+						else {
+							const index = items.indexOf(focused);
+							if (index < 0) next = event.key === "ArrowDown" ? 0 : items.length - 1;
+							else next = (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+						}
+						items[next].focus({ preventScroll: true });
+					};
+					document.addEventListener("pointerdown", onPointerDown);
+					document.addEventListener("keydown", onKeyDown);
+					return () => {
+						document.removeEventListener("pointerdown", onPointerDown);
+						document.removeEventListener("keydown", onKeyDown);
+					};
+				}, [open]);
+
+				const menu = open ? h(
+					"div",
+					{
+						ref: menuRef,
+						id: menuId,
+						role: "menu",
+						className: classes.menu,
+						"aria-label": ariaLabel,
+						style: { left: "0px", top: "0px", visibility: "hidden" }
+					},
+					options.map((option) => {
+						const selectedOption = String(option.value) === selected;
+						return h(
+							"button",
+							{
+								key: String(option.value),
+								type: "button",
+								role: "menuitem",
+								className: classes.item,
+								disabled: option.disabled === true,
+								onClick: () => pick(option.value)
+							},
+							h("span", { className: classes.label }, option.label),
+							selectedOption ? h(Check) : null
+						);
+					})
+				) : null;
+
+				return h(
+					React.Fragment,
+					null,
+					h(
+						"button",
+						{
+							ref: buttonRef,
+							type: "button",
+							className: classes.button + (className ? " " + className : ""),
+							disabled: disabled === true,
+							"aria-label": ariaLabel,
+							"aria-haspopup": "menu",
+							"aria-expanded": open ? "true" : "false",
+							"aria-controls": open ? menuId : undefined,
+							onClick: () => setOpen((value) => !value)
+						},
+						current !== undefined ? current.label : selected,
+						h(ChevronDown)
+					),
+					menu !== null && createPortal !== null && typeof document !== "undefined" && document.body
+						? createPortal(menu, document.body)
+						: menu
+				);
+			};
+		}
+
+		const MenuSelect = createMenuSelect({
+			button: `${STYLE_SCOPE}-settingsSelect`,
+			chevron: `${STYLE_SCOPE}-settingsSelectChevron`,
+			menu: `${STYLE_SCOPE}-settingsMenu`,
+			item: `${STYLE_SCOPE}-settingsMenuItem`,
+			label: `${STYLE_SCOPE}-settingsMenuItemLabel`,
+			check: `${STYLE_SCOPE}-settingsMenuItemCheck`
+		});
+
 		function FoldSettingsRow() {
 			const [settings, setSettings] = useState(getSettings);
 			const [, forceLocaleRender] = useReducer((value) => value + 1, 0);
@@ -1203,21 +1429,16 @@ window.__ModuleLoader__.load({
 						"label",
 						{ className: `${STYLE_SCOPE}-settingsField` },
 						h("span", null, translate("settings.linesLabel")),
-						h(
-							"select",
-							{
-								className: `${STYLE_SCOPE}-settingsSelect`,
-								value: settings.maxLines,
-								disabled: !settings.enabled,
-								"aria-label": translate("settings.linesAria"),
-								onChange: (event) => updateSettings({ maxLines: Number(event.target.value) })
-							},
-							lineOptions.map((lines) => h(
-								"option",
-								{ key: lines, value: lines },
-								translate("settings.linesOption", { n: lines })
-							))
-						)
+						h(MenuSelect, {
+							value: String(settings.maxLines),
+							options: lineOptions.map((lines) => ({
+								value: String(lines),
+								label: translate("settings.linesOption", { n: lines })
+							})),
+							disabled: !settings.enabled,
+							ariaLabel: translate("settings.linesAria"),
+							onChange: (value) => updateSettings({ maxLines: Number(value) })
+						})
 					),
 					h(InfoTip, {
 						label: translate("settings.linesHelpAria"),
@@ -1311,16 +1532,41 @@ window.__ModuleLoader__.load({
 			"font-size:13px;line-height:22px;color:var(--dsw-alias-label-secondary);",
 			"}",
 			`.${STYLE_SCOPE}-settingsSelect{`,
-			"flex:none;height:36px;min-width:104px;max-width:180px;padding:0 10px;",
-			"border:0;border-radius:var(--dsw-radius-md);",
-			"background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);",
-			"font:inherit;font-size:13px;line-height:22px;cursor:pointer;",
+			"display:inline-flex;align-items:center;gap:12px;flex:none;height:36px;padding:0 14px;",
+			"border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);",
+			"font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;",
 			"}",
 			`.${STYLE_SCOPE}-settingsSelect:disabled{`,
 			"opacity:.55;cursor:not-allowed;",
 			"}",
-			`.${STYLE_SCOPE}-settingsSelect:focus-visible{`,
-			"outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-settingsSelect:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}`,
+			"}",
+			`.${STYLE_SCOPE}-settingsSelectChevron{flex:none;display:block;}`,
+			`.${STYLE_SCOPE}-settingsMenu{`,
+			"position:fixed;z-index:1100;box-sizing:border-box;display:flex;flex-direction:column;gap:0;",
+			"width:max-content;min-width:min(144px,calc(100vw - 24px));max-width:min(360px,calc(100vw - 24px));",
+			"max-height:calc(100vh - 24px);overflow-y:auto;padding:4px;border:0;border-radius:var(--dsw-radius-lg);",
+			"background:var(--dsw-menu-surface-fill);-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter);",
+			"backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);",
+			"--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);",
+			"font-size:13px;line-height:20px;animation:dsh-collapse-long-user-messages-select-in 40ms ease-out;",
+			"}",
+			`.${STYLE_SCOPE}-settingsMenuItem{`,
+			"display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;",
+			"border:none;border-radius:var(--dsw-radius-md);background:transparent;cursor:pointer;",
+			"font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);text-align:left;",
+			"}",
+			"@media (hover:hover){",
+			`.${STYLE_SCOPE}-settingsMenuItem:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}`,
+			"}",
+			`.${STYLE_SCOPE}-settingsMenuItem:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none;}`,
+			`.${STYLE_SCOPE}-settingsMenuItem:disabled{opacity:.4;cursor:not-allowed;}`,
+			`.${STYLE_SCOPE}-settingsMenuItemLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}`,
+			`.${STYLE_SCOPE}-settingsMenuItemCheck{flex:none;width:14px;height:14px;color:var(--dsw-alias-label-primary);}`,
+			"@keyframes dsh-collapse-long-user-messages-select-in{from{opacity:0;}}",
+			"@media (prefers-reduced-motion: reduce){",
+			`.${STYLE_SCOPE}-settingsMenu{animation:none;}`,
 			"}",
 			`.${STYLE_SCOPE}-info{`,
 			"display:inline-flex;align-items:center;justify-content:center;gap:4px;",
@@ -1498,12 +1744,12 @@ window.__ModuleLoader__.load({
 					// an older Harness without this seat keeps the plugin inactive
 				}
 				try {
-					ctx.slots.inject("settings.general.item", () =>
+					ctx.slots.inject("settings.general.group.display.item", () =>
 						ctx.slots.register(
 							{
-								name: "settings.general.item",
+								name: "settings.general.group.display.item",
 								id: "collapse-long-user-messages",
-								order: 32
+								order: 14
 							},
 							FoldSettingsRow
 						)

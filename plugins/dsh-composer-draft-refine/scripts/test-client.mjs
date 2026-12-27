@@ -113,8 +113,8 @@ check('draft image helpers pick images in order, cap them, and keep only valid p
   assert.equal(draftAttachmentKey(undefined), '');
 });
 
-check('General settings row is registered, defaults to polish, and the request carries the mode', () => {
-  assert.match(source, /name: "settings\.general\.item"/);
+check('Settings row is registered in Interaction & shortcuts, defaults to polish, and the request carries the mode', () => {
+  assert.match(source, /name: "settings\.general\.group\.interaction\.item"/);
   assert.match(source, /id: "composer-draft-refine"/);
   assert.match(source, /const DEFAULT_ENHANCE_MODE = "polish";/);
   assert.match(source, /const ENHANCE_MODES = \["polish", "expand"\];/);
@@ -127,7 +127,11 @@ check('General settings row is registered, defaults to polish, and the request c
   assert.match(source, /serializeDraftAttachments/);
   assert.match(source, /conversationService\(\)/);
   assert.match(source, /className: "dsh-cdr-settings-row"/);
-  assert.match(source, /\.dsh-cdr-settings-select option\{background:var\(--dsw-alias-bg-layer-1\);color:var\(--dsw-alias-label-primary\)\}/);
+  assert.match(source, /\.dsh-cdr-settings-select\{display:inline-flex/);
+  assert.match(source, /\.dsh-cdr-select-menu\{/);
+  assert.match(source, /\.dsh-cdr-select-item\{/);
+  assert.match(source, /role: "menuitem"/);
+  assert.match(source, /"aria-haspopup": "menu"/);
   // No extra composer control is added: only the existing sparkle slot remains.
   const inputSlots = source.match(/name: "conversation\.input\.[a-z]+"/g) ?? [];
   assert.deepEqual([...new Set(inputSlots)], ['name: "conversation.input.right"']);

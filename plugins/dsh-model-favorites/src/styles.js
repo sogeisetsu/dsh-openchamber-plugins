@@ -309,7 +309,7 @@
   .mfp-row-thinking{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;max-width:5.5em}
   .mfp-drag-handle{visibility:hidden;pointer-events:none}
 }
-/* General settings row: owns its label and switch. */
+/* Settings row: owns its label and switch. */
 .mfp-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:10px 0;color:var(--dsw-alias-label-primary)}
 .mfp-setting-copy{min-width:0}

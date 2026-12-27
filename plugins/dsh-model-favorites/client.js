@@ -1241,7 +1241,7 @@ window.__ModuleLoader__.load({
   .mfp-row-thinking{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;max-width:5.5em}
   .mfp-drag-handle{visibility:hidden;pointer-events:none}
 }
-/* General settings row: owns its label and switch. */
+/* Settings row: owns its label and switch. */
 .mfp-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:10px 0;color:var(--dsw-alias-label-primary)}
 .mfp-setting-copy{min-width:0}
@@ -3388,12 +3388,12 @@ window.__ModuleLoader__.load({
           });
         });
 
-        ctx.slots.inject('settings.general.item', () => {
+        ctx.slots.inject('settings.general.group.display.item', () => {
           try {
             return ctx.slots.register({
-              name: 'settings.general.item',
+              name: 'settings.general.group.display.item',
               id: 'model-favorites-remember-effort',
-              order: 33
+              order: 32
             }, EffortMemorySetting);
           } catch (error) {
             try { console.error('[dsh-model-favorites] settings row registration failed:', error); } catch { /* ignore */ }

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Hide feedback buttons",
-    "description": "Adds a General settings toggle that hides the like and dislike buttons under assistant answers."
+    "description": "Adds a Session preferences toggle that hides the like and dislike buttons under assistant answers."
   }
 }

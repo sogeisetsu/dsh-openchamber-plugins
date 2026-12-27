@@ -2822,12 +2822,12 @@ window.__ModuleLoader__.load({
 
 				try {
 					if (ctx.slots && typeof ctx.slots.inject === "function") {
-						ctx.slots.inject("settings.general.item", () =>
+						ctx.slots.inject("settings.general.group.display.item", () =>
 							ctx.slots.register(
 								{
-									name: "settings.general.item",
+									name: "settings.general.group.display.item",
 									id: "markdown-table-to-clipboard-feedback",
-									order: 40
+									order: 16
 								},
 								FeedbackSettingsRow
 							)
