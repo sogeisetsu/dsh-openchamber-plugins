@@ -1,7 +1,7 @@
 # Publishing the bundles to npm
 
 How the twelve bundles under `plugins/` reach npm, what the automation
-assumes, and what was verified on 2026-12-14. The short version: each
+assumes, and what was verified by 2026-12-28. The short version: each
 bundle is an independent npm package at its own `package.json` version;
 publishing a GitHub Release runs a workflow that publishes whichever
 bundles are not on npm yet at their recorded version, using OIDC
@@ -29,17 +29,22 @@ trusted publishing (no stored token).
 - **Trigger.** `.github/workflows/publish-npm.yml` runs on
   `release: [published]` (plus manual `workflow_dispatch`). It checks
   out the release tag, upgrades npm, and runs the script above.
-- **Auth is a repository secret.** The workflow reads
-  `NODE_AUTH_TOKEN` from the `NPM_TOKEN` secret, and the
-  `id-token: write` permission additionally mints provenance
-  attestations for public packages published from this public
-  repository. The token must bypass 2FA (an automation token, or a
-  granular token with 2FA bypass): a plain publish token fails every
-  publish with `EOTP`, because CI cannot answer an authenticator
-  prompt. Rotating the token means replacing the one secret; nothing
-  else changes. (OIDC trusted publishing would avoid the stored
-  token, at the price of a manual trusted-publisher entry per package
-  on npmjs.com.)
+- **Auth is OIDC trusted publishing (no stored npm token).** The
+  workflow holds only `id-token: write`; `npm publish` exchanges the
+  GitHub Actions OIDC token for a short-lived npm credential, and the
+  same permission lets npm attach provenance attestations to the public
+  packages. Each package needs a one-time trusted-publisher entry on
+  npmjs.com: provider GitHub Actions, Organization or user `sogeisetsu`,
+  Repository `dsh-openchamber-plugins`, Workflow filename
+  `publish-npm.yml`, Environment name empty, and the direct `npm publish`
+  action allowed. The first successful publish validates the entry; it
+  must happen within two days of creating the entry, or the entry
+  expires and has to be deleted and recreated. Entries can also be
+  managed with the npm CLI (`npm trust list`, `npm trust revoke`,
+  `npm trust github ... --allow-publish`, npm >= 11.15); that CLI path
+  also requires an interactive account 2FA challenge. The earlier
+  bootstrap used a 2FA-bypassing `NPM_TOKEN` secret; that path is
+  obsolete once OIDC is verified and the secret is removed then.
 - **First-publish shape.** Scoped packages default to restricted
   access on npm, so the scoped bundle declares
   `publishConfig.access: public` (and the script passes
@@ -66,14 +71,16 @@ trusted publishing (no stored token).
 
 ## Failure modes worth knowing
 
-- A missing, expired, or non-automation token fails every publish
-  (auth error or `EOTP`) while the existence checks still pass; the
-  job exits non-zero and a re-run after fixing the secret finishes
-  the rest. Nothing is half-published at the same version twice.
-  Locally, `NODE_AUTH_TOKEN` alone does nothing — npm only reads it
-  through an `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}`
-  entry (setup-node writes one in Actions; a hand run needs the same
-  placeholder line in the bundle's `.npmrc`).
+- A missing, expired, or mismatched trusted-publisher entry fails that
+  package's publish with an auth error while the existence checks still
+  pass; the job exits non-zero after attempting every bundle, and a
+  re-run after fixing the entry publishes the rest. Nothing is
+  half-published at the same version twice. A trusted-publisher entry
+  that never had a successful publish expires two days after it was
+  created; delete and recreate it, then publish within the two days.
+  Locally, `npm publish` and the trust commands need an interactive
+  `npm login` (web login, account 2FA); in Actions the OIDC token is
+  the only credential and no `.npmrc` token is needed.
 - Publishing is skipped, never forced, when the version exists — so
   a wrong tarball under a released version cannot be repaired in
   place; bump the bundle patch version instead. The
@@ -82,16 +89,27 @@ trusted publishing (no stored token).
   the install commands in the notes can 404. That is the accepted
   trade-off for triggering on the release rather than on the tag.
 
-## Verified state (2026-12-14, before any publish)
+## Verified state (2026-12-28)
 
-- Registry probes: the eleven unscoped names and
+- Registry probes (2026-12-14): the eleven unscoped names and
   `@sogeisetsu/dsh-mermaid` returned 404 (free); `dsh-mermaid` and
   `dsh-skills` are taken by other authors.
-- `scripts/npm-publish.mjs --dry-run` reported all twelve bundles as
-  "would publish" against the live registry, and `npm pack --dry-run`
-  on the renamed bundle showed the scoped name with LICENSE and
-  README inside. A first real publish attempt with a non-automation
-  token reached the registry and failed with `EOTP` (2FA required),
-  which is what decided the token must bypass 2FA. No package has
-  been published yet; the remaining manual prerequisite is replacing
-  the `NPM_TOKEN` secret with a 2FA-bypassing token.
+- Bootstrap publish (2026-12-13/14): `scripts/npm-publish.mjs --dry-run`
+  reported all twelve bundles as "would publish" against the live
+  registry, and `npm pack --dry-run` on the renamed bundle showed the
+  scoped name with LICENSE and README inside. A plain token failed with
+  `EOTP`, so a 2FA-bypassing `NPM_TOKEN` then published the first
+  version of every package (each package now lists `0.0.0-stage` from
+  the name-claim step plus that published version). Both bootstrap
+  tokens appeared in conversation and must be treated as compromised;
+  they still need to be revoked on npmjs.com. The `NPM_TOKEN` GitHub
+  secret is removed once the OIDC path is verified.
+- Trusted publishers (2026-12-28): each package needs a GitHub Actions
+  entry for `sogeisetsu/dsh-openchamber-plugins` and
+  `publish-npm.yml`, with direct `npm publish` allowed and no
+  environment; saving one requires an interactive security-key 2FA
+  challenge. `publish-npm.yml` on `main` has no stored npm token;
+  authentication is `id-token: write` OIDC only.
+- Verification publish: pending at commit time; triggered on `main` with
+  `gh workflow run publish-npm.yml`, then checked with `npm view` for
+  the twelve versions and provenance.

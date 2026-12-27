@@ -3,10 +3,12 @@ name: Publish bundles to npm
 # Fires when a GitHub Release is published (and on manual dispatch).
 # Publishing is selective and idempotent: scripts/npm-publish.mjs skips any
 # bundle whose exact name@version already exists on npm, so re-runs and
-# unchanged bundles are no-ops. Authentication is the NPM_TOKEN repository
-# secret (a granular/automation token scoped to these packages); the
-# id-token permission additionally enables provenance attestations. See
-# docs/npm-publishing.md.
+# unchanged bundles are no-ops. Authentication is npm OIDC trusted
+# publishing: the job exchanges this workflow's GitHub OIDC token for a
+# short-lived npm credential, so no npm token is stored here. Each package
+# needs a one-time trusted-publisher entry on npmjs.com naming this
+# repository and workflow file (see docs/npm-publishing.md). The id-token
+# permission is also what lets npm attach provenance attestations.
 on:
   release:
     types: [published]
@@ -29,5 +31,3 @@ jobs:
         run: npm install -g npm@latest
       - name: Publish changed bundles (selective, idempotent)
         run: node scripts/npm-publish.mjs
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
