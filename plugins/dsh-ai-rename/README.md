@@ -4,24 +4,28 @@
 
 Adds **AI rename** to the sidebar Session menu. One action, registered through
 the Client menu service, appears both on row right-click and on the row's ellipsis
-(`⋯`) button. It generates a short title from a fixed sample of completed turns
+(`⋯`) button. It generates a short title from a fixed sample of recent turns
 and writes it back as a user rename; the conversation itself is never changed.
 
 ## Sampling rule (hard requirement)
 
 `index.js` → `selectTitleTurns(turns, random)`:
 
-1. Keep the **last three** completed turns (`turns.slice(-3)`).
+1. Keep the **last three** turns (`turns.slice(-3)`). A trailing turn that has
+   not received `turn/end` yet takes its place here once it already contains a
+   human `user/message` or assistant text, so the message just sent is usable
+   while its reply is still streaming.
 2. From the **older** turns only (`turns.slice(0, length - 3)`), Fisher–Yates
    shuffle and take **two** — fewer when fewer exist.
 3. Deduplicate by turn number and sort by log sequence.
 
 This is deliberately neither "last three only" nor "whole conversation".
-`readCompletedTurns()` folds the log into turns closed by `turn/end`, skips
-synthetic `user/message` context, and keeps the final assistant text per turn.
-The helper is a pure exported function so the sampling can be unit-tested with
-an injected `random()` source. The prompt receives exactly these five (or
-fewer) turns plus the current title.
+`readTitleTurns()` folds the log into turns closed by `turn/end` plus the
+trailing open turn once it carries user or assistant text; it skips synthetic
+`user/message` context and keeps the final assistant text per turn. The helper
+is a pure exported function so the sampling can be unit-tested with an injected
+`random()` source. The prompt receives exactly these five (or fewer) turns plus
+the current title.
 
 ## Wording, budget, and cleanup
 
@@ -46,7 +50,7 @@ chunk. `cleanTitle()` strips `<think>` blocks, takes the first non-empty line,
 skipping a fence-only opening line, removes wrapping punctuation and Markdown
 fences, and truncates to 40 Unicode characters.
 
-Failures are reported by cause — `no-completed-turns`, `no-model`, `not-found`,
+Failures are reported by cause — `no-turns`, `no-model`, `not-found`,
 `token-limit`, `provider-error`, `empty-output`, `timeout` — each with its own
 localized message, instead of one generic "temporarily unavailable". The last
 failure is recorded in `<dshHome>/plugin-data/dsh-ai-rename/last-error.json`
@@ -60,7 +64,7 @@ failure is recorded in `<dshHome>/plugin-data/dsh-ai-rename/last-error.json`
 | Toast | `ctx.contextMenus.notify(text, success?)` | same package README / source |
 | Menu-open-only availability check | async `resolve(target, signal)` + `observe` stores; a lightweight GET route | menu registry calls `resolve` on each opening; this plugin probes only there |
 | Session history (live and cold) | Host `ctx.sessionQuery.readSession(sessionId)` | Host `Service.listService` catalog, `dsh-session-query` package |
-| Completed turns | `turn/end` closes a turn; `user/message`, `assistant/message`, `request/header` carry content and route | `dsh-session/src/known-event-types.ts`, `dsh-session/src/types.ts` |
+| Title-source turns | `turn/end` closes a completed turn; a trailing open turn with user or assistant text is also used; `user/message`, `assistant/message`, `request/header` carry content and route | `dsh-session/src/known-event-types.ts`, `dsh-session/src/types.ts`, `dsh-session-query/src/index.ts` (live-preferred read) |
 | LLM call | `ctx.llm.prepareCall({ provider, model, maxTokens }, signal)` → `call.stream({ ...config, messages, system, sessionId, purpose, signal })` | `dsh-session-title-llm/src/index.ts` (DSH's own title provider) |
 | Model route | latest assistant/request-header route, then `ctx.get('agentDefaultModel').currentSelection()` | `dsh-agent-default-model/src/index.ts` |
 | Durable rename | live: `ctx.sessionTitle.rename(session, title)`; cold: `ctx.sessionController.rename({ sessionId, title })` (Remote rename resumes the Agent) | Host `Service.listService` catalog, `dsh-api-session-controller/src/commands.ts` |
@@ -129,6 +133,12 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
   `request/header` route, then DSH's configured default model
   (`agentDefaultModel.currentSelection()`). If none resolves, the menu item is
   disabled with a hint and no model call is made.
+- **In-progress turns**: the availability probe and title generation use the
+  trailing open turn as soon as its user message is recorded, without waiting
+  for `turn/end`. A message that is still queued before the driver starts its
+  step is not yet a `user/message` event, so it becomes available when that
+  step begins; a turn that has not started (or has no user or assistant text)
+  still reports `no-turns`.
 - **Concurrency**: a monotonically increasing `runId` and a per-session
   `AbortController` live in `index.js` (`generate`). A newer run aborts the older
   one, and a stale result never reaches `applyTitle`. The Client also ignores a
@@ -147,6 +157,9 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
 - The cold-session rename path (`ctx.sessionController.rename`) has not been
   exercised on a session that is not currently open; live sessions use
   `ctx.sessionTitle.rename`.
+- Clicking AI rename in the running Desktop UI while a reply is still streaming
+  has not been observed directly; the folding, status probe, and generation
+  paths are covered by `tests/rename.test.mjs`.
 - Model behavior across providers is tested against the route a session actually
   used; a route whose provider has since been removed will surface as
   `provider-error`.
@@ -162,6 +175,7 @@ tooltip/aria-label, and the hover-card line spells the state out in words.
 | `icon.svg` | Original bundle artwork. |
 | `docs/DETAIL.md` | Detail-page copy. |
 | `docs/DETAIL.zh.md` | Chinese detail-page copy. |
+| `tests/rename.test.mjs` | Regression tests for turn folding, sampling, status, and generation (not packaged). |
 
 ## License
 

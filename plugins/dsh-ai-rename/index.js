@@ -24,7 +24,7 @@ import path from 'node:path';
 /** Namespace used for both routes. */
 const ROUTE = '/api/dsh-ai-rename';
 
-/** How many most-recent completed turns are always kept. */
+/** How many most-recent title-source turns are always kept. */
 const RECENT_COUNT = 3;
 /** How many additional turns are drawn at random from the older remainder. */
 const RANDOM_OLDER_COUNT = 2;
@@ -222,9 +222,9 @@ export function readTitleTurns(logSnapshot) {
 }
 
 /**
- * The hard sampling rule: last three completed turns plus two turns drawn at
+ * The hard sampling rule: last three title-source turns plus two turns drawn at
  * random from everything older. Exposed for direct unit testing.
- * @param turns - completed turns in log order.
+ * @param turns - title-source turns in log order.
  * @param random - injectable [0,1) source; defaults to Math.random.
  * @returns deduplicated turns in log order.
  */
