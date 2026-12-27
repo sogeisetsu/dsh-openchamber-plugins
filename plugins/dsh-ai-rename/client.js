@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
 				success: "Session renamed",
 				failed: "AI rename failed; the title was left unchanged.",
 				unavailable: "AI rename unavailable",
-				hintNoCompletedTurns: "No completed turns yet",
+				hintNoTurns: "No user messages yet",
 				hintNoModel: "No title model available",
 				hintNotFound: "Session not found",
 				hintFailed: "Temporarily unavailable",
@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
 				success: "会话已重命名",
 				failed: "AI 重命名失败，原标题未改动。",
 				unavailable: "暂不可用",
-				hintNoCompletedTurns: "还没有已完成的轮次",
+				hintNoTurns: "还没有可用于命名的消息",
 				hintNoModel: "没有可用的标题模型",
 				hintNotFound: "找不到该会话",
 				hintFailed: "暂时不可用",
@@ -154,7 +154,8 @@ window.__ModuleLoader__.load({
 		/** Graceful hint for a Host reason code. */
 		function hint(reason) {
 			switch (reason) {
-				case "no-completed-turns": return services.translate("hintNoCompletedTurns");
+				case "no-turns":
+				case "no-completed-turns": return services.translate("hintNoTurns");
 				case "no-model": return services.translate("hintNoModel");
 				case "not-found": return services.translate("hintNotFound");
 				case "generate-failed": return services.translate("hintGenerateFailed");
