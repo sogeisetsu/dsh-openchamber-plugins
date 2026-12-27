@@ -24,7 +24,7 @@
 
 | Bundle | 版本 | 变更 | 总体更新内容 |
 | --- | --- | --- | --- |
-| `dsh-ai-rename` | 0.2.13 | 0.2.8 → **0.2.13** | 1、修复 fenced 代码块标题误把开头代码围栏行当成标题；<br>2、locale 注册移入 `ctx.effect` 托管清理；<br>3、合并去重结果通知与槽位注册辅助函数，修正重试次数统计并清理死代码；<br>4、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
+| `dsh-ai-rename` | 0.2.14 | 0.2.8 → **0.2.14** | 1、AI 重命名现在可在回复仍在进行时使用刚发送的用户消息：末尾轮次只要已有用户或助手文本，不再需要 `turn/end`，状态探测与提示也同步接受该轮次；<br>2、修复 fenced 代码块标题误把开头代码围栏行当成标题；<br>3、locale 注册移入 `ctx.effect` 托管清理；<br>4、合并去重结果通知与槽位注册辅助函数，修正重试次数统计并清理死代码；<br>5、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
 | `dsh-collapse-long-user-messages` | 0.1.18 | 0.1.12 → **0.1.18** | 1、新增 `/goal` 命令气泡折叠（普通对话与 goal 续跑轮次均生效）；<br>2、修复省略号被重复测量导致每次重同步右移；<br>3、去重翻译器查找与 DOM 扫描记录；<br>4、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一并重绘折叠图标、MIT 页脚、审计清理。 |
 | `dsh-composer-draft-refine` | 0.5.3 | 0.1.1 → **0.5.3** | 1、新增改写风格设置（保守润色默认/扩展需求），按钮提示显示当前风格；<br>2、支持读取图片（当前草稿优先、最近人类消息随行，最多 2 张且不占文本预算）；<br>3、工具上下文按草稿匹配最近 8 轮，并附脱敏 `command:`/`path:` 调用信息；<br>4、提示约束禁止“最佳实践”式扩写，完善会话折叠、6000 字符预算、模型路由与最低 reasoning effort 选择；<br>5、上报上下文用量/截断/错误及可重试 `context-error`；<br>6、状态提示改为锚定按钮上方的半透明浮层，撤销/描述文案更新；<br>7、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
 | `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** | 1、新增“折叠全部文件夹”按钮（文件页头部与文件预览旁文件树搜索栏，位于隐藏文件眼睛按钮后），倒序折叠全部展开目录，无展开项时不动作且不提供展开全部；<br>2、修复 StrictMode 重放 effect 时 `aliveRef` 未重置；<br>3、共用两个眼睛图标的轮廓路径；<br>4、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
@@ -37,6 +37,9 @@
 | `dsh-style-switcher` | 1.19.5 | 1.9.7 → **1.19.5** | 1、以 IBM look 替换 Terminal look（Carbon 调色板、IBM Plex 字体、Fluent 风格设置面板、文本安全状态色），旧 `terminal` 选择回退默认；<br>2、Neon look 光晕漂移与路径随机化、浅色配色与内联代码 chip 修正，修复发送闪烁及 thinking 标题黑条/玻璃条/重叠；<br>3、字体选择 UI：每槽位一个选择器、连字支持实测、系统字体路由与子路径挂载修复、字体链展示、终端预览使用终端字体；<br>4、自定义字体与 DSH 字体设置解耦（接口/正文/标题/代码槽位 CSS-only，终端仍由 Settings 控制），自定义字体改为前置叠加而非替换；<br>5、标题字体拆分为正文标题与会话标题，增加会话标题字重控制和实时预览，迁移旧 v5 heading picks；<br>6、各 look 改用 per-slot 字体栈并在 CDN 加载未打包字体（中文等宽 Sarasa Mono SC、Noto Serif/Source Serif 500/600 等），替换/移除 TeX Gyre Heros、Nimbus Sans L、DM Sans 等，字体与美术资源整理到 `fonts/`、`artwork/`；<br>7、样式卡预览与拆分选择器圆点改由有效 token 表派生，修正 Claude/ZCode 暗色表面与引用色（Claude 右侧预览栏仅打开时 `#1c1c1b`、ZCode 对话 `#1b1b1b`），并刷新 DSH 0.4 host token 快照；<br>8、IBM look 补真实 IBM Plex Sans 700（Markdown h1–h3）、柔化浅色调色板/细线，并保留 Noto Sans SC 作为中文回退；<br>9、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
 | `dsh-summary-command` | 2.1.9 | 2.1.4 → **2.1.9** | 1、合并 `/summary` token 匹配器并预先编译命令正则；<br>2、移除冗余 `services.locale` 缓存字段并合并不可用/错误返回路径；<br>3、将 `/summary` 菜单图标改为本地内联 `SummaryGlyph` SVG，去掉对官方 primitives 包的运行时导入；<br>4、补充 token 匹配与安装/卸载/详情文档，并将 `engines.dsh` 下限对齐到 `>=0.3.0-rc.1`；<br>5、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
 
+- `dsh-ai-rename` 0.2.14 在回复结束前就能用刚发送的用户消息生成标题：
+  末尾轮次只要有用户或助手文本，就不必等 `turn/end`，因此模型仍在流式
+  输出时菜单动作不会再被禁用。
 - `dsh-style-switcher` 1.19.5 为 IBM 外观补上真正的 IBM Plex Sans 700（用于
   Markdown h1–h3）并柔化浅色配色：对话画布改为紧贴白色侧栏的 `#fafafa`，
   第 2/3 层降到 `#f4f4f4`/`#ebebeb`，浅色模式的细线与选中外观描边也更柔和。

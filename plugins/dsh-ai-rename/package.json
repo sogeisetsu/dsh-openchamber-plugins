@@ -1,9 +1,12 @@
 {
   "name": "dsh-ai-rename",
-  "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three completed turns plus two random older turns, then written back as a user rename.",
-  "version": "0.2.13",
+  "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three turns (including an in-progress turn once its user message is recorded) plus two random older turns, then written back as a user rename.",
+  "version": "0.2.14",
   "type": "module",
   "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/rename.test.mjs"
+  },
   "icon": "icon.svg",
   "exports": {
     ".": "./index.js",

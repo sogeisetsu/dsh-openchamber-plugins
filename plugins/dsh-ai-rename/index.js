@@ -24,7 +24,7 @@ import path from 'node:path';
 /** Namespace used for both routes. */
 const ROUTE = '/api/dsh-ai-rename';
 
-/** How many most-recent completed turns are always kept. */
+/** How many most-recent title-source turns are always kept. */
 const RECENT_COUNT = 3;
 /** How many additional turns are drawn at random from the older remainder. */
 const RANDOM_OLDER_COUNT = 2;
@@ -79,10 +79,11 @@ function languageInstruction(turns) {
 /** Title wording adapted from OpenChamber's `sessionTitle.ts` system prompt. */
 function systemPrompt(turns) {
   return [
-    'Create a concise title for an AI coding-assistant session from the supplied completed turns.',
+    'Create a concise title for an AI coding-assistant session from the supplied turns.',
     'Return only the title on one line: plain natural language, no quotes, prefix, explanation, Markdown, XML, paths or code.',
     `Use 2-4 words and at most ${MAX_TITLE_CHARS} characters.`,
     languageInstruction(turns),
+    'The latest turn may still be in progress; its user message is valid source material for the title.',
     'Do not start with a verb or an -ing form; name the work or subject instead of the action of naming it.',
     'Do not include file names, paths, function names, commit hashes, issue numbers or tool output.',
     'If the latest request is a closing step such as "commit and push" or "summarize", name the work that step advances, not the step itself.',
@@ -92,7 +93,7 @@ function systemPrompt(turns) {
 
 /** Reasons surfaced to the Client; also used as stable error codes. */
 const REASON = {
-  NO_TURNS: 'no-completed-turns',
+  NO_TURNS: 'no-turns',
   NO_MODEL: 'no-model',
   NOT_FOUND: 'not-found',
   TOKEN_LIMIT: 'token-limit',
@@ -173,12 +174,15 @@ function routeOf(data) {
 }
 
 /**
- * Fold raw session events into completed turns. A turn is complete only once a
- * `turn/end` closes it. Synthetic context messages are skipped.
+ * Fold raw session events into turns usable as title source. Turns closed by
+ * `turn/end` are included, and so is a trailing open turn that already carries
+ * user or assistant text: a user message is persisted once its reply starts,
+ * so it can name the session while that reply is still streaming. Synthetic
+ * context messages are skipped.
  * @param logSnapshot - value returned by `sessionQuery.readSession`.
  * @returns ordered turns plus the original event list for model-route lookup.
  */
-export function readCompletedTurns(logSnapshot) {
+export function readTitleTurns(logSnapshot) {
   const events = Array.isArray(logSnapshot?.events)
     ? logSnapshot.events
     : Array.isArray(logSnapshot?.snapshot?.events) ? logSnapshot.snapshot.events : [];
@@ -211,13 +215,16 @@ export function readCompletedTurns(logSnapshot) {
       current = undefined;
     }
   }
+  if (current !== undefined && (current.user !== '' || current.assistant !== '')) {
+    turns.push(current);
+  }
   return { turns, events };
 }
 
 /**
- * The hard sampling rule: last three completed turns plus two turns drawn at
+ * The hard sampling rule: last three title-source turns plus two turns drawn at
  * random from everything older. Exposed for direct unit testing.
- * @param turns - completed turns in log order.
+ * @param turns - title-source turns in log order.
  * @param random - injectable [0,1) source; defaults to Math.random.
  * @returns deduplicated turns in log order.
  */
@@ -253,7 +260,7 @@ function excerpt(text, limit = 1200) {
 function buildInput(turns, currentTitle) {
   return [
     `Current title: ${excerpt(currentTitle, 200) || '(none)'}`,
-    `Completed turns used for this title (${turns.length}): ${JSON.stringify(turns.map((turn, index) => ({
+    `Turns used for this title (${turns.length}): ${JSON.stringify(turns.map((turn, index) => ({
       index: index + 1,
       turn: turn.turn,
       user: excerpt(turn.user),
@@ -407,7 +414,7 @@ async function generate(ctx, sessionId, runId) {
   try {
     const log = await readSession(ctx, sessionId);
     if (log === undefined) return { ok: false, error: REASON.NOT_FOUND };
-    const { turns, events } = readCompletedTurns(log);
+    const { turns, events } = readTitleTurns(log);
     if (turns.length === 0) return { ok: false, error: REASON.NO_TURNS };
     const route = await resolveModel(ctx, events, turns);
     if (route === undefined) return { ok: false, error: REASON.NO_MODEL };
@@ -496,12 +503,12 @@ export function apply(ctx) {
       try {
         const log = await readSession(ctx, sessionId);
         if (log === undefined) return json({ available: false, reason: REASON.NOT_FOUND });
-        const { turns, events } = readCompletedTurns(log);
-        if (turns.length === 0) return json({ available: false, completedTurns: 0, reason: REASON.NO_TURNS });
+        const { turns, events } = readTitleTurns(log);
+        if (turns.length === 0) return json({ available: false, turns: 0, reason: REASON.NO_TURNS });
         const route = await resolveModel(ctx, events, turns);
         return json({
           available: route !== undefined,
-          completedTurns: turns.length,
+          turns: turns.length,
           ...route === undefined ? { reason: REASON.NO_MODEL } : { modelSource: route.source },
         });
       } catch (error) {
