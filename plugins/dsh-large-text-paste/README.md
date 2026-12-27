@@ -23,7 +23,7 @@ Paste plain text into the composer as usual.
 
 - **Small text** (≤ the configured character threshold and ≤ 25 lines):
   unchanged native paste. The default threshold is 2000 characters and is
-  configurable in General settings (500 / 1000 / 2000 / 5000).
+  configurable under **Settings → Interaction & shortcuts** (500 / 1000 / 2000 / 5000).
 - **Large text**: depends on the preference (below). With the default `Ask`,
   a small bar appears above the composer card:
 
@@ -83,7 +83,7 @@ drafts are not persisted across reloads.
 
 ## Setting
 
-**Settings → General → Large paste** (`settings.general.item`, order 30):
+**Settings → Interaction & shortcuts → Large paste** (`settings.general.group.interaction.item`, order 30):
 
 | Value | Behavior |
 | --- | --- |
@@ -98,13 +98,13 @@ persists across reloads and applies to the next paste immediately; no restart or
 reload is needed. Another window's change arrives through the `storage` event.
 The plugin writes no profile configuration and needs no Host round-trip.
 
-**Settings → General → Large-text threshold** (order 31, default 2000):
+**Settings → Interaction & shortcuts → Large-text threshold** (order 31, default 2000):
 
 | Value | Behavior |
 | --- | --- |
 | Over 500 / 1000 / 2000 / 5000 characters | A pasted block longer than this opens the choice bar — **or** longer than 25 lines, whichever comes first. |
 
-**Settings → General → Keep unsent attachments** (order 32, default on):
+**Settings → Session preferences → Keep unsent attachments** (`settings.general.group.display.item`, order 31, default on):
 
 | Value | Behavior |
 | --- | --- |
@@ -161,8 +161,8 @@ dismisses the bubble.
   `ctx.sessions.retain(sessionId, { source: "largeTextPasteDraft" })` reference.
   A module-level watcher on that Session's input state and Session snapshot
   releases the hold when the list empties, the Session is removed, or the plugin
-  unloads, so a send that settles after navigation also cleans up. The General
-  preference gates the hold; no Host code is involved.
+  unloads, so a send that settles after navigation also cleans up. The Session
+  preferences toggle gates the hold; no Host code is involved.
 
 ## Requirements and compatibility
 
@@ -256,7 +256,7 @@ downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1` (see
 ## Uninstall
 
 Disable or remove the bundle in **Settings → Plugins**. The overlay, the
-preview route, and the General row disappear; the only stored value is the
+preview route, and the settings rows disappear; the only stored value is the
 browser-local preference key above, which becomes inert and can be deleted
 manually. Already stored attachments stay in the DSH attachment store, as with
 any other attachment.

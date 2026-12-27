@@ -28,7 +28,7 @@ and icon:
   example `2m 5s` / `2分5秒`) beside the usage and clock facts, clickable to
   open a timing breakdown, plus a picture button that copies the closing
   answer as a PNG image.
-- `hide-message-feedback` adds a General setting that hides the like and
+- `hide-message-feedback` adds a Session preferences setting that hides the like and
   dislike buttons under assistant answers.
 - `markdown-table-linebreaks` renders literal `<br>`, `<br/>`, and `<br />`
   tags inside Markdown table cells in assistant replies and the right-sidebar
@@ -187,7 +187,7 @@ the clipboard.
 ### Hide like and dislike buttons
 
 The `hide-message-feedback` component exposes a row in
-**Settings → General → Message feedback buttons**. Ticking **Hide like and
+**Settings → Session preferences → Message feedback buttons**. Ticking **Hide like and
 dislike buttons** hides the thumbs-up and thumbs-down controls in assistant
 footers; turning it off restores them. The preference is stored in this
 browser profile's `localStorage`
@@ -251,7 +251,7 @@ inserted and restores any rewritten table-cell `<br>` text.
   hide-feedback preference in this browser profile's `localStorage`. The
   footer actions use the Chat `conversation.chat.assistant-actions` slot; a
   DSH version without that slot still gets the table buttons. The
-  hide-feedback component uses the `settings.general.item` slot; a DSH version
+  hide-feedback component uses the `settings.general.group.display.item` slot; a DSH version
   without it keeps the table and footer features.
 - The answer footer also subscribes to the Session binding's `eventSource`
   (through the Client `sessions` service, resolved lazily) to fold durable
@@ -298,7 +298,7 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs
 | `answer-export.js` | whole-answer DOM clone, style/font/image inlining, PNG render |
 | `table-toolbar.js` | table buttons, decoration, scanning and clicks |
 | `answer-footer.js` | answer duration breakdown and actions component |
-| `settings.js` | General-settings feedback row |
+| `settings.js` | Session-preferences feedback row |
 | `plugin.js` | DOM observer and module registration |
 
 `test-serializer.mjs` lifts the pure section out of the generated `client.js`

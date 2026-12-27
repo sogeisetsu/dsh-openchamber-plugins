@@ -22,11 +22,11 @@ the block only when it needs it.
 
 ## Settings
 
-- **Settings → General → Large paste**: `Ask every time` (default),
+- **Settings → Interaction & shortcuts → Large paste**: `Ask every time` (default),
   `Always attach as file`, or `Always paste inline` (never intercept).
-- **Large-text threshold**: 500 / 1000 / 2000 (default) / 5000 characters —
+- **Large-text threshold** (same group): 500 / 1000 / 2000 (default) / 5000 characters —
   or more than 25 lines, whichever comes first.
-- **Keep unsent attachments** (default on): keeps conversations with unsent
+- **Session preferences → Keep unsent attachments** (default on): keeps conversations with unsent
   paste-created attachments loaded in the background across navigation. The
   ⓘ button beside it explains the trade-off in place.
 

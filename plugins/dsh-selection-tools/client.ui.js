@@ -155,8 +155,210 @@ window.__ModuleLoader__.load({
 			['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
 		];
 
+		// Matches the shipped preference-row dropdown (dsh-client-ui-chat's
+		// PreferenceRow): a 36px selector pill with a chevron and a portalled
+		// Menu (4px padded translucent card, 34px check-marked rows). The host
+		// Menu primitive cannot be imported, so its markup, tokens, and keyboard
+		// model are copied here.
+		function createMenuSelect(classes) {
+			function ChevronDown() {
+				return h(
+					'svg',
+					{
+						width: 14, height: 14, viewBox: '1 1 14 14', fill: 'none', strokeWidth: 1,
+						'aria-hidden': 'true', className: classes.chevron,
+					},
+					h('path', {
+						d: 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6',
+						stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+					}));
+			}
+			function Check() {
+				return h(
+					'svg',
+					{
+						width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', strokeWidth: 1,
+						'aria-hidden': 'true', className: classes.check,
+					},
+					h('path', {
+						d: 'M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4',
+						stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+					}));
+			}
+			return function MenuSelect({ value, options, onChange, ariaLabel, disabled, className }) {
+				const [open, setOpen] = React.useState(false);
+				const buttonRef = React.useRef(null);
+				const menuRef = React.useRef(null);
+				const menuId = React.useId();
+				const selected = value === undefined || value === null ? '' : String(value);
+				const current = options.find((option) => String(option.value) === selected);
+
+				const close = (returnFocus) => {
+					setOpen(false);
+					if (returnFocus && buttonRef.current !== null) buttonRef.current.focus({ preventScroll: true });
+				};
+				const pick = (next) => {
+					// PreferenceRow restores selector focus before publishing the value.
+					if (buttonRef.current !== null) buttonRef.current.focus({ preventScroll: true });
+					setOpen(false);
+					if (String(next) !== selected) onChange(next);
+				};
+				const place = () => {
+					const button = buttonRef.current;
+					const menu = menuRef.current;
+					if (button === null || menu === null || typeof window === 'undefined') return;
+					const anchor = button.getBoundingClientRect();
+					const rect = menu.getBoundingClientRect();
+					const margin = 12;
+					const gap = 4;
+					const width = Math.min(rect.width, window.innerWidth - margin * 2);
+					const height = Math.min(rect.height, window.innerHeight - margin * 2);
+					const left = Math.max(margin, Math.min(anchor.right - width, window.innerWidth - margin - width));
+					let top = anchor.bottom + gap;
+					if (top + height > window.innerHeight - margin) {
+						const above = anchor.top - gap - height;
+						top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - height);
+					}
+					menu.style.left = left + 'px';
+					menu.style.top = top + 'px';
+					menu.style.visibility = 'visible';
+				};
+
+				React.useLayoutEffect(() => {
+					if (!open) return undefined;
+					const menu = menuRef.current;
+					if (menu === null) return undefined;
+					place();
+					const first = menu.querySelector('[role="menuitem"]');
+					if (first !== null && typeof first.focus === 'function') first.focus({ preventScroll: true });
+					window.addEventListener('resize', place);
+					window.addEventListener('scroll', place, true);
+					const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+					if (observer !== null) observer.observe(menu);
+					return () => {
+						window.removeEventListener('resize', place);
+						window.removeEventListener('scroll', place, true);
+						if (observer !== null) observer.disconnect();
+					};
+				}, [open]);
+
+				React.useEffect(() => {
+					if (!open) return undefined;
+					const onPointerDown = (event) => {
+						const target = event.target;
+						if (target instanceof Node) {
+							if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
+							if (menuRef.current !== null && menuRef.current.contains(target)) return;
+						}
+						close(false);
+					};
+					const onKeyDown = (event) => {
+						if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+						const menu = menuRef.current;
+						if (menu === null) return;
+						const items = Array.from(menu.querySelectorAll('[role="menuitem"]:not(:disabled)'));
+						const focused = document.activeElement;
+						const inMenu = focused instanceof Element && menu.contains(focused);
+						const onAnchor = focused === buttonRef.current;
+						if (!inMenu && !onAnchor) return;
+						if (event.key === 'Escape' && !event.shiftKey) {
+							event.preventDefault();
+							close(true);
+							return;
+						}
+						if (event.key === 'Tab') {
+							if (event.shiftKey) {
+								event.preventDefault();
+								close(true);
+								return;
+							}
+							if (inMenu && focused instanceof HTMLButtonElement) {
+								event.preventDefault();
+								focused.click();
+								return;
+							}
+							if (onAnchor && items.length > 0) {
+								event.preventDefault();
+								items[0].focus({ preventScroll: true });
+							}
+							return;
+						}
+						if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+						if (items.length === 0) return;
+						event.preventDefault();
+						let next;
+						if (event.key === 'Home') next = 0;
+						else if (event.key === 'End') next = items.length - 1;
+						else {
+							const index = items.indexOf(focused);
+							if (index < 0) next = event.key === 'ArrowDown' ? 0 : items.length - 1;
+							else next = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+						}
+						items[next].focus({ preventScroll: true });
+					};
+					document.addEventListener('pointerdown', onPointerDown);
+					document.addEventListener('keydown', onKeyDown);
+					return () => {
+						document.removeEventListener('pointerdown', onPointerDown);
+						document.removeEventListener('keydown', onKeyDown);
+					};
+				}, [open]);
+
+				const menu = open ? h(
+					'div',
+					{
+						ref: menuRef, id: menuId, role: 'menu', className: classes.menu,
+						'aria-label': ariaLabel,
+						style: { left: '0px', top: '0px', visibility: 'hidden' },
+					},
+					options.map((option) => {
+						const selectedOption = String(option.value) === selected;
+						return h(
+							'button',
+							{
+								key: String(option.value), type: 'button', role: 'menuitem',
+								className: classes.item, disabled: option.disabled === true,
+								onClick: () => pick(option.value),
+							},
+							h('span', { className: classes.label }, option.label),
+							selectedOption ? h(Check) : null);
+					})) : null;
+
+				return h(
+					React.Fragment,
+					null,
+					h(
+						'button',
+						{
+							ref: buttonRef, type: 'button',
+							className: classes.button + (className ? ' ' + className : ''),
+							disabled: disabled === true,
+							'aria-label': ariaLabel,
+							'aria-haspopup': 'menu',
+							'aria-expanded': open ? 'true' : 'false',
+							'aria-controls': open ? menuId : undefined,
+							onClick: () => setOpen((value) => !value),
+						},
+						current !== undefined ? current.label : selected,
+						h(ChevronDown)),
+					menu !== null && createPortal !== null && typeof document !== 'undefined' && document.body
+						? createPortal(menu, document.body)
+						: menu);
+			};
+		}
+
+		const MenuSelect = createMenuSelect({
+			button: 'sr-select',
+			chevron: 'sr-select-chevron',
+			menu: 'sr-select-menu',
+			item: 'sr-select-item',
+			label: 'sr-select-item-label',
+			check: 'sr-select-item-check',
+		});
+
 		/** Values the settings page, the card and the AI block render with. */
 		const SHARED = {
+			MenuSelect,
 			card: {
 				background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)',
 				borderRadius: 10, boxShadow: 'var(--dsw-elevation-panel)', boxSizing: 'border-box',
@@ -811,9 +1013,13 @@ window.__ModuleLoader__.load({
 					h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 10 } }, api.t('settings.title')),
 					h('div', { key: 'quoteMode', style: rowStyle },
 						label('settings.quoteMode'),
-						h('select', { className: 'sr-select', value: settings.quoteMode ?? 'comment', onChange: change('quoteMode') },
-							[['comment', api.t('settings.quoteModeComment')], ['native', api.t('settings.quoteModeNative')]]
-								.map(([value, text]) => h('option', { key: value, value }, text))),
+						h(MenuSelect, {
+							value: settings.quoteMode ?? 'comment',
+							options: [['comment', api.t('settings.quoteModeComment')], ['native', api.t('settings.quoteModeNative')]]
+								.map(([value, text]) => ({ value, label: text })),
+							ariaLabel: api.t('settings.quoteMode'),
+							onChange: (value) => api.updateSettings({ quoteMode: value }),
+						}),
 						h(Info, { note: 'settings.quoteModeNote' })),
 					h('div', { key: 'translateEnabled', style: rowStyle },
 						label('settings.translateEnabled'),
@@ -823,8 +1029,12 @@ window.__ModuleLoader__.load({
 						h('div', { style: { ...muted, fontSize: 11, fontWeight: 600, margin: '10px 0 2px' } }, api.t('settings.groupTranslate')),
 						rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
 							label(labelKey),
-							h('select', { className: 'sr-select', value: settings[field], onChange: change(field) },
-								options.map(([value, text]) => h('option', { key: value, value }, text))))),
+							h(MenuSelect, {
+								value: settings[field],
+								options: options.map(([value, text]) => ({ value, label: text })),
+								ariaLabel: api.t(labelKey),
+								onChange: (value) => api.updateSettings({ [field]: value }),
+							}))),
 						toggle('settings.dict', 'offlineDict'),
 						h('div', { key: 'aiTranslate', style: rowStyle },
 							label('settings.ai'),

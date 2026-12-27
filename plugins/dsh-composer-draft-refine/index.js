@@ -63,7 +63,7 @@ export const REASON = {
   CONTEXT_ERROR: 'context-error',
 };
 
-/** Rewrite styles selectable from the General settings row. */
+/** Rewrite styles selectable from the Interaction & shortcuts settings row. */
 export const ENHANCE_MODES = ['polish', 'expand'];
 /** Default style: conservative polish, matching the pre-mode behaviour. */
 export const DEFAULT_MODE = 'polish';

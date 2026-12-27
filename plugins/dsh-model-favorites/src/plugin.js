@@ -134,12 +134,12 @@
           });
         });
 
-        ctx.slots.inject('settings.general.item', () => {
+        ctx.slots.inject('settings.general.group.display.item', () => {
           try {
             return ctx.slots.register({
-              name: 'settings.general.item',
+              name: 'settings.general.group.display.item',
               id: 'model-favorites-remember-effort',
-              order: 33
+              order: 32
             }, EffortMemorySetting);
           } catch (error) {
             try { console.error('[dsh-model-favorites] settings row registration failed:', error); } catch { /* ignore */ }

@@ -342,11 +342,13 @@ geometry of every look into one shape and contradicted the point of the panel.
 The Fluent character therefore lives in the material, depth, motion and spacing,
 none of which fight the look.
 
-Two things are intentionally left alone: the shared ⓘ control follows the
-shipped Information button (ghost 20 px button, the 11 px info glyph, portalled
-tooltip bubble with a 300 ms hover delay and click-to-pin), and native
-`<select>` / checkbox controls keep their host styling with an explicit
-`background` and `color` so they stay readable in dark mode.
+The shared ⓘ control and the font-weight dropdowns follow the shipped controls:
+the ⓘ follows the Information button (ghost 20 px button, the 11 px info glyph,
+portalled tooltip bubble with a 300 ms hover delay and click-to-pin), and the
+selectors match the preference-row pill and portalled Menu (36 px pill,
+translucent card, 34 px check-marked rows). Native checkbox controls keep their
+host styling with an explicit `background` and `color` so they stay readable in
+dark mode.
 
 ## Source layout and the generated bundle
 

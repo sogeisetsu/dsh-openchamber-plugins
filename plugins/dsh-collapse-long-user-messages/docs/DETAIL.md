@@ -9,7 +9,7 @@ plain chat or while a goal is active and its continuation rounds run.
 
 ## Usage
 
-- **Settings → General → Long user messages**: turn the feature on with
+- **Settings → Session preferences → Long user messages**: turn the feature on with
   **Enable** and choose **Lines** from 2 to 10. The same number is both the
   trigger and the folded height; the default `2` keeps the original behaviour.
   A small ⓘ button beside the selector explains the rule in place.

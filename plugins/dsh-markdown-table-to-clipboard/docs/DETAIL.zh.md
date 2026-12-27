@@ -50,7 +50,7 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
   渲染后的文本节点是换行的来源：把表格复制为 Markdown 时会在对应单元格里写回
   `<br>`，表格 PNG 在换行处开始新行，复制出的回答图片会把换行展开成真正的
   `<br>` 元素。卸载 bundle 后恢复字面标记。
-- **设置 → 通用 → 回答的点赞与点踩** 提供「隐藏点赞和点踩按钮」选项，用来
+- **设置 → 会话偏好 → 回答的点赞与点踩** 提供「隐藏点赞和点踩按钮」选项，用来
   隐藏回答页脚里的点赞/点踩控件。偏好保存在当前浏览器配置的
   `localStorage`（`dsh.markdown-table-to-clipboard.hide-feedback.v1`），
   修改后立即生效，默认不隐藏。
@@ -105,7 +105,7 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
   回退到 Chat 快照的计时与用量。DSH 升级若移除该插槽，表格按钮仍可用，只是不再
   显示页脚操作；若改名 `eventSource` 则软失败回退到快照计时。
 - 插件包声明了组件行 `hide-message-feedback`，在浏览器半注册
-  `settings.general.item` 设置项。它的 Host 模块和第一个组件一样是空壳；
+  `settings.general.group.display.item` 设置项。它的 Host 模块和第一个组件一样是空壳；
   禁用这一行会移除组件条目，但客户端半仍持有该偏好。
 - 插件包一共声明四个组件行：`markdown-table-to-clipboard`（表格复制）、
   `answer-footer`（用时、明细与回答图片）、`hide-message-feedback`

@@ -7,7 +7,7 @@ place and the button becomes Undo.
 
 - The draft is never sent as a message. The rewrite runs as an invisible
   auxiliary model call whose only output is the replacement text.
-- Choose the rewrite style under **Settings → General → Draft refinement
+- Choose the rewrite style under **Settings → Interaction & shortcuts → Draft refinement
   style**: *Conservative polish* (default) only clarifies what the draft
   already says; *Expand requirements* fills in task-relevant scope,
   execution requirements and expected output. The style is sent with the

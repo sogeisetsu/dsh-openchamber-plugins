@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
 
 		function createCard(api, cardStore, shared, ai) {
 			const { card, muted, divider, body } = shared;
-			const { TARGETS } = shared;
+			const { TARGETS, MenuSelect } = shared;
 			const { useAiTranslation, AiSection, AiButton } = ai;
 			const section = { borderTop: divider, marginTop: 10, paddingTop: 10 };
 			const footer = { alignItems: 'center', borderTop: divider, display: 'flex', gap: 8, marginTop: 10, paddingTop: 8, userSelect: 'none' };
@@ -210,8 +210,7 @@ window.__ModuleLoader__.load({
 				const sameAsSource = complete && mergedText.trim() === payload.text.trim();
 				const engines = [...new Set(ordered.map((item) => engineLabel(item.route)).filter(Boolean))];
 
-				const changeTarget = (event) => {
-					const next = event.target.value;
+				const changeTarget = (next) => {
 					setTarget(next);
 					setCopied(false);
 					resetAi();
@@ -232,13 +231,15 @@ window.__ModuleLoader__.load({
 						h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
 							h('span', { style: muted }, api.t('card.translation')),
 							h('span', { style: { flex: 1 } }),
-							h('select', {
-								className: 'sr-select', value: target, onChange: changeTarget,
-								// Keep the target editable while machine translation runs: changing it
-								// restarts machine translation, and AI translation can use the new target
-								// without waiting for a stalled endpoint to time out.
-								'aria-label': api.t('card.target'),
-							}, TARGETS.map(([value, text]) => h('option', { key: value, value }, text))),
+							// Keep the target editable while machine translation runs: changing it
+							// restarts machine translation, and AI translation can use the new target
+							// without waiting for a stalled endpoint to time out.
+							h(MenuSelect, {
+								value: target,
+								options: TARGETS.map(([value, text]) => ({ value, label: text })),
+								ariaLabel: api.t('card.target'),
+								onChange: changeTarget,
+							}),
 							h('button', {
 								type: 'button', className: 'sr-btn sr-btn-primary',
 								onClick: copy, disabled: busy || ordered.length === 0,
