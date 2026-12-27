@@ -173,9 +173,12 @@ dismisses the bubble.
 - The Client sessions service (`ctx.sessions.retain`) for the unsent-draft
   keep-alive; it is feature-detected, and a build without it simply keeps DSH's
   default navigation behavior.
-- Verified against DSH `0.2.2-rc.3`. Re-checked live on `0.2.2-rc.5`: the shared
-  ⓘ marker opens and dismisses as documented and keeps a visible keyboard focus
-  ring.
+- Verified against DSH `0.2.2-rc.3`; earlier builds checked the shared ⓘ marker
+  live on `0.2.2-rc.5` (opens and dismisses as documented, visible keyboard
+  focus ring). The marker now follows the shipped Information button: a ghost
+  20px button with the host info glyph and a portalled tooltip bubble that opens
+  after a 300ms hover or on keyboard focus, pins on click, and closes on Escape,
+  Tab, or an outside press.
 
 The Host half changed with the preview feature (version `0.2.0`) and again with
 the stricter read cap in `0.3.2`; version `0.3.0`–`0.3.1` are Client-only. After

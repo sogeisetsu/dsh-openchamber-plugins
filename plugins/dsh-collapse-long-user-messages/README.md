@@ -27,8 +27,9 @@ what was sent to the model or stored in the Session.
 - Choose **Lines** from 2 to 10. The same number is both the trigger and the
   folded height: a message longer than `N` lines is shown as `N` lines. The
   default is `2`, which keeps the original behaviour. The small **ⓘ** button
-  beside the selector explains that rule in place: hover or focus previews it,
-  a click pins it, and Escape or an outside press closes it.
+  beside the selector explains that rule in place: hovering for 300ms or
+  keyboard-focusing it shows the host-styled tooltip, a click pins it, and a
+  second click, Escape, Tab, or an outside press closes it.
 - A durable user message that overflows is shown folded, with `Show more`
   (English) or `展开` (Chinese).
 - A steering message that overflows is folded the same way. This includes the
@@ -65,7 +66,8 @@ what was sent to the model or stored in the Session.
 - Verified against DSH `0.2.2-rc.3`. Re-checked on `0.2.2-rc.5` (2026-12-12):
   settled user rows and steering rows (`/plan` prompts) both clamp to the
   configured lines, and the Show more / Show less control renders and toggles.
-  The shared ⓘ marker and its keyboard focus ring were checked live there too.
+  An earlier build's shared ⓘ marker and its keyboard focus ring were checked
+  live there too.
 - `0.1.10` adapts the clamp to DSH `0.3.0-rc.1`, which renders the user text
   through the `conversation.user.text` factory: its slot anchor is the bubble's
   direct `span` but carries an **inline** `style="display:contents"`, and an
