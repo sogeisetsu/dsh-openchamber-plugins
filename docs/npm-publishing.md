@@ -44,7 +44,7 @@ trusted publishing (no stored token).
   `npm trust github ... --allow-publish`, npm >= 11.15); that CLI path
   also requires an interactive account 2FA challenge. The earlier
   bootstrap used a 2FA-bypassing `NPM_TOKEN` secret; that path is
-  obsolete once OIDC is verified and the secret is removed then.
+  obsolete and the secret has been deleted now that OIDC is verified.
 - **First-publish shape.** Scoped packages default to restricted
   access on npm, so the scoped bundle declares
   `publishConfig.access: public` (and the script passes
@@ -101,15 +101,26 @@ trusted publishing (no stored token).
   `EOTP`, so a 2FA-bypassing `NPM_TOKEN` then published the first
   version of every package (each package now lists `0.0.0-stage` from
   the name-claim step plus that published version). Both bootstrap
-  tokens appeared in conversation and must be treated as compromised;
-  they still need to be revoked on npmjs.com. The `NPM_TOKEN` GitHub
-  secret is removed once the OIDC path is verified.
-- Trusted publishers (2026-12-28): each package needs a GitHub Actions
-  entry for `sogeisetsu/dsh-openchamber-plugins` and
+  tokens appeared in conversation and are treated as compromised: the
+  `github-actions-publish` token (id `6fda25`) is still active and must
+  be revoked on npmjs.com (`npm token revoke` also needs an interactive
+  2FA challenge). The `NPM_TOKEN` GitHub secret has been deleted.
+- Trusted publishers (2026-12-27/28): each package needs a GitHub
+  Actions entry for `sogeisetsu/dsh-openchamber-plugins` and
   `publish-npm.yml`, with direct `npm publish` allowed and no
   environment; saving one requires an interactive security-key 2FA
-  challenge. `publish-npm.yml` on `main` has no stored npm token;
-  authentication is `id-token: write` OIDC only.
-- Verification publish: pending at commit time; triggered on `main` with
-  `gh workflow run publish-npm.yml`, then checked with `npm view` for
-  the twelve versions and provenance.
+  challenge. Nine of twelve entries were added and validated by their
+  first OIDC publish; `dsh-selection-tools`, `dsh-style-switcher`, and
+  `dsh-summary-command` still need entries. `publish-npm.yml` on `main`
+  has no stored npm token; authentication is `id-token: write` OIDC only.
+- Verification publish (2026-12-27, run `52180752401`):
+  `gh workflow run publish-npm.yml` on `main` published nine bundles at
+  their current versions through OIDC, with provenance (`_npmUser` is
+  `GitHub Actions`): `dsh-ai-rename@0.2.14`,
+  `dsh-collapse-long-user-messages@0.1.20`,
+  `dsh-composer-draft-refine@0.5.4`, `dsh-files-show-hidden@0.2.1`,
+  `dsh-git-operations@2.9.7`, `dsh-large-text-paste@0.4.14`,
+  `dsh-markdown-table-to-clipboard@0.6.1`,
+  `@sogeisetsu/dsh-mermaid@1.1.3`, `dsh-model-favorites@2.4.20`. The
+  remaining three failed with E404 because they had no trusted
+  publisher; a re-run after adding those entries publishes only them.
