@@ -4,7 +4,7 @@
 
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated visual looks for the whole DeepSeek Harness interface, independent light
-and dark picks, thirteen bundled SIL OFL 1.1 webfont files across eight
+and dark picks, fourteen bundled SIL OFL 1.1 webfont files across eight
 families, open-source look fonts fetched from public CDNs on demand, and a
 five-slot CSS-only font override (interface chrome, conversation body, body
 headings, session title, and code and tools) that takes a single family per
@@ -183,9 +183,18 @@ the sidebar terminal remains theirs.
       list Chinese families. A `cjk` value stored by an older version still
       applies; there is just no control for it. The code slot still filters to
       families built for it.
-    - IBM Plex Sans ships three weights (400/500/600). The `ibm` look is built on
-      it and the host draws headings at 600, so a 400-only family would have been
-      synthesised into a fake bold on every heading in that look.
+    - IBM Plex Sans ships four weights (400/500/600/700). The `ibm` look is built
+      on it: the host draws headings at 600, and its Markdown h1-h3 tokens ask
+      for 700, so the 700 face keeps those headings distinct from h4 and strong
+      text. Chinese text keeps Noto Sans SC as its first fallback; IBM Plex Sans
+      SC's Regular strokes read too light beside the bundled Latin Plex at UI
+      sizes. The light `ibm` canvas sits just
+      below the white sidebar (`#fafafa` instead of the darker `#f4f4f4` grey
+      step), and the rest of its grey ladder is softened too: layers 2/3 are
+      `#f4f4f4` and `#ebebeb` instead of `#e0e0e0`/`#c6c6c6`, and the mode's
+      optional `lines` plus `appearanceSelectedBorder` fields lower the border
+      hairlines and the selected-appearance outline so white controls no longer
+      sit as harsh blocks on the settings panel.
     - All five slots are CSS-only, under `html[data-dsh-fonts]`. The interface
       face writes `--dsw-font-family` on `body`; the conversation body re-states
       its family on `[data-message-bubble]` and on the assistant Markdown root

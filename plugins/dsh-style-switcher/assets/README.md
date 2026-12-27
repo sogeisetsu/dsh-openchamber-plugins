@@ -19,6 +19,7 @@ served (to the page only) by the Host half at
 | `fonts/ibm-plex-sans-400.woff2` | IBM Plex Sans 400 | `@fontsource/ibm-plex-sans@5.2.5` | 22,588 |
 | `fonts/ibm-plex-sans-500.woff2` | IBM Plex Sans 500 | `@fontsource/ibm-plex-sans@5.2.5` | 24,184 |
 | `fonts/ibm-plex-sans-600.woff2` | IBM Plex Sans 600 | `@fontsource/ibm-plex-sans@5.2.5` | 24,252 |
+| `fonts/ibm-plex-sans-700.woff2` | IBM Plex Sans 700 | `@fontsource/ibm-plex-sans@5.2.5` | 22,832 |
 | `fonts/jetbrains-mono-400.woff2` | JetBrains Mono 400 | `@fontsource/jetbrains-mono@5.2.5` | 21,168 |
 | `fonts/fira-code-400.woff2` | Fira Code 400 | `@fontsource/fira-code@5.2.5` | 23,352 |
 | `fonts/ibm-plex-mono-400.woff2` | IBM Plex Mono 400 | `@fontsource/ibm-plex-mono@5.2.5` | 14,812 |
@@ -27,9 +28,11 @@ The licence texts are in `licenses/<package>-OFL.txt`. `Cascadia Code` and
 `Consolas` are offered by the picker through the system font family name; they
 are not bundled.
 
-IBM Plex Sans ships three weights (400/500/600) because the `ibm` look is built
-on it and the host draws headings at 600: a 400-only family would have been
-synthesised into a fake bold on every heading in that look.
+IBM Plex Sans ships four weights (400/500/600/700) because the `ibm` look is
+built on it: the host draws headings at 600, and its Markdown h1-h3 tokens ask
+for 700, which a three-weight family would collapse onto 600. The look's Chinese
+text stays on the bundled Noto Sans SC; IBM Plex Sans SC's Regular strokes read
+too light at UI text sizes.
 
 Inter ships 400/500/600 for the same reason: the Claude look uses Inter when
 Anthropic Sans is not installed, and headings and strong labels should not be

@@ -74,6 +74,14 @@ expect(claudeDark['--dsw-alias-bg-base'] === '#151515', 'Claude dark chrome must
 expect(claudeDark['--dshss-conversation-bg'] === '#1c1c1b', 'Claude dark conversation must stay #1c1c1b')
 expect(claudeDark['--dsw-specific-sidebar-fill'] === '#111111', 'Claude dark left sidebar must stay #111111')
 
+const ibm = byId('ibm')
+const ibmLight = modeTokens(ibm, ibm.light)
+expect(ibmLight['--dsw-alias-bg-base'] === '#fafafa', 'IBM light canvas must stay #fafafa')
+expect(ibmLight['--dsw-specific-sidebar-fill'] === '#ffffff', 'IBM light sidebar must stay #ffffff')
+expect(ibmLight['--dsw-alias-bg-layer-2'] === '#f4f4f4', 'IBM light layer 2 must stay #f4f4f4')
+expect(ibmLight['--dsw-alias-bg-layer-3'] === '#ebebeb', 'IBM light layer 3 must stay #ebebeb')
+expect(ibmLight['--dsw-alias-appearance-selected-border'] === '#8d8d8d', 'IBM light selected-appearance outline must stay #8d8d8d')
+
 const zcode = byId('zcode')
 const zcodeLight = modeTokens(zcode, zcode.light)
 const zcodeDark = modeTokens(zcode, zcode.dark)

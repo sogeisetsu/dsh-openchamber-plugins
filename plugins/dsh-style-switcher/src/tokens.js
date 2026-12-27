@@ -49,10 +49,22 @@
       const link = mode.link || accent;
       const tooltipBg = mode.tooltipBg || (mode.dark ? mix(bg, ink, 0.24) : mix(ink, '#000000', 0.12));
       const toastBg = mode.dark ? surface3 : mix(ink, '#000000', 0.06);
-      const line1 = alpha(ink, 0.06);
-      const line2 = alpha(ink, 0.1);
-      const line3 = alpha(ink, 0.16);
-      const line4 = alpha(ink, 0.22);
+      // A look may soften its hairline ladder with four ink-alpha strengths
+      // for border-l1..l4. The IBM light mode uses a gentler set so controls
+      // and row dividers do not draw hard lines on its near-white surfaces.
+      const lineWeights = Array.isArray(mode.lines) && mode.lines.length === 4
+        && mode.lines.every(function (value) { return typeof value === 'number' && value >= 0 && value <= 1; })
+        ? mode.lines
+        : [0.06, 0.10, 0.16, 0.22];
+      const line1 = alpha(ink, lineWeights[0]);
+      const line2 = alpha(ink, lineWeights[1]);
+      const line3 = alpha(ink, lineWeights[2]);
+      const line4 = alpha(ink, lineWeights[3]);
+      // The host paints the selected appearance tile with its static blue-grey
+      // outline; a look may name a softer one that suits its own grey ladder.
+      if (typeof mode.appearanceSelectedBorder === 'string' && mode.appearanceSelectedBorder !== '') {
+        put('--dsw-alias-appearance-selected-border', mode.appearanceSelectedBorder);
+      }
 
       // Surfaces.
       put('--dsw-alias-bg-base', bg);

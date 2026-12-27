@@ -10,7 +10,7 @@
      *   system:<family>  an installed family, or a typed family name       *
      * ------------------------------------------------------------------ */
 
-    const FONT_FACE_VERSION = '1.8.0';
+    const FONT_FACE_VERSION = '1.9.0';
     const ASSET_VERSION = '1.4.6';
 
     const FONT_FACES = [
@@ -24,9 +24,12 @@
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-400.woff2', weight: 400 },
       // The headings role draws at weight 600, and a 400-only family would be
       // synthesised into a fake bold. The `ibm` look is built on IBM Plex Sans,
-      // so it carries the real SemiBold steps instead.
+      // so it carries the real Medium/SemiBold steps instead. Bold 700 serves
+      // the host's Markdown h1-h3 tokens (weight 700), keeping them distinct
+      // from h4 and strong text at 600.
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-500.woff2', weight: 500 },
       { family: 'IBM Plex Sans', file: 'ibm-plex-sans-600.woff2', weight: 600 },
+      { family: 'IBM Plex Sans', file: 'ibm-plex-sans-700.woff2', weight: 700 },
       { family: 'JetBrains Mono', file: 'jetbrains-mono-400.woff2', weight: 400 },
       { family: 'Fira Code', file: 'fira-code-400.woff2', weight: 400 },
       { family: 'IBM Plex Mono', file: 'ibm-plex-mono-400.woff2', weight: 400 },
