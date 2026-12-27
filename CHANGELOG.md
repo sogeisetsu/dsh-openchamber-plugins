@@ -49,7 +49,7 @@ Not in any `v*` tag yet.
   and `<br />` tags inside Markdown table cells in assistant replies and the
   right-sidebar Markdown preview as line breaks. It skips inline code,
   preformatted text, buttons, and the plugin's own toolbar; restores the
-  literal text on cleanup; copies table cells back as `<br>`; and splits table
+  rewritten text exactly on cleanup; copies table cells back as `<br>`; and splits table
   PNG and copied-answer image output at the breaks. The bundle now declares
   four component rows.
 - All twelve bundles bump a patch version for the DSH 0.4.0 compatibility

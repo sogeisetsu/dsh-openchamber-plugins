@@ -41,7 +41,7 @@
 - `dsh-markdown-table-to-clipboard` 0.6.0 新增 `markdown-table-linebreaks`
   组件，把助手回复和侧边栏 Markdown 预览里表格单元格中的字面 `<br>`、`<br/>`
   与 `<br />` 标记渲染为换行。它会跳过行内代码、预格式化文本、按钮和插件自己的
-  工具条；清理时恢复字面文本；把单元格复制为 Markdown 时写回 `<br>`；并在表格
+  工具条；清理时精确恢复被改写的文本；把单元格复制为 Markdown 时写回 `<br>`；并在表格
   PNG 与复制出的回答图片里按换行拆行。插件包现在声明四个组件行。
 - 全部 12 个 bundle 为 DSH 0.4.0 兼容元数据更新做 patch 版本号提升：
   `engines.dsh` 迁到每个 manifest 的顶层（原先嵌套在 DSH 不读的 `dsh.engines`

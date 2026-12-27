@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Markdown table cell line breaks",
-    "description": "Renders literal <br> tags inside Markdown table cells in assistant replies and the right-sidebar Markdown preview as line breaks, and keeps those breaks when copying the table or exporting it as an image."
+    "description": "Renders literal <br> tags inside Markdown table cells in assistant replies and the right-sidebar Markdown preview as line breaks, keeps those breaks when copying the table or exporting it as an image, and leaves inline code and preformatted text literal."
   }
 }

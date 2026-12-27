@@ -68,7 +68,7 @@ and the plugin's own toolbar keep the tag literal.
   multiple lines. The rendered text node becomes the source of truth for the
   line breaks: copying the table as Markdown writes `<br>` back into that cell,
   table PNG rows draw the break, and the copied answer image expands it into a
-  real `<br>` element. Disabling the plugin restores the literal tag.
+  real `<br>` element. Unloading the bundle restores the literal tag.
 - **Settings → General → Message feedback buttons** offers **Hide like and
   dislike buttons**, which hides the like/dislike controls in assistant
   footers. The preference lives in this browser profile's `localStorage`
@@ -109,7 +109,7 @@ and the plugin's own toolbar keep the tag literal.
   replies and the sidebar Markdown preview. The table-copy toolbar never moves
   or rewrites shipped nodes; the line-break component rewrites only literal
   `<br>` text inside scoped table cells, marks those cells, and restores the
-  literal text on cleanup.
+  exact rewritten text values on cleanup.
 - There is no public table slot in the shipped Chat contracts, so the plugin
   relies on the assistant row seam (`data-chat-flow-kind="assistant-step"`,
   excluding reasoning seats) and the sidebar Markdown preview body wrapper
@@ -120,8 +120,11 @@ and the plugin's own toolbar keep the tag literal.
   is a DOM post-process, not an HTML parser: only literal `<br>`, `<br/>`,
   and `<br />` in table-cell text nodes are recognized, with `code`, `pre`,
   buttons, scripts/styles, and the plugin's toolbar skipped. Marked cells use
-  `white-space: pre-line`; cleanup removes the marker and restores literal
-  `<br>` text. A future DSH table-level Markdown hook can replace this pass.
+  `white-space: pre-line`; cleanup removes the marker and restores the exact
+  rewritten text values. DSH puts raw HTML and decoded entities in the same
+  literal text node, so `&lt;br&gt;` is also treated as `<br>`; inline code and
+  preformatted text are the supported ways to keep the tag visible. A future
+  DSH table-level Markdown hook can replace this pass.
 - Not the same as the community `dsh-table-copy` (hover toolbar on every
   Markdown table, Markdown + PNG image export) or `dsh-plugin-table-zoom`
   (oversized-table preview popup): this plugin decorates assistant replies
@@ -148,6 +151,10 @@ and the plugin's own toolbar keep the tag literal.
   setting), and `markdown-table-linebreaks` (table-cell line breaks). Each
   subpath row exports its own locale display metadata and icon so the Plugins
   page shows a title and description for every row.
+- The `markdown-table-linebreaks` row is display metadata like
+  `hide-message-feedback`: disabling only that row removes the component entry
+  but the shared browser scan keeps running. Unload or disable the bundle to
+  restore literal `<br>` text.
 
 ## License
 

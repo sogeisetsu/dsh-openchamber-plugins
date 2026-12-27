@@ -49,7 +49,7 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
 - 单元格里写了字面 `<br>`、`<br/>` 或 `<br />` 时，内容会分成多行显示。
   渲染后的文本节点是换行的来源：把表格复制为 Markdown 时会在对应单元格里写回
   `<br>`，表格 PNG 在换行处开始新行，复制出的回答图片会把换行展开成真正的
-  `<br>` 元素。禁用插件后恢复字面标记。
+  `<br>` 元素。卸载 bundle 后恢复字面标记。
 - **设置 → 通用 → 回答的点赞与点踩** 提供「隐藏点赞和点踩按钮」选项，用来
   隐藏回答页脚里的点赞/点踩控件。偏好保存在当前浏览器配置的
   `localStorage`（`dsh.markdown-table-to-clipboard.hide-feedback.v1`），
@@ -80,7 +80,7 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
 - DSH `>= 0.4.0-rc.1`，自带 Chat 视图。插件只有 Client 半：DOM 观察器往助手
   回复和侧边栏 Markdown 预览的表格里插入自己的 `<caption>`。表格复制工具条
   不搬动、不改写官方节点；换行组件只改写入范围内的表格单元格里的字面 `<br>`
-  文本，给这些单元格加标记，并在清理时恢复字面文本。
+  文本，给这些单元格加标记，并在清理时精确恢复被改写的文本值。
 - 官方 Chat 契约里没有表格级 slot，所以插件依赖助手行缝隙
   （`data-chat-flow-kind="assistant-step"`，排除 reasoning 座位）和侧边栏
   Markdown 预览的正文包装（`[data-document-markdown]`），记录在仓库 README
@@ -88,8 +88,10 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
 - DSH 把 Markdown 的原始 HTML 当字面文本渲染，所以换行组件是 DOM 后处理而不是
   HTML 解析器：只识别表格单元格文本节点里的字面 `<br>`、`<br/>` 和 `<br />`，
   跳过 `code`、`pre`、按钮、脚本/样式和插件自己的工具条。被标记的单元格使用
-  `white-space: pre-line`；清理时移除标记并恢复字面 `<br>` 文本。如果 DSH
-  以后提供表格级 Markdown 钩子，可以替换掉这层处理。
+  `white-space: pre-line`；清理时移除标记并精确恢复被改写的文本值。DSH 把
+  原始 HTML 和解码后的实体放进同一个字面文本节点，所以 `&lt;br&gt;` 也会被
+  当作 `<br>`；要显示字面标记，请使用行内代码或预格式化文本。如果 DSH 以后
+  提供表格级 Markdown 钩子，可以替换掉这层处理。
 - 与社区插件 `dsh-table-copy`（给所有 Markdown 表格加悬停条，含 PNG 图片
   导出）和 `dsh-plugin-table-zoom`（大表格缩放浮窗）不是同一个：本插件处理
   助手回复和侧边栏 Markdown 预览，复制 Markdown 文本或 PNG 图片到剪贴板，
@@ -109,6 +111,9 @@ Chat 轮次头部完全一致，例如 `2分5秒` / `2m 5s`），与已用量、
   `answer-footer`（用时、明细与回答图片）、`hide-message-feedback`
   （隐藏反馈的设置）与 `markdown-table-linebreaks`（表格单元格换行）。
   每个子路径行都导出自己的语言元数据和图标，插件页会为每一行显示标题和简介。
+- `markdown-table-linebreaks` 行和 `hide-message-feedback` 一样只是展示元数据：
+  只禁用这一行会移除组件条目，但共享的浏览器扫描仍会运行。要恢复字面 `<br>`
+  文本，请卸载或禁用整个 bundle。
 
 ## 许可证
 

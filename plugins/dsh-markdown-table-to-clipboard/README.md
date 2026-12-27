@@ -50,7 +50,7 @@ behaviour is OpenChamber's `MarkdownTable` controls.
   still loading pages), the button copies the table as currently rendered.
 - A table cell written with literal `<br>` (or `<br/>` / `<br />`) displays
   each piece on its own line. Inline code, preformatted text, buttons, and the
-  plugin's own toolbar keep `<br>` literal. Disabling the plugin restores the
+  plugin's own toolbar keep `<br>` literal. Unloading the bundle restores the
   literal tag.
 
 Out of scope (by design): CSV/TSV formats, table download, tables in reasoning
@@ -111,7 +111,8 @@ text nodes — skipping `code`, `pre`, buttons, scripts/styles and the plugin's
 own toolbar — with a newline, marks the cell with `data-dsh-mtc-linebreak`,
 and applies `white-space: pre-line` to marked cells. The `characterData`
 observation re-normalizes a cell if a streaming re-render restores the literal
-tag. Cleanup restores literal `<br>` text and removes the marker. This is the
+tag. Cleanup restores exactly the text values that were rewritten and removes
+the marker. This is the
 one place the plugin modifies rendered Markdown text rather than only adding
 its own caption or toolbar; DSH renders raw Markdown HTML as literal text, so
 no other HTML tag is interpreted.
@@ -217,6 +218,13 @@ are verified against the shipped `0.4.0-rc.1` sources:
   `white-space: pre-line`; copied Markdown emits `<br>` for cell line breaks,
   table PNG cell runs split at newlines, and the copied answer clone expands
   marked cells into real `<br>` nodes. Arbitrary Markdown HTML is not parsed.
+  Because DSH puts raw HTML and decoded entities in the same literal text,
+  `&lt;br&gt;` is treated like `<br>`; inline code and preformatted text are
+  the supported ways to keep the tag visible.
+- The subcomponent rows are display metadata in the Plugins page. Disabling
+  only the `markdown-table-linebreaks` row removes that entry but does not
+  unload the shared browser scan; unload or disable the bundle to restore
+  literal `<br>` text.
 
 A DSH upgrade that renames these seams fails soft — no buttons appear and
 messages are unaffected. Uninstalling the plugin removes every caption it
