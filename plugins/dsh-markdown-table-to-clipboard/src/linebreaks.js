@@ -2,6 +2,7 @@
 		// Table-cell literal <br> line breaks
 		// ---------------------------------------------------------------------------
 		const LINE_BREAK_ATTR = "data-dsh-mtc-linebreak";
+		const LINE_BREAK_ORIGINALS = new WeakMap();
 		const LINE_BREAK_SKIP_TAGS = new Set([
 			"CODE", "PRE", "SCRIPT", "STYLE", "BUTTON", "TEXTAREA", "INPUT", "SELECT", "TABLE"
 		]);
@@ -20,6 +21,7 @@
 					const value = node.nodeValue ?? "";
 					const next = replaceTableBrWithNewline(value);
 					if (next !== value) {
+						LINE_BREAK_ORIGINALS.set(node, { original: value, converted: next });
 						node.nodeValue = next;
 						changed = true;
 					}
@@ -44,8 +46,11 @@
 		function restoreCellLineBreaks(cell) {
 			const visit = (node) => {
 				if (node.nodeType === 3) {
-					const value = node.nodeValue ?? "";
-					if (value.includes("\n")) node.nodeValue = value.replace(/\n/g, "<br>");
+					const record = LINE_BREAK_ORIGINALS.get(node);
+					if (record !== undefined && node.nodeValue === record.converted) {
+						node.nodeValue = record.original;
+					}
+					LINE_BREAK_ORIGINALS.delete(node);
 					return;
 				}
 				if (node.nodeType !== 1) return;

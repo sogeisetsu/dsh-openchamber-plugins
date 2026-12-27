@@ -162,19 +162,39 @@ test('normalization is idempotent and marks each cell once', () => {
   eq(cell.getAttribute(LINE_BREAK_ATTR), '')
 })
 
-test('cleanup restores literal br text and removes the cell marker', () => {
-  const cell = el('td', [text('a<br>b')])
+test('cells without literal br stay untouched and unmarked', () => {
+  const keep = text('keep\nline')
+  const cell = el('td', [keep])
   normalizeTableLineBreaks({ rows: [{ cells: [cell] }] })
-  documentStub.querySelectorAll = () => [cell]
+  eq(keep.nodeValue, 'keep\nline')
+  eq(cell.getAttribute(LINE_BREAK_ATTR), null)
+})
+
+test('cleanup restores only the converted text and removes the cell marker', () => {
+  const keep = text('keep\nline')
+  const converted = text('a<br />b')
+  const cell = el('td', [keep, converted])
+  normalizeTableLineBreaks({ rows: [{ cells: [cell] }] })
+  eq(converted.nodeValue, 'a\nb')
+  documentStub.querySelectorAll = (selector) => {
+    eq(selector, '[data-dsh-mtc-linebreak]')
+    return [cell]
+  }
   restoreAllTableLineBreaks()
-  eq(cell.childNodes[0].nodeValue, 'a<br>b')
+  eq(converted.nodeValue, 'a<br />b')
+  eq(keep.nodeValue, 'keep\nline')
   eq(cell.getAttribute(LINE_BREAK_ATTR), null)
 })
 
 test('export clone expansion replaces newlines with real br elements', () => {
   const cell = el('td', [text('a\nb')])
   cell.setAttribute(LINE_BREAK_ATTR, '')
-  expandCellLineBreaksForExport({ querySelectorAll: () => [cell] })
+  expandCellLineBreaksForExport({
+    querySelectorAll: (selector) => {
+      eq(selector, 'th[data-dsh-mtc-linebreak], td[data-dsh-mtc-linebreak]')
+      return [cell]
+    }
+  })
   deepEq(cell.childNodes.map((node) => [node.nodeType, node.textContent]), [
     [3, 'a'],
     [1, ''],
