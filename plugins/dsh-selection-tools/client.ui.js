@@ -170,6 +170,64 @@ window.__ModuleLoader__.load({
 
 		function createUI(api) {
 			const { card, muted } = SHARED;
+			// Matches the shipped Information button (dsh-client-ui-action-cards'
+			// SettingsRow and dsh-client-ui-sidebar-files' SearchNotes): a ghost
+			// 20px button with the 11px info glyph, wrapped in a portalled Tooltip
+			// bubble that opens after a 300ms hover, on keyboard focus, and pins
+			// by click. The host primitives cannot be imported from a standalone
+			// bundle, so the same markup, tokens, placement, and dismissal rules
+			// are copied here. Registered once per plugin factory, not per render.
+			const INFO_HOVER_DELAY_MS = 300;
+			const INFO_GAP = 8;
+			const INFO_MAX_WIDTH = 300;
+			let infoPointerModality = false;
+			if (typeof window !== 'undefined') {
+				window.addEventListener('pointerdown', () => { infoPointerModality = true; }, true);
+				window.addEventListener('keydown', (event) => {
+					if (!event.isComposing) infoPointerModality = false;
+				}, true);
+			}
+
+			/** Copy of the host placeTooltip(): requested side, opposite, then perpendicular sides. */
+			function placeInfoTooltip(input) {
+				const { anchor, viewportWidth, viewportHeight, side, align, gap } = input;
+				let { width, height } = input;
+				const margin = 12;
+				const maxWidth = Math.max(0, viewportWidth - margin * 2);
+				const maxHeight = Math.max(0, viewportHeight - margin * 2);
+				width = Math.min(width, maxWidth);
+				height = Math.min(height, maxHeight);
+				const clampX = (x) => Math.max(margin, Math.min(x, viewportWidth - margin - width));
+				const clampY = (y) => Math.max(margin, Math.min(y, viewportHeight - margin - height));
+				const horizontal = side === 'right' || side === 'left';
+				const opposite = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' }[side];
+				const candidates = [side, opposite, ...(horizontal ? ['bottom', 'top'] : ['right', 'left'])];
+				const positions = {
+					right: { left: anchor.right + 10, top: clampY((anchor.top + anchor.bottom - height) / 2) },
+					left: { left: anchor.left - 10 - width, top: clampY((anchor.top + anchor.bottom - height) / 2) },
+					bottom: { left: clampX(align === 'end' ? anchor.right - width : (anchor.left + anchor.right - width) / 2), top: anchor.bottom + gap },
+					top: { left: clampX(align === 'end' ? anchor.right - width : (anchor.left + anchor.right - width) / 2), top: anchor.top - gap - height },
+				};
+				for (const candidate of candidates) {
+					const position = positions[candidate];
+					if (position.left >= margin && position.top >= margin
+						&& position.left + width <= viewportWidth - margin && position.top + height <= viewportHeight - margin) {
+						return { ...position, side: candidate, width, height };
+					}
+				}
+				const position = positions[side];
+				return { left: clampX(position.left), top: clampY(position.top), side, width, height };
+			}
+
+			/** The host's regular-weight info glyph (info-outline artwork, 1px stroke). */
+			function InfoGlyph() {
+				return h('svg', {
+					width: 11, height: 11, viewBox: '0 0 16 16', fill: 'none', strokeWidth: 1,
+					'data-icon': 'dsw-icon-info-outline-regular', 'aria-hidden': 'true',
+				},
+				h('circle', { cx: 8, cy: 8, r: 6.5, stroke: 'currentColor', vectorEffect: 'non-scaling-stroke' }),
+				h('path', { d: 'M8 7V11M8 4.5V5.5', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke' }));
+			}
 
 			/** Viewport rectangle of the current selection, or null when it cannot be measured. */
 			function selectionRect() {
@@ -441,119 +499,199 @@ window.__ModuleLoader__.load({
 				const toggle = (key, field) => h('div', { key: field, style: rowStyle },
 					label(key),
 					h('input', { type: 'checkbox', checked: settings[field], onChange: change(field) }));
-				/** Grace period so a pointer crossing the gap between marker and bubble does not close it. */
-				const INFO_CLOSE_DELAY_MS = 160;
 
 				/**
-				 * The repository's shared ⓘ control (see AGENTS.md): hover or focus opens
-				 * a fixed-position bubble, a click pins it, Escape / outside press /
-				 * scroll / resize close it. Fixed positioning keeps the settings card from
-				 * clipping the copy.
+				 * Information button with the host Tooltip behavior: 300ms hover
+				 * delay, immediate keyboard focus, click/tap pins and unpins, Escape,
+				 * Tab, and outside pointer presses dismiss. The bubble is fixed and
+				 * portalled to <body> so the settings card cannot clip it.
 				 */
-				function Info({ note, id }) {
-					const [open, setOpen] = React.useState(false);
+				function Info({ note }) {
+					const reactId = React.useId();
+					const tipId = 'sr-info-tip-' + String(reactId).replace(/[^\w-]/g, '');
 					const [pinned, setPinned] = React.useState(false);
-					const [placement, setPlacement] = React.useState(null);
+					const [anchorRect, setAnchorRect] = React.useState(null);
 					const buttonRef = React.useRef(null);
-					const tipRef = React.useRef(null);
-					const closeTimer = React.useRef(0);
+					const bubbleRef = React.useRef(null);
+					const showTimer = React.useRef(null);
+					const triggers = React.useRef({ hover: false, focus: false });
 
-					const cancelClose = () => {
-						if (closeTimer.current === 0) return;
-						clearTimeout(closeTimer.current);
-						closeTimer.current = 0;
-					};
-
-					const measure = () => {
-						const button = buttonRef.current;
-						if (button === null || typeof window === 'undefined') return;
-						const box = button.getBoundingClientRect();
-						const width = Math.min(320, Math.max(200, window.innerWidth - 16));
-						const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8));
-						if (box.top > 200) setPlacement({ left, width, bottom: window.innerHeight - box.top + 8 });
-						else setPlacement({ left, width, top: box.bottom + 8 });
-					};
-
-					const showTip = () => {
-						cancelClose();
-						measure();
-						setOpen(true);
-					};
-
-					const scheduleClose = () => {
-						if (pinned) return;
-						cancelClose();
-						closeTimer.current = setTimeout(() => {
-							closeTimer.current = 0;
-							setOpen(false);
-						}, INFO_CLOSE_DELAY_MS);
-					};
-
-					const closeTip = () => {
+					const cancelShow = React.useCallback(() => {
+						if (showTimer.current !== null) {
+							clearTimeout(showTimer.current);
+							showTimer.current = null;
+						}
+					}, []);
+					const withdraw = React.useCallback(() => {
 						setPinned(false);
-						setOpen(false);
+						setAnchorRect(null);
+					}, []);
+					const dismiss = React.useCallback(() => {
+						cancelShow();
+						triggers.current = { hover: false, focus: false };
+						withdraw();
+					}, [cancelShow, withdraw]);
+					const show = () => {
+						const button = buttonRef.current;
+						if (button === null) return;
+						setAnchorRect(button.getBoundingClientRect());
 					};
+					const showAfterDelay = (delay) => {
+						cancelShow();
+						if (delay <= 0) {
+							show();
+							return;
+						}
+						showTimer.current = setTimeout(() => {
+							showTimer.current = null;
+							show();
+						}, delay);
+					};
+					const hide = () => {
+						cancelShow();
+						if (!triggers.current.hover && !triggers.current.focus && !pinned) withdraw();
+					};
+					const visible = anchorRect !== null;
+
+					// Fit the bubble from its measured border box after it mounts.
+					React.useEffect(() => {
+						if (anchorRect === null) return undefined;
+						const bubble = bubbleRef.current;
+						if (bubble === null) return undefined;
+						let size = null;
+						let anchor = anchorRect;
+						const fit = () => {
+							if (size === null) return;
+							const placement = placeInfoTooltip({
+								anchor,
+								width: size.inlineSize,
+								height: size.blockSize,
+								viewportWidth: window.innerWidth,
+								viewportHeight: window.innerHeight,
+								side: 'bottom',
+								align: 'center',
+								gap: INFO_GAP,
+							});
+							const horizontal = placement.side === 'right' || placement.side === 'left';
+							const offsetX = horizontal ? 0 : placement.width / 2;
+							const offsetY = horizontal ? placement.height / 2 : placement.side === 'top' ? placement.height : 0;
+							bubble.style.left = (placement.left + offsetX) + 'px';
+							bubble.style.top = (placement.top + offsetY) + 'px';
+							bubble.dataset.side = placement.side;
+							bubble.style.visibility = 'visible';
+						};
+						const onResize = () => {
+							if (buttonRef.current !== null) anchor = buttonRef.current.getBoundingClientRect();
+							fit();
+						};
+						let observer = null;
+						if (typeof ResizeObserver === 'function') {
+							observer = new ResizeObserver((entries) => {
+								const entry = entries[0];
+								const box = entry && (Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize);
+								size = box ? { inlineSize: box.inlineSize, blockSize: box.blockSize } : null;
+								fit();
+							});
+							observer.observe(bubble, { box: 'border-box' });
+						} else {
+							const box = bubble.getBoundingClientRect();
+							size = { inlineSize: box.width, blockSize: box.height };
+							fit();
+						}
+						window.addEventListener('resize', onResize);
+						return () => {
+							if (observer !== null) observer.disconnect();
+							window.removeEventListener('resize', onResize);
+						};
+					}, [anchorRect]);
 
 					React.useEffect(() => {
-						if (!open) return undefined;
+						if (!visible) return undefined;
 						const onKeyDown = (event) => {
-							if (event.key !== 'Escape') return;
-							event.preventDefault();
-							event.stopPropagation();
-							closeTip();
+							if (event.key !== 'Escape' && event.key !== 'Tab') return;
+							if (event.key === 'Escape') {
+								event.preventDefault();
+								event.stopPropagation();
+							}
+							dismiss();
 						};
 						const onPointerDown = (event) => {
-							const target = event.target;
-							if (buttonRef.current !== null && buttonRef.current.contains(target)) return;
-							if (tipRef.current !== null && tipRef.current.contains(target)) return;
-							closeTip();
+							if (!(event.target instanceof Node)) return;
+							if (buttonRef.current !== null && buttonRef.current.contains(event.target)) return;
+							if (bubbleRef.current !== null && bubbleRef.current.contains(event.target)) return;
+							dismiss();
 						};
-						const onViewportChange = () => { closeTip(); };
 						document.addEventListener('keydown', onKeyDown, true);
-						document.addEventListener('pointerdown', onPointerDown, true);
-						window.addEventListener('scroll', onViewportChange, true);
-						window.addEventListener('resize', onViewportChange);
+						document.addEventListener('pointerdown', onPointerDown);
 						return () => {
 							document.removeEventListener('keydown', onKeyDown, true);
-							document.removeEventListener('pointerdown', onPointerDown, true);
-							window.removeEventListener('scroll', onViewportChange, true);
-							window.removeEventListener('resize', onViewportChange);
+							document.removeEventListener('pointerdown', onPointerDown);
 						};
-					}, [open]);
+					}, [visible, dismiss]);
 
 					React.useEffect(() => () => {
-						if (closeTimer.current !== 0) clearTimeout(closeTimer.current);
-					}, []);
+						cancelShow();
+					}, [cancelShow]);
+
+					const bubble = visible ? h('span', {
+						ref: bubbleRef,
+						id: tipId,
+						role: 'tooltip',
+						className: 'sr-tip',
+						'data-side': 'bottom',
+						'data-portal': '',
+						'data-pinned': pinned ? 'true' : undefined,
+						style: {
+							left: anchorRect.left + 'px',
+							top: anchorRect.top + 'px',
+							visibility: 'hidden',
+							maxWidth: `min(${INFO_MAX_WIDTH}px, calc(100vw - 24px))`,
+						},
+					}, h('span', { className: 'sr-tipLabel' }, api.t(note))) : null;
 
 					return h(React.Fragment, null,
 						h('button', {
 							ref: buttonRef, type: 'button', className: 'sr-info',
 							'aria-label': api.t(note),
-							'aria-expanded': open ? 'true' : 'false',
-							'aria-describedby': open ? id : undefined,
-							onPointerEnter: showTip,
-							onPointerLeave: scheduleClose,
-							onFocus: showTip,
-							onBlur: scheduleClose,
-							onClick: (event) => {
-								event.preventDefault();
-								if (open && pinned) { closeTip(); return; }
-								setPinned(true);
-								showTip();
+							'aria-describedby': visible ? tipId : undefined,
+							onPointerEnter: (event) => {
+								if (event.pointerType === 'touch') return;
+								if (event.pointerType === 'mouse' && typeof window.matchMedia === 'function'
+									&& !window.matchMedia('(any-hover: hover)').matches) return;
+								triggers.current.hover = true;
+								showAfterDelay(INFO_HOVER_DELAY_MS);
 							},
-						}, 'i'),
-						open && placement !== null
-							? h('div', {
-								ref: tipRef, id, role: 'tooltip', className: 'sr-tip',
-								style: {
-									left: placement.left + 'px',
-									width: placement.width + 'px',
-									...(placement.top === undefined ? { bottom: placement.bottom + 'px' } : { top: placement.top + 'px' }),
-								},
-								onPointerEnter: showTip,
-								onPointerLeave: scheduleClose,
-							}, h('p', { style: { margin: 0 } }, api.t(note)))
-							: null);
+							onPointerLeave: () => {
+								triggers.current.hover = false;
+								cancelShow();
+								if (!pinned) withdraw();
+							},
+							onPointerDown: (event) => {
+								if (event.pointerType === 'touch' && !pinned) dismiss();
+							},
+							onFocus: () => {
+								if (infoPointerModality) return;
+								triggers.current.focus = true;
+								showAfterDelay(0);
+							},
+							onBlur: () => {
+								triggers.current.focus = false;
+								hide();
+							},
+							onClick: () => {
+								triggers.current.focus = false;
+								cancelShow();
+								if (!pinned) {
+									setPinned(true);
+									show();
+								} else {
+									withdraw();
+								}
+							},
+						}, h(InfoGlyph)),
+						bubble !== null && createPortal !== null && typeof document !== 'undefined' && document.body
+							? createPortal(bubble, document.body)
+							: bubble);
 				}
 
 				/**
@@ -676,11 +814,11 @@ window.__ModuleLoader__.load({
 						h('select', { className: 'sr-select', value: settings.quoteMode ?? 'comment', onChange: change('quoteMode') },
 							[['comment', api.t('settings.quoteModeComment')], ['native', api.t('settings.quoteModeNative')]]
 								.map(([value, text]) => h('option', { key: value, value }, text))),
-						h(Info, { note: 'settings.quoteModeNote', id: 'sr-quote-mode-tip' })),
+						h(Info, { note: 'settings.quoteModeNote' })),
 					h('div', { key: 'translateEnabled', style: rowStyle },
 						label('settings.translateEnabled'),
 						h('input', { type: 'checkbox', checked: settings.translate !== false, onChange: change('translate') }),
-						h(Info, { note: 'settings.translateNote', id: 'sr-translate-tip' })),
+						h(Info, { note: 'settings.translateNote' })),
 					h('div', { style: { opacity: dimmed ? 0.45 : 1 } },
 						h('div', { style: { ...muted, fontSize: 11, fontWeight: 600, margin: '10px 0 2px' } }, api.t('settings.groupTranslate')),
 						rows.map(([labelKey, field, options]) => h('div', { key: field, style: rowStyle },
@@ -691,7 +829,7 @@ window.__ModuleLoader__.load({
 						h('div', { key: 'aiTranslate', style: rowStyle },
 							label('settings.ai'),
 							h('input', { type: 'checkbox', checked: settings.aiTranslate, onChange: change('aiTranslate') }),
-							h(Info, { note: 'settings.aiNote', id: 'sr-ai-note-tip' })),
+							h(Info, { note: 'settings.aiNote' })),
 						// Configuring a model for a feature that is switched off is a
 						// contradiction, so the whole row follows the switch.
 						h('div', {
@@ -705,7 +843,7 @@ window.__ModuleLoader__.load({
 								disabled: settings.aiTranslate !== true,
 								onChange: (value) => api.updateSettings({ aiModel: value }),
 							}),
-							h(Info, { note: 'settings.aiModelNote', id: 'sr-ai-model-tip' }))));
+							h(Info, { note: 'settings.aiModelNote' }))));
 			}
 
 			return { SelectionAction, LinkSelectionBar, SettingsSection };

@@ -3,6 +3,11 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
+    let createPortal = null;
+    try {
+      const reactDom = require('react-dom');
+      if (reactDom && typeof reactDom.createPortal === 'function') createPortal = reactDom.createPortal;
+    } catch { /* keep the disclosure bubble inline when react-dom is unavailable */ }
 
     const NS = 'styleSwitcher';
     const SOURCE = 'dsh-style-switcher';
