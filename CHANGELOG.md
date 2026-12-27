@@ -32,7 +32,7 @@ Not in any `v*` tag yet.
 | `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
 | `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
 | `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
-| `dsh-markdown-table-to-clipboard` | 0.5.9 | 0.1.1 → **0.5.9** |
+| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
 | `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
 | `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
@@ -44,6 +44,14 @@ Not in any `v*` tag yet.
   sits just below the white sidebar at `#fafafa`, layers 2/3 drop to
   `#f4f4f4`/`#ebebeb`, and the light mode's hairlines and selected-appearance
   outline are gentler.
+- `dsh-markdown-table-to-clipboard` 0.6.0 adds a
+  `markdown-table-linebreaks` component that renders literal `<br>`, `<br/>`,
+  and `<br />` tags inside Markdown table cells in assistant replies and the
+  right-sidebar Markdown preview as line breaks. It skips inline code,
+  preformatted text, buttons, and the plugin's own toolbar; restores the
+  literal text on cleanup; copies table cells back as `<br>`; and splits table
+  PNG and copied-answer image output at the breaks. The bundle now declares
+  four component rows.
 - All twelve bundles bump a patch version for the DSH 0.4.0 compatibility
   metadata update: `engines.dsh` moves to the top level of each manifest (it
   was nested under `dsh.engines`, which DSH ignores) and now declares

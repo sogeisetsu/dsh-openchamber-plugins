@@ -11,10 +11,14 @@ assistant reply and in the right-sidebar Markdown file preview:
   using the page's effective background and the table's own fonts, colours,
   borders, and alignment, and writes that PNG to the clipboard.
 
+It also renders literal `<br>` tags inside Markdown table cells on those same
+surfaces as line breaks, through a separate `markdown-table-linebreaks`
+component.
+
 Each button shows a spinner while it works, turns into a check mark for
 2 seconds on success, or a cross when the clipboard write fails.
 
-The bundle ships three components, each with its own display title, description
+The bundle ships four components, each with its own display title, description
 and icon:
 
 - `markdown-table-to-clipboard` (the package root) owns the table copy buttons
@@ -26,6 +30,9 @@ and icon:
   answer as a PNG image.
 - `hide-message-feedback` adds a General setting that hides the like and
   dislike buttons under assistant answers.
+- `markdown-table-linebreaks` renders literal `<br>`, `<br/>`, and `<br />`
+  tags inside Markdown table cells in assistant replies and the right-sidebar
+  Markdown preview as line breaks.
 
 This is the DSH port of the table tool of the backlog idea in
 [`todo/table-copy-button.md`](../../todo/table-copy-button.md); the reference
@@ -41,6 +48,10 @@ behaviour is OpenChamber's `MarkdownTable` controls.
   cells; nothing leaves the machine.
 - Regenerating/streaming is safe: while a reply streams (or the preview is
   still loading pages), the button copies the table as currently rendered.
+- A table cell written with literal `<br>` (or `<br/>` / `<br />`) displays
+  each piece on its own line. Inline code, preformatted text, buttons, and the
+  plugin's own toolbar keep `<br>` literal. Disabling the plugin restores the
+  literal tag.
 
 Out of scope (by design): CSV/TSV formats, table download, tables in reasoning
 content, tool results, spreadsheet/PDF/Office previews, and product UI.
@@ -55,7 +66,8 @@ Aligned with OpenChamber's table copy:
   marks it (via the `align` attribute or an inline `text-align` style);
   otherwise the separator row is plain `---`.
 - `|` and `\` inside cells are escaped; whitespace runs collapse to single
-  spaces; `colspan`/`rowspan` flatten to ordinary cells.
+  spaces except cell line breaks, which serialize as `<br>`;
+  `colspan`/`rowspan` flatten to ordinary cells.
 - Ragged rows are padded with empty cells to the widest row.
 
 ## Image copy
@@ -68,7 +80,8 @@ reads:
   so the image follows the active theme and custom fonts.
 - Inline formatting is preserved: bold/italic faces, link colours and
   underlines, and inline-code background pills. Text wraps inside its cell;
-  CJK breaks per character and over-long words split.
+  CJK breaks per character, over-long words split, and explicit cell line
+  breaks start a new line.
 - The output is a 2x PNG (downscaled when the longest side would exceed
   8192 px). Cells are measured and wrapped for the canvas rather than
   screenshotting the live table, and the DOM toolbar is never drawn.
@@ -80,16 +93,28 @@ reads:
 
 ## How it works
 
-Client-only. A `MutationObserver` on `document.body` (rAF-throttled) scans
-assistant-step seats and the sidebar Markdown preview body for `<table>`
-elements and inserts a toolbar into a `<caption>` — the table's own first
-child — so the shipped renderer never has to wrap or move the table, and a
-rebuilt table is simply re-decorated on the next scan. The caption is
-sticky-pinned to the right edge, keeping the button reachable while a wide
-table scrolls horizontally. A single delegated click listener dispatches the
-two actions on both surfaces: Markdown goes rendered rows → Markdown text →
-Clipboard API with a temporary-textarea `execCommand` fallback; image goes
-computed layout → 2x canvas → PNG blob → Clipboard API image write.
+Client-only. A `MutationObserver` on `document.body` (rAF-throttled, watching
+child-list and character-data changes) scans assistant-step seats and the
+sidebar Markdown preview body for `<table>` elements and inserts a toolbar
+into a `<caption>` — the table's own first child — so the shipped renderer
+never has to wrap or move the table, and a rebuilt table is simply
+re-decorated on the next scan. The caption is sticky-pinned to the right edge,
+keeping the button reachable while a wide table scrolls horizontally. A single
+delegated click listener dispatches the two actions on both surfaces: Markdown
+goes rendered rows → Markdown text → Clipboard API with a temporary-textarea
+`execCommand` fallback; image goes computed layout → 2x canvas → PNG blob →
+Clipboard API image write.
+
+The `markdown-table-linebreaks` component shares that table scan. For each
+`th`/`td` cell in the same two surfaces it replaces literal `<br>` tags in
+text nodes — skipping `code`, `pre`, buttons, scripts/styles and the plugin's
+own toolbar — with a newline, marks the cell with `data-dsh-mtc-linebreak`,
+and applies `white-space: pre-line` to marked cells. The `characterData`
+observation re-normalizes a cell if a streaming re-render restores the literal
+tag. Cleanup restores literal `<br>` text and removes the marker. This is the
+one place the plugin modifies rendered Markdown text rather than only adding
+its own caption or toolbar; DSH renders raw Markdown HTML as literal text, so
+no other HTML tag is interpreted.
 
 The answer footer component registers through the shipped
 `conversation.chat.assistant-actions` list slot (the same seat as message
@@ -166,7 +191,7 @@ dislike buttons** hides the thumbs-up and thumbs-down controls in assistant
 footers; turning it off restores them. The preference is stored in this
 browser profile's `localStorage`
 (`dsh.markdown-table-to-clipboard.hide-feedback.v1`) and applies immediately to
-already-rendered and future answers. All three components' browser halves ship
+already-rendered and future answers. All four components' browser halves ship
 in the package's `client.js`; their Host halves are no-op rows.
 
 The DSH Chat contracts expose no table-level slot (the only Markdown seat,
@@ -187,10 +212,15 @@ are verified against the shipped `0.4.0-rc.1` sources:
   skipped.
 - Compat: module class hashes (e.g. `tableScroll`) are build-specific and
   deliberately not used as selectors.
+- Line breaks: only literal `<br>`, `<br/>`, and `<br />` tags in the scoped
+  table cells are converted. The cell is marked and styled with
+  `white-space: pre-line`; copied Markdown emits `<br>` for cell line breaks,
+  table PNG cell runs split at newlines, and the copied answer clone expands
+  marked cells into real `<br>` nodes. Arbitrary Markdown HTML is not parsed.
 
 A DSH upgrade that renames these seams fails soft — no buttons appear and
 messages are unaffected. Uninstalling the plugin removes every caption it
-inserted.
+inserted and restores any rewritten table-cell `<br>` text.
 
 ## Not the same as
 
@@ -204,6 +234,10 @@ inserted.
 ## Requirements
 
 - DSH `>= 0.4.0-rc.1` with the shipped Chat view (see `engines.dsh`).
+- DSH renders raw Markdown HTML as literal text, so table-cell line breaks are
+  a DOM post-process over literal `<br>` tags rather than a Markdown parser
+  feature. If a future DSH renderer exposes table-level Markdown hooks, this
+  component can move to them or be removed.
 - No Host routes and no filesystem storage. The Host halves are empty stubs so
   the package enters the Client boot graph; the only saved state is the
   hide-feedback preference in this browser profile's `localStorage`. The
@@ -231,6 +265,7 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs --check
 node --check plugins/dsh-markdown-table-to-clipboard/client.js
 node --check plugins/dsh-markdown-table-to-clipboard/index.js
 node plugins/dsh-markdown-table-to-clipboard/scripts/test-serializer.mjs
+node plugins/dsh-markdown-table-to-clipboard/scripts/test-linebreaks.mjs
 node plugins/dsh-markdown-table-to-clipboard/scripts/check-calls.mjs
 ```
 
@@ -247,8 +282,9 @@ node plugins/dsh-markdown-table-to-clipboard/scripts/build-client.mjs
 | Slice | Responsibility |
 | --- | --- |
 | `00-boot.js` | loader wrapper, constants, dictionaries |
-| `serializer.js` | pure serializer, colour/wrapping helpers, duration/export facts |
+| `serializer.js` | pure serializer, line-break text helpers, colour/wrapping helpers, duration/export facts |
 | `hide-feedback.js` | hide-feedback preference store and attribute sync |
+| `linebreaks.js` | literal `<br>` conversion in table cells, cleanup, export clone expansion |
 | `table-read.js` | rendered-table/cell reads and computed-style helpers |
 | `table-png.js` | table layout, canvas painting, PNG clipboard copy |
 | `answer-export.js` | whole-answer DOM clone, style/font/image inlining, PNG render |
@@ -266,10 +302,14 @@ the styled line wrapper, the table-scope predicate, and the answer footer
   inline-code/file-link box unfreeze predicate, and event-window timing folds).
   Breaking the cell escaping flips 3 cases red — keep it that way.
 
+`test-linebreaks.mjs` evaluates the `linebreaks.js` slice against a minimal
+fake DOM: literal `<br>` variants, code/pre/button exclusions, idempotence,
+cleanup restoration, and export-clone expansion.
+
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.5.7
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.0
 ```
 
 Or install the release tarball from

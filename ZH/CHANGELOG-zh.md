@@ -28,7 +28,7 @@
 | `dsh-files-show-hidden` | 0.2.1 | 0.1.5 → **0.2.1** |
 | `dsh-git-operations` | 2.9.7 | 1.4.3 → **2.9.7** |
 | `dsh-large-text-paste` | 0.4.12 | 0.4.8 → **0.4.12** |
-| `dsh-markdown-table-to-clipboard` | 0.5.9 | 0.1.1 → **0.5.9** |
+| `dsh-markdown-table-to-clipboard` | 0.6.0 | 0.1.1 → **0.6.0** |
 | `@sogeisetsu/dsh-mermaid` | 1.1.3 | 1.0.1 → **1.1.3** |
 | `dsh-model-favorites` | 2.4.19 | 2.4.2 → **2.4.19** |
 | `dsh-selection-tools` | 0.5.49 | 0.5.25 → **0.5.49** |
@@ -38,6 +38,11 @@
 - `dsh-style-switcher` 1.19.5 为 IBM 外观补上真正的 IBM Plex Sans 700（用于
   Markdown h1–h3）并柔化浅色配色：对话画布改为紧贴白色侧栏的 `#fafafa`，
   第 2/3 层降到 `#f4f4f4`/`#ebebeb`，浅色模式的细线与选中外观描边也更柔和。
+- `dsh-markdown-table-to-clipboard` 0.6.0 新增 `markdown-table-linebreaks`
+  组件，把助手回复和侧边栏 Markdown 预览里表格单元格中的字面 `<br>`、`<br/>`
+  与 `<br />` 标记渲染为换行。它会跳过行内代码、预格式化文本、按钮和插件自己的
+  工具条；清理时恢复字面文本；把单元格复制为 Markdown 时写回 `<br>`；并在表格
+  PNG 与复制出的回答图片里按换行拆行。插件包现在声明四个组件行。
 - 全部 12 个 bundle 为 DSH 0.4.0 兼容元数据更新做 patch 版本号提升：
   `engines.dsh` 迁到每个 manifest 的顶层（原先嵌套在 DSH 不读的 `dsh.engines`
   下），声明 `>=0.4.0-rc.1`，DSH 0.4.0-rc.1 会在安装或激活插件时校验它。
