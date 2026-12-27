@@ -64,10 +64,11 @@ All four pairs checked by `check-sync.mjs` (fifth: update `PAIRS`). English chan
 ## Developing a plugin
 
 - **Name before building:** run `.dsh/skills/plugin-name-audit` against current popular bundles (OpenChamber/OpenCode, OMO Slim, Claude Code plugin markets, `@deepseek-ai/dsh-*`, GitHub, npm); avoid owned/confusable names; prefer `dsh-<specific-feature>`.
-- Start from DSH docs and live inspection, not guesswork: `cordis_inspect_query` for Client `Slots`/`Service`, Host `Service`/`Config`/`Event`, `Theme` tokens.
-- Bundled `dsh-forensics` parsers (`asar.mjs` for `app.asar`, `sessions.mjs` for `session.v4.jsonl.zstd`), never ad-hoc extractors; throwaway scripts in `%TEMP%` or `.tmp/` (git-ignored), never committed.
+- Start from DSH docs and live inspection, not guesswork: `cordis_inspect` for Client `Slots`/`Service`, Host `Service`/`Config`/`Event`, `Theme` tokens.
+- Use the `dsh-forensics` parsers when the skill is available (`asar.mjs` for `app.asar`, `sessions.mjs` for `session.v4.jsonl.zstd`) instead of ad-hoc extractors; throwaway scripts go in `%TEMP%` or `.tmp/` (git-ignored), never committed.
 - Never import Harness client packages; copy patterns, keeping only `--dsw-alias-*` tokens as styling dependency.
 - Client: `window.__ModuleLoader__.load({ id, factory })`; register via `ctx.slots.inject(slotKey, () => ctx.slots.register(...))`; side-effect-free factories; localize via `ctx.locale` (`zh` + `en`).
+- General-settings rows: register into the matching group slot (`settings.general.group.display.item` for Session preferences, `settings.general.group.interaction.item` for Interaction & shortcuts) instead of the legacy `settings.general.item` default group.
 - `/` commands: Client `/` trigger source (or `commandUi` contribution), not Host `CommandDefinition`, for built-in label/icon; see [`docs/dsh-slash-menu-rows.md`](docs/dsh-slash-menu-rows.md).
 - Host: `export function apply(ctx)`; register via `ctx.effect`/`ctx.on`, return cleanup.
 - Bundle patches may insert own rows; **never override another bundle's row** from a plugin patch; deployment overrides in `~/.dsh/profiles/<profile>/cordis.patch.yml`; targeting a row by id = restate whole `config` + comment why. See [`archive/dsh-sidebar-search/POSTMORTEM.md`](archive/dsh-sidebar-search/POSTMORTEM.md).
@@ -86,7 +87,7 @@ Test: remove a plugin with `plugin_manager` `remove_bundle`; confirm profile sta
 ## Verify before claiming a plugin works
 
 1. `node --check` every touched JS; parse every JSON. `package.json` has `name`, `version`, `files`, `dsh.bundle.patch`, promised icon/locale exports.
-2. `install_bundle` returns `application: applied` with no warnings; confirm Client slots and Host rows via `cordis_inspect_query`, not just install result.
+2. `install_bundle` returns `application: applied` with no warnings; confirm Client slots and Host rows via `cordis_inspect`, not just install result.
 3. Exercise the feature in the running app including failure paths; report anything unverified.
 4. Invert each new check once: break its guard, watch it fail, restore.
 5. On renamed/moved symbols or changed counts, grep old name/number across `docs/`, bundle `README.md`, locales, `todo/`; fix stale references.
