@@ -46,6 +46,7 @@ const LABEL_RE = /Mandatory Label\\Low Mandatory Level/i
 const GITDIR_POINTER = /^gitdir:[ \t]*(.+?)[ \t\r]*$/m
 const POINTER_MAX_BYTES = 8192
 const HELPER_PATH = fileURLToPath(new URL('../assets/windows-sandbox-access.ps1', import.meta.url))
+const identityCache = new WeakMap()
 
 /** Canonical path where possible, resolved path otherwise. */
 export function canonicalPath(value) {
@@ -114,6 +115,22 @@ export async function currentUserIdentity(run = runHostCommand) {
   const name = String(columns[0] ?? '').replace(/^"|"$/g, '').trim()
   if (!/^S-1-/.test(sid) || name === '') return undefined
   return { sid, name, sidLower: sid.toLowerCase(), nameLower: name.toLowerCase() }
+}
+
+/**
+ * Resolve the current Windows account once per runner. Production uses the
+ * module's stable runHostCommand function, so this caches one `whoami` for the
+ * plugin process; tests that inject their own `run` get isolated entries.
+ */
+async function resolveUserIdentity(run, identity) {
+  if (identity !== undefined) return identity
+  const cached = identityCache.get(run)
+  if (cached !== undefined) return cached
+  const pending = currentUserIdentity(run)
+  identityCache.set(run, pending)
+  const resolved = await pending
+  if (resolved === undefined) identityCache.delete(run)
+  return resolved
 }
 
 /** Parse `icacls <path>` output into principal/rights ACE entries. */
@@ -232,7 +249,7 @@ function helperFailure(result) {
  */
 export async function ensureDirectoryUserAccess(path, options = {}) {
   const run = options.run ?? runHostCommand
-  const identity = options.identity ?? await currentUserIdentity(run)
+  const identity = await resolveUserIdentity(run, options.identity)
   if (identity === undefined) return { ok: false, changed: false, error: 'could not determine the current Windows account' }
   if (options.force !== true) {
     const before = await readDirectoryAcl(path, run)
@@ -347,7 +364,7 @@ export async function ensureExternalGitDirectories(rootDirs, options = {}) {
     return { ok: true, changed: false, cached: true, directories: roots, entries: 0 }
   }
   const run = options.run ?? runHostCommand
-  const identity = options.identity ?? await currentUserIdentity(run)
+  const identity = await resolveUserIdentity(run, options.identity)
   if (identity === undefined) return { ok: false, changed: false, error: 'could not determine the current Windows account', directories: roots, entries: 0 }
   const marker = options.marker === false ? undefined : (options.markerPath ?? grantMarkerPath(capabilitySid, roots))
   if (marker !== undefined && existsSync(marker)) {
@@ -553,17 +570,12 @@ export async function provisionLinkedWorktreeAccess(options = {}) {
   if (layout === undefined) return { ok: true, changed: false, applicable: false, directories: [] }
   const capabilitySid = workspaceWriteSid(workspaceRoot)
   const run = options.run ?? runHostCommand
-  const identity = options.identity ?? await currentUserIdentity(run)
-  if (identity === undefined) {
-    return { ok: false, changed: false, applicable: true, error: 'could not determine the current Windows account', directories: layout.externalDirs }
-  }
   const cache = options.cache instanceof Map ? options.cache : undefined
   const result = await ensureExternalGitDirectories(layout.externalDirs, {
     ...options,
     capabilitySid,
     cache,
     run,
-    identity,
   })
   return {
     ok: result.ok,
