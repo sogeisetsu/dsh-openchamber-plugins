@@ -267,7 +267,6 @@ await testAsync('provisionLinkedWorktreeAccess grants the external tree once and
       workdir: fixture.worktree,
       platform: 'win32',
       run,
-      identity: IDENTITY,
       runHelper,
       cache,
       marker: false,
@@ -282,12 +281,12 @@ await testAsync('provisionLinkedWorktreeAccess grants the external tree once and
     assert.equal(helperCalls[0].some((entry) => entry.path.toLowerCase().endsWith('ab\\cdef') || entry.path.toLowerCase().endsWith('ab/cdef')), false)
     assert.equal(result.entries, helperCalls[0].length)
     const readCount = calls.length
+    assert.equal(calls.filter((call) => call.file === 'whoami').length, 1)
     const second = await provisionLinkedWorktreeAccess({
       workspaceRoot: fixture.worktree,
       workdir: fixture.worktree,
       platform: 'win32',
       run,
-      identity: IDENTITY,
       runHelper,
       cache,
       marker: false,
@@ -296,6 +295,7 @@ await testAsync('provisionLinkedWorktreeAccess grants the external tree once and
     assert.equal(second.changed, false)
     assert.equal(helperCalls.length, 1)
     assert.equal(calls.length, readCount)
+    assert.equal(calls.filter((call) => call.file === 'whoami').length, 1)
   } finally {
     rmSync(fixture.base, { recursive: true, force: true })
   }

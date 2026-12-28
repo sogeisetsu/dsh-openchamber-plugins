@@ -25,7 +25,7 @@ dsh plugin --profile <profile> add dsh-ai-rename@0.2.14
 dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.20
 dsh plugin --profile <profile> add dsh-composer-draft-refine@0.5.4
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.1
-dsh plugin --profile <profile> add dsh-git-operations@2.9.7
+dsh plugin --profile <profile> add dsh-git-operations@2.10.0
 dsh plugin --profile <profile> add dsh-large-text-paste@0.4.14
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.1
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.3
@@ -47,7 +47,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-collapse-long-user-messages`](plugins/dsh-collapse-long-user-messages) | 0.1.20 | Folds long user messages to a configurable number of lines, with an expand control. |
 | [`dsh-composer-draft-refine`](plugins/dsh-composer-draft-refine) | 0.5.4 | Sparkle button beside the composer that rewrites your draft into a clearer prompt, with undo. |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.2.1 | Eye toggle on the files page header to show or hide dotfiles. |
-| [`dsh-git-operations`](plugins/dsh-git-operations) | 2.9.7 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, with proxy-aware network hints/retries, plus usage-report and Windows workspace-write repair skills. |
+| [`dsh-git-operations`](plugins/dsh-git-operations) | 2.10.0 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, with proxy-aware network hints/retries, plus usage-report and Windows workspace-write repair skills. |
 | [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.14 | Turns large pasted text into a file attachment instead of filling the composer. |
 | [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.6.1 | Table copy buttons in chat and the right-sidebar preview; an answer footer with exact turn duration, a clickable model/tool breakdown, and whole-answer image copy; and a General setting to hide like/dislike buttons. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.1.3 | Renders Mermaid fences as diagrams plus a reusable zoom/copy preview for ordinary images, with right-click copy and SVG/PNG export. |

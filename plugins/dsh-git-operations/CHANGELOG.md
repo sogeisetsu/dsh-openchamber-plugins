@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.0 — 2026-12-28
+
+- **Hot-cache workspace preparation skips extra Host processes.** `ensureWorkspaceLabels` now checks its cache before running `git rev-parse`/`git ls-files`, and a failed automatic repair is negatively cached for 60 seconds. Linked-worktree provisioning checks the cached grant before resolving the Windows account and caches the `whoami` result per plugin instance. Repeated Git calls no longer pay those Host child processes when the cached state is already known.
+- **Credential resolution covers named-remote `ls-remote` and `push --repo`.** `resolveHttpsRemote` resolves `ls-remote <remote>` through the named remote (fetch direction), accepts `push --repo <value>` / `--repo=<value>`, skips `ls-remote --get-url`, and keeps an explicit non-HTTPS target from falling back to the branch upstream. The upstream remote name is cached alongside resolved remote URLs for 60 seconds; a chain trailing-push retry reuses the credential environment from the first attempt within the same tool call. `finalizeToolText` skips the redaction regex for output without `@`.
+- **Direct argv also covers `queries` and the local part of `chain`.** When the Host provides the optional sandbox/subprocess services, both modes run their allowlisted commands directly in sequence with the same sandbox policy, timeout, shared output budget, exit-code reporting, and chain fail-fast behaviour; the existing PowerShell marker protocol remains the fallback. A standalone child-process check on the development Windows host measured direct `git --version` at about 83 ms median versus about 599 ms through a fresh `pwsh` process.
+- Tool suite: 195 → 204 tests (247 across all plugin test files), covering hot-cache label repair, failed-repair caching, `ls-remote`/`--repo` resolution, `--get-url`, upstream caching, the linked-worktree identity cache, direct queries/chain execution, and scp-looking refspec handling.
+
 ## 2.9.7 — 2026-12-27
 
 - **Declares `engines.dsh` at the top level with a `>=0.4.0-rc.1` floor.**

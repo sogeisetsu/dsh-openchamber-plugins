@@ -44,5 +44,10 @@ export function renderGitResult(result) {
  * chain alike.
  */
 export function finalizeToolText(text) {
-  return redactRemoteUrls(text)
+  const value = typeof text === 'string' ? text : String(text ?? '')
+  // Redaction only changes URL authorities that contain userinfo, and every
+  // such authority contains '@'. Skip the global regex pass for large outputs
+  // that cannot contain a credential-bearing URL.
+  if (!value.includes('@')) return value
+  return redactRemoteUrls(value)
 }

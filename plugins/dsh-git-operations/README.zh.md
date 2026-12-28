@@ -5,12 +5,12 @@
 **安装这个插件后：**
 
 - **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。
-- **部分 Git 操作更省时间、也省 Token。** 批量只读检查（`queries`）共用一次 shell 进程；有依赖的本地写命令可以放进一个失败即停的 `chain`（末尾可接一条 `push`）；`status` / `log` / `diff` / `show` 输出默认压缩，完整原文写入 spill 文件，减少上下文占用。Windows 上的单条命令在可用时直接走 argv 快速路径。
+- **部分 Git 操作更省时间、也省 Token。** 宿主提供可选的沙箱/subprocess 服务时，批量只读检查（`queries`）与 `chain` 本地段在 Windows 上按序直接运行各自的白名单命令（否则共用一次 shell）；`chain` 仍失败即停，末尾可接一条独立的 `push`。`status` / `log` / `diff` / `show` 输出默认压缩，完整原文写入 spill 文件，减少上下文占用。Windows 上的单条命令在可用时也走直接 argv 快速路径。
 - **Windows 工作区写入权限问题也一并处理。** 在 Windows `workspace-write` 下，`workspaceProvisioning: "auto"`（默认）会在 Git 运行前准备 Windows 沙箱授权：确保当前用户能安装工作区授权（`WRITE_DAC` 与 `WRITE_OWNER`），并把工作区能力授权扩展到位于工作区根目录之外的 linked worktree Git 目录。若 Git 替换已有工作区文件仍报 `Permission denied` 或 `unable to unlink old ...: Invalid argument`，插件会识别并说明原因，并附带 `windows-workspace-write-repair` 技能；开启 `workspaceLabelRepair: "auto"` 后，还会在会修改工作区的 Git 命令前修复缺失标签。
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.9.6**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.10.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -34,9 +34,9 @@
 | `sandbox_permissions` | 可选的一次性提权目标（`"workspace-write"` 或 `"danger-full-access"`），用于重试被沙箱拒绝的 Git 操作；必须同时提供 `justification`，并在以更宽模式运行前向用户请求批准。请求当前模式或更窄模式不产生任何操作。 |
 | `justification` | 与 `sandbox_permissions` 一起必填：给用户的一句话，说明这次 Git 操作为何需要更宽的访问权限。 |
 
-`args` 用于单条命令，`queries` 用于多条互相独立的只读检查，`chain` 用于有依赖的本地写操作。`queries` 与 `chain` 的本地段共用一个 shell；`chain` 末尾的 `push` 作为一次独立的沙箱调用运行，凭据只作用于该次调用。结果按命令分段并标出退出码；未执行或超时的命令会明确标记；标记解析失败时只返回原始输出加 desync 标记，不会伪造退出码。非 Windows 会话使用 `args`。`sandbox_permissions` + `justification` 会在解析策略前经 Host 审批服务处理；只有 `allowed-once` 才会放宽这一次调用，被拒绝、取消、不可用或未成对的请求不会运行任何命令（没有审批服务时提权重试按失败关闭处理）。
+`args` 用于单条命令，`queries` 用于多条互相独立的只读检查，`chain` 用于有依赖的本地写操作。宿主提供可选的沙箱/subprocess 服务时，`queries` 与 `chain` 的本地段会按序直接运行每条白名单命令，否则共用一个 shell；`chain` 末尾的 `push` 作为一次独立的沙箱调用运行，凭据只作用于该次调用。结果按命令分段并标出退出码；未执行或超时的命令会明确标记；标记解析失败时只返回原始输出加 desync 标记，不会伪造退出码。非 Windows 会话使用 `args`。`sandbox_permissions` + `justification` 会在解析策略前经 Host 审批服务处理；只有 `allowed-once` 才会放宽这一次调用，被拒绝、取消、不可用或未成对的请求不会运行任何命令（没有审批服务时提权重试按失败关闭处理）。
 
-Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供沙箱与 subprocess 服务时走直接 argv 快速路径：在同一个沙箱策略、超时、输出上限和拒绝分类下直接启动 `git`，不必每条命令都新起 PowerShell；否则原样回退到挂载的 shell executor。同机同仓实测：4 条只读命令批量放在一个 shell 里 1746 ms，分 4 次调用 3418 ms（约 1.96×）。
+Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `push` 在宿主提供沙箱与 subprocess 服务时走直接 argv 快速路径：在同一个沙箱策略、超时、输出上限和拒绝分类下直接启动 `git`，不必每条命令都新起 PowerShell；`queries` 与 `chain` 本地段按序直接运行各自的白名单命令（链仍失败即停）；否则原样回退到挂载的 shell executor 与 marker 协议。开发机上单独的子进程对比实测：直接执行 `git --version` 中位数约 83 ms，经新的 `pwsh -NoLogo -NoProfile -NonInteractive -Command` 约 599 ms；端到端耗时仍取决于宿主启动与已加载扩展。
 
 ## 它解决什么问题
 
@@ -55,7 +55,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 - 凭据必须已存在于 Git 凭据管理器中。若没有，先在完全权限下保存一次，或在沙箱外通过 GCM 登录；被拒的凭据会明确说“被拒”，而不是暗示“没登录”。
 - `push` 时 Host 解析的是 **push** URL；定位命令时会跳过前置全局选项（`-c`、`-C`、`--no-pager`、`--git-dir=…`），因此 `-c http.proxy=… push …` 仍能被识别。
 - 该次调用中，沙箱 Git 进程及其子进程能看到凭据；请只在可信工作区使用。插件不缓存凭据。SSH 远端不走这条路径；额外的凭据来源（`GIT_ASKPASS`、环境变量 token）有意未实现。
-- 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` 只把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`HEAD:main` 这样的 refspec 不会被当成远端名探测。
+- 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` / `ls-remote` 会把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`push` 还支持 `--repo <值>` / `--repo=<值>`；`ls-remote --get-url` 不触发凭据查找；`HEAD:main` 这样的 refspec 不会被当成远端名探测。当前分支解析出的上游远端名也会缓存 60 秒。
 - 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。配置值优先于系统探测；将插件配置 `systemProxy` 设为 `false` 可跳过环境变量/WinINet 探测。成功探测到的系统代理会缓存，而返回空的探测不缓存，让后续重试仍能发现刚可用的代理。网络命令超时也计为网络失败（仅限 `NETWORK_COMMANDS` 与非本地目标），本地命令超时则不会出现网络提示。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；它们的 `[note: … retried once …]` 按最终结果状态写明「仍然失败」或「已成功」。独立 `push` 和 `chain` 末尾 `push` 也会自动重试一次，但只针对非破坏性 push 且有可用代理时进行：`args` 里已有显式代理（chain 则是 `pushProxy`）时，这一次重试复用该代理；否则前置配置或探测到的代理。没有可用代理时原样返回第一次失败，并在提示中说明 push 未自动重试；`clone` 永不自动重试。重试过的 push 会输出稳定的 `[push-retry: …]` 行，注明代理来源（`the configured fallback proxy`、`the detected proxy` 或 `the explicitly supplied proxy`）以及重试是 `succeeded` 还是 `still failing`。重试输出按尝试顺序排列：`[push-attempt 1] <首错>`（URL userinfo 已脱敏）、`[push-attempt 2: retried via …]`，随后是重试结果与 `[push-retry: …]` 结论行；重试无法启动时，实际输出归在 `[push-attempt 1]` 下。破坏性 push（`--force`/`-f`、`--force-with-lease`、`--force-if-includes`、任意 `--force-*`、`--delete`/`-d`、`--mirror`、`--prune`、`+` 强制 refspec、`:` 删除 refspec，包括短选项簇与 `--` 之后的位置参数）永不自动重试，也不探测代理；瞬时网络失败会追加 `[push-retry-skipped: destructive push (…); not retried automatically. Check the remote refs read-only before retrying.]`。`-o`/`--push-option`、`--repo`、`--receive-pack`、`--exec` 的取值会被跳过；`--dry-run`/`-n`（即使同时带强制）不更新远端，仍保留正常重试。未知的 force 类长选项一律按破坏性保守处理。无需手工添加 `-c http.proxy=...` 前缀；网络提示在检测到代理时给出代理地址（隐藏凭据），不再要求手工加前缀。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
 
 ## 输出压缩
@@ -74,7 +74,7 @@ Windows 上，单条 `args`（以及 `chain` 末尾的 `push`）在宿主提供�
 在 Windows 的 `workspace-write` 模式下，已有工作区文件可能缺少沙箱需要的低完整性标签，导致替换失败并报 `unable to unlink old ...: Invalid argument` 或写入 `Permission denied`。插件配置 `workspaceLabelRepair` 控制 `git` 工具的应对方式：
 
 - `"detect"`（默认）：输出 `[hint: ...]`，提示使用随包的 `windows-workspace-write-repair` 技能或修改此配置；不会修改权限。
-- `"auto"`：在执行会修改工作区的 Git 命令（`switch`、`merge`、`checkout`、`restore`、`rebase`、`pull` 等）或任意 `chain` 之前，按工作区/仓库首次检查已跟踪文件及未忽略的未跟踪文件，用共享引擎修复缺失的 Low 标签；随后继续执行并追加 `[note: ...]` 说明修复数量。
+- `"auto"`：在执行会修改工作区的 Git 命令（`switch`、`merge`、`checkout`、`restore`、`rebase`、`pull` 等）或任意 `chain` 之前，按工作区/仓库首次检查已跟踪文件及未忽略的未跟踪文件，用共享引擎修复缺失的 Low 标签；随后继续执行并追加 `[note: ...]` 说明修复数量。成功结果在插件实例生命周期内缓存；失败的修复每分钟最多重试一次。
 - `"off"`：同时关闭提示和自动修复。
 
 共享的 `assets/repair-workspace-labels.mjs` 引擎也可由随包技能直接使用。它仅在 Windows 生效，只处理给定工作区根目录内的路径，跳过符号链接，不删除文件、不改文件内容或所有者，并对每个设置的标签做校验。它还会检查每个目录的有效 `WRITE_DAC`/`WRITE_OWNER`（dry-run 输出 `Directory access`；apply 时若 `WRITE_DAC` 可用，先通过共享 helper 给该目录上的当前用户补 FullControl）。
@@ -114,7 +114,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
 - `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。末尾 `push` 支持单次 `pushProxy` 字段（不写入 Git 配置），并且和独立 `push` 一样，在瞬时网络失败且有可用代理时自动重试一次，破坏性 push 除外；重试最多让本次调用多花一次尝试的时间，跳过破坏性重试不增加时间。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 仍失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
 - `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
-- Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args` 和 `chain` 末尾 `push`；否则使用 `ctx.shell`。`queries` 与 `chain` 的本地段始终走 shell executor。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
+- Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args`、`queries`、`chain` 本地段和 `chain` 末尾 `push`；否则使用 `ctx.shell` 与 marker 协议。`queries` 与 `chain` 本地段按序直接运行每条命令，且不携带凭据环境。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 - 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。失败提示只根据失败的命令结果生成，成功输出里看起来像报错的文本（例如 `git diff` / `log` / `show` 的内容）不会追加提示；重试成功与部分成功说明除外。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
 ## 源码布局
