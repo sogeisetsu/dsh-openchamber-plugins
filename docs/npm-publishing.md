@@ -69,6 +69,37 @@ trusted publishing (no stored token).
   install by copying a directory, not through the plugin system, so
   they stay out of npm (the obvious `dsh-skills` name is taken too).
 
+## Verifying a publish
+
+Read-only status checks never need a browser or BSK; browser automation
+is only for changing npmjs.com settings, which require an interactive
+2FA challenge.
+
+1. Read the run, not just its colour:
+   `gh run view <run-id> -R sogeisetsu/dsh-openchamber-plugins --log`
+   (or the Actions page) ends with a summary that marks every bundle
+   `published`, `skip (already on npm)`, or `FAILED`. A green run may
+   contain only skips, and a failed run may still have published most
+   bundles; the publish log line `+ <name>@<version>` and the script's
+   final summary are the success signal. A missing trusted-publisher
+   entry shows up as an `E404` on that bundle's `npm publish`; add the
+   entry and re-run, and the already-published bundles are skipped.
+2. Wait for registry propagation. A freshly published version can
+   still return 404 from the packument (`GET /<name>`) and from
+   `npm view <name>@<version>` for a few minutes. Query the version
+   document and the dist-tags endpoint directly (escape `/` in a
+   scoped name as `%2f`, and append a cache-busting query parameter):
+   - `https://registry.npmjs.org/<name>/<version>?cb=<timestamp>`
+   - `https://registry.npmjs.org/-/package/<name>/dist-tags`
+   A `200` from the first and `"latest": "<version>"` from the second
+   confirm the publish. During the 2026-12-27/28 rollout some packages
+   took several minutes to appear while their Actions log already
+   showed success; a 404 inside that window is not a failed publish.
+3. Inspect the published metadata: the version document should report
+   `_npmUser.name: "GitHub Actions"` and a `dist.attestations`
+   provenance entry (`https://slsa.dev/provenance/v1` for the bundles
+   published here).
+
 ## Failure modes worth knowing
 
 - A missing, expired, or mismatched trusted-publisher entry fails that
