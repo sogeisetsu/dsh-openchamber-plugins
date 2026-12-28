@@ -120,6 +120,44 @@ is only for changing npmjs.com settings, which require an interactive
   the install commands in the notes can 404. That is the accepted
   trade-off for triggering on the release rather than on the tag.
 
+## Adding a new package
+
+Trusted publishing is configured per package and only after the package
+exists, so a new bundle needs a one-time onboarding before the release
+workflow can publish it. The workflow picks it up automatically
+afterwards, like the other bundles.
+
+1. Create the package. Since 2026-10-02 `npm stage publish` can create
+   a new package (public scoped/unscoped or private scoped) using a
+   local session or a granular access token, including a stage-only
+   token; the first version is staged behind a public `0.0.0-stage`
+   placeholder and becomes installable only after a maintainer approves
+   it with 2FA on npmjs.com or with `npm stage approve`. A one-off
+   `npm publish` with a bypass-2FA granular token also works until the
+   targeted 2027-02-28 cutoff, when those tokens lose direct publishing
+   and expire.
+2. Add the trusted publisher for the new package on npmjs.com
+   (GitHub Actions, `sogeisetsu`, `dsh-openchamber-plugins`,
+   `publish-npm.yml`, direct `npm publish` allowed, environment empty),
+   or with `npm trust github <pkg> --file publish-npm.yml --repo
+   sogeisetsu/dsh-openchamber-plugins --allow-publish` (npm >= 11.15,
+   interactive 2FA). The bundle's `package.json` must keep a
+   `repository` field matching this GitHub repository; npm checks it
+   when publishing from GitHub Actions. Validate the entry with a
+   successful publish through it within two days, or it expires.
+3. From then on `release: [published]` publishes every missing
+   `name@version` and skips the rest. Trusted-publisher entries are not
+   shared across packages: an existing package's entry does not cover a
+   new one, and npm has no account-level trusted CI connection yet (it
+   is listed as a 2027 roadmap exploration). Budget one interactive 2FA
+   session per new package.
+
+Sources: [trusted publishing](https://docs.npmjs.com/trusted-publishers),
+[staged publishing](https://docs.npmjs.com/staged-publishing),
+[creating new packages with npm stage publish (2026-10-02)](https://blog.github.com/changelog/2026-10-02-npm-staged-publishing-now-supports-creating-new-packages/),
+[ending bypass-2FA direct publishing (2026-12-14)](https://blog.github.com/changelog/2026-12-14-npm-ending-bypass-2fa-direct-publishing-feb-28-2027-whats-next-ga/),
+[npm roadmap discussion](https://github.com/orgs/community/discussions/215216).
+
 ## Verified state (2026-12-28)
 
 - Registry probes (2026-12-14): the eleven unscoped names and
