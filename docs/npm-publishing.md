@@ -201,3 +201,7 @@ Sources: [trusted publishing](https://docs.npmjs.com/trusted-publishers),
   every published version reports `_npmUser: GitHub Actions` with a
   SLSA provenance attestation. The README install commands were synced
   to those versions in the same change.
+- Release publish (2026-12-28, run `52331596105`): the `v0.8.0`
+  GitHub Release's workflow published `dsh-git-operations@2.10.0` and
+  skipped the eleven versions already on npm, again through OIDC with
+  provenance.
