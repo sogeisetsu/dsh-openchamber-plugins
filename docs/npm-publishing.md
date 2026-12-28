@@ -109,10 +109,9 @@ trusted publishing (no stored token).
   Actions entry for `sogeisetsu/dsh-openchamber-plugins` and
   `publish-npm.yml`, with direct `npm publish` allowed and no
   environment; saving one requires an interactive security-key 2FA
-  challenge. Nine of twelve entries were added and validated by their
-  first OIDC publish; `dsh-selection-tools`, `dsh-style-switcher`, and
-  `dsh-summary-command` still need entries. `publish-npm.yml` on `main`
-  has no stored npm token; authentication is `id-token: write` OIDC only.
+  challenge. All twelve entries are now present and validated by their
+  first OIDC publish. `publish-npm.yml` on `main` has no stored npm
+  token; authentication is `id-token: write` OIDC only.
 - Verification publish (2026-12-27, run `52180752401`):
   `gh workflow run publish-npm.yml` on `main` published nine bundles at
   their current versions through OIDC, with provenance (`_npmUser` is
@@ -123,4 +122,13 @@ trusted publishing (no stored token).
   `dsh-markdown-table-to-clipboard@0.6.1`,
   `@sogeisetsu/dsh-mermaid@1.1.3`, `dsh-model-favorites@2.4.20`. The
   remaining three failed with E404 because they had no trusted
-  publisher; a re-run after adding those entries publishes only them.
+  publisher at that point.
+- Completion publish (2026-12-28, run `52290089193`): after the last
+  three trusted-publisher entries were added, a second
+  `gh workflow run publish-npm.yml` skipped the nine already on npm and
+  published `dsh-selection-tools@0.5.51`, `dsh-style-switcher@1.19.7`,
+  and `dsh-summary-command@2.1.9` through OIDC with provenance. All
+  twelve packages now serve their current versions as `latest`, and
+  every published version reports `_npmUser: GitHub Actions` with a
+  SLSA provenance attestation. The README install commands were synced
+  to those versions in the same change.
