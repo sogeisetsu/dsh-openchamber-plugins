@@ -57,9 +57,13 @@ A plugin context can still reach the two lower services without importing any
    and survive the scrub, so the direct and shell paths receive the same
    `Authorization` header without putting it in argv.
 
-Shell-only features cannot be silently dropped: `queries` and `chain` still
-use the one-shell marker protocol, and non-Windows hosts keep using
-`ctx.shell`.
+Shell-only features cannot be silently dropped: when the optional services are
+absent, `queries` and `chain` still use the one-shell marker protocol, and
+non-Windows hosts keep using `ctx.shell`. When the services are present on
+Windows, `queries` and the local part of `chain` also run each allowlisted
+command directly in sequence (chain remains fail-fast); a trailing `push` is
+still a separate credentialed invocation, while the local commands receive no
+credential environment.
 
 ## Live check
 
