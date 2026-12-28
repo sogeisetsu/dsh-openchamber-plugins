@@ -46,7 +46,13 @@ import {
   normalizeFallbackProxy,
 } from './proxy.js'
 import { directRuntimeFor, runDirectGit } from './direct.js'
-import { BATCH_MODES, parseBatchResult, renderBatchBlocks } from './batch-output.js'
+import {
+  BATCH_MODES,
+  parseBatchResult,
+  renderBatchBlocks,
+  renderDirectBatchBlocks,
+  renderDirectBatchResult,
+} from './batch-output.js'
 import { compactResultForCommand } from './compaction.js'
 import { analyzePushArgs } from './push-policy.js'
 import { finalizeToolText, renderGitResult } from './render.js'
@@ -285,12 +291,16 @@ export function apply(ctx, config = {}) {
         ? { ...buildGitEnv(process.platform, assist.config), GIT_PAGER: 'cat', NO_COLOR: '1' }
         : buildGitEnv(process.platform, assist.config)
       const directEnv = { NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', ...env }
-      // Only `args` uses the direct argv fast path; batch and chain keep their
-      // one-shell-process protocol, and non-Windows sessions fall back to the
-      // shell executor unchanged.
+      // `args` uses the direct argv fast path when available. Batch and chain
+      // also use direct argv for their fixed local command lists when the Host
+      // exposes the same optional services; otherwise they keep the marker
+      // protocol. Non-Windows sessions fall back to the shell executor.
       const directRuntime = batched || chained || policy === undefined
         ? undefined
         : directRuntimeFor(ctx, mode)
+      const batchDirectRuntime = (batched || chained) && policy !== undefined
+        ? directRuntimeFor(ctx, mode)
+        : undefined
       const requestBase = {
         env,
         ...(workdir !== undefined ? { workdir } : {}),
@@ -410,8 +420,83 @@ export function apply(ctx, config = {}) {
         return value
       }
 
-      const runPushStep = async (argv) => {
-        const pushAssist = await credentialConfig(argv, workdir, confined, remoteUrlCache)
+      /**
+       * Run the fixed local command list of queries/chain directly, preserving
+       * the batch-wide timeout, a shared output budget, per-command exit codes,
+       * and chain fail-fast semantics. Results align with the command list;
+       * null marks a command that was never started.
+       */
+      const runDirectBatch = async () => {
+        const commands = batched ? args.queries : localChain
+        const results = Array.from({ length: commands.length }, () => null)
+        const startedAt = Date.now()
+        let totalTimeoutMs
+        let remainingBytes
+        for (let index = 0; index < commands.length; index += 1) {
+          if (signal && signal.aborted) throw abortError()
+          const argv = commands[index]
+          let spec
+          try {
+            spec = ctx.shell.resolve({
+              command: buildCommand(process.platform, argv),
+              ...requestBase,
+            })
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            const wrapped = wrapFailure(error)
+            if (index > 0) wrapped.partialExecution = true
+            throw wrapped
+          }
+          if (totalTimeoutMs === undefined) totalTimeoutMs = spec.timeoutMs
+          let attemptSpec = spec
+          if (typeof totalTimeoutMs === 'number' && totalTimeoutMs > 0 && typeof spec.timeoutMs === 'number') {
+            const remaining = totalTimeoutMs - (Date.now() - startedAt)
+            if (remaining <= 0) return { results, timedOut: true, timeoutMs: totalTimeoutMs }
+            attemptSpec = { ...attemptSpec, timeoutMs: remaining }
+          }
+          if (typeof remainingBytes === 'number') {
+            attemptSpec = { ...attemptSpec, stdoutMaxBytes: Math.max(1, remainingBytes) }
+          }
+          let commandResult
+          try {
+            commandResult = await runDirectGit({
+              runtime: batchDirectRuntime,
+              spec: attemptSpec,
+              gitArgs: argv,
+              workdir: attemptSpec.workdir,
+              env: directEnv,
+              policy,
+              signal,
+              stdin: undefined,
+            })
+          } catch (error) {
+            if (signal && signal.aborted) throw abortError()
+            if (error && error.name === 'AbortError') throw error
+            const wrapped = wrapFailure(error)
+            if (index > 0) wrapped.partialExecution = true
+            throw wrapped
+          }
+          results[index] = commandResult
+          if (typeof remainingBytes !== 'number' && typeof attemptSpec.stdoutMaxBytes === 'number') {
+            remainingBytes = attemptSpec.stdoutMaxBytes
+          }
+          if (typeof remainingBytes === 'number') {
+            const used = (commandResult.stdout?.text?.length ?? 0) + (commandResult.stderr?.text?.length ?? 0)
+            remainingBytes = Math.max(0, remainingBytes - used)
+          }
+          const failed = commandResult.timedOut === true
+            || commandResult.exitCode === null
+            || (typeof commandResult.exitCode === 'number' && commandResult.exitCode !== 0)
+            || commandResult.sandbox?.denied === true
+            || commandResult.sandbox?.runnerFailed === true
+          if (chained && failed) return { results, timedOut: commandResult.timedOut === true, timeoutMs: totalTimeoutMs }
+          if (commandResult.timedOut === true) return { results, timedOut: true, timeoutMs: totalTimeoutMs }
+        }
+        return { results, timedOut: false, timeoutMs: totalTimeoutMs }
+      }
+
+      const runPushStep = async (argv, assistOverride) => {
+        const pushAssist = assistOverride ?? await credentialConfig(argv, workdir, confined, remoteUrlCache)
         const pushEnv = {
           ...buildGitEnv(process.platform, pushAssist.config),
           GIT_PAGER: 'cat',
@@ -466,14 +551,10 @@ export function apply(ctx, config = {}) {
         return { result: pushValue, assist: pushAssist }
       }
 
-      const finishChainWithPush = async (localResult) => {
+      const finishChainWithPush = async (parts, localSucceeded) => {
         const total = args.chain.length
         const flavor = BATCH_MODES.chain
         const pushLabel = `[${total}/${total}] git ${pushArgs.join(' ')}`
-        const parts = renderBatchBlocks(localResult, localChain, nonce, {
-          mode, platform: process.platform, kind: 'chain', compact: false,
-          startIndex: 0, total,
-        })
         if (parts.unsupported) {
           return `[${flavor.prefix}: requires PowerShell 7; use args]\n${pushLabel}\n[not run: ${flavor.notRun}]`
         }
@@ -485,9 +566,6 @@ export function apply(ctx, config = {}) {
         let failedCount = parts.failed.length
         let notRunCount = parts.notRunCount
         let pushFailureNote
-        const localSucceeded = failedCount === 0
-          && notRunCount === 0
-          && isSuccessfulResult(localResult)
         if (!localSucceeded) {
           notRunCount += 1
           blocks.push(`${pushLabel}\n[not run: ${flavor.notRun}]`)
@@ -542,7 +620,15 @@ export function apply(ctx, config = {}) {
                 if (retryArgs !== undefined && pushProxyInfo !== undefined) {
                   const firstError = firstPushErrorLine(pushResult)
                   try {
-                    const retried = await runPushStep(retryArgs)
+                    // A retry keeps the same target host as the first attempt;
+                    // reuse the credential header from this tool call instead
+                    // of running `git credential fill` again. Helper/error
+                    // lookup failures are retried so a transient lookup fault
+                    // can still recover.
+                    const reusable = pushAssist !== undefined
+                      && pushAssist.skipped !== 'helper-failed'
+                      && pushAssist.skipped !== 'error'
+                    const retried = await runPushStep(retryArgs, reusable ? pushAssist : undefined)
                     pushResult = retried.result
                     pushAssist = retried.assist
                     pushRetry = {
@@ -604,13 +690,20 @@ export function apply(ctx, config = {}) {
           + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
       }
 
-      let result
+      const runMain = async () => {
+        if (batchDirectRuntime !== undefined) {
+          return { directBatch: await runDirectBatch() }
+        }
+        return { result: await runOnce() }
+      }
+      let outcome
       try {
-        result = await runOnce()
+        outcome = await runMain()
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (workspaceProvisioning !== 'off' && process.platform === 'win32' && mode === 'workspace-write'
           && confined && typeof policy?.workspaceRoot === 'string'
+          && error.partialExecution !== true
           && /windows-acl .*workspace grant failed|SetNamedSecurityInfoW failed/i.test(message)) {
           let repaired
           try {
@@ -622,7 +715,7 @@ export function apply(ctx, config = {}) {
           } catch {}
           if (repaired?.ok && repaired.changed) {
             provisioningNote += `\n[note: granted the current user full control on the workspace root after the sandbox grant failed; retrying the Git command once (${repaired.path}).]`
-            result = await runOnce()
+            outcome = await runMain()
           } else {
             throw error
           }
@@ -630,22 +723,65 @@ export function apply(ctx, config = {}) {
           throw error
         }
       }
+      let result = outcome.result
+      const directBatch = outcome.directBatch
+      const directLabelFailure = directBatch !== undefined
+        && directBatch.results.some((entry) => entry !== null && entry !== undefined
+          && isWorkspaceLabelFailure(entry, { mode, platform: process.platform }))
       const workspaceLabelHint = workspaceLabelRepair !== 'off'
-        && isWorkspaceLabelFailure(result, { mode, platform: process.platform })
+        && (result !== undefined
+          ? isWorkspaceLabelFailure(result, { mode, platform: process.platform })
+          : directLabelFailure)
         ? buildWorkspaceLabelHint({ auto: workspaceLabelRepair === 'auto' })
         : ''
       if (chained) {
-        const text = chainHasPush
-          ? await finishChainWithPush(result)
-          : parseBatchResult(result, args.chain, nonce, {
+        let text
+        if (directBatch !== undefined) {
+          const parts = renderDirectBatchBlocks(directBatch.results, localChain, {
             mode, platform: process.platform, kind: 'chain', compact: false,
+            startIndex: 0, total: args.chain.length, timeoutMs: directBatch.timeoutMs,
+            timedOut: directBatch.timedOut,
           })
+          if (chainHasPush) {
+            const localSucceeded = parts.failed.length === 0
+              && parts.notRunCount === 0
+              && directBatch.results.every((entry) => entry !== null && entry !== undefined && isSuccessfulResult(entry))
+            text = await finishChainWithPush(parts, localSucceeded)
+          } else {
+            text = renderDirectBatchResult(directBatch.results, args.chain, {
+              mode, platform: process.platform, kind: 'chain', compact: false,
+              timeoutMs: directBatch.timeoutMs, timedOut: directBatch.timedOut,
+            })
+          }
+        } else {
+          const parts = renderBatchBlocks(result, localChain, nonce, {
+            mode, platform: process.platform, kind: 'chain', compact: false,
+            startIndex: 0, total: args.chain.length,
+          })
+          text = chainHasPush
+            ? await finishChainWithPush(
+              parts,
+              !parts.unsupported && !parts.desync
+                && parts.failed.length === 0
+                && parts.notRunCount === 0
+                && isSuccessfulResult(result),
+            )
+            : parseBatchResult(result, args.chain, nonce, {
+              mode, platform: process.platform, kind: 'chain', compact: false,
+            })
+        }
         return finalizeToolText(text + workspaceLabelHint + labelRepairNote + provisioningNote)
       }
       if (batched) {
-        return finalizeToolText(parseBatchResult(result, args.queries, nonce, {
-          mode, platform: process.platform, compact,
-        }) + labelRepairNote + provisioningNote)
+        const text = directBatch !== undefined
+          ? renderDirectBatchResult(directBatch.results, args.queries, {
+            mode, platform: process.platform, kind: 'batch', compact,
+            timeoutMs: directBatch.timeoutMs, timedOut: directBatch.timedOut,
+          })
+          : parseBatchResult(result, args.queries, nonce, {
+            mode, platform: process.platform, compact,
+          })
+        return finalizeToolText(text + labelRepairNote + provisioningNote)
       }
       let retried = false
       let proxyRetried = false

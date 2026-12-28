@@ -151,6 +151,82 @@ export function renderBatchBlocks(result, queries, nonce, options = {}) {
   return { prefix, flavor, blocks, failed, notRunCount, notes }
 }
 
+/**
+ * Render per-command results captured by the direct argv path. The shape
+ * mirrors renderBatchBlocks so the caller's labels, notes, and counts stay
+ * identical; a null entry means that command was never started.
+ */
+export function renderDirectBatchBlocks(results, queries, options = {}) {
+  const {
+    mode, platform = process.platform, kind = 'batch', compact = false,
+    startIndex = 0, total = queries.length, timeoutMs, timedOut: batchTimedOut = false,
+  } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const { prefix } = flavor
+  const failed = []
+  let notRunCount = 0
+  const blocks = []
+  let timedOut = batchTimedOut === true
+  let denied = false
+  let runnerFailed = false
+  queries.forEach((args, index) => {
+    const label = `[${startIndex + index + 1}/${total}] git ${args.join(' ')}`
+    const result = results[index]
+    if (result === null || result === undefined) {
+      notRunCount += 1
+      blocks.push(`${label}\n[not run: ${flavor.notRun}]`)
+      return
+    }
+    if (result.timedOut === true) timedOut = true
+    if (result.sandbox?.denied === true) denied = true
+    if (result.sandbox?.runnerFailed === true) runnerFailed = true
+    const output = {
+      stdout: { text: typeof result.stdout?.text === 'string' ? result.stdout.text : '' },
+      stderr: { text: typeof result.stderr?.text === 'string' ? result.stderr.text : '' },
+      exitCode: result.exitCode,
+    }
+    const renderOutput = compact && result.stdout?.truncated !== true && result.stderr?.truncated !== true
+      ? compactResultForCommand(args, output)
+      : output
+    const renderResult = {
+      exitCode: result.exitCode,
+      stdout: { ...result.stdout, text: renderOutput.stdout.text },
+      stderr: { ...result.stderr, text: renderOutput.stderr.text },
+    }
+    const rendered = renderGitResult(renderResult)
+    const hints = buildFailureHints({
+      ...output,
+      sandbox: result.sandbox,
+      timedOut: result.timedOut,
+    }, {
+      mode, platform, command: args[0], retried: false, credentialHintAdded: false,
+    })
+    if (result.exitCode !== 0) failed.push(index)
+    blocks.push(`${label} (exit ${result.exitCode})\n${rendered}${hints}`)
+  })
+  const notes = []
+  if (timedOut) {
+    notes.push(`[${prefix}: timed out${typeof timeoutMs === 'number' ? ` after ${timeoutMs}ms` : ''}; unstarted segments are marked not run]`)
+  }
+  if (denied) notes.push(`[${prefix}: sandbox denied file access]`)
+  if (runnerFailed) notes.push(`[${prefix}: sandbox runner failed]`)
+  return { prefix, flavor, blocks, failed, notRunCount, notes }
+}
+
+/** Final text for a directly executed queries/chain run. */
+export function renderDirectBatchResult(results, queries, options = {}) {
+  const { kind = 'batch' } = options
+  const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
+  const parts = renderDirectBatchBlocks(results, queries, options)
+  const notes = [...parts.notes]
+  const footnote = flavor.footnote(parts.failed.length)
+  if (footnote !== undefined) notes.push(footnote)
+  const counts = `${queries.length} commands, ${parts.failed.length} failed`
+    + (parts.notRunCount > 0 ? `, ${parts.notRunCount} not run` : '')
+  return `${parts.blocks.join('\n')}\n[${parts.prefix}: ${counts}]`
+    + (notes.length > 0 ? `\n${notes.join('\n')}` : '')
+}
+
 export function parseBatchResult(result, queries, nonce, options = {}) {
   const { kind = 'batch' } = options
   const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch

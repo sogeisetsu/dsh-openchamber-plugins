@@ -31,6 +31,7 @@ import {
   createRemoteUrlCache,
   createNetworkProxyResolver,
   DIRECT_GRACE_MS,
+  ensureWorkspaceLabels,
   explicitProxyValue,
   firstNetworkRemote,
   hasProxyConfig,
@@ -69,6 +70,7 @@ import {
   renderGitResult,
   renderPushAttempts,
   resolveBatchLimits,
+  resolveHttpsRemote,
   resolveSystemProxy,
   resolveWorkspaceLabelRepair,
   resolveWorkdir,
@@ -1723,6 +1725,61 @@ function fakeDirectContext(options = {}) {
   return { tool: state.tool, state, policy }
 }
 
+function directHandle({ stdout = '', stderr = '', exitCode = 0 } = {}) {
+  return {
+    collected: {
+      stdout: {
+        readFrom: () => ({ text: stdout, nextOffset: stdout.length, lossy: false }),
+      },
+      stderr: {
+        readFrom: () => ({ text: stderr, nextOffset: stderr.length, lossy: false }),
+      },
+    },
+    done: Promise.resolve({ exitCode, signal: null }),
+  }
+}
+
+await testAsync('apply runs queries directly when subprocess services are available', async () => {
+  const outputs = new Map([
+    ['status --short', { stdout: ' M a\n', exitCode: 0 }],
+    ['log -1 --oneline', { stdout: 'abc msg\n', exitCode: 1 }],
+  ])
+  const { tool, state } = fakeDirectContext({
+    spawnFactory: (spec) => directHandle(outputs.get(spec.argv.slice(3).join(' '))),
+  })
+  const text = await tool.execute({
+    queries: [['status', '--short'], ['log', '-1', '--oneline']],
+  }, {})
+  assert.equal(state.executions, 0)
+  assert.equal(state.spawns.length, 2)
+  assert.equal(state.confined.length, 2)
+  assert.match(text, /\[1\/2\] git status --short \(exit 0\)/)
+  assert.match(text, /\[2\/2\] git log -1 --oneline \(exit 1\)/)
+  assert.match(text, /\[batch: 2 commands, 1 failed\]/)
+  assert.equal(
+    Object.values(state.spawns[0].env).some((value) => String(value).includes('Authorization')),
+    false,
+  )
+})
+
+await testAsync('apply runs chain local commands directly and stops at the first failure', async () => {
+  const outputs = new Map([
+    ['add README.md', { stdout: '', exitCode: 1 }],
+    ['commit -m msg', { stdout: '', exitCode: 0 }],
+  ])
+  const { tool, state } = fakeDirectContext({
+    spawnFactory: (spec) => directHandle(outputs.get(spec.argv.slice(3).join(' '))),
+  })
+  const text = await tool.execute({
+    chain: [['add', 'README.md'], ['commit', '-m', 'msg']],
+  }, {})
+  assert.equal(state.executions, 0)
+  assert.equal(state.spawns.length, 1)
+  assert.match(text, /\[1\/2\] git add README\.md \(exit 1\)/)
+  assert.match(text, /\[not run: an earlier command failed; fail-fast stopped the chain, so this command was not run\]/)
+  assert.match(text, /\[chain: 2 commands, 1 failed, 1 not run\]/)
+})
+
 await testAsync('apply runs a local args command directly through the sandbox', async () => {
   const { tool, state, policy } = fakeDirectContext({ stdout: '## main\n?? file.txt\n' })
   const text = await tool.execute({ args: ['status', '--short', '--branch'] }, {})
@@ -3214,14 +3271,16 @@ await testAsync('apply runs a chain trailing push through the direct argv path w
     const text = await tool.execute({
       chain: [['add', 'README.md'], ['push', 'origin', 'main']],
     }, {})
-    assert.equal(state.executions, 1)
-    assert.equal(state.spawns.length, 1)
-    assert.deepEqual(state.spawns[0].argv, ['runner.exe', '--', 'C:\\git.exe', 'push', 'origin', 'main'])
+    assert.equal(state.executions, 0)
+    assert.equal(state.spawns.length, 2)
+    assert.deepEqual(state.spawns[0].argv, ['runner.exe', '--', 'C:\\git.exe', 'add', 'README.md'])
+    assert.deepEqual(state.spawns[1].argv, ['runner.exe', '--', 'C:\\git.exe', 'push', 'origin', 'main'])
+    assert.match(text, /\[1\/2\] git add README\.md \(exit 0\)/)
     assert.match(text, /\[2\/2\] git push origin main \(exit 0\)/)
     assert.match(text, /\[chain: 2 commands, 0 failed\]/)
-    assert.equal(state.spawns[0].env.GIT_TERMINAL_PROMPT, '0')
-    assert.equal(state.spawns[0].env.NO_COLOR, '1')
-  assert.equal(state.spawns[0].env.GIT_PAGER, 'cat')
+    assert.equal(state.spawns[1].env.GIT_TERMINAL_PROMPT, '0')
+    assert.equal(state.spawns[1].env.NO_COLOR, '1')
+  assert.equal(state.spawns[1].env.GIT_PAGER, 'cat')
 })
 }
 
@@ -3272,6 +3331,148 @@ test('buildWorkspaceLabelHint points at the repair skill and config', () => {
   assert.match(buildWorkspaceLabelHint(), /windows-workspace-write-repair/)
   assert.match(buildWorkspaceLabelHint(), /workspaceLabelRepair/)
   assert.match(buildWorkspaceLabelHint({ auto: true }), /windows-workspace-write-repair/)
+})
+
+await testAsync('ensureWorkspaceLabels skips Host git calls on a hot cache', async () => {
+  const workdir = process.cwd()
+  let gitCalls = 0
+  let repairCalls = 0
+  const runGit = async (args) => {
+    gitCalls += 1
+    if (args.includes('--show-toplevel')) {
+      return { ok: true, stdout: `${workdir}\n`, stderr: '' }
+    }
+    return { ok: true, stdout: '', stderr: '' }
+  }
+  const repair = async () => {
+    repairCalls += 1
+    return { repaired: 1, failed: 0, missing: 0 }
+  }
+  const cache = new Map()
+  const deps = { runGit, repair, platform: 'win32' }
+  const first = await ensureWorkspaceLabels(workdir, workdir, cache, deps)
+  assert.equal(first.repaired, 1)
+  assert.equal(gitCalls, 2)
+  assert.equal(repairCalls, 1)
+  const second = await ensureWorkspaceLabels(workdir, workdir, cache, deps)
+  assert.equal(second.cached, true)
+  assert.equal(second.repaired, 0)
+  assert.equal(gitCalls, 2)
+  assert.equal(repairCalls, 1)
+})
+
+await testAsync('ensureWorkspaceLabels briefly caches a failed repair', async () => {
+  const workdir = process.cwd()
+  let gitCalls = 0
+  let repairCalls = 0
+  const runGit = async (args) => {
+    gitCalls += 1
+    if (args.includes('--show-toplevel')) {
+      return { ok: true, stdout: `${workdir}\n`, stderr: '' }
+    }
+    return { ok: true, stdout: '', stderr: '' }
+  }
+  const repair = async () => {
+    repairCalls += 1
+    return { repaired: 0, failed: 2, missing: 0 }
+  }
+  const cache = new Map()
+  const deps = { runGit, repair, platform: 'win32' }
+  const first = await ensureWorkspaceLabels(workdir, workdir, cache, deps)
+  assert.equal(first.failed, 2)
+  assert.equal(repairCalls, 1)
+  const second = await ensureWorkspaceLabels(workdir, workdir, cache, deps)
+  assert.equal(second.cached, true)
+  assert.equal(second.failed, 2)
+  assert.equal(gitCalls, 2)
+  assert.equal(repairCalls, 1)
+})
+
+await testAsync('resolveHttpsRemote resolves ls-remote named remotes', async () => {
+  const calls = []
+  const runGit = async (args) => {
+    calls.push(args)
+    if (args.includes('get-url')) {
+      return { ok: true, stdout: 'https://github.com/owner/repo.git\n', stderr: '' }
+    }
+    return { ok: true, stdout: '', stderr: '' }
+  }
+  const resolved = await resolveHttpsRemote(['ls-remote', 'origin'], process.cwd(), new Map(), runGit)
+  assert.equal(resolved.url?.host, 'github.com')
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].includes('get-url'))
+})
+
+await testAsync('resolveHttpsRemote resolves push --repo URL and named values', async () => {
+  let calls = 0
+  const runGit = async (args) => {
+    calls += 1
+    assert.ok(args.includes('get-url'))
+    assert.ok(args.includes('origin'))
+    return { ok: true, stdout: 'https://github.com/owner/repo.git\n', stderr: '' }
+  }
+  const direct = await resolveHttpsRemote(
+    ['push', '--repo=https://example.com/a/b.git'],
+    process.cwd(),
+    new Map(),
+    runGit,
+  )
+  assert.equal(direct.url?.host, 'example.com')
+  assert.equal(calls, 0)
+  const named = await resolveHttpsRemote(['push', '--repo', 'origin'], process.cwd(), new Map(), runGit)
+  assert.equal(named.url?.host, 'github.com')
+  assert.equal(calls, 1)
+})
+
+await testAsync('resolveHttpsRemote skips credential lookup for ls-remote --get-url', async () => {
+  let calls = 0
+  const runGit = async () => {
+    calls += 1
+    return { ok: true, stdout: 'https://example.invalid/repo.git\n', stderr: '' }
+  }
+  const resolved = await resolveHttpsRemote(['ls-remote', '--get-url', 'origin'], process.cwd(), new Map(), runGit)
+  assert.equal(resolved.url, undefined)
+  assert.equal(calls, 0)
+})
+
+await testAsync('resolveHttpsRemote caches upstream and remote URL lookups', async () => {
+  let calls = 0
+  const runGit = async (args) => {
+    calls += 1
+    if (args.includes('rev-parse')) {
+      return { ok: true, stdout: 'origin/main\n', stderr: '' }
+    }
+    return { ok: true, stdout: 'https://github.com/owner/repo.git\n', stderr: '' }
+  }
+  const cache = new Map()
+  const first = await resolveHttpsRemote(['fetch'], process.cwd(), cache, runGit)
+  assert.equal(first.url?.host, 'github.com')
+  const afterFirst = calls
+  const second = await resolveHttpsRemote(['fetch'], process.cwd(), cache, runGit)
+  assert.equal(second.url?.host, 'github.com')
+  assert.equal(calls, afterFirst)
+})
+
+await testAsync('resolveHttpsRemote keeps a named remote when a refspec looks like an scp target', async () => {
+  const runGit = async (args) => {
+    assert.ok(args.includes('get-url'))
+    assert.ok(args.includes('origin'))
+    return { ok: true, stdout: 'https://github.com/owner/repo.git\n', stderr: '' }
+  }
+  const resolved = await resolveHttpsRemote(
+    ['fetch', 'origin', 'feature@foo:bar'],
+    process.cwd(),
+    new Map(),
+    runGit,
+  )
+  assert.equal(resolved.url?.host, 'github.com')
+  const explicitSsh = await resolveHttpsRemote(
+    ['fetch', 'git@github.com:owner/repo.git'],
+    process.cwd(),
+    new Map(),
+    async () => { throw new Error('must not query a remote URL for an explicit SSH target') },
+  )
+  assert.equal(explicitSsh.nonHttpsUrl, 'git@github.com:owner/repo.git')
 })
 
 if (process.platform === 'win32') {

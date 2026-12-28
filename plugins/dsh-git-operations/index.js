@@ -55,6 +55,7 @@ export {
   sanitizeCachedRemoteUrl,
   sshUrlToHttps,
 } from './lib/urls.js'
+export { resolveHttpsRemote } from './lib/credentials.js'
 export {
   isConfinedMode,
   resolveBatchLimits,
@@ -68,7 +69,7 @@ export {
   approveGitEscalation,
   validateEscalationArgs,
 } from './lib/escalation.js'
-export { buildWorkspaceLabelHint, isWorkspaceLabelFailure } from './lib/labels.js'
+export { buildWorkspaceLabelHint, ensureWorkspaceLabels, isWorkspaceLabelFailure } from './lib/labels.js'
 export { validateArgs } from './lib/validate.js'
 export {
   buildCredentialHint,
@@ -122,7 +123,12 @@ export {
   writeCompactSpill,
 } from './lib/compaction.js'
 export { finalizeToolText, renderGitResult } from './lib/render.js'
-export { parseBatchResult, parseSegments } from './lib/batch-output.js'
+export {
+  parseBatchResult,
+  parseSegments,
+  renderDirectBatchBlocks,
+  renderDirectBatchResult,
+} from './lib/batch-output.js'
 export {
   canonicalPath,
   collectGitAccessTargets,
