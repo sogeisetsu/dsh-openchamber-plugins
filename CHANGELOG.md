@@ -27,6 +27,17 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
+## v0.8.0 — 2026-12-28
+
+All twelve bundles are now published on npm through GitHub OIDC trusted
+publishing, and every bundle refreshes for DSH 0.4.0 with the accumulated
+fixes since v0.7.2: Windows sandbox access provisioning in
+`dsh-git-operations`, host-native settings controls across the settings pages,
+exact turn timing and whole-answer image copy in
+`dsh-markdown-table-to-clipboard`, and a shared image/diagram preview in
+`@sogeisetsu/dsh-mermaid`. Thirteen assets: one tarball per bundle plus
+`dsh-skills-0.8.0.tar.gz`.
+
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.14 | 0.2.8 → **0.2.14** | 1. AI rename can now use the just-sent user message while its reply is still in progress: the trailing turn no longer needs `turn/end` once it has user or assistant text, and the status probe and hints accept it;<br>2. Fixed fenced-code titles that mistook the opening fence line for the title;<br>3. Moved locale registration into `ctx.effect` for cleanup on disable/upgrade;<br>4. Merged and deduplicated result-notification and slot-registration helpers, corrected retry counts, and removed dead code;<br>5. General maintenance: npm publish manifest preparation, DSH 0.4.0 compatibility metadata, unified icons, MIT footer, and audit cleanup. |

@@ -22,6 +22,15 @@
 
 尚未进入任何 `v*` tag。
 
+## v0.8.0 — 2026-12-28
+
+十二个 bundle 现已全部通过 GitHub OIDC 可信发布到 npm，并全部适配
+DSH 0.4.0，汇总了 `v0.7.2` 以来的修复与功能：`dsh-git-operations` 新增
+Windows 沙箱访问供给，各设置页改用宿主原生控件，
+`dsh-markdown-table-to-clipboard` 增加精确轮次用时与整段回答图片复制，
+`@sogeisetsu/dsh-mermaid` 提供可复用的图片/图表预览。共十三个资产：每个
+bundle 一个 tarball，外加 `dsh-skills-0.8.0.tar.gz`。
+
 | Bundle | 版本 | 变更 | 总体更新内容 |
 | --- | --- | --- | --- |
 | `dsh-ai-rename` | 0.2.14 | 0.2.8 → **0.2.14** | 1、AI 重命名现在可在回复仍在进行时使用刚发送的用户消息：末尾轮次只要已有用户或助手文本，不再需要 `turn/end`，状态探测与提示也同步接受该轮次；<br>2、修复 fenced 代码块标题误把开头代码围栏行当成标题；<br>3、locale 注册移入 `ctx.effect` 托管清理；<br>4、合并去重结果通知与槽位注册辅助函数，修正重试次数统计并清理死代码；<br>5、通用维护：npm 发布 manifest 准备、DSH 0.4.0 兼容元数据、图标统一、MIT 页脚、审计清理。 |
