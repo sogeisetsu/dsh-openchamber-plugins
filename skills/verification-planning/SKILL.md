@@ -1,6 +1,6 @@
 ---
 name: verification-planning
-description: "Plan a credible evidence path when a behavior or state change is not already covered by an existing check that would fail if the change were wrong — name the claim, pick the minimum decisive evidence, and report established / limited / refuted afterwards. Use when success would otherwise rest only on \"the existing tests pass\", when a fix/refactor/migration crosses a boundary, or when the user asks 怎么证明 / 验收路径 / 这个改动怎么验证. Skip docs, formatting, or pure renames covered by existing checks."
+description: 'Plan a credible evidence path when existing checks cannot decide a behavior or state change: name the claim, choose the minimum decisive evidence, and report established / limited / refuted afterwards. Use when only "the existing tests pass" is offered, when a change crosses a boundary, or when asked 怎么证明 / 验收路径 / 这个改动怎么验证. Skip docs, formatting, or pure renames covered by existing checks.'
 user-invocable: false
 ---
 
