@@ -53,7 +53,6 @@ pass/lane/gate protocol on top.
 | **Todo** (`todo_write`) | One item per pass or lane; complete it after the gate. | Maintain a separate activity log. |
 | **Subagent** | The default lane carrier: give each lane a declared write scope, acceptance criteria, and report format; the parent validates one decisive artifact. | Let lanes write the same files; let a lane review its own work; assume the write scope is enforced — it is not (see Lane rules). |
 | **Agent Team** | Only when the user explicitly wants long-running, messaging teammates; the Lead orchestrates, teammates own lanes, the shared task board is the pass/lane board. | Default every lane to a team; redefine the roster or messaging; simulate a team when no team tool is exposed (fall back to subagents and say so). |
-| **Workflow** | Pure parallel, no-interaction batch lanes inside one pass. | Put approval or cross-pass decisions into a workflow script. |
 | **Verification** | Design the evidence path before each pass when a `verification-planning` skill is installed; otherwise state the decisive evidence inline before the pass. | Treat "the existing tests pass" as proof of the pass goal. |
 
 ## Assets
@@ -90,8 +89,9 @@ Pass N — <one-line goal>
   - If two lanes need the same file, merge them or split the file boundary first.
   - If two lanes' scopes are not provably disjoint, run them one at a time and
     diff after each.
-  - For genuine parallelism, give each lane its own `create_worktree` checkout and
-    merge the results; never run two writers on one working tree.
+  - For genuine parallelism, run each lane in its own Session and enter a separate
+    worktree with `enter_worktree` when that tool is enabled, then merge the
+    results; never run two writers on one working tree.
 - After every lane, check `git diff --name-only` and `git status --short`. A file
   outside the lane's declared scope rejects the lane, whatever the report says.
 - Every lane report lists changed files, the exact commands run with their exit
