@@ -205,3 +205,15 @@ Sources: [trusted publishing](https://docs.npmjs.com/trusted-publishers),
   GitHub Release's workflow published `dsh-git-operations@2.10.0` and
   skipped the eleven versions already on npm, again through OIDC with
   provenance.
+- Release publish (2026-12-29, run `52554961099`): the `v0.8.1`
+  GitHub Release's workflow published all twelve new patch versions through
+  OIDC with provenance: `dsh-ai-rename@0.2.15`,
+  `dsh-collapse-long-user-messages@0.1.21`,
+  `dsh-composer-draft-refine@0.5.5`, `dsh-files-show-hidden@0.2.2`,
+  `dsh-git-operations@2.10.1`, `dsh-large-text-paste@0.4.15`,
+  `dsh-markdown-table-to-clipboard@0.6.2`,
+  `@sogeisetsu/dsh-mermaid@1.1.4`, `dsh-model-favorites@2.4.21`,
+  `dsh-selection-tools@0.5.52`, `dsh-style-switcher@1.19.8`, and
+  `dsh-summary-command@2.1.10`. The README install commands were already
+  synced to those versions in the release commit; every package reports a
+  `dist.attestations` provenance statement.
