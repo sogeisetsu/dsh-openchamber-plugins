@@ -27,9 +27,13 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
-All twelve bundles tighten their DSH compatibility range from an open-ended
-`>=0.4.0-rc.1` to `^0.4.0-rc.1` (the 0.4.x line) and refresh their README
-badges to `0.4.x (>=0.4.0-rc.1)`. No runtime code changed.
+## v0.8.1 — 2026-12-29
+
+This patch release closes the DSH 0.4.0-rc.2 compatibility audit: it fixes the
+`handoff-review`, `deepwork`, `verification-planning`, and `install-review`
+skills and bounds every bundle's DSH requirement to `^0.4.0-rc.1` (the 0.4.x
+line), with README badges refreshed to `0.4.x (>=0.4.0-rc.1)`. No plugin
+runtime code changed.
 
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |

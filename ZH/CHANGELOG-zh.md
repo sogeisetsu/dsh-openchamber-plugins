@@ -22,9 +22,12 @@
 
 尚未进入任何 `v*` tag。
 
-十二个 bundle 把 DSH 兼容范围从无上限的 `>=0.4.0-rc.1` 收紧为
-`^0.4.0-rc.1`（0.4.x 系列），并把 README 徽章更新为
-`0.4.x (>=0.4.0-rc.1)`。运行时代码未变。
+## v0.8.1 — 2026-12-29
+
+本次补丁发布收尾 DSH 0.4.0-rc.2 兼容审计：修复
+`handoff-review`、`deepwork`、`verification-planning` 与 `install-review`
+四个 Skill，并把所有 bundle 的 DSH 要求收紧为 `^0.4.0-rc.1`（0.4.x 系列），
+README 徽章同步为 `0.4.x (>=0.4.0-rc.1)`。插件运行时代码未变。
 
 | Bundle | 版本 | 变更 | 总体更新内容 |
 | --- | --- | --- | --- |
