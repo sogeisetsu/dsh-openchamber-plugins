@@ -7,7 +7,7 @@ reusable preview overlay. Diagrams are themed by DSH tokens and support a source
 toggle, zoom, right-click copy, and SVG / PNG export; Mermaid rendering works
 offline.
 
-Requires DSH `>=0.4.0-rc.1`, declared in the top-level `engines.dsh`. DSH 0.4.0-rc.1 checks that floor when installing or activating a plugin, so a Host below it is rejected.
+Requires DSH `^0.4.0-rc.1` (the 0.4.x line), declared in the top-level `engines.dsh`. DSH 0.4.0-rc.1 checks that range when installing or activating a plugin, so a Host outside it is rejected.
 
 ## Features
 

@@ -1,6 +1,6 @@
 # Git operations
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 **After installing this plugin:**
 
@@ -10,7 +10,7 @@
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
-Current version: **2.10.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.10.1** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
 
 ## Quick start
@@ -177,7 +177,7 @@ It diagnoses missing Low mandatory integrity labels and directories lacking effe
 
 ## Install / uninstall
 
-Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `>=0.4.0-rc.1` as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
+Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `^0.4.0-rc.1` (the 0.4.x line) as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
 
 ## License
 

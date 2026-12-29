@@ -1,6 +1,6 @@
 # Composer draft refine
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 Adds a small sparkle button to the composer's right-hand controls. One
 click sends the current draft to the current session model for a rewrite
@@ -217,7 +217,7 @@ on that date) instead of any `*-prompt-enhance*` variant:
 
 ## Requirements
 
-- DSH `>= 0.4.0-rc.1` with an `llm` route available (see `engines.dsh`).
+- DSH `^0.4.0-rc.1` with an `llm` route available (see `engines.dsh`).
 - Draft-image reading needs the conversation service's draft attachment
   helpers and the Host attachment service; when either is missing the
   refinement still works as text-only.

@@ -22,6 +22,25 @@
 
 尚未进入任何 `v*` tag。
 
+十二个 bundle 把 DSH 兼容范围从无上限的 `>=0.4.0-rc.1` 收紧为
+`^0.4.0-rc.1`（0.4.x 系列），并把 README 徽章更新为
+`0.4.x (>=0.4.0-rc.1)`。运行时代码未变。
+
+| Bundle | 版本 | 变更 | 总体更新内容 |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.15 | 0.2.14 → **0.2.15** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-collapse-long-user-messages` | 0.1.21 | 0.1.20 → **0.1.21** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-composer-draft-refine` | 0.5.5 | 0.5.4 → **0.5.5** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-files-show-hidden` | 0.2.2 | 0.2.1 → **0.2.2** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-git-operations` | 2.10.1 | 2.10.0 → **2.10.1** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-large-text-paste` | 0.4.15 | 0.4.14 → **0.4.15** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-markdown-table-to-clipboard` | 0.6.2 | 0.6.1 → **0.6.2** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `@sogeisetsu/dsh-mermaid` | 1.1.4 | 1.1.3 → **1.1.4** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-model-favorites` | 2.4.21 | 2.4.20 → **2.4.21** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-selection-tools` | 0.5.52 | 0.5.51 → **0.5.52** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-style-switcher` | 1.19.8 | 1.19.7 → **1.19.8** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+| `dsh-summary-command` | 2.1.10 | 2.1.9 → **2.1.10** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+
 ## v0.8.0 — 2026-12-28
 
 十二个 bundle 现已全部通过 GitHub OIDC 可信发布到 npm，并全部适配

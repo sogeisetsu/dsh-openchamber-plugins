@@ -69,7 +69,7 @@ place and the button becomes Undo.
   switch sessions, it is dropped and never replaces what you wrote
   afterwards.
 
-Requirements: DSH `>= 0.4.0-rc.1` with an `llm` route available.
+Requirements: DSH `^0.4.0-rc.1` with an `llm` route available.
 
 ## License
 

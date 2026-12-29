@@ -1,6 +1,6 @@
 # OpenChamber-style Model Picker
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 > `dsh-model-favorites` — an OpenChamber-style replacement for the DSH composer model selector.
 
@@ -12,7 +12,7 @@ OpenChamber-style Model Picker is a replacement for the DSH composer's model sel
 
 *The picker with a Favorites shortcut and the hover card showing context and input kinds.*
 
-Requires DSH `>=0.4.0-rc.1`. It uses the model menu's keyed `pane` child seat and the `openPane` owner prop, and supports the `conversation.input.model.teamIcon` child seat and the `agentTeam` projection added in DSH `0.4.0`.
+Requires DSH `^0.4.0-rc.1` (the 0.4.x line). It uses the model menu's keyed `pane` child seat and the `openPane` owner prop, and supports the `conversation.input.model.teamIcon` child seat and the `agentTeam` projection added in DSH `0.4.0`.
 
 ## Why this plugin owns the model seat
 

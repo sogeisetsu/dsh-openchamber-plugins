@@ -27,6 +27,25 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
+All twelve bundles tighten their DSH compatibility range from an open-ended
+`>=0.4.0-rc.1` to `^0.4.0-rc.1` (the 0.4.x line) and refresh their README
+badges to `0.4.x (>=0.4.0-rc.1)`. No runtime code changed.
+
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.15 | 0.2.14 → **0.2.15** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-collapse-long-user-messages` | 0.1.21 | 0.1.20 → **0.1.21** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-composer-draft-refine` | 0.5.5 | 0.5.4 → **0.5.5** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-files-show-hidden` | 0.2.2 | 0.2.1 → **0.2.2** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-git-operations` | 2.10.1 | 2.10.0 → **2.10.1** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-large-text-paste` | 0.4.15 | 0.4.14 → **0.4.15** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-markdown-table-to-clipboard` | 0.6.2 | 0.6.1 → **0.6.2** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `@sogeisetsu/dsh-mermaid` | 1.1.4 | 1.1.3 → **1.1.4** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-model-favorites` | 2.4.21 | 2.4.20 → **2.4.21** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-selection-tools` | 0.5.52 | 0.5.51 → **0.5.52** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-style-switcher` | 1.19.8 | 1.19.7 → **1.19.8** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+| `dsh-summary-command` | 2.1.10 | 2.1.9 → **2.1.10** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+
 ## v0.8.0 — 2026-12-28
 
 All twelve bundles are now published on npm through GitHub OIDC trusted

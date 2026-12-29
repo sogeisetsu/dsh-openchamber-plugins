@@ -1,6 +1,6 @@
 # dsh-collapse-long-user-messages
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 Collapses **long user message bubbles** in Chat to a configurable number of
 lines (default **two**) and puts a small **Show more / Show less** control
@@ -55,7 +55,7 @@ what was sent to the model or stored in the Session.
 
 ## Requirements and compatibility
 
-- DSH `>= 0.4.0-rc.1` with the shipped Chat view
+- DSH `^0.4.0-rc.1` with the shipped Chat view
   (`@deepseek-ai/dsh-client-ui-chat`) and General settings
   (`@deepseek-ai/dsh-client-ui-settings-general`).
 - A browser engine with CSS `:has()` (current Chromium, WebKit, and Firefox).

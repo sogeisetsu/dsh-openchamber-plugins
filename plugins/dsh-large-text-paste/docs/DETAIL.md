@@ -34,7 +34,7 @@ All preferences are browser-local and apply immediately.
 
 ## Requirements and notes
 
-- DSH `>= 0.4.0-rc.1` with the Web composer, General settings and the Web host's
+- DSH `^0.4.0-rc.1` with the Web composer, General settings and the Web host's
   local attachment store. Verified live on `0.2.2-rc.5`.
 - The Host half serves a same-origin, content-addressed preview route for this
   feature's `pasted-context-N.txt` cards (sha256 re-verified, 8 MiB cap).

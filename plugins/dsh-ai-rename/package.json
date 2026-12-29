@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai-rename",
   "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three turns (including an in-progress turn once its user message is recorded) plus two random older turns, then written back as a user rename.",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "type": "module",
   "main": "index.js",
   "scripts": {
@@ -37,7 +37,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.4.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

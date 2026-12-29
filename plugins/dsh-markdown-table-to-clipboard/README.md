@@ -1,6 +1,6 @@
 # Markdown table copy button
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 Adds a small two-button toolbar at the top-right of every Markdown table in an
 assistant reply and in the right-sidebar Markdown file preview:
@@ -241,7 +241,7 @@ inserted and restores any rewritten table-cell `<br>` text.
 
 ## Requirements
 
-- DSH `>= 0.4.0-rc.1` with the shipped Chat view (see `engines.dsh`).
+- DSH `^0.4.0-rc.1` with the shipped Chat view (see `engines.dsh`).
 - DSH renders raw Markdown HTML as literal text, so table-cell line breaks are
   a DOM post-process over literal `<br>` tags rather than a Markdown parser
   feature. If a future DSH renderer exposes table-level Markdown hooks, this
@@ -322,7 +322,7 @@ dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.0
 
 Or install the release tarball from
 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> by passing the
-downloaded `.tgz` path to the same command. Requires DSH `>= 0.4.0-rc.1`;
+downloaded `.tgz` path to the same command. Requires DSH `^0.4.0-rc.1`;
 the plugin is Client-only, so installing or updating it does not need a DSH
 restart.
 
