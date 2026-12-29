@@ -24,7 +24,7 @@ disable-model-invocation: true
 
 | 工具 | 本技能里的用法 |
 |---|---|
-| `subagent({ description, prompt, name?, cwd? })` | 阶段 2 启动 reviewer。**返回的是子智能体名字，不是评审结果**；评审结论在完成通知里。用 `subagent` 而不是 `subagent_fork`，让 reviewer 不继承本会话上下文，只看交接文本。记下返回的名字，`send_message` 要用。 |
+| `subagent({ description, prompt, name? })` | 阶段 2 启动 reviewer。**返回的是子智能体名字，不是评审结果**；子智能体默认在调用方工作区启动，当前工具不接受目录参数。评审结论在完成通知里。用 `subagent` 而不是 `subagent_fork`，让 reviewer 不继承本会话上下文，只看交接文本。记下返回的名字，`send_message` 要用。 |
 | `send_message({ agent, message })` | 阶段 4 把实现方回应投给**同一个** reviewer 子智能体。对运行中的 agent 在其下一步送达；对已结束（idle）的 agent 会开启新一轮——这就是往返机制。绝不新建第二个 reviewer。 |
 | `wait_agent` | 只在确实没有其他事可做、且需要评审结果时调用一次；收到消息/完成通知后立即继续，**不要循环轮询**。通常结束本轮让通知自动到达即可。 |
 | `list_agents` | 忘了 reviewer 名字时查一次；不要用它反复刷状态（完成通知会自动来）。 |
@@ -101,7 +101,6 @@ flowchart TD
 subagent({
   name: "reviewer",
   description: "独立评审交接改动",
-  cwd: <当前工作目录>,
   prompt: <交接全文 + 首轮规则 + 只读约束>
 })
 ```

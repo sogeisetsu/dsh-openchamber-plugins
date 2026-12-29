@@ -160,9 +160,10 @@ Unverified / limits: <what the evidence cannot reach>
 ## Guardrails
 
 - Never reach a "known state" by destroying data you did not create. Repro from a
-  throwaway copy instead: a temp `DSH_HOME`, a `create_worktree` checkout, a
-  scratch database, or a copied artifact. Throwaway support goes in `%TEMP%` or
-  the repository's git-ignored `.tmp/`, never in a tracked directory.
+  throwaway copy instead: a temp `DSH_HOME`, a separate worktree checkout entered
+  with `enter_worktree`, a scratch database, or a copied artifact. Throwaway
+  support goes in `%TEMP%` or the repository's git-ignored `.tmp/`, never in a
+  tracked directory.
 - `git reset --hard`, `git clean -fd`, `git checkout -- .`, dropping tables, and
   deleting caches or profile data are out of scope for evidence gathering. If a
   path truly needs one, ask the user, name every path it would touch, and wait
