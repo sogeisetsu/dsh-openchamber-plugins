@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.1 — 2026-12-29
+
+- **Bounds the DSH compatibility range to the 0.4.x line.** `engines.dsh` is now `^0.4.0-rc.1` (equivalent to `>=0.4.0-rc.1 <0.5.0-0` for DSH's prerelease-aware matcher) instead of the open-ended `>=0.4.0-rc.1`, so a future breaking 0.5 release will not be accepted automatically. No runtime code changed; the README badge and requirements are refreshed to `0.4.x (>=0.4.0-rc.1)` and `^0.4.0-rc.1`.
+
 ## 2.10.0 — 2026-12-28
 
 - **Hot-cache workspace preparation skips extra Host processes.** `ensureWorkspaceLabels` now checks its cache before running `git rev-parse`/`git ls-files`, and a failed automatic repair is negatively cached for 60 seconds. Linked-worktree provisioning checks the cached grant before resolving the Windows account and caches the `whoami` result per plugin instance. Repeated Git calls no longer pay those Host child processes when the cached state is already known.

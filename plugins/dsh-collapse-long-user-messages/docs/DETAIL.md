@@ -24,7 +24,7 @@ plain chat or while a goal is active and its continuation rounds run.
 
 ## Requirements and notes
 
-- DSH `>= 0.4.0-rc.1` with the shipped Chat view and General settings; a browser
+- DSH `^0.4.0-rc.1` with the shipped Chat view and General settings; a browser
   engine with CSS `:has()`.
 - The plugin is additive: it clamps the shipped user text span inside the
   message bubble and never writes into the shipped bubble's DOM beyond its own

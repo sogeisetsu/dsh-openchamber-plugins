@@ -1,6 +1,6 @@
 # dsh-summary-command
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 Adds a `/summary` row to the composer's `/` menu. `/summary <topic>` submits one
 model-visible user message asking the current session for a compact,
@@ -52,7 +52,7 @@ locale service, so it follows the app language immediately.
 
 ## Requirements
 
-- DSH `>=0.4.0-rc.1`
+- DSH `^0.4.0-rc.1`
 
 The row icon is a local inline SVG component in `client.js` (the
 `list-pen-outline` product glyph), so the plugin imports no

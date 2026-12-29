@@ -1,7 +1,7 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
   "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, an answer footer with exact turn duration (clickable for model/tool/output-speed breakdown) and whole-answer PNG copy, a Session preferences setting to hide like and dislike buttons, and table-cell line-break rendering for literal <br> tags.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -55,7 +55,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.4.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

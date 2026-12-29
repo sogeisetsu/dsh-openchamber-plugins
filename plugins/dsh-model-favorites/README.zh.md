@@ -1,6 +1,6 @@
 # OpenChamber 风格模型选择器
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 > `dsh-model-favorites` — 替换 DSH 输入框官方模型选择器的插件。
 
@@ -12,7 +12,7 @@ OpenChamber 风格模型选择器是 DSH 输入框官方模型选择器的替代
 
 *模型选择器：顶部收藏快捷区，以及显示上下文与输入类型的悬停卡片。*
 
-需要 DSH `>=0.4.0-rc.1`。它使用模型菜单的 keyed `pane` 子席位与 `openPane` owner 属性，并支持 DSH `0.4.0` 新增的 `conversation.input.model.teamIcon` 子席位与 `agentTeam` 投影。
+需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。它使用模型菜单的 keyed `pane` 子席位与 `openPane` owner 属性，并支持 DSH `0.4.0` 新增的 `conversation.input.model.teamIcon` 子席位与 `agentTeam` 投影。
 
 ## 为什么由这个插件接管模型席位
 

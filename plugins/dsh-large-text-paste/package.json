@@ -1,7 +1,7 @@
 {
   "name": "dsh-large-text-paste",
   "description": "Turns a large pasted plain-text block into a pasted-context-N.txt attachment instead of filling the composer, with an ask / attach / inline preference in Interaction & shortcuts and a keep-unsent-attachments switch in Session preferences.",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -33,7 +33,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.4.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

@@ -1,6 +1,6 @@
 # Git 操作
 
-[![DSH compatible | 0.4.0-rc.1](https://img.shields.io/badge/DSH_compatible-0.4.0--rc.1-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 **安装这个插件后：**
 
@@ -10,7 +10,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.10.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.10.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
 
 ## 快速开始
@@ -174,7 +174,7 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 
 ## 安装 / 卸载
 
-通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH >=0.4.0-rc.1` 为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
+通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH ^0.4.0-rc.1`（0.4.x 系列）为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
 
 ## 许可证
 
