@@ -1,6 +1,6 @@
 # 变更日志
 
-本文件是仓库级的版本历史：**每个整仓版本发布了哪些 bundle。**它是索引，不是发布说明。
+本文件是仓库级的版本历史：**每个整仓版本发布了哪些 bundle 和用户级技能。**它是索引，不是发布说明。
 
 中文 | [English](../CHANGELOG.md)
 
@@ -16,6 +16,7 @@
   bundle 自己的 tag 不会重置基线。
 - **总体更新内容**列汇总该 bundle 在这次发布里改了什么；未发布行用编号分条列出，
   未变化的行写“无变化。”。
+- 从 `v0.8.1` 起，每个发布条目包含**技能**小节，列出 `skills/` 下每个有变化的用户级技能（无变化时写“技能无变化。”）。技能没有单独的版本号或 Tag，因此该小节就是它们的版本历史；更早条目可以省略。
 - 切发布时在同一个改动里补上条目，并把已经进了 `main` 的改动从**未发布**里挪出去。
 
 ## 未发布
@@ -24,10 +25,9 @@
 
 ## v0.8.1 — 2026-12-29
 
-本次补丁发布收尾 DSH 0.4.0-rc.2 兼容审计：修复
-`handoff-review`、`deepwork`、`verification-planning` 与 `install-review`
-四个 Skill，并把所有 bundle 的 DSH 要求收紧为 `^0.4.0-rc.1`（0.4.x 系列），
-README 徽章同步为 `0.4.x (>=0.4.0-rc.1)`。插件运行时代码未变。
+本次补丁发布收尾 DSH 0.4.0-rc.2 兼容审计：把所有 bundle 的 DSH 要求收紧为
+`^0.4.0-rc.1`（0.4.x 系列），README 徽章同步为 `0.4.x (>=0.4.0-rc.1)`，并
+修复四个用户级技能（见下文）。插件运行时代码未变。
 
 | Bundle | 版本 | 变更 | 总体更新内容 |
 | --- | --- | --- | --- |
@@ -43,6 +43,15 @@ README 徽章同步为 `0.4.x (>=0.4.0-rc.1)`。插件运行时代码未变。
 | `dsh-selection-tools` | 0.5.52 | 0.5.51 → **0.5.52** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
 | `dsh-style-switcher` | 1.19.8 | 1.19.7 → **1.19.8** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
 | `dsh-summary-command` | 2.1.10 | 2.1.9 → **2.1.10** | 1、把 `engines.dsh` 收紧为 `^0.4.0-rc.1`，并同步 README 兼容徽章与要求；无运行时变化。 |
+
+### 技能
+
+`dsh-skills-0.8.1.tar.gz` 中的变化：
+
+- `handoff-review` —— 移除已删除的 `subagent` `cwd` 参数。
+- `deepwork` —— 移除已删除的 Workflow 能力，并把 `create_worktree` 改为 `enter_worktree`。
+- `verification-planning` —— 把 `create_worktree` 改为 `enter_worktree`。
+- `install-review` —— 解析当前 DSH 的 Node 可执行文件，不再硬编码安装路径。
 
 ## v0.8.0 — 2026-12-28
 
