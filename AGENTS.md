@@ -140,6 +140,7 @@ Whenever the UI waits (network/API calls, loading, copying, saving, translating,
 ## Safety
 
 - Never commit secrets, API keys, tokens, credentials, machine-specific absolute paths, profile paths, `node_modules`, build output, scratch files, or the reference clone.
+- Delete temporary files as soon as they are no longer needed, wherever you created them (`.tmp/`, `%TEMP%`, extracted sources, old tarballs, one-off scripts); leave no repo-related scratch files behind.
 - No destructive Git operations (`reset --hard`, `clean -fd`, force push) on others' work trees.
 
 ## License
