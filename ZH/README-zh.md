@@ -95,6 +95,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.10
 .dsh/skills/
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
   plugin-name-audit/    # flag plugin names that collide with popular community plugins
+  dsh-upgrade-audit/    # audit plugins/skills after a DSH version update
 todo/                   # idea backlog; see todo/README.md
 docs/                   # durable knowledge notes on DSH internals; see docs/README.md
 plugins/
