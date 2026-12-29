@@ -1,6 +1,6 @@
 ---
 name: plugin-name-audit
-description: Audit the names of the plugin bundles developed in this repository (plugins/* and archive/*) against the plugin bundles that are popular in the agent ecosystem right now — DSH, OpenChamber/OpenCode, OMO Slim, the Claude Code plugin markets, npm and GitHub — and report exact-name collisions, confusing look-alikes, concept-only overlaps, and names that are safe to keep. Use before naming a new bundle, before renaming one, when asked 插件重名 / 名字冲突 / 和社区插件重名吗 / 这个插件名字能用吗 / plugin name collision, or as a full-set check before a release.
+description: Audit this repository's plugin names (plugins/* and archive/*) against popular bundles in DSH, OpenChamber/OpenCode, OMO Slim, Claude Code plugin markets, npm and GitHub. Report exact-name collisions, look-alikes, concept-only overlaps, and safe names. Use before naming or renaming a bundle, when asked 插件重名 / 名字冲突 / 和社区插件重名吗 / 这个插件名字能用吗 / plugin name collision, or as a pre-release check.
 ---
 
 # plugin-name-audit
