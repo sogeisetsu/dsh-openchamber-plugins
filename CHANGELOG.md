@@ -1,7 +1,7 @@
 # Changelog
 
-Repository-level release history: **which bundles each whole-repository version
-shipped.** It is an index, not the release notes.
+Repository-level release history: **which bundles and user-level skills each
+whole-repository version shipped.** It is an index, not the release notes.
 
 Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
@@ -20,6 +20,10 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 - The **Overall update content** column summarizes what changed for that bundle
   in that release; Unreleased rows use numbered lines and unchanged rows say
   `No change.`.
+- From `v0.8.1` onward, each release entry includes a **Skills** section listing
+  every changed user-level Skill under `skills/` (or `No skill changes.`).
+  Skills have no individual version or tag, so that section is their version
+  history; earlier entries may omit it.
 - When cutting a release, add its entry in the same change and move anything
   already on `main` out of **Unreleased**.
 
@@ -29,11 +33,10 @@ Not in any `v*` tag yet.
 
 ## v0.8.1 — 2026-12-29
 
-This patch release closes the DSH 0.4.0-rc.2 compatibility audit: it fixes the
-`handoff-review`, `deepwork`, `verification-planning`, and `install-review`
-skills and bounds every bundle's DSH requirement to `^0.4.0-rc.1` (the 0.4.x
-line), with README badges refreshed to `0.4.x (>=0.4.0-rc.1)`. No plugin
-runtime code changed.
+This patch release closes the DSH 0.4.0-rc.2 compatibility audit: it bounds
+every bundle's DSH requirement to `^0.4.0-rc.1` (the 0.4.x line), with README
+badges refreshed to `0.4.x (>=0.4.0-rc.1)`, and fixes four user-level skills
+(details below). No plugin runtime code changed.
 
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |
@@ -49,6 +52,15 @@ runtime code changed.
 | `dsh-selection-tools` | 0.5.52 | 0.5.51 → **0.5.52** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
 | `dsh-style-switcher` | 1.19.8 | 1.19.7 → **1.19.8** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
 | `dsh-summary-command` | 2.1.10 | 2.1.9 → **2.1.10** | 1. Bound `engines.dsh` to `^0.4.0-rc.1` and refreshed the README compatibility badge and requirements; no runtime change. |
+
+### Skills
+
+Changes in `dsh-skills-0.8.1.tar.gz`:
+
+- `handoff-review` — dropped the removed `subagent` `cwd` parameter.
+- `deepwork` — dropped the removed Workflow capability and switched `create_worktree` to `enter_worktree`.
+- `verification-planning` — switched `create_worktree` to `enter_worktree`.
+- `install-review` — resolves the current DSH Node executable without a hard-coded install path.
 
 ## v0.8.0 — 2026-12-28
 

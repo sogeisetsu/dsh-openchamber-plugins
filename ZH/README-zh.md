@@ -156,8 +156,8 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   Client 改动重载页面生效；Host 或 patch 改动需要重启 DSH。
 - bundle patch 会在每次安装/启停时重新组装；部署级覆盖写进 profile 自己的
   patch 层，绝不要写进插件 patch。
-- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目，推 `v*` tag，并附上每个
-  bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
+- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级
+  技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
   `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。
   完整规则见 [AGENTS.md](../AGENTS.md)（*发版*）。
 

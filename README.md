@@ -166,8 +166,9 @@ installed version it was verified against:
   DSH restart.
 - A bundle patch is re-composed on every install/enable cycle; deployment-level
   overrides belong in the profile's own patch layer, never in a plugin patch.
-- Releases: cut the bilingual CHANGELOG entry in the same change, push the
-  `v*` tag, and attach one tarball per bundle plus the skills package. npm
+- Releases: cut the bilingual CHANGELOG entry (bundle table plus changed
+  user-level skills) in the same change, push the `v*` tag, and attach one
+  tarball per bundle plus the skills package. npm
   syncs automatically on publish (selective by version), and
   `scripts/release-install-commands.mjs` regenerates the commands above from
   the manifests. Full rules: [AGENTS.md](AGENTS.md) (*Releasing*).
