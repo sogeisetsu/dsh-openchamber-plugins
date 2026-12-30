@@ -31,12 +31,17 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
-All twelve bundles gain the bilingual three-layer documentation (plugin
-description, Overview Detail page, README), with install-command versions
-refreshed. Each Detail page opens with a bilingual 16:9 Overview image, now
-also at the top of each README; every npm package's homepage points to its own
-README. Documentation only except for the selection-tools target-language
-fixes; no other runtime code changed.
+## v0.8.2 — 2026-12-31
+
+This release adds the bilingual three-layer documentation to all twelve
+bundles: localized plugin descriptions, a Detail-page Overview with a 16:9
+banner image, and English/Chinese READMEs with refreshed install-command
+versions and per-package homepages. `dsh-selection-tools` also ships runtime
+fixes for target-language selection in the word and translation cards, a
+target-language selector for dictionary lookups, clearer separation between
+machine and AI translation, a repositioned Retranslate button, and refreshed
+Overview images. The `verification-planning` skill description is trimmed to
+fit the catalog limit.
 
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |
@@ -55,7 +60,9 @@ fixes; no other runtime code changed.
 
 ### Skills
 
-No skill changes.
+Changes in `dsh-skills-0.8.2.tar.gz`:
+
+- `verification-planning` — shortened its catalog description to fit the limit, keeping the evidence-path guidance and triggers.
 
 ## v0.8.1 — 2026-12-29
 
