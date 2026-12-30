@@ -23,10 +23,14 @@
 
 尚未进入任何 `v*` tag。
 
-十二个 bundle 补齐中英双语三层文档（插件简介、Overview 详情页、README），
-并刷新安装命令中的版本号。每个 Detail 页开头都有一张中英双语的 16:9 Overview
-图，该图也放在每份 README 开头；每个 npm 包的 homepage 都指向自己的 README。
-除 selection-tools 的目标语言相关修复外，只有文档变化，其他运行时代码未变。
+## v0.8.2 — 2026-12-31
+
+本次发布为全部十二个 bundle 补齐中英双语三层文档：本地化的插件简介、带 16:9
+Banner 图的 Detail 页 Overview、中英文 README，并刷新安装命令版本号与各 npm
+包的 homepage。`dsh-selection-tools` 同时修复了单词卡与翻译卡的目标语言选择
+问题，为单词卡增加目标语言选择，明确机器翻译与 AI 翻译的分区，调整「重译」
+按钮位置，并刷新中英文 Overview 图片。`verification-planning` 技能精简了描述
+以符合技能目录长度上限。
 
 | Bundle | 版本 | 变更 | 总体更新内容 |
 | --- | --- | --- | --- |
@@ -45,7 +49,9 @@
 
 ### 技能
 
-无技能变更。
+`dsh-skills-0.8.2.tar.gz` 中的变更：
+
+- `verification-planning` —— 精简技能目录描述以符合长度上限，保留证据路径指引与触发词。
 
 ## v0.8.1 — 2026-12-29
 
