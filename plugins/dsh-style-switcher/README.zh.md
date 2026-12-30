@@ -165,7 +165,7 @@ Host 把 `client.js` 作为单个脚本提供，因此 `client.js` 是从 `src/`
 
 ### 插件页文案
 
-插件管理器的详情页渲染的是**本地化**文档，而不是本 README：`locale/en.json` 声明 `meta.detail: docs/DETAIL.md`，`locale/zh.json` 声明 `docs/DETAIL.zh.md`，两者各带功能图片（`docs/preview.svg`）。没有该声明时页面回退到本 README，这也是本包同时提供两份的原因；功能变化时须同步更新两份文档，同目录下的 `meta.description` 承载页面显示在图片上方的一段摘要。
+插件管理器的详情页渲染的是**本地化**文档，而不是本 README：`locale/en.json` 声明 `meta.detail: docs/DETAIL.md`，`locale/zh.json` 声明 `docs/DETAIL.zh.md`，两者各带一张 Overview 首图（`docs/overview.png` 与 `docs/overview.zh.png`）。没有该声明时页面回退到本 README，这也是本包同时提供两份的原因；功能变化时须同步更新两份文档，同目录下的 `meta.description` 承载页面显示在图片上方的一段摘要。
 
 ## 开发检查
 

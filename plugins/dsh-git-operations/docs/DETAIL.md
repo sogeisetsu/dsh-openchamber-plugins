@@ -2,6 +2,8 @@
 
 Adds a `git` tool to DeepSeek Harness so the agent can run Git inside a `workspace-write` session without switching to full access. It also prepares Windows sandbox access, compacts output, and bundles two repair and reporting skills, all while keeping Git in the same workspace sandbox.
 
+![Overview: the git tool workflow inside the workspace sandbox](overview.png)
+
 ## Features
 
 - Run `clone`, `fetch`, `pull`, `push`, and local Git without repeated permission escalations.

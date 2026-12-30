@@ -438,8 +438,8 @@ the artifact stay in one step.
 
 The Plugin Manager detail page renders a **localized** document instead of this
 README: `locale/en.json` declares `meta.detail: docs/DETAIL.md` and
-`locale/zh.json` declares `docs/DETAIL.zh.md`, each with its own feature image
-(`docs/preview.svg`). Without that declaration the page falls back to this
+`locale/zh.json` declares `docs/DETAIL.zh.md`, each with its own Overview image
+(`docs/overview.png` and `docs/overview.zh.png`). Without that declaration the page falls back to this
 README, which is why the bundle ships both. Keep the two documents in sync when
 the feature set changes; `meta.description` in the same locale files carries the
 one-paragraph summary the page shows above the image.

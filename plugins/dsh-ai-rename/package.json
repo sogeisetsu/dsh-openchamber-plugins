@@ -23,7 +23,8 @@
     "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
-    "docs/session-menu.png",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"

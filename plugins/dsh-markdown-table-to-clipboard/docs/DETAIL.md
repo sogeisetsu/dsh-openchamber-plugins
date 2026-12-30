@@ -7,9 +7,7 @@ turn duration, a clickable timing breakdown, and a button that copies the closin
 answer as a PNG image. A separate component renders literal HTML line-break tags
 inside Markdown table cells on those same two surfaces.
 
-![A Markdown table with the two copy buttons in its top-right corner](table-copy.png)
-
-![The answer footer with Duration and Usage, and the open timing breakdown](answer-footer.png)
+![Overview: table copy buttons and the answer timing footer](overview.png)
 
 ## Features
 

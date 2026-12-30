@@ -20,8 +20,8 @@
     "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
-    "docs/hidden-compare.png",
-    "docs/hidden-compare.zh.png",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"

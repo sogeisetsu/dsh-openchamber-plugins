@@ -4,7 +4,7 @@ Eighteen curated looks for the whole DeepSeek Harness interface, with
 independent light and dark picks, bundled OFL fonts, and a five-slot CSS-only
 font override.
 
-![The Visual styles panel with style cards and the light/dark option](visual-styles.png)
+![Overview: the Visual styles panel](overview.png)
 
 ## Features
 

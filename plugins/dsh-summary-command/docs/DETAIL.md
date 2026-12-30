@@ -4,7 +4,7 @@ Adds a `/summary` row to the composer's `/` menu. `/summary` with an optional
 topic submits one model-visible user message asking the current session for a
 compact, non-destructive summary suitable for handing work off to a new session.
 
-![The Summary row in the slash menu with its description](summary-row.png)
+![Overview: the summary row in the slash menu](overview.png)
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 为整个 DeepSeek Harness 界面提供十八套精调外观，浅色与深色可分别选择，内置随包 OFL 字体，并有五个槽位的纯 CSS 字体覆盖。
 
-![「视觉风格」面板：风格卡片与明暗选项](visual-styles.png)
+![概览：视觉风格面板](overview.zh.png)
 
 ## 功能
 

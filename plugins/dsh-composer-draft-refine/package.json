@@ -20,7 +20,8 @@
     "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
-    "docs/composer-refine.png",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"

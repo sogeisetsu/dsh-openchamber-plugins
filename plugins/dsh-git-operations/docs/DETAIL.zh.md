@@ -2,6 +2,8 @@
 
 为 DeepSeek Harness 新增 `git` 工具，让智能体在 `workspace-write` 会话里就能运行 Git，无需反复提权到完全权限。它还会预配置 Windows 沙箱访问、压缩输出，并附带两个修复与统计技能；Git 始终运行在同一个工作区沙箱内。
 
+![概览：工作区沙箱内的 git 工具流程](overview.zh.png)
+
 ## 功能
 
 - 执行 `clone`、`fetch`、`pull`、`push` 和本地 Git，不必为 Git 操作反复提权。

@@ -2,7 +2,7 @@
 
 在对话和右侧栏 Markdown 预览里把 Mermaid 代码块渲染成跟随主题的图表，并让 Markdown、对话与消息附件里的普通图片进入同一套可复用的放大预览。图表支持源码切换、右键复制与 SVG / PNG 导出，离线可用。
 
-![渲染后的流程图，带「Show source」与「Enlarge」控件](diagram.png)
+![概览：渲染后的 Mermaid 图表及其工具栏](overview.zh.png)
 
 ## 功能
 

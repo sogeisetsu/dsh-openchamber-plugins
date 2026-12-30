@@ -28,7 +28,7 @@ the installed DSH `0.4.0-rc.2` sources (`dsh-plugin-detail`,
   `docs/DETAIL.zh.md`, not the Chinese README.
 - The Overview renderer drops raw HTML, renders relative links as plain text,
   and loads relative images from the Host beside the document. Use images
-  beside the document (for example `![...](preview.svg)`); do not rely on a
+  beside the document (for example `![...](overview.png)`); do not rely on a
   Markdown link working on the page.
 - The right-side 16:9 hero preview is not available to third-party bundles in
   `0.4.0-rc.2`: `PluginManagerPage` gates it on `pkg.official` or a built-in
@@ -95,12 +95,14 @@ MIT
 Chinese headings mirror the English structure: `## 功能`, `## 用法`,
 `## 限制与说明`, `## 许可证`. Requirements that include no version numbers may
 appear under limits; put DSH version ranges and install commands in the README.
-Keep links out of Detail because relative links render as text; local relative
-images are allowed and can sit after the lead paragraph. Screenshots are
-optional; when used, crop to the feature, keep them small, give them meaningful
-localized alt text, and include the files in `package.json` `files`. They appear
-inline in the Overview tab; separate adjacent image lines with a blank line so
-they render as distinct blocks. Never write HTML.
+Keep links out of Detail because relative links render as text. Detail may carry
+one designed Overview image directly after the lead paragraph: a 16:9 banner
+with a short localized headline and subheading on the left and real interface
+cards on the right (flat `#F5F6FC` background, the repository series look). Name
+the English and Chinese files `overview.png` and `overview.zh.png`, give each
+meaningful localized alt text, and include both in `package.json` `files`. They
+render inline in the Overview tab. Prefer this Overview image to a stack of raw
+screenshots; put additional detail in the README. Never write HTML.
 The License section states `MIT` as plain text, not a link. When the bundle
 ships third-party material under another license (for example dictionary data
 or fonts), add that fact in plain text, such as

@@ -4,7 +4,7 @@ Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment
 instead of filling the composer, so the draft stays short and the model reads
 the block only when it needs it.
 
-![The paste choice bar offering Attach as file and Paste inline](paste-choice.png)
+![Overview: the paste choice bar above the composer](overview.png)
 
 ## Features
 

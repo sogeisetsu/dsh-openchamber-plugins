@@ -2,7 +2,7 @@
 
 Adds a Hidden files eye button to the right Sidebar's files page header that shows or hides dotfiles and dot-directories in the workspace tree, and a **Collapse all folders** button to the files page header and the file tree beside file previews.
 
-![Hidden files off and on, side by side](hidden-compare.png)
+![Overview: hidden files off and on in the file tree](overview.png)
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 A sparkle button in the composer's right-hand controls. Click it and the current session model rewrites the draft into a clearer, more specific version of the same request; the draft box is replaced in place and the button becomes **Undo refinement**.
 
-![The composer toolbar with the sparkle Refine draft button outlined in blue](composer-refine.png)
+![Overview: the refine button in the composer toolbar](overview.png)
 
 ## Features
 

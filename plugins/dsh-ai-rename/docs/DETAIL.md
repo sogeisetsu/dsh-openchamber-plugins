@@ -2,7 +2,7 @@
 
 Adds an **AI rename** action to the sidebar Session menu, shared by row right-click and the row's `⋯` button. It generates a short title from a fixed sample of recent turns and writes it back as a user rename without changing the conversation.
 
-![The session context menu with the AI rename action](session-menu.png)
+![Overview: AI rename in the sidebar session menu](overview.png)
 
 ## Features
 
