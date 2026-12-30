@@ -1,6 +1,6 @@
 {
   "name": "dsh-selection-tools",
-  "description": "Select text in DSH chat or Markdown file previews to add quoted comments, look up words, or translate. Comments stay staged above the composer and merge with their quotes on send; word cards give offline US/UK IPA, meanings and pronunciation; sentences translate in chunks, with optional AI translation through the conversation's model.",
+  "description": "Adds Comment and Translate actions to text selected in DSH Chat messages and Markdown file previews. Stage quoted comments above the composer to send with their quote, look up words in an offline dictionary, or translate with chunking and optional AI translation from Settings → Selection tools. Selected text and translations are never written to disk; the bundled dictionary data is GPL-3.0.",
   "version": "0.5.52",
   "type": "module",
   "main": "index.js",
@@ -23,6 +23,7 @@
     "client.dictionary.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "THIRD-PARTY-NOTICES.md",
     "scripts/*.mjs",
     "docs",

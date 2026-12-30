@@ -2,7 +2,7 @@
   "name": "dsh-style-switcher",
   "version": "1.19.8",
   "type": "module",
-  "description": "Eighteen curated visual styles for the whole Harness interface, including IBM's Carbon palette, with independent light and dark picks, bundled OFL fonts and optional custom fonts from this machine.",
+  "description": "Adds a Visual styles panel to the left Sidebar with eighteen curated looks, separate light and dark picks, bundled OFL fonts, and a five-slot CSS-only font override. Unbundled style fonts load from public CDNs on demand, and the sidebar terminal keeps its font under Settings → General. Picks are saved in this browser's localStorage.",
   "main": "index.js",
   "icon": "icon.svg",
   "exports": {
@@ -18,6 +18,7 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "locale/*.json",
     "icon.svg",
     "assets",
