@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git 操作",
-    "description": "新增 Git 操作工具：在受限工作区（workspace-write）内免提权运行 Git，支持批量只读、失败即停的写命令链、输出压缩、重试安全的 push 处理（破坏性 push 永不自动重试）、Windows 沙箱访问预配置（工作区根目录与 linked-worktree Git 目录）及工作区标签修复，并附带 git-usage-report 与 windows-workspace-write-repair 技能。详细见 README。",
-    "detail": "README.zh.md"
+    "description": "在 workspace-write 会话中新增 Git 操作工具，支持批量只读检查、失败即停的写命令链、输出压缩、Windows 沙箱访问预配置与工作区标签修复，并附带 git-usage-report 与 windows-workspace-write-repair 技能。在对话中调用 git 工具即可使用，三个插件行可在「插件」页分别开关。仓库与 clone 目标必须位于会话工作区内，HTTPS 凭据来自 Git 凭据管理器。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

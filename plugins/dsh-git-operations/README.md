@@ -2,6 +2,8 @@
 
 [![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
+English | [中文](README.zh.md)
+
 **After installing this plugin:**
 
 - **Use Git inside the current workspace permission.** The agent can run clone / fetch / pull / push and local Git in a `workspace-write` session instead of switching the session to full access — no repeated escalation prompts just to use Git.
@@ -11,9 +13,40 @@
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
 Current version: **2.10.1** (see [CHANGELOG.md](CHANGELOG.md)).
-This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the last sections). Each can be disabled independently.
+This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the bundled skill sections below). Each can be disabled independently.
 
-## Quick start
+## Contents
+
+- [Requirements and compatibility](#requirements-and-compatibility)
+- [Install](#install)
+- [Usage](#usage)
+- [Settings](#settings)
+- [Limits and data safety](#limits-and-data-safety)
+- [How it works](#how-it-works)
+- [Bundled skill: `git-usage-report`](#bundled-skill-git-usage-report)
+- [Bundled skill: `windows-workspace-write-repair`](#bundled-skill-windows-workspace-write-repair)
+- [Uninstall](#uninstall)
+- [License](#license)
+
+## Requirements and compatibility
+
+- DSH `^0.4.0-rc.1` (the 0.4.x line), declared through top-level `engines.dsh` and checked by DSH 0.4.0-rc.1 when installing or activating a plugin.
+- Windows sessions with `workspace-write` for Windows sandbox access provisioning, workspace write-label repair, `queries`, `chain`, and the direct argv fast path; non-Windows sessions use `args`.
+- The direct argv fast path requires the optional Host `sandbox` and `subprocess` services; without them the tool falls back to `ctx.shell` and its marker protocol.
+- On Windows the sandbox confines children with a workspace-root capability SID and Low integrity, uses the OpenSSL TLS backend, and cannot run local paths or `file://` remotes (Git for Windows invokes those transports through `sh.exe`); use an HTTPS remote.
+- HTTPS credentials must already exist in the Git Credential Manager store; save or refresh them under full access or sign in through GCM outside the sandbox.
+
+## Install
+
+```sh
+dsh plugin --profile <profile> add dsh-git-operations@2.10.1
+```
+
+Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `^0.4.0-rc.1` (the 0.4.x line) as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable.
+
+## Usage
+
+### Quick start
 
 Ask the agent to use Git; arguments are everything after `git`:
 
@@ -38,7 +71,7 @@ Ask the agent to use Git; arguments are everything after `git`:
 
 On Windows, `args` calls, `queries`, local `chain` commands, and a trailing `chain` `push` use a direct argv fast path when the host provides its sandbox and subprocess services: `git` is spawned directly under the same sandbox policy, timeout, output cap and denial classification, without starting a fresh PowerShell for each call. `queries` and the local part of `chain` run their allowlisted commands directly in sequence (chain remains fail-fast). Otherwise the tool falls back to the mounted shell executor and its marker protocol. A standalone child-process check on the development Windows host measured direct `git --version` at about 83 ms median versus about 599 ms through a fresh `pwsh -NoLogo -NoProfile -NonInteractive -Command`; end-to-end latency still depends on host startup and loaded extensions.
 
-## What it solves
+### What it solves
 
 With only `workspace-write`, the agent could already edit files and run local Git, but network Git effectively required switching the session to `danger-full-access`. On Windows the sandbox lowers children to Low integrity, causing three problems:
 
@@ -48,7 +81,7 @@ With only `workspace-write`, the agent could already edit files and run local Gi
 
 The plugin keeps the **same workspace sandbox**. For HTTPS it uses the OpenSSL TLS backend and a credential supplied by the Host for that one call; it classifies failures, annotates partial pushes, and retries network commands after transient failures: `ls-remote` / `fetch` always retry once, and a push (standalone or a chain's trailing push) retries once when a usable proxy is available — never when the push is destructive (force, delete, mirror, prune, or a forced/deleting refspec). Windows write-label failures are handled by detection by default, or by the opt-in repair described below.
 
-## Credentials and network
+### Credentials and network
 
 - The Host (medium integrity) runs `git credential fill` for the target HTTPS host outside any repository, using a **temporary copy** of your global Git config so credential manager tools cannot write provider settings into the real `~/.gitconfig`.
 - The credential becomes a host-scoped `http.<proto>//<host>/.extraHeader` for that one Git invocation, carried in `GIT_CONFIG_VALUE_n` environment variables — never in argv or logs. `credential.helper` is cleared so Git cannot fall back to the helper that cannot start in the sandbox.
@@ -58,7 +91,7 @@ The plugin keeps the **same workspace sandbox**. For HTTPS it uses the OpenSSL T
 - Resolved remote URLs are cached in memory for 60 seconds per repository/remote/direction, with any embedded userinfo stripped and an entry cap; the cache stores URLs, not credentials. For `fetch` / `push` / `pull` / `ls-remote`, the first positional remote is read (option values such as `--depth 1` are skipped); `push` also honors `--repo <value>` / `--repo=<value>`; `ls-remote --get-url` never triggers a credential lookup; a refspec like `HEAD:main` is never probed as a remote name. The upstream remote name resolved for a branch is cached for 60 seconds too.
 - Optional proxy discovery: `fallbackProxy` (plugin config), `DSH_GIT_FALLBACK_PROXY`, the usual `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` variables, and on Windows the per-user WinINet proxy (when enabled) are resolved lazily on a network failure; nothing is written to Git config. Configured values win over system discovery; set plugin config `systemProxy: false` to skip environment/WinINet discovery. A successful system probe is cached, while an empty probe is not cached so a later retry can still discover a proxy that became available. A timed-out network command also counts as a network failure (for `NETWORK_COMMANDS` and non-local targets only), while local command timeouts never get a network hint. On a transient failure, `ls-remote` and `fetch` retry once automatically in any permission mode and prepend `-c http.proxy=<value>` when a proxy is found unless `args` already contains one; their `[note: … retried once …]` line reports "still failing" or "succeeded" from the final result state. A standalone `push` and a chain trailing `push` also retry once, but only when the push is non-destructive and through a usable proxy: an explicit proxy already present in `args` (or `pushProxy` for a chain) is reused for that one retry; otherwise the configured/system proxy is prepended. With no usable proxy the first failure is returned unchanged and the hint says the push was not retried; `clone` is never retried automatically. A retried push emits a stable `[push-retry: …]` line naming the proxy source (`the configured fallback proxy`, `the detected proxy`, or `the explicitly supplied proxy`) and whether the retry `succeeded` or is `still failing`. Retry output is ordered by attempt: `[push-attempt 1] <first error>` (URL userinfo redacted), `[push-attempt 2: retried via …]`, then the retry's result and the `[push-retry: …]` outcome line; a retry that cannot start keeps the first attempt's output under `[push-attempt 1]`. A destructive push (`--force`/`-f`, `--force-with-lease`, `--force-if-includes`, any `--force-*`, `--delete`/`-d`, `--mirror`, `--prune`, a `+` forced refspec, or a `:` deleting refspec, including inside short-option clusters and `--` positionals) is never retried and no proxy is probed; a transient network failure appends `[push-retry-skipped: destructive push (…); not retried automatically. Check the remote refs read-only before retrying.]`. Values of `-o`/`--push-option`, `--repo`, `--receive-pack`, `--exec` are skipped; a dry-run push (`--dry-run`/`-n`, even with force) never updates the remote and keeps the normal retry. Unknown force-like long options are classified conservatively. Manual `-c http.proxy=...` prefixes are not required; the network hint shows a detected proxy URL (credentials redacted) and never asks for a manual prefix. A push that reaches the remote but fails to update `refs/remotes/*` keeps exit code 0 but gets `[partial success: …]` as its last line.
 
-## Output compaction
+### Output compaction
 
 Compaction is on by default for `status` / `log` / `diff` / `show` in `args` and `queries`; the uncompacted stdout/stderr is written to a temp spill file with URL userinfo redacted:
 
@@ -69,7 +102,7 @@ Compaction is on by default for `status` / `log` / `diff` / `show` in `args` and
 
 Set plugin config `compactOutput: false` to turn compaction off globally, or pass `compact: false` / `compact: true` on one `args` or `queries` call. `chain` ignores `compact`.
 
-## Windows workspace write-label repair
+### Windows workspace write-label repair
 
 On Windows `workspace-write`, existing workspace files may predate the sandbox Low mandatory integrity label and fail with `unable to unlink old ...: Invalid argument` or write `Permission denied`. Plugin config `workspaceLabelRepair` controls the tool's response:
 
@@ -79,7 +112,7 @@ On Windows `workspace-write`, existing workspace files may predate the sandbox L
 
 The shared `assets/repair-workspace-labels.mjs` engine is also usable directly by the bundled skill. It only acts on Windows, only inside the given workspace root, skips symlinks, never deletes files or edits contents or owners, and verifies every label it sets. It also checks each directory's effective `WRITE_DAC`/`WRITE_OWNER` (dry-run reports `Directory access`; apply grants the current user's FullControl on that directory first through the shared helper when `WRITE_DAC` is available).
 
-## Windows sandbox access provisioning
+### Windows sandbox access provisioning
 
 On Windows `workspace-write`, DSH confines child processes with a capability SID derived from the workspace root and lowers them to Low integrity. Two sandbox-side gaps break Git in practice; `workspaceProvisioning` (default `"auto"`, `"off"` disables) addresses both from the plugin, without replacing the sandbox:
 
@@ -92,7 +125,7 @@ On Windows `workspace-write`, DSH confines child processes with a capability SID
 
 The helper (`assets/windows-sandbox-access.ps1`, Windows PowerShell/.NET, no external modules) applies ACLs through `SetNamedSecurityInfoW` while preserving the owner and existing DACL entries, and is shared with the repair engine below. These grants are standing ACL edits on your own repository metadata; set `workspaceProvisioning: "off"` if you want to manage them yourself or via the skill.
 
-## Failure messages you may see
+### Failure messages you may see
 
 The tool appends network, permission, and partial-push explanations in every permission mode; sandbox-specific explanations (sandbox path denials, credential-helper failures, and local-transport limits) are limited to confined Windows sessions:
 
@@ -104,7 +137,18 @@ The tool appends network, permission, and partial-push explanations in every per
 | `Could not connect to server`, `RPC failed; curl 28/35/56`, `Connection was reset`, `Failed to connect ... port 443`, `TLS connect error`, `unexpected eof while reading`, or a timed-out network command | Transient network failure | A proxy hint with the detected proxy when known (credentials hidden) that does not ask for a manual prefix; `ls-remote` / `fetch` retry once automatically; a standalone or chain trailing `push` retries once through a usable proxy and reports `[push-retry: …]`, returns the first failure with a no-proxy hint when none is available, or skips the retry and emits `[push-retry-skipped: …]` for a destructive push; certificate verification errors (`SSL certificate problem`, `unable to get local issuer certificate`, `self-signed certificate`, `certificate verify failed`) are excluded |
 | Non-HTTPS remote | The Host cannot inject a credential | A concrete `git remote set-url --push origin https://…` command |
 
-## Limits and safety
+## Settings
+
+Plugin configuration (set in the bundle's `cordis.patch.yml` or deployment overrides) controls batching, compaction, Windows repair, and proxy discovery:
+
+- `compactOutput` (default `true`): global switch for compacting `status` / `log` / `diff` / `show` in `args` and `queries`; override a single call with `compact: true` / `compact: false`.
+- `batchMax` (default 4, configurable 1–8) and `chainMax` (default 8, configurable 1–8): maximum commands in `queries` and `chain`; invalid values fall back to their defaults.
+- `workspaceProvisioning` (default `"auto"`, or `"off"`): Windows sandbox access provisioning for the workspace root and linked-worktree Git directories.
+- `workspaceLabelRepair` (`"detect"` default, `"auto"`, `"off"`): Windows workspace Low-label hint, automatic repair before worktree-mutating commands, or neither.
+- `fallbackProxy` (plugin config), `DSH_GIT_FALLBACK_PROXY`, `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`, Windows per-user WinINet proxy (when enabled), and `systemProxy` (set `false` to skip environment/WinINet discovery): lazy proxy discovery on network failure; nothing is written to Git config.
+- `pushProxy` (per `chain` call): proxy URL applied to the trailing `push` only, never written to Git config.
+
+## Limits and data safety
 
 - Under `workspace-write` or `read-only`, repositories and clone targets must be inside the session workspace; other paths are rejected before Git runs or denied by the sandbox. Writes need `workspace-write`; `read-only` allows only read-only commands. `git config --global` / `--system` writes are outside the sandbox and fail; use `-c` for per-command settings.
 - `workspaceProvisioning: "auto"` only manages ACLs the Windows sandbox grant needs: the workspace root's current-user FullControl precondition (only when effective `WRITE_DAC`/`WRITE_OWNER` is missing) and linked-worktree Git directories outside the workspace root. It never changes owners, file contents, or workspace files outside that tree; the workspace-root check runs before every confined Git command, the linked-worktree Git-directory grant is skipped for `queries` and read-only `args`, and `workspaceProvisioning: "off"` turns all of it off. Workspace-wide Low-label repair remains separate (`workspaceLabelRepair`, default `"detect"`). The first provisioning on a large Git directory touches every existing directory and non-object file once (because Windows does not propagate `SetNamedSecurityInfoW` changes to existing descendants), so it can take longer than later cached calls; loose object files under `objects/` are skipped as immutable, so commands that rewrite existing object files (for example `git gc`) may still need full access.
@@ -117,7 +161,11 @@ The tool appends network, permission, and partial-push explanations in every per
 - On Windows, the direct argv fast path applies to `args`, `queries`, local `chain` commands, and a trailing `chain` `push` when the optional `sandbox` and `subprocess` services are available; otherwise `ctx.shell` and the marker protocol are used. `queries` and the local part of `chain` run each command directly in sequence with no credential environment. Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 - Network, 403, authentication and partial-push hints appear in every permission mode; sandbox-only hints stay gated to confined Windows sessions. Failure hints come only from a failed command result, so error-shaped text inside successful output (for example `git diff` / `log` / `show` content) never adds a hint; retry-success and partial-push notes still do. `ls-remote` / `fetch` network retries work in every permission mode and their notes follow the final result state; a standalone or chain trailing `push` retries once on a transient network failure when a usable proxy is available (using an explicit `-c http.proxy=...` / `pushProxy` once, otherwise the configured or detected proxy), except a destructive push, which is not retried, gets a `[push-retry-skipped: …]` marker, and does not probe a proxy; `clone` is never retried automatically, and timed-out network commands get a proxy hint. `queries` / `chain` batching works in any Windows session.
 
-## Source layout
+## How it works
+
+The Host (medium integrity) supplies HTTPS credentials for one Git invocation by running `git credential fill` against a temporary copy of the global Git config and passing a host-scoped `http.<proto>//<host>/.extraHeader` through `GIT_CONFIG_VALUE_n`, with `credential.helper` cleared. The sandboxed Git process keeps the OpenSSL TLS backend and runs in the same workspace sandbox. Batch and chain calls run allowlisted commands directly in sequence when the optional `sandbox` and `subprocess` services are available, or through `ctx.shell` and a marker protocol; Windows ACL provisioning uses `assets/windows-sandbox-access.ps1` through `SetNamedSecurityInfoW`, preserving owners and existing DACL entries.
+
+### Source layout
 
 `index.js` is a thin Host entry: plugin metadata, `apply`, and the public
 export surface. The implementation lives in focused modules under `lib/`:
@@ -175,9 +223,9 @@ It diagnoses missing Low mandatory integrity labels and directories lacking effe
 | Access helper | `assets/windows-sandbox-access.ps1` (shared with sandbox provisioning; Windows PowerShell/.NET) |
 | Provider | `workspace-repair-skill.js` — registers through `ctx.skills.registerProvider()` |
 
-## Install / uninstall
+## Uninstall
 
-Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `^0.4.0-rc.1` (the 0.4.x line) as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable. Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
+Removing the bundle leaves the profile and your global Git configuration untouched. After changing this plugin's files, reload it (disable → enable in **Plugins**, a Plugin Manager `set_plugin` cycle, or a `set_bundle` cycle when the patch itself changed) so the running Host picks up the new code.
 
 ## License
 

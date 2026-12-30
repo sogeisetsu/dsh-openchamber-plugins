@@ -2,6 +2,8 @@
 
 [![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
+[English](README.md) | 中文
+
 **安装这个插件后：**
 
 - **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。
@@ -11,9 +13,40 @@
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
 当前版本：**2.10.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
-本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见文末各节）。三者可单独开关。
+本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见下文随包技能各节）。三者可单独开关。
 
-## 快速开始
+## 目录
+
+- [环境要求与兼容性](#环境要求与兼容性)
+- [安装](#安装)
+- [使用](#使用)
+- [设置](#设置)
+- [限制与安全边界](#限制与安全边界)
+- [工作原理](#工作原理)
+- [随包提供的技能：`git-usage-report`](#随包提供的技能git-usage-report)
+- [随包提供的技能：`windows-workspace-write-repair`](#随包提供的技能windows-workspace-write-repair)
+- [卸载](#卸载)
+- [许可证](#许可证)
+
+## 环境要求与兼容性
+
+- DSH `^0.4.0-rc.1`（0.4.x 系列），通过顶层 `engines.dsh` 声明，DSH 0.4.0-rc.1 在安装或激活插件时会校验该字段。
+- Windows 下需要 `workspace-write` 权限才能启用 Windows 沙箱访问预配置、工作区写入标签修复、`queries`、`chain` 与直接 argv 快速路径；非 Windows 会话使用 `args`。
+- 直接 argv 快速路径需要宿主提供可选的 `sandbox` 与 `subprocess` 服务；否则回退到 `ctx.shell` 与 marker 协议。
+- Windows 沙箱用由工作区根目录派生的能力 SID 约束子进程并降到低完整性级别，使用 OpenSSL TLS 后端，且无法在本地路径或 `file://` 远端上运行（Git for Windows 通过 `sh.exe` 调用这类传输）；请改用 HTTPS 远端。
+- HTTPS 凭据必须已存在于 Git 凭据管理器中；可在完全权限下保存或刷新，或在沙箱外通过 GCM 登录。
+
+## 安装
+
+```sh
+dsh plugin --profile <profile> add dsh-git-operations@2.10.1
+```
+
+通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH ^0.4.0-rc.1`（0.4.x 系列）为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。
+
+## 使用
+
+### 快速开始
 
 让智能体使用 Git 即可；参数是 `git` 之后的内容：
 
@@ -38,7 +71,7 @@
 
 Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `push` 在宿主提供沙箱与 subprocess 服务时走直接 argv 快速路径：在同一个沙箱策略、超时、输出上限和拒绝分类下直接启动 `git`，不必每条命令都新起 PowerShell；`queries` 与 `chain` 本地段按序直接运行各自的白名单命令（链仍失败即停）；否则原样回退到挂载的 shell executor 与 marker 协议。开发机上单独的子进程对比实测：直接执行 `git --version` 中位数约 83 ms，经新的 `pwsh -NoLogo -NoProfile -NonInteractive -Command` 约 599 ms；端到端耗时仍取决于宿主启动与已加载扩展。
 
-## 它解决什么问题
+### 它解决什么问题
 
 在 `workspace-write` 会话里，智能体本来就能改工作区文件，也能运行本地 Git；真正受限的是网络侧的 Git。Windows 沙箱把子进程降到低完整性级别，于是出现三类问题：
 
@@ -48,7 +81,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 本插件保留**同一个工作区沙箱**。HTTPS 方面使用 OpenSSL TLS 后端和 Host 为这一次调用提供的凭据；同时分类失败原因、标注部分成功，并在瞬时网络失败后重试网络命令：`ls-remote` / `fetch` 总是自动重试一次，而 push（独立调用或 `chain` 末尾）在存在可用代理时也会自动重试一次——破坏性 push（强制、删除、镜像、剪除，或带强制/删除 refspec）除外。Windows 写入标签问题默认识别并提示，或按下文的显式修复方式处理。
 
-## 凭据与网络
+### 凭据与网络
 
 - Host（中完整性）在任意仓库之外对目标 HTTPS 主机执行 `git credential fill`，使用全局 Git 配置的**临时副本**，这样凭据管理器不会把 provider 设置写进真实的 `~/.gitconfig`。
 - 凭据会成为该次调用的 host 限定 `http.<proto>//<host>/.extraHeader`，通过 `GIT_CONFIG_VALUE_n` 环境变量传递——不进 argv、不进日志。同时清空 `credential.helper`，避免 Git 回落到沙箱里起不来的 helper。
@@ -58,7 +91,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 - 解析出的远端 URL 按插件实例在内存中缓存 60 秒（按仓库/远端/方向建键并限制条目数），缓存前去掉 URL 中的 userinfo；只缓存 URL，不缓存凭据。`fetch` / `push` / `pull` / `ls-remote` 会把第一个位置参数当作远端名（会跳过 `--depth 1` 这类选项值）；`push` 还支持 `--repo <值>` / `--repo=<值>`；`ls-remote --get-url` 不触发凭据查找；`HEAD:main` 这样的 refspec 不会被当成远端名探测。当前分支解析出的上游远端名也会缓存 60 秒。
 - 可选代理发现：按 `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、常见 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 环境变量、以及 Windows 上已启用的当前用户 WinINet 代理的顺序，仅在网络失败时按需解析；不写入 Git 配置。配置值优先于系统探测；将插件配置 `systemProxy` 设为 `false` 可跳过环境变量/WinINet 探测。成功探测到的系统代理会缓存，而返回空的探测不缓存，让后续重试仍能发现刚可用的代理。网络命令超时也计为网络失败（仅限 `NETWORK_COMMANDS` 与非本地目标），本地命令超时则不会出现网络提示。`ls-remote` / `fetch` 遇瞬时失败会在任意权限模式下自动重试一次，找到代理且 `args` 里没有指定代理时前置 `-c http.proxy=<值>`；它们的 `[note: … retried once …]` 按最终结果状态写明「仍然失败」或「已成功」。独立 `push` 和 `chain` 末尾 `push` 也会自动重试一次，但只针对非破坏性 push 且有可用代理时进行：`args` 里已有显式代理（chain 则是 `pushProxy`）时，这一次重试复用该代理；否则前置配置或探测到的代理。没有可用代理时原样返回第一次失败，并在提示中说明 push 未自动重试；`clone` 永不自动重试。重试过的 push 会输出稳定的 `[push-retry: …]` 行，注明代理来源（`the configured fallback proxy`、`the detected proxy` 或 `the explicitly supplied proxy`）以及重试是 `succeeded` 还是 `still failing`。重试输出按尝试顺序排列：`[push-attempt 1] <首错>`（URL userinfo 已脱敏）、`[push-attempt 2: retried via …]`，随后是重试结果与 `[push-retry: …]` 结论行；重试无法启动时，实际输出归在 `[push-attempt 1]` 下。破坏性 push（`--force`/`-f`、`--force-with-lease`、`--force-if-includes`、任意 `--force-*`、`--delete`/`-d`、`--mirror`、`--prune`、`+` 强制 refspec、`:` 删除 refspec，包括短选项簇与 `--` 之后的位置参数）永不自动重试，也不探测代理；瞬时网络失败会追加 `[push-retry-skipped: destructive push (…); not retried automatically. Check the remote refs read-only before retrying.]`。`-o`/`--push-option`、`--repo`、`--receive-pack`、`--exec` 的取值会被跳过；`--dry-run`/`-n`（即使同时带强制）不更新远端，仍保留正常重试。未知的 force 类长选项一律按破坏性保守处理。无需手工添加 `-c http.proxy=...` 前缀；网络提示在检测到代理时给出代理地址（隐藏凭据），不再要求手工加前缀。push 已更新远端却没能更新 `refs/remotes/*` 时，Git 退出码仍为 0，工具会把 `[partial success: …]` 放在最后一行。
 
-## 输出压缩
+### 输出压缩
 
 压缩默认开启，作用于 `args` 与 `queries` 里的 `status` / `log` / `diff` / `show`；未压缩的 stdout/stderr 会写入临时 spill 文件（URL userinfo 已打码）：
 
@@ -69,7 +102,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args` / `queries` 调用传 `compact: false` / `compact: true`。`chain` 忽略 `compact`。
 
-## Windows 工作区写入标签修复
+### Windows 工作区写入标签修复
 
 在 Windows 的 `workspace-write` 模式下，已有工作区文件可能缺少沙箱需要的低完整性标签，导致替换失败并报 `unable to unlink old ...: Invalid argument` 或写入 `Permission denied`。插件配置 `workspaceLabelRepair` 控制 `git` 工具的应对方式：
 
@@ -79,7 +112,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 共享的 `assets/repair-workspace-labels.mjs` 引擎也可由随包技能直接使用。它仅在 Windows 生效，只处理给定工作区根目录内的路径，跳过符号链接，不删除文件、不改文件内容或所有者，并对每个设置的标签做校验。它还会检查每个目录的有效 `WRITE_DAC`/`WRITE_OWNER`（dry-run 输出 `Directory access`；apply 时若 `WRITE_DAC` 可用，先通过共享 helper 给该目录上的当前用户补 FullControl）。
 
-## Windows 沙箱访问预配置
+### Windows 沙箱访问预配置
 
 在 Windows `workspace-write` 下，DSH 用由工作区根目录派生的能力 SID 约束子进程，并把子进程降到低完整性级别。沙箱侧有两个缺口会实际阻断 Git；`workspaceProvisioning`（默认 `"auto"`，`"off"` 关闭）在插件内同时处理这两点，不替换沙箱：
 
@@ -92,7 +125,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外部模块）通过 `SetNamedSecurityInfoW` 应用 ACL，同时保留所有者与既有 DACL 条目，并与下文的修复引擎共用。这些授权是对你自己仓库元数据的持久 ACL 修改；如需自行管理或用技能处理，请设置 `workspaceProvisioning: "off"`。
 
-## 可能看到的失败提示
+### 可能看到的失败提示
 
 网络、权限和部分成功提示在任意权限模式下都会追加；沙箱专属说明（沙箱路径拒绝、凭据 helper 失败和本地传输限制）仍只在受限 Windows 会话出现：
 
@@ -103,6 +136,17 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 | `could not read Username`、`sh.exe: couldn't create signal pipe`、`401`、`Authentication failed` | 沙箱内 helper 跑不起来，或 token 被拒 | 在完全权限会话里保存/刷新凭据，并使用 HTTPS 远端 |
 | `Could not connect to server`、`RPC failed; curl 28/35/56`、`Connection was reset`、`Failed to connect ... port 443`、`TLS connect error`、`unexpected eof while reading` 或网络命令超时 | 瞬时网络失败 | 检测到代理时给出带代理地址的提示（凭据隐藏），不再要求手工加前缀；`ls-remote` / `fetch` 自动重试一次；独立 push 或 `chain` 末尾 push 在可用代理存在时自动重试一次并输出 `[push-retry: …]`，没有可用代理则保留第一次失败并提示未重试，破坏性 push 则跳过重试并输出 `[push-retry-skipped: …]`；证书校验错误（`SSL certificate problem`、`unable to get local issuer certificate`、`self-signed certificate`、`certificate verify failed`）不属于此类 |
 | 非 HTTPS 远端 | Host 无法注入凭据 | 给出可直接运行的 `git remote set-url --push origin https://…` |
+
+## 设置
+
+插件配置（写在 bundle 的 `cordis.patch.yml` 或部署覆盖中）控制批处理、压缩、Windows 修复与代理发现：
+
+- `compactOutput`（默认 `true`）：全局开关，决定是否压缩 `args` / `queries` 里的 `status` / `log` / `diff` / `show`；单次调用可用 `compact: true` / `compact: false` 覆盖。
+- `batchMax`（默认 4，可配置 1–8）与 `chainMax`（默认 8，可配置 1–8）：`queries` 与 `chain` 的命令上限；无效值回退到各自默认值。
+- `workspaceProvisioning`（默认 `"auto"`，或 `"off"`）：工作区根目录与 linked-worktree Git 目录的 Windows 沙箱访问预配置。
+- `workspaceLabelRepair`（默认 `"detect"`，或 `"auto"`、`"off"`）：Windows 工作区 Low 标签提示、在会修改工作区的命令前自动修复，或两者都关闭。
+- `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`、Windows 上已启用的当前用户 WinINet 代理，以及 `systemProxy`（设为 `false` 可跳过环境变量/WinINet 探测）：仅在网络失败时按需发现代理，不写入 Git 配置。
+- `pushProxy`（单次 `chain` 调用）：仅应用于链尾 `push` 的代理地址，不写入 Git 配置。
 
 ## 限制与安全边界
 
@@ -117,7 +161,11 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args`、`queries`、`chain` 本地段和 `chain` 末尾 `push`；否则使用 `ctx.shell` 与 marker 协议。`queries` 与 `chain` 本地段按序直接运行每条命令，且不携带凭据环境。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 - 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。失败提示只根据失败的命令结果生成，成功输出里看起来像报错的文本（例如 `git diff` / `log` / `show` 的内容）不会追加提示；重试成功与部分成功说明除外。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
-## 源码布局
+## 工作原理
+
+Host（中完整性）在任意仓库之外对目标 HTTPS 主机执行 `git credential fill`，使用全局 Git 配置的临时副本，并通过 `GIT_CONFIG_VALUE_n` 环境变量把该次调用的 host 限定 `http.<proto>//<host>/.extraHeader` 传给 Git，同时清空 `credential.helper`；沙箱内的 Git 进程继续使用 OpenSSL TLS 后端，并留在同一个工作区沙箱中。当可选的 `sandbox` 与 `subprocess` 服务可用时，批处理与链会按序直接运行每条白名单命令，否则走 `ctx.shell` 与 marker 协议；Windows ACL 预配置通过 `assets/windows-sandbox-access.ps1` 调用 `SetNamedSecurityInfoW`，保留所有者与既有 DACL 条目。
+
+### 源码布局
 
 `index.js` 只是很薄的 Host 入口：插件元数据、`apply` 与公共导出面。实现按职责拆在 `lib/` 下：
 
@@ -172,9 +220,9 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 | 访问 helper | `assets/windows-sandbox-access.ps1`（与沙箱预配置共用；Windows PowerShell/.NET） |
 | 提供者 | `workspace-repair-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
 
-## 安装 / 卸载
+## 卸载
 
-通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH ^0.4.0-rc.1`（0.4.x 系列）为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
+卸载不会改动 profile 和全局 Git 配置。修改本插件文件后，请重载插件（在 **插件** 页禁用 → 启用，或用 Plugin Manager 执行一次 `set_plugin` 关闭再开启；若改的是 `cordis.patch.yml`，用 `set_bundle` 关闭再开启），运行中的 Host 才会载入新代码。
 
 ## 许可证
 
