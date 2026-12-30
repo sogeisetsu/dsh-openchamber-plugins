@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.54
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.55
 ```
 
 Or download the release tarball from
@@ -143,8 +143,10 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
 - **One English word** opens a word card: US and UK IPA (the default accent
   chosen in Settings is marked), a pronunciation button, and Chinese meanings
   grouped by part of speech. Irregular forms such as `ran`, `mice`, and `went`
-  resolve to their base form. If the offline dictionary is off or lacks the
-  word, the text goes to the translation card.
+  resolve to their base form. The card always shows a target-language selector:
+  Chinese uses the bundled meanings, while any other target is machine-translated
+  with copy and retry. If the offline dictionary is off or lacks the word, the
+  text goes to the translation card.
 - **A sentence or paragraph** opens a translation card: source preview, target
   language selector, copy, and retranslate. Text longer than one request is
   split into chunks with a `Translating i/n` progress line; if a later chunk
@@ -181,7 +183,8 @@ card show an **AI translation** button. The plugin never calls a model by
 itself: click the button to send the selected text for a second translation to
 compare with machine translation. By default it uses the current conversation's
 model; you can pin another model in Settings. A pinned model affects only this
-translation, not the conversation's model.
+translation, not the conversation's model. The target-language selector on
+either card controls both the machine translation and the AI request.
 
 - **Less thinking:** before the request the plugin queries the model's thinking
   levels and sends the lowest one, leaving as much budget as possible for the
