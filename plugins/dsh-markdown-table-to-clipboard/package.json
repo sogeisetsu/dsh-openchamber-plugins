@@ -1,6 +1,6 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
-  "description": "Adds copy buttons to Markdown tables in assistant replies and the right-sidebar Markdown file preview, an answer footer with exact turn duration (clickable for model/tool/output-speed breakdown) and whole-answer PNG copy, a Session preferences setting to hide like and dislike buttons, and table-cell line-break rendering for literal <br> tags.",
+  "description": "Adds Markdown and PNG copy buttons to tables in assistant replies and the right-sidebar Markdown file preview, plus an answer footer with the exact turn Duration and whole-answer PNG copy. Its Duration pill opens a timing and output-speed breakdown; Session preferences adds Hide like and dislike buttons, and literal HTML line-break tags render as cell line breaks. Copying stays local; only the feedback setting is stored in localStorage.",
   "version": "0.6.2",
   "type": "module",
   "main": "index.js",
@@ -31,6 +31,7 @@
     "scripts/*.mjs",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "locale",
