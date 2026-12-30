@@ -309,6 +309,7 @@ window.__ModuleLoader__.load({
 					{
 						ref: menuRef, id: menuId, role: 'menu', className: classes.menu,
 						'aria-label': ariaLabel,
+						'data-selection-tools-menu': '',
 						style: { left: '0px', top: '0px', visibility: 'hidden' },
 					},
 					options.map((option) => {
