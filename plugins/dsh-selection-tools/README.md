@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.55
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.56
 ```
 
 Or download the release tarball from
@@ -143,10 +143,11 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
 - **One English word** opens a word card: US and UK IPA (the default accent
   chosen in Settings is marked), a pronunciation button, and Chinese meanings
   grouped by part of speech. Irregular forms such as `ran`, `mice`, and `went`
-  resolve to their base form. The card always shows a target-language selector:
-  Chinese uses the bundled meanings, while any other target is machine-translated
-  with copy and retry. If the offline dictionary is off or lacks the word, the
-  text goes to the translation card.
+  resolve to their base form. The card always shows a **Machine translation**
+  section with a target-language selector: Chinese keeps the bundled meanings
+  with a note, while any other target is machine-translated with copy and retry.
+  AI translation sits on its own row below. If the offline dictionary is off or
+  lacks the word, the text goes to the translation card.
 - **A sentence or paragraph** opens a translation card: source preview, target
   language selector, copy, and retranslate. Text longer than one request is
   split into chunks with a `Translating i/n` progress line; if a later chunk

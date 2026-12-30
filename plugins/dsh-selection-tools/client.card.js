@@ -189,42 +189,47 @@ window.__ModuleLoader__.load({
 							h('span', { style: meaningPos }, line[0]),
 							h('span', null, line[1]))),
 					h('div', { style: sourceLine }, api.t('card.sourceDict')),
-					target !== 'zh' ? h('div', { style: section },
+					h('div', { style: section },
 						h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
 							h('span', { style: muted }, api.t('card.translation')),
 							h('span', { style: { flex: 1 } }),
-							h('button', {
+							h(MenuSelect, {
+								value: target,
+								options: TARGETS.map(([value, text]) => ({ value, label: text })),
+								ariaLabel: api.t('card.target'),
+								onChange: changeTarget,
+							}),
+							target !== 'zh' ? h('button', {
 								type: 'button', className: 'sr-btn sr-btn-primary',
 								onClick: copy, disabled: busy || translation === null,
-							}, copied ? api.t('card.copied') : api.t('card.copy'))),
-						h('div', { style: body }, translation === null ? '' : translation.text),
-						engineText === null ? null : h('div', { style: sourceLine }, engineText),
-						sameAsSource
+							}, copied ? api.t('card.copied') : api.t('card.copy')) : null),
+						target === 'zh'
+							? h('div', { style: { ...muted, marginTop: 6 } }, api.t('card.machineZhNote'))
+							: busy
+								? h('div', {
+									style: { ...muted, alignItems: 'center', display: 'inline-flex', marginTop: 6 },
+									'aria-live': 'polite',
+								},
+								h('span', { className: 'sr-spin sr-spin-translating', 'aria-hidden': 'true' }),
+								api.t('card.translating'))
+								: h('div', { style: body }, translation === null ? '' : translation.text),
+						target === 'zh' || engineText === null ? null
+							: h('div', { style: sourceLine }, engineText),
+						target !== 'zh' && sameAsSource
 							? h('div', { style: { ...muted, marginTop: 6, userSelect: 'none' } }, api.t('card.sameAsSource'))
 							: null,
-						error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
-							api.t('card.error') + ': ' + error.code + ' — ' + error.message,
-							h('div', { style: { marginTop: 8 } },
-								h('button', {
-									type: 'button', className: 'sr-btn sr-btn-primary',
-									onClick: () => setAttempt(n => n + 1),
-								}, api.t('card.retry')))) : null) : null,
-					h('div', { style: footer },
-						h('span', { style: muted }, api.t('card.target')),
-						h(MenuSelect, {
-							value: target,
-							options: TARGETS.map(([value, text]) => ({ value, label: text })),
-							ariaLabel: api.t('card.target'),
-							onChange: changeTarget,
-						}),
+						target !== 'zh' && error
+							? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
+								api.t('card.error') + ': ' + error.code + ' — ' + error.message,
+								h('div', { style: { marginTop: 8 } },
+									h('button', {
+										type: 'button', className: 'sr-btn sr-btn-primary',
+										onClick: () => setAttempt(n => n + 1),
+									}, api.t('card.retry'))))
+							: null),
+					aiEnabled ? h('div', { style: footer },
 						h('span', { style: { flex: 1 } }),
-						busy ? h('span', {
-							style: { ...muted, alignItems: 'center', display: 'inline-flex' },
-							'aria-live': 'polite',
-						},
-						h('span', { className: 'sr-spin sr-spin-translating', 'aria-hidden': 'true' }),
-						api.t('card.translating')) : null,
-						aiEnabled ? h(AiButton, { ai: answer, onClick: () => runAi(target) }) : null),
+						h(AiButton, { ai: answer, onClick: () => runAi(target) })) : null,
 					h(AiSection, { ai: answer, splitNote: true }));
 			}
 

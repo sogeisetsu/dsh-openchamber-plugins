@@ -18,8 +18,9 @@ Nothing is sent for translation until you click **Translate**.
   pronunciation button, Chinese meanings grouped by part of speech, and
   irregular base-form lookup such as `ran` or `mice`. Pronunciation uses the
   Youdao voice endpoint first and falls back to the browser's speech synthesis.
-  A target-language selector on the card keeps the bundled meanings for Chinese
-  and machine-translates the word for other targets, with copy and retry.
+  A **Machine translation** section on the card carries the target-language
+  selector: Chinese keeps the bundled meanings, while other targets are
+  machine-translated with copy and retry. AI translation has its own row.
 - **Sentence and paragraph translation:** target language picker, copy,
   retranslate, and chunked progress for long text; if a later chunk fails,
   finished chunks stay visible and Retry starts from the failed chunk. The card
