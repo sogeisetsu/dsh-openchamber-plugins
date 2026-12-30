@@ -18,6 +18,8 @@ Nothing is sent for translation until you click **Translate**.
   pronunciation button, Chinese meanings grouped by part of speech, and
   irregular base-form lookup such as `ran` or `mice`. Pronunciation uses the
   Youdao voice endpoint first and falls back to the browser's speech synthesis.
+  A target-language selector on the card keeps the bundled meanings for Chinese
+  and machine-translates the word for other targets, with copy and retry.
 - **Sentence and paragraph translation:** target language picker, copy,
   retranslate, and chunked progress for long text; if a later chunk fails,
   finished chunks stay visible and Retry starts from the failed chunk. The card
@@ -25,8 +27,9 @@ Nothing is sent for translation until you click **Translate**.
   service and Bing/Google endpoints).
 - **Opt-in AI translation:** when enabled in Settings, an **AI translation**
   button appears on both cards and only calls a model when clicked. It uses the
-  current conversation model by default, shows progress and token usage, and
-  can include the enclosing paragraph as context for a single word.
+  current conversation model by default, translates into the target language
+  selected on the card, shows progress and token usage, and can include the
+  enclosing paragraph as context for a single word.
 - **Markdown file previews:** the same bar appears in Markdown file previews;
   preview comments include the file's absolute path. Other preview types are
   not supported.
