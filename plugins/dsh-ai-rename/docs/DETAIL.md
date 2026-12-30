@@ -2,6 +2,8 @@
 
 Adds an **AI rename** action to the sidebar Session menu, shared by row right-click and the row's `⋯` button. It generates a short title from a fixed sample of recent turns and writes it back as a user rename without changing the conversation.
 
+![The session context menu with the AI rename action](session-menu.png)
+
 ## Features
 
 - When the menu opens, checks whether the session has usable turns (completed turns, or an in-progress turn whose user message has been recorded) and whether a model route is available.

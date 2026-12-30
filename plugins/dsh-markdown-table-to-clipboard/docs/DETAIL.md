@@ -7,6 +7,8 @@ turn duration, a clickable timing breakdown, and a button that copies the closin
 answer as a PNG image. A separate component renders literal HTML line-break tags
 inside Markdown table cells on those same two surfaces.
 
+![The answer footer with Duration and Usage, and the open timing breakdown](answer-footer.png)
+
 ## Features
 
 - **Copy** serializes just the hovered table to Markdown text; **Copy as image**

@@ -5,6 +5,12 @@ file previews. The bar offers **Comment** and **Translate** by default; Settings
 can switch the quote action to DSH's native **Quote text** or hide **Translate**.
 Nothing is sent for translation until you click **Translate**.
 
+![Selected text with the Comment and Translate actions](selection-bar.png)
+
+![A word card showing UK and US pronunciation, meanings, and the AI translation row](word-card.png)
+
+![The Quote & comment editor with a draft comment](quote-comment.png)
+
 ## Features
 
 - **Quote comments:** stage the quote and your comment as one record above the

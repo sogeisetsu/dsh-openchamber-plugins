@@ -47,7 +47,8 @@ the installed DSH `0.4.0-rc.2` sources (`dsh-plugin-detail`,
 
 Keep both language variants beside each other inside the package; do not put
 plugin translations under the repository-level `ZH/` directory. Add every
-declared document and both READMEs to the bundle's `package.json` `files`.
+declared document, both READMEs, and every local image referenced by Detail to
+the bundle's `package.json` `files`.
 
 ## Description (简介)
 
@@ -95,7 +96,11 @@ Chinese headings mirror the English structure: `## 功能`, `## 用法`,
 `## 限制与说明`, `## 许可证`. Requirements that include no version numbers may
 appear under limits; put DSH version ranges and install commands in the README.
 Keep links out of Detail because relative links render as text; local relative
-images are allowed and can sit after the lead paragraph. Never write HTML.
+images are allowed and can sit after the lead paragraph. Screenshots are
+optional; when used, crop to the feature, keep them small, give them meaningful
+localized alt text, and include the files in `package.json` `files`. They appear
+inline in the Overview tab; separate adjacent image lines with a blank line so
+they render as distinct blocks. Never write HTML.
 The License section states `MIT` as plain text, not a link. When the bundle
 ships third-party material under another license (for example dictionary data
 or fonts), add that fact in plain text, such as
@@ -149,9 +154,10 @@ bundle; `--strict` turns warnings into failures.
 Hard errors cover missing files, locale metadata and declared paths, the
 English description matching `package.json`, `files` inclusion, matching
 README/Detail heading levels and code-fence counts, non-empty Chinese prose,
-the Detail License section, relative links and HTML in Detail, and install
-command versions matching `package.json`. Warnings cover description length,
-Detail and README screen length, and missing README tables of contents.
+the Detail License section, relative links and HTML in Detail, referenced
+Detail images (existence and `files` coverage), and install command versions
+matching `package.json`. Warnings cover description length, Detail and README
+screen length, and missing README tables of contents.
 
 Documentation-only changes do not bump bundle versions by themselves; a release
 decides the version bump. Command versions and root README tables still move with

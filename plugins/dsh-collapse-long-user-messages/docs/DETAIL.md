@@ -5,6 +5,10 @@ Collapses long user message bubbles in Chat to a configurable number of lines
 overflowing rows. It also folds steering messages such as `/plan` prompts,
 `/goal` command bubbles, and Question answer echoes.
 
+![A long user message folded with the Show more control](collapsed.png)
+
+![The same message expanded, with the control showing Show less](expanded.png)
+
 ## Features
 
 - Folds only messages that actually overflow: a message longer than the chosen

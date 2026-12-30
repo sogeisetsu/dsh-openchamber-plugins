@@ -20,6 +20,8 @@
     "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
+    "docs/collapsed.png",
+    "docs/expanded.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"

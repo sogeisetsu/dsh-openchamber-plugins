@@ -12,7 +12,7 @@
  *   node scripts/check-plugin-docs.mjs [--root <dir>] [--only <bundle>] [--strict]
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative as relativePath, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -192,6 +192,7 @@ function checkFilesIncluded(files, manifestDir, required, errors) {
 }
 
 function checkImagesInDetail(scan, detailPath, manifestDir, label, errors, warnings) {
+  const included = [];
   for (const match of scan.prose.matchAll(MARKDOWN_IMAGE)) {
     const destination = match[1];
     if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(destination)) {
@@ -204,10 +205,15 @@ function checkImagesInDetail(scan, detailPath, manifestDir, label, errors, warni
     const root = `${resolve(manifestDir)}${sep}`;
     if (!`${resolve(target)}`.startsWith(root)) {
       errors.push(`${label} image escapes the package: ${destination}`);
-    } else if (!existsSync(target) || !statSync(target).isFile()) {
-      errors.push(`${label} image is missing: ${destination}`);
+      continue;
     }
+    if (!existsSync(target) || !statSync(target).isFile()) {
+      errors.push(`${label} image is missing: ${destination}`);
+      continue;
+    }
+    included.push(relativePath(manifestDir, target).replaceAll('\\', '/'));
   }
+  return included;
 }
 
 function checkBundle(root, entry) {
@@ -243,6 +249,7 @@ function checkBundle(root, entry) {
   }
 
   const docs = {};
+  const detailImages = [];
   for (const lang of ['en', 'zh']) {
     const relative = DETAIL_FILES[lang];
     const file = join(manifestDir, relative);
@@ -271,7 +278,7 @@ function checkBundle(root, entry) {
     if (HTML_TAG.test(docs[lang].scan.prose)) {
       errors.push(`${relative} contains raw HTML, which the plugin page omits`);
     }
-    checkImagesInDetail(docs[lang].scan, relative, manifestDir, relative, errors, warnings);
+    detailImages.push(...checkImagesInDetail(docs[lang].scan, relative, manifestDir, relative, errors, warnings));
   }
   if (docs.en !== undefined && docs.zh !== undefined) {
     if (!compareStructure(docs.en.scan, docs.zh.scan)) {
@@ -307,7 +314,9 @@ function checkBundle(root, entry) {
     }
   }
 
-  checkFilesIncluded(manifest.files, manifestDir, ['README.md', 'README.zh.md', DETAIL_FILES.en, DETAIL_FILES.zh], errors);
+  checkFilesIncluded(manifest.files, manifestDir, [...new Set([
+    'README.md', 'README.zh.md', DETAIL_FILES.en, DETAIL_FILES.zh, ...detailImages,
+  ])], errors);
   return { name: entry.name, errors, warnings };
 }
 
