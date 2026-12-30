@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.56
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.57
 ```
 
 Or download the release tarball from
@@ -149,7 +149,8 @@ translation switch is on). Escape or clicking elsewhere dismisses it.
   AI translation sits on its own row below. If the offline dictionary is off or
   lacks the word, the text goes to the translation card.
 - **A sentence or paragraph** opens a translation card: source preview, target
-  language selector, copy, and retranslate. Text longer than one request is
+  language selector, retranslate, and copy in the **Machine translation**
+  header. Text longer than one request is
   split into chunks with a `Translating i/n` progress line; if a later chunk
   fails, finished chunks stay visible and Retry starts from the failed chunk.
   The target language selector stays editable while a translation is running;

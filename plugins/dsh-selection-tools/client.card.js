@@ -339,6 +339,10 @@ window.__ModuleLoader__.load({
 								onChange: changeTarget,
 							}),
 							h('button', {
+								type: 'button', className: 'sr-btn sr-text-btn',
+								onClick: () => run(payload.text, target), disabled: busy,
+							}, api.t('card.retranslate')),
+							h('button', {
 								type: 'button', className: 'sr-btn sr-btn-primary',
 								onClick: copy, disabled: busy || ordered.length === 0,
 							}, copied ? api.t('card.copied') : api.t('card.copy'))),
@@ -356,7 +360,7 @@ window.__ModuleLoader__.load({
 									type: 'button', className: 'sr-btn sr-btn-primary',
 									onClick: () => runSegments(segments, target, error.index, ordered.slice(0, error.index)),
 								}, api.t('card.retry')))) : null),
-					h('div', { style: footer },
+					busy || (aiEnabled && answer.state !== 'done') ? h('div', { style: footer },
 						h('span', {
 							style: { ...muted, alignItems: 'center', display: 'inline-flex' },
 							'aria-live': 'polite',
@@ -366,11 +370,7 @@ window.__ModuleLoader__.load({
 						h('span', { style: { flex: 1 } }),
 						aiEnabled && answer.state !== 'done'
 							? h(AiButton, { ai: answer, onClick: () => runAi(target) })
-							: null,
-						h('button', {
-							type: 'button', className: 'sr-btn sr-text-btn',
-							onClick: () => run(payload.text, target), disabled: busy,
-						}, api.t('card.retranslate'))),
+							: null) : null,
 					h(AiSection, { ai: answer, splitNote: 'trailing' }));
 			}
 
