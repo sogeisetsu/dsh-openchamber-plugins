@@ -6,7 +6,7 @@ the model button under the input box to open a searchable picker with a
 Every model row has a star: starred models get a top shortcut while staying in
 their provider group, so their normal list position never disappears.
 
-![Model picker with the Favorites shortcut and the hover details card](assets/model-picker.png)
+![Model picker with Favorites, Recent, and the hover details card](assets/model-picker.png)
 
 ## Features
 

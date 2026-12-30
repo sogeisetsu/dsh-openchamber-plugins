@@ -8,7 +8,7 @@ English | [中文](README.zh.md)
 
 OpenChamber-style Model Picker is a replacement for the DSH composer's model selector. Every model row carries a star; starred models get a **Favorites** shortcut at the top and stay in their provider group, followed by a **Recent** history. Search, collapsible groups, the current-model check mark, thinking, inline context badges, a context/capability card, literal tokenized search with word-local abbreviations, drag reordering of favorites and provider groups, and DSH-matched menu material and typography are built in.
 
-![Model picker with the Favorites shortcut and the hover details card](docs/assets/model-picker.png)
+![Model picker with Favorites, Recent, and the hover details card](docs/assets/model-picker.png)
 
 *The picker with a Favorites shortcut and the hover card showing context and input kinds.*
 

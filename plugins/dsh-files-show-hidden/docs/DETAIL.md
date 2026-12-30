@@ -2,6 +2,10 @@
 
 Adds a Hidden files eye button to the right Sidebar's files page header that shows or hides dotfiles and dot-directories in the workspace tree, and a **Collapse all folders** button to the files page header and the file tree beside file previews.
 
+![The files page with hidden files off: no dotfiles are listed](hidden-off.png)
+
+![The files page with hidden files on: dotfiles and dot-directories appear](hidden-on.png)
+
 ## Features
 
 - The file browser can already show hidden entries — expand its search bar and press the eye inside it. That choice is saved per workspace root, but the files page starts with the search bar collapsed, so the control is easy to miss. This plugin puts the switch in the page header.
