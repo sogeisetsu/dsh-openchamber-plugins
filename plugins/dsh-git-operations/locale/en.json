@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Git operations",
-    "description": "Adds a Git tool for workspace-write sessions so you can use Git without repeated escalation: batched read-only queries, fail-fast write chains, output compaction, Windows sandbox access provisioning, workspace-label repair, and the git-usage-report and windows-workspace-write-repair skills. Call the git tool in chat. Keep repositories and clone targets inside the workspace; HTTPS credentials come from Git Credential Manager per call.",
+    "description": "Adds a Git tool for workspace-write sessions without repeated escalation, keeping Git inside the same sandbox. It batches read-only checks, runs fail-fast write chains, and handles proxies, Windows access, and workspace repair. Repositories must stay inside the workspace; HTTPS credentials come from Git Credential Manager.",
     "detail": "docs/DETAIL.md"
   }
 }
