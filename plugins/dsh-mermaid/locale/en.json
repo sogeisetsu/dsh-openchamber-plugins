@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Mermaid diagrams",
-    "description": "Renders Mermaid fences as themed diagrams in chat and the Markdown preview with zoom, right-click copy and SVG/PNG export, and opens ordinary images from Markdown, chat and attachments in the same wheel-zoom preview.",
+    "description": "Renders Mermaid code fences as themed diagrams in chat and the right-sidebar Markdown preview, with a view source / show diagram toggle, click-to-zoom preview, and SVG / PNG export. The same preview opens ordinary images from Markdown, chat, and message attachments with wheel zoom, drag pan, and right-click copy image. Rendering runs locally in the browser, so diagram source is never sent anywhere.",
     "detail": "docs/DETAIL.md"
   }
 }

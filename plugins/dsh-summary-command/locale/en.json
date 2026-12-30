@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session summary command",
-    "description": "Adds a /summary slash command that asks the current session for a non-destructive summary you can hand to a new session.",
+    "description": "Adds a localized Summary row to the composer's / menu; /summary with an optional topic submits one model-visible user message asking the current session for a compact, non-destructive hand-off summary. The user's draft stays untouched, and attachments or file-shaped inline references are refused with a localized message. It is a Client trigger source, so /summary works in Web/Desktop sessions only, not CLI.",
     "detail": "docs/DETAIL.md"
   }
 }
