@@ -96,7 +96,10 @@ Chinese headings mirror the English structure: `## 功能`, `## 用法`,
 appear under limits; put DSH version ranges and install commands in the README.
 Keep links out of Detail because relative links render as text; local relative
 images are allowed and can sit after the lead paragraph. Never write HTML.
-The License section is the plain word `MIT`, not a link.
+The License section states `MIT` as plain text, not a link. When the bundle
+ships third-party material under another license (for example dictionary data
+or fonts), add that fact in plain text, such as
+`MIT; bundled fonts are OFL — see the README.`, rather than linking it.
 
 ## README
 
