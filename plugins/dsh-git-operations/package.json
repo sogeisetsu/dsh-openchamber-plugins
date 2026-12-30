@@ -1,7 +1,7 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.10.1",
-  "description": "Adds a Git tool for workspace-write sessions without repeated escalation: batched read-only checks, fail-fast write chains, output compaction, Windows sandbox access provisioning (workspace root and linked-worktree Git directories), and workspace-label repair, with bundled git-usage-report and windows-workspace-write-repair skills.",
+  "version": "2.10.2",
+  "description": "Adds a Git tool for workspace-write sessions without repeated escalation, keeping Git inside the same sandbox. It batches read-only checks, runs fail-fast write chains, and handles proxies, Windows access, and workspace repair. Repositories must stay inside the workspace; HTTPS credentials come from Git Credential Manager.",
   "type": "module",
   "icon": "icon.svg",
   "exports": {
@@ -25,6 +25,10 @@
     "assets",
     "README.md",
     "README.zh.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -36,6 +40,7 @@
       "patch": "./cordis.patch.yml"
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-git-operations/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

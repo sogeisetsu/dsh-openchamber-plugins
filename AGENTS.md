@@ -24,7 +24,7 @@ Ports OpenChamber features and selected user-level skills to **DeepSeek Harness 
 
 1. Branch from up-to-date `main`: `git switch -c <type>/<slug>` (`feature/`, `fix/`, `docs/`); one logical change per commit, message `<type>(<scope>): <summary>`.
 2. Stage explicit paths (`git add <path>`); no `git add -A`/`git add .` with unrelated changes; leave others' uncommitted changes alone.
-3. Pre-commit slice checks: `node scripts/check-skills.mjs` (touched `SKILL.md`), `node scripts/check-reference-guard.mjs` (`/summary` guard), `node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs` (EN↔ZH pairs), `node scripts/check-readme-versions.mjs` (README install commands/version table vs `plugins/*/package.json`), `node --check <file>.js` (touched JS), bundle checks (`plugins/<bundle>/scripts/`; build `--check` = committed artifacts vs sources); parse JSON manifests/locales; check doc tables/links/headings. No root manifest/push CI; scripts zero-dependency, Node >= 22; only workflow `.github/workflows/publish-npm.yml` (release/workflow_dispatch).
+3. Pre-commit slice checks: `node scripts/check-skills.mjs` (touched `SKILL.md`), `node scripts/check-reference-guard.mjs` (`/summary` guard), `node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs` (EN↔ZH pairs), `node scripts/check-readme-versions.mjs` (README install commands/version table vs `plugins/*/package.json`), `node scripts/check-plugin-docs.mjs` (each bundle's description, Detail, README, and `files` vs [`docs/plugin-docs.md`](docs/plugin-docs.md)), `node --check <file>.js` (touched JS), bundle checks (`plugins/<bundle>/scripts/`; build `--check` = committed artifacts vs sources); parse JSON manifests/locales; check doc tables/links/headings. No root manifest/push CI; scripts zero-dependency, Node >= 22; only workflow `.github/workflows/publish-npm.yml` (release/workflow_dispatch).
 4. Complete: switch to `main`, `git merge --no-ff <branch>`, `git push origin main`, delete branch; `main` push deploys; plugin release installs follow *Install model*.
 5. Commit/push only when asked; never `reset --hard`, `clean -fd`, force-push.
 6. Before reverting (`git checkout -- <path>` or equivalent), read `git diff <path>`; half-applied multi-file patch: commit or copy all of it first.
@@ -63,6 +63,7 @@ All four pairs checked by `check-sync.mjs` (fifth: update `PAIRS`). English chan
 
 ## Developing a plugin
 
+- **Document it in three layers, in both languages:** plugin descriptions (`meta.description` in `locale/en.json` and `locale/zh.json`), `docs/DETAIL.md` + `docs/DETAIL.zh.md`, and `README.md` + `README.zh.md` follow [`docs/plugin-docs.md`](docs/plugin-docs.md); run `node scripts/check-plugin-docs.mjs` after touching any of them.
 - **Name before building:** run `.dsh/skills/plugin-name-audit` against current popular bundles (OpenChamber/OpenCode, OMO Slim, Claude Code plugin markets, `@deepseek-ai/dsh-*`, GitHub, npm); avoid owned/confusable names; prefer `dsh-<specific-feature>`.
 - Start from DSH docs and live inspection, not guesswork: `cordis_inspect` for Client `Slots`/`Service`, Host `Service`/`Config`/`Event`, `Theme` tokens.
 - Use the `dsh-forensics` parsers when the skill is available (`asar.mjs` for `app.asar`, `sessions.mjs` for `session.v4.jsonl.zstd`) instead of ad-hoc extractors; throwaway scripts go in `%TEMP%` or `.tmp/` (git-ignored), never committed.

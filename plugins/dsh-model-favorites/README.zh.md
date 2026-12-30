@@ -2,40 +2,53 @@
 
 [![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
+[English](README.md) | 中文
+
+![概览：模型选择器的收藏、最近使用与悬停详情卡](docs/overview.zh.png)
+
 > `dsh-model-favorites` — 替换 DSH 输入框官方模型选择器的插件。
 
-[English](README.md) | 简体中文
+OpenChamber 风格模型选择器是 DSH 输入框官方模型选择器的替代品。每个模型行右侧都有星标；收藏的模型会在顶部获得一个 **收藏** 快捷区，同时仍保留在所属提供商分组中；收藏之后是 **最近** 使用记录。选择器内置搜索、分组折叠、当前模型勾选、思考、行内上下文徽标、上下文与能力详情卡、按词连续匹配的搜索（保留单词内辅音缩写）、收藏与提供商分组拖拽排序，以及贴合 DSH 的菜单材质与字体。
 
-OpenChamber 风格模型选择器是 DSH 输入框官方模型选择器的替代品。每个模型行右侧都有星标；收藏的模型会在顶部获得一个 **收藏** 快捷区，同时仍保留在所属提供商分组中；收藏之后是 **最近** 使用记录。选择器内置搜索、分组折叠、当前模型勾选、思考、行内上下文、上下文与能力详情卡、按词连续匹配的搜索（保留单词内辅音缩写）、收藏与提供商排序，以及贴合 DSH 的菜单材质与字体。
-
-![模型选择器：收藏快捷区与悬停详情卡](docs/assets/model-picker.png)
+![模型选择器：收藏快捷区、最近使用与悬停详情卡](docs/assets/model-picker.png)
 
 *模型选择器：顶部收藏快捷区，以及显示上下文与输入类型的悬停卡片。*
 
-需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。它使用模型菜单的 keyed `pane` 子席位与 `openPane` owner 属性，并支持 DSH `0.4.0` 新增的 `conversation.input.model.teamIcon` 子席位与 `agentTeam` 投影。
+## 目录
 
-## 为什么由这个插件接管模型席位
+- [环境要求与兼容性](#环境要求与兼容性)
+- [安装](#安装)
+- [使用](#使用)
+- [设置](#设置)
+- [限制与数据安全](#限制与数据安全)
+- [工作原理](#工作原理)
+- [开发检查](#开发检查)
+- [验证状态](#验证状态)
+- [卸载](#卸载)
+- [来源](#来源)
+- [许可证](#许可证)
 
-DSH 输入框的模型选择器是 `conversation.input.model` 席位，而且是一个**单席位**：动态注册会以更低优先级覆盖官方 `ModelSelect`（渲染器会让动态条目的优先级更低，因此动态条目获胜）。这是接管模型行的受支持方式，也是在每一行放一个独立、可点击星标的唯一方式——官方列表没有行级扩展点。
+## 环境要求与兼容性
 
-本组件和官方选择器一样声明并渲染三个子席位，因此已有的贡献可以继续工作：
+- 需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。它使用模型菜单的 keyed `pane` 子席位与 `openPane` owner 属性，并支持 DSH `0.4.0` 新增的 `conversation.input.model.teamIcon` 子席位与 `agentTeam` 投影。
+- 输入框的模型选择器是 `conversation.input.model` **单席位**：以 `priority: -1` 动态注册会覆盖官方 `ModelSelect`（渲染器给动态条目更低优先级，因此动态条目获胜）。这是接管模型行的受支持方式，也是在每一行放一个独立、可点击星标的唯一方式——官方列表没有行级扩展点。
+- 由于本插件替换了整个席位，它必须声明官方选择器声明的每一个子席位。DSH 若给 `conversation.input.model` 再加子席位，需要同步补上这里的声明，否则对应贡献会静默失去落脚点。如果声明与其他占用者冲突，本插件会跳过自己的注册、保留已有占用者，而不是注册一个残缺的影子席位。
+- 目录与 directory API 是 DSH 内部契约；DSH 升级后可能变化，需要回归验证。
+- 模型按钮的响应式分级依赖 DSH 的 composer 契约——控制行是 inline-size 查询容器，席位上限 360px。DSH 的 `data-model-compact` / `--dsh-composer-model-*` 显示变量被刻意不使用，因为它们基于“是否放得下”，尾部控件组换行后会撤销，导致窗口更窄时文字反而回来；DSH 升级如果改变行容器或 360px 测量方式，需要回归。离开 composer 时按钮保留完整文字。
+- `localStorage` 与 Web GUI 的 origin 绑定：换 GUI 端口或浏览器配置后从空开始。
 
-| 席位 | 渲染位置 | 还有谁在用 |
-| --- | --- | --- |
-| `conversation.input.model.label`（内联） | 模型按钮与每个模型行 | 其他插件的行内模型标签（OpenCode Go 0.7+ 改为通过 `model.badge` 发布额度倍率） |
-| `conversation.input.model.options`（列表） | 选择器底部 | 智能体团队开关 |
-| `conversation.input.model.pane`（keyed） | 选择器内的钻取设置面板 | 智能体团队设置面板（`agent-team`） |
+## 安装
 
-label 席位用平台的 `fallback` 选项渲染。没有其他插件贡献时，菜单行显示模型名，其后是模型目录可选的 `model.badge`（按当前语言解析并沿用官方 Tag 色调）；输入框模型按钮里的回退只显示模型名，让按钮保持紧凑。`dsh-opencode-go` 0.7+ 虽然不再向 label 席位注册，额度倍率（`8.40×`、`Free`）在选模型时仍可见，但不会加进输入框按钮。存在 label 席位贡献时，仍由该贡献替换这份回退内容。
+```sh
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.22
+```
 
-选项席位里的一行可以通过 `openPane({ key, title })` 向菜单占用者要一个自己的设置面板；面板内容就是这个 keyed 子席位，并且拿到与官方一致的 `locked` / `dismiss` / `reportFailure` 控制。**官方占用者声明的每个子席位都必须在这里一并声明。** 只声明自己会渲染的子席位，会让缺失的那些对每个其他插件都消失：在本注册补上 `pane` 之前，智能体团队那一行把 `openPane` 派发到了空处，设置面板因此永远打不开。
+也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载的 `.tgz` 路径传给同一条命令。开发期会把工作目录 link 到 profile 中；发布安装必须使用打包后的 tarball。
 
-浏览器侧的模型目录只带 `id`、`name`、`description`、`reasoning` 和 `badge`；模型的上下文容量与输入类型在 Host 已解析的 LLM 信息里。因此插件的 Host 半边注册了一个只读同源路由（`/api/dsh-model-favorites/model-info`），Client 在打开选择器时读取。它返回 provider/model、可选的 `contextWindow` 和可选的 `inputModalities`，不接触 Session、权限或凭据。
-
-## 行为
+## 使用
 
 - **模型按钮** — 显示当前模型名（通过 label 席位）、所属提供商、思考和箭头；选择提交中或加载中时用圆点代替箭头。按钮遵守 DSH 的 360px 席位上限，并根据 composer 行宽分三级收缩：先隐藏提供商（行宽 ≤ 640px），再隐藏思考（≤ 560px），最后隐藏模型名（≤ 520px），只剩模型图标按钮。它刻意**不**消费 DSH 基于“是否放得下”的 `data-model-compact` 变量：这个判定会在尾部控件组换行后撤销，导致窗口更窄时文字反而回来；插件改成按行宽单调推进。按钮的 `title` 和无障碍名称始终包含完整选择，所以只剩图标时悬停或打开菜单都能确认当前模型。长名称在 360px 上限内按同样顺序降级。
-- **菜单** — 使用 DSH 的菜单材质：`--dsw-specific-menu`、40px 背景模糊、突出的阴影层级、4px 内边距与 16px 外圆角；34px 行高、12px 悬停圆角、`13/20` 模型文字。组名是 `14/20` 半粗（600）的 `--dsw-alias-link`（主题的强调文本 token，不是写死的色相；缺失时回退 `label-primary`），保留提供商原本的大小写——比模型行大一步并带强调色，标题不会再被看成另一行。代价是明确的：主题改链接色时分组名会一起变。真正的分隔来自结构：每个组名都是 `--dsw-alias-menu-group-header-fill` 绘制的**粘性条带**（DSH 官方 MenuGroup 固定标题用的同一个 token），模型行从它下方滚过。滚轮滚动由选择器平滑缓动，移动距离取原始滚轮增量的一半，标准 100px 一格滚轮约移动 1.5 个 34px 模型行，而不是接近三行；将要越过下一个分组顶部的向下滚轮会正好停在分组顶部，吸顶组名与第一个模型同时可见，不会向后跳；停住后的下一格滚轮仍停在原地，再下一格才滚入分组。触摸、键盘与程序滚动保持原生。组与组之间用 `--dsw-alias-border-l2` 的浅线，组名与模型行之间用更浅的 `l1` 分隔。模型超过八个时出现搜索，按名称/ID/提供商分词做连续子串匹配；纯辅音缩写可以缩写单个单词（`dpsk` 能找到 `DeepSeek`），但 `Fast` 这样的普通单词不会靠散落的字母跨 `Flash Lite` 匹配；`★ 收藏` 在最前（最新收藏优先），然后是 **最近**，再是各提供商分组——收藏的模型会在**两处**都出现。搜索为空时，拖动提供商分组标题左侧的握柄可以给分组排序。共享模型目录在后台刷新时保留上一份可用分组，已经打开的菜单保持原样；只有没有任何分组的冷加载才显示加载面板。
+- **菜单** — 使用 DSH 的菜单材质：`--dsw-specific-menu`、40px 背景模糊、突出的阴影层级、4px 内边距与 16px 外圆角；34px 行高、12px 悬停圆角、`13/20` 模型文字。组名是 `14/20` 半粗（600）的 `--dsw-alias-link`（主题的强调文本 token，不是写死的色相；缺失时回退 `label-primary`），保留提供商原本的大小写——比模型行大一步并带强调色，标题不会再被看成另一行。代价是明确的：主题改链接色时分组名会一起变。拖拽握柄和箭头保持中性色。真正的分隔来自结构：每个组名都是 `--dsw-alias-menu-group-header-fill` 绘制的**粘性条带**（DSH 官方 MenuGroup 固定标题用的同一个 token），模型行从它下方滚过。滚轮滚动由选择器平滑缓动，移动距离取原始滚轮增量的一半，标准 100px 一格滚轮约移动 1.5 个 34px 模型行，而不是接近三行；将要越过下一个分组顶部的向下滚轮会正好停在分组顶部，吸顶组名与第一个模型同时可见，不会向后跳；停住后的下一格滚轮仍停在原地，再下一格才滚入分组。触摸、键盘与程序滚动保持原生。组与组之间用 `--dsw-alias-border-l2` 的浅线，组名与模型行之间用更浅的 `l1` 分隔。模型超过八个时出现搜索，按名称/ID/提供商分词做连续子串匹配；纯辅音缩写可以缩写单个单词（`dpsk` 能找到 `DeepSeek`），但 `Fast` 这样的普通单词不会靠散落的字母跨 `Flash Lite` 匹配；`★ 收藏` 在最前（最新收藏优先），然后是 **最近**，再是各提供商分组——收藏的模型会在**两处**都出现。搜索为空时，拖动提供商分组标题的握柄可以给分组排序。共享模型目录在后台刷新时保留上一份可用分组，已经打开的菜单保持原样；只有没有任何分组的冷加载才显示加载面板。
 - **收藏** — 悬停/聚焦未收藏行时显示空心星标；已收藏行保持实心星标。点星标不会选择模型（`preventDefault` + `stopPropagation`），点行本身才会。收藏只是快捷方式，不是移动：模型仍留在它所属的提供商分组里（两处都可以取消收藏）；收藏区的行只是额外的顶部捷径。收藏行上的拖拽把手可以调整收藏顺序，把手聚焦时 `Alt+↑/↓` 也可以。
 - **最近** — 最近八次成功选择，最新在前；本插件选择和外部切换当前模型都会记录，初次挂载不记录。收藏不会在最近里重复；模型/provider 不存在时跳过；跨标签页同步。
 - **行内上下文** — Host 披露上下文容量时，每行直接显示 `1M`、`200K` 等徽标；没有数据就不显示，也不占位。
@@ -43,7 +56,7 @@ label 席位用平台的 `fallback` 选项渲染。没有其他插件贡献时�
 - **字体** — 字号、行高和字重按上面的设计固定；只有 DSH 正文没有自定义字体时，字体才默认使用思源黑体（以及常见的 `Noto Sans CJK SC` / `思源黑体` 回退）。插件会读取 `--dsh-font-family-text` 和最终生效的 body 字体并跟随，所以在 DSH 设置里选的字体，或美化插件设置的字体，会覆盖默认值。系统没有安装思源黑体时走标准回退栈。
 - **详情卡** — 鼠标停留 450ms 打开；键盘高亮后约 120ms 打开；触屏长按或右键立即打开。卡片显示提供商、Host 实际披露的能力（目前是推理；DSH 的 resolved model info 没有工具调用字段）、上下文和输入类型图标：文本、图像、音频、视频、PDF。指针移到卡片上时卡片保持打开（透明的“桥”覆盖行与卡片之间的间隙，并留了短暂的离开宽限）；停在输入图标上还会出现小标签提示。鼠标离开行和卡片、滚动、缩放窗口、关闭菜单或按 Esc 时关闭。提供商没有披露上下文或输入类型时不显示卡片，也不会编造数值；工具调用不显示而不是猜测。
 - **分组折叠** — 每个分组标题（包括收藏）都是折叠开关：点击折叠或展开。折叠箭头在静止时透明度较低，悬停/聚焦时变亮，折叠后保持可见。折叠状态保存在浏览器配置中；搜索时会自动展开所有分组，避免匹配项藏在折叠组里，搜索期间点击标题不会改写已保存的折叠状态。
-- **选择模型** — 点击行（或按 Enter）调用与 `/model` 弹窗相同的 per-session `ctx.modelDirectories` 控制器，三个入口保持同步。选择失败时在菜单里显示 `code: message`，当前模型保持不变。
+- **选择模型** — 点击行（或按 Enter）调用与 `/model` 弹窗相同的 per-session `ctx.modelDirectories` 控制器，各入口保持同步。选择失败时在菜单里显示 `code: message`，当前模型保持不变。
 - **思考** — 被选中、被指针悬停或被键盘高亮的模型行带一个紧凑的思考档位 chip（触屏行始终显示）；点击打开该模型的思考档位，并在选择档位时一起应用模型。最后一次显式选择的档位按 provider/model 记住，再次选中该模型（包括从收藏或最近进入）时自动恢复，但只有选择成功后才写入。选择 **默认** 会清除记忆并跟随提供商默认值；对声明了提供商默认档位的模型，只要存在已记住的档位就会显示默认项。思考档位遵循 DSH 规则，DeepSeek 账号/official 提供商上的 `off` 档位除非是模型默认，否则隐藏。会话偏好里新增 **记住思考档位** 开关（默认开），关闭后停止记录和恢复；底部 **思考** 行仍是当前模型的快捷入口。
 - **空态与错误态** — 搜索无结果时会显示查询词并提供 **清除搜索**；目录加载失败会说明原因并保留 **重试**，单个提供商加载失败会在列表上方显示紧凑警告及独立 **重试**；选择失败的紧凑错误提示保留在菜单顶部。加载、空目录和不可用状态使用居中的最小高度面板，不再缩成一行小弹窗。
 - **键盘** — ↑/↓ 移动，Home/End 跳到首尾，Enter 选择，Esc 关闭并焦点回到模型按钮。没有搜索框（八个模型及以下）时焦点直接进入菜单容器，方向键与 Enter 立即可用。在插件面板内，Esc 和 Shift+Tab 先把焦点还给入口行（入口行消失时回退到搜索框或菜单），Tab 离开菜单；在思考档位面板内，Esc 和 Shift+Tab 退回模型列表（焦点落在搜索框或菜单），Tab 离开菜单。搜索框保留原生 Home/End 光标移动，输入法组合输入期间的按键会被忽略。列表尚未获得键盘种子时第一次按 ↓ 落在第一行而不是第二行。键盘高亮行也会在短暂停顿后打开详情卡。键盘高亮用内描边 focus ring，指针悬停用普通行底色，因此重新打开菜单时第一行不会看起来像已选中。指针悬停不会移动键盘光标：列表在静止指针下滚动时也不会抢走选中框。活动行会停在粘性分组条带下方，不会滚到条带后面。折叠分组里的行会被导航跳过；折叠当前键盘行所在的分组会重置或重新定位高亮。收藏模型会出现两次（收藏区与原分组），方向键会经过两次，两处选中的是同一个模型。搜索为空时，`Alt+↑/↓` 在高亮处于收藏区时重排收藏，在高亮处于提供商分组（或最近）时移动整个提供商分组；从搜索框和聚焦的行/标题都可以用。底部控件保留自己的按键；从聚焦的分组标题按方向键会回到搜索框，而不是让浏览器把焦点绕回顶部。
@@ -51,7 +64,11 @@ label 席位用平台的 `fallback` 选项渲染。没有其他插件贡献时�
 - **层级** — 菜单 portal 到 `document.body`，位于 DSH 的浮层菜单层（`z-index: 1100`），在工具提示层之下，所以底部行（智能体团队信息卡）的悬停卡在菜单打开时仍然可读。
 - **持久化** — 收藏以 `{ provider, model }` 对保存在浏览器配置的 `localStorage` 中，键为 `dsh.model-favorites.v1`；最近使用在 `dsh.model-favorites.recent.v1`，提供商顺序在 `dsh.model-favorites.provider-order.v1`，按模型的思考记忆在 `dsh.model-favorites.effort.v1`，思考记忆开关在 `dsh.model-favorites.remember-effort.v1`，折叠状态在 `dsh.model-favorites.collapsed-sections.v1`。跨标签页通过 `storage` 事件同步。不保存 key、URL 或凭据。
 
-## 限制
+## 设置
+
+打开 **设置 → 会话偏好**，找到 **记住思考档位** 开关，用于开关按模型记忆思考档位的功能（默认开）；关闭后停止记录和恢复。这个通用设置行独立于选择器本身：只保存一个开关，不从设置所有者接收 props，也不发起 Host 往返。底部 **思考** 行仍然打开当前模型的档位列表。
+
+## 限制与数据安全
 
 1. **启用插件期间会替换官方选择器。** 停用后恢复官方选择器。如果插件渲染失败（它从不抛错，数据不可用时会退化为只读标签），composer 仍会保留一个可读的模型标签，而不是菜单。
 2. `localStorage` 与 Web GUI 的 origin 绑定：换 GUI 端口或浏览器配置后从空开始。
@@ -62,22 +79,33 @@ label 席位用平台的 `fallback` 选项渲染。没有其他插件贡献时�
 7. 悬停卡片依赖提供商适配器通过 Host LLM 注册表披露 `context` 和/或 `inputModalities`。两者都不披露（或 Host 半边在升级后未重新加载）时不显示卡片，而不是猜测数值。路由在 Host 缓存 60 秒，在 Client 缓存 5 分钟。
 8. DSH 的 resolved model info 只有推理元数据，没有工具调用能力字段；卡片因此只显示「推理」。「工具调用」字典文案只是预留，Host 路由与 Client 解析都不采集该字段，所以永远不会显示。
 9. 最近使用最多 8 条，且不与收藏重复；不内置 provider logo，卡片里用文本显示提供商。
-10. 由于本插件替换了整个席位，它必须声明官方选择器声明的每一个子席位。DSH 若给 `conversation.input.model` 再加子席位，需要同步补上这里的声明，否则对应贡献会静默失去落脚点。如果声明与其他占用者冲突，本插件会跳过自己的注册、保留已有占用者，而不是注册一个残缺的影子席位。
+10. 由于本插件替换了整个席位，它必须声明官方选择器声明的每一个子席位。DSH 若给 `conversation.input.model` 再加子席位，需要同步补上这里的声明，否则对应贡献会静默失去落脚点。DSH 0.4.0 新增了 `conversation.input.model.teamIcon`；本次注册在紧凑模型按钮里，以及在 `agentTeam` 投影报告团队开关启用时的思考档位之前，都声明并渲染了该子席位。如果声明与其他占用者冲突，本插件会跳过自己的注册、保留已有占用者，而不是注册一个残缺的影子席位。
 11. Host 能力路由有 8 秒截止时间，缓存随单个插件实例销毁；`resolveModelInfo` 仍按模型串行调用，没有有界并发。跨标签页写入 localStorage 采用后写覆盖，收藏超过 64 条时会静默移除最旧一条。
 
-## 安装
+## 工作原理
 
-```sh
-pnpm pack          # 在本目录执行
-# 然后通过 Plugin Manager / plugin_manager install_bundle 安装生成的 tarball
-```
+### 为什么由这个插件接管模型席位
 
-开发期会把工作目录 link 到 profile 中；发布安装必须使用打包后的 tarball。
+DSH 输入框的模型选择器是 `conversation.input.model` 席位，而且是一个**单席位**：动态注册会以更低优先级覆盖官方 `ModelSelect`（渲染器会让动态条目的优先级更低，因此动态条目获胜）。这是接管模型行的受支持方式，也是在每一行放一个独立、可点击星标的唯一方式——官方列表没有行级扩展点。
 
-## 源码布局与生成产物
+本组件和官方选择器一样声明并渲染四个子席位，因此已有的贡献可以继续工作：
 
-宿主把 `client.js` 当作单个脚本提供，Module Loader 不能解析相对导入，所以运行时仍是单文件。
-源码放在 `src/` 下，由 `scripts/build-client.mjs` 按 `PARTS` 顺序在同一个 factory 闭包内拼接：
+| 席位 | 渲染位置 | 还有谁在用 |
+| --- | --- | --- |
+| `conversation.input.model.label`（内联） | 模型按钮与每个模型行 | 其他插件的行内模型标签（OpenCode Go 0.7+ 改为通过 `model.badge` 发布额度倍率） |
+| `conversation.input.model.teamIcon`（内联） | 团队模式下的紧凑按钮图标，以及思考档位前的行内团队标记 | 智能体团队的团队指示器（DSH 0.4.0+） |
+| `conversation.input.model.options`（列表） | 选择器底部 | 智能体团队开关 |
+| `conversation.input.model.pane`（keyed） | 选择器内的钻取设置面板 | 智能体团队设置面板（`agent-team`） |
+
+label 席位用平台的 `fallback` 选项渲染。没有其他插件贡献时，菜单行显示模型名，其后是可选的本地化 `model.badge`（沿用官方 Tag 色调）；输入框模型按钮里的回退只显示模型名，让按钮保持紧凑。这样即使 `dsh-opencode-go` 0.7+ 不再向 label 席位注册，其额度倍率（`8.40×`、`Free`）在选模型时仍可见，却不会加进输入框按钮。存在 label 席位贡献时，仍由该贡献替换这份回退内容。
+
+选项席位里的一行可以通过 `openPane({ key, title })` 向菜单占用者要一个自己的设置面板；面板内容就是这个 keyed 子席位，并且拿到与官方一致的 `locked` / `dismiss` / `reportFailure` 控制。**官方占用者声明的每个子席位都必须在这里一并声明。** 只声明自己会渲染的子席位，会让缺失的那些对每个其他插件都消失：在本注册补上 `pane` 之前，智能体团队那一行把 `openPane` 派发到了空处，设置面板因此永远打不开。
+
+浏览器侧的模型目录只带 `id`、`name`、`description`、`reasoning` 和 `badge`；模型的上下文容量与输入类型在 Host 已解析的 LLM 信息里。因此插件的 Host 半边注册了一个只读同源路由（`/api/dsh-model-favorites/model-info`），Client 在打开选择器时读取。它返回 provider/model、可选的 `contextWindow` 和可选的 `inputModalities`，不接触 Session、权限或凭据。
+
+### 源码布局与生成产物
+
+宿主把 `client.js` 当作单个脚本提供，Module Loader 不能解析相对导入，所以运行时仍是单文件。源码放在 `src/` 下，由 `scripts/build-client.mjs` 按 `PARTS` 顺序在同一个 factory 闭包内拼接：
 
 | 片段 | 职责 |
 | --- | --- |
@@ -89,36 +117,30 @@ pnpm pack          # 在本目录执行
 | `picker-hooks.js`、`picker-state.js`、`picker-wheel.js`、`picker-effects.js`、`picker-derived.js`、`picker-effort.js`、`picker-keyboard.js`、`picker-row.js`、`picker-pane.js`、`picker-menu.js`、`picker-render.js` | `ModelPicker`：hooks、状态/effect、滚轮吸顶缓动、派生分组、思考档位面板、键盘导航、模型行、插件面板、菜单主体、触发按钮渲染 |
 | `settings.js` | 会话偏好里的思考档位记忆行 |
 
-`picker-*` 片段延续同一个 `ModelPicker` 声明，只有拼出的 `client.js` 才是完整脚本。
-`src/` 与 `PARTS` 不一致时 `scripts/build-client.mjs` 会直接报错。
+`picker-*` 片段延续同一个 `ModelPicker` 声明，只有拼出的 `client.js` 才是完整脚本。`src/` 与 `PARTS` 不一致时 `scripts/build-client.mjs` 会直接报错。
+
+## 开发检查
+
+在插件目录运行零依赖检查：
 
 ```sh
-node scripts/build-client.mjs          # 生成 client.js
-node scripts/build-client.mjs --check  # client.js 过期时退出 1
+node scripts/build-client.mjs --check
+node scripts/check-search.mjs
+node scripts/check-directory-state.mjs
+node scripts/check-model-badge.mjs
 ```
 
-## 文件
-
-| 路径 | 用途 |
-| --- | --- |
-| `client.js` | 生成产物（不要手改）：选择器组件、存储、搜索、详情卡、样式注入、席位注册。 |
-| `src/` | 有序 factory 片段，见上方「源码布局与生成产物」。 |
-| `index.js` | Host 半边：悬停卡片背后的只读模型能力路由。 |
-| `cordis.patch.yml` | 只插入自身行的 bundle patch。 |
-| `locale/en.json`、`locale/zh.json` | 本地化的 Plugin Manager 标题、简介与详情页路径。 |
-| `docs/DETAIL.md`、`docs/DETAIL.zh.md` | 英文与中文详情页文案。 |
-| `docs/assets/model-picker.png` | 两个 README 共用的模型选择器截图。 |
-| `README.md`、`README.zh.md` | 英文与中文项目文档。 |
-| `icon.svg` | 原始图标。 |
-| `scripts/build-client.mjs` | 零依赖构建脚本，校验 `PARTS` 并支持 `--check`。 |
-| `scripts/check-search.mjs` | 零依赖回归用例：按词连续子串匹配与单词内辅音缩写。 |
-| `scripts/check-directory-state.mjs` | 零依赖检查：热刷新保留已有分组并继续显示；只有冷加载且目录为空时才用加载面板阻塞菜单。 |
+`scripts/build-client.mjs` 生成 `client.js`（`node scripts/build-client.mjs`），`--check` 在 `client.js` 过期时退出 1。`scripts/check-search.mjs` 覆盖 18 个按词连续匹配与单词内辅音缩写用例；`scripts/check-directory-state.mjs` 运行 12 个状态用例，拒绝热刷新时无条件显示加载面板的旧分支；`scripts/check-model-badge.mjs` 检验 label 席位的 `model.badge` 回退。验证时使用的静态检查：`node --check`、JSON 解析、CSS 花括号配平与 `git diff --check`。
 
 ## 验证状态
 
 2.3 之前的版本已在开发期 link 安装中真实验证：收藏置顶且不离开提供商分组、指针高亮即时跟随、组名条带与浅色分隔线、搜索框下方的粘性分组、带上下文和输入类型图标的悬停卡片、模型按钮的宽度分级，以及本机字体回退（Noto Sans SC，与思源黑体同源）。2.3.x 新增最近使用、行内上下文、模糊搜索、拖拽排序、富详情卡、键盘/触屏卡片触发、行内思考 chip 和按模型的思考记忆。它已通过 `file:` tarball 打包安装到 desktop profile，模型席位占用处于 active；静态检查通过，模糊 helper 单独验证；上述交互（含分组名的 `--dsw-alias-link` 强调色）已在 `0.2.2-rc.5` 界面实测通过。2.4.0 补上 keyed `pane` 子席位与钻取面板，针对 `0.3.0-rc.1` 用运行态槽位检查验证（席位报告出 `pane` 子节点与 `agent-team` 面板占用者）。详情面板自带 `max-height` 与滚动，面板打开时菜单放弃固定测量高度，而不是去量面板的滚动高度。2.4.5 是审计修复版本：静态检查与打包安装已验证，新的键盘、输入法与触屏路径仍需实机交互回归。2.4.6 至 2.4.10 增加滚轮在分组顶部的缓动与停顿：缓动滚动、减半步长、一格停顿以及对齐吸顶条带的停靠点已在 Chromium 测试页验证，并已打包安装；真实选择器内的交互仍需目视回归。2.4.11 把组名字重从 500 提到 600，使没有 Medium 字面的字体仍能作为标题显示，而不是落回 400 常规字重；静态检查与打包安装已验证，真实选择器仍需目视回归。2.4.12 修复一个搜索误匹配和热刷新状态缺陷，菜单材质与动效保持不变。搜索要求普通单词做连续子串匹配，`Fast` 不再靠散落字母找到 `Flash Lite`；`dpsk` 这类纯辅音缩写仍能找到 `DeepSeek`，`scripts/check-search.mjs` 覆盖 18 个用例。闲置闪动则是一个真实的渲染分支缺陷，由本地时序探针抓到：打开约 1.18 秒后 DSH 刷新共享模型目录并报告 `loading`，同时仍保留全部 52 个模型，但选择器把可用列表换成加载面板，菜单从 480px 缩到 207px，约 111ms 后才恢复。现在只有分组数为零时才显示阻塞式加载面板，热刷新期间已有模型行和触发按钮箭头都保持原位。`scripts/check-directory-state.mjs` 覆盖 12 个状态用例并拒绝旧的无条件分支；浏览器夹具把真实目录 store 切换为保留分组的热 `loading` 时，菜单全程保持 480px、25 行，节点未被替换。
 
-2.4.14 把 Client 实现拆成 `src/` 下 21 个有序片段，由 `scripts/build-client.mjs` 生成 `client.js`；拼出的产物除生成文件声明行外与旧文件逐字节一致。
+2.4.14 把 Client 实现拆成 `src/` 下 21 个有序片段，由 `scripts/build-client.mjs` 生成 `client.js`；拼出的产物除生成文件声明行外与旧文件逐字节一致。2.4.18 声明并渲染 DSH 0.4.0 新增的 `conversation.input.model.teamIcon` 子席位，使本插件接管模型席位时智能体团队的指示器仍有落脚点。
+
+## 卸载
+
+在 **设置 → 插件** 中禁用或移除 `dsh-model-favorites`，或用 `plugin_manager` `remove_bundle` `dsh-model-favorites`。停用后恢复官方模型选择器；浏览器配置中的 `localStorage` 键会保留但不再起作用，如要一并删除请清除站点数据。
 
 ## 来源
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Large-text paste to file",
-    "description": "When a pasted plain-text block is large, turn it into a pasted-context-N.txt attachment instead of filling the composer. The Interaction & shortcuts settings choose between asking, always attaching, and always pasting inline.",
+    "description": "Turns large pasted plain-text blocks into pasted-context-N.txt attachments instead of filling the composer. Choose Ask every time, Always attach as file, or Always paste inline in Settings → Interaction & shortcuts → Large paste, and keep unsent drafts with Keep unsent attachments in Session preferences. Preferences are browser-local; sent-message previews read stored bytes through a same-origin, 8 MiB-capped route.",
     "detail": "docs/DETAIL.md"
   }
 }

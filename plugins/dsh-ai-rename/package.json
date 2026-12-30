@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai-rename",
-  "description": "Adds an AI rename action to the sidebar session menu: a title is generated from the last three turns (including an in-progress turn once its user message is recorded) plus two random older turns, then written back as a user rename.",
-  "version": "0.2.15",
+  "description": "Adds an AI rename action to the sidebar Session menu, shared by row right-click and the row's ⋯ button. It builds a short title from the last three turns (including an in-progress turn once its user message is recorded) plus two randomly sampled older turns, then writes the title back as a user rename. Only the title changes; conversation content stays untouched, and a failed generation leaves the existing title as it was.",
+  "version": "0.2.16",
   "type": "module",
   "main": "index.js",
   "scripts": {
@@ -20,8 +20,11 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"
@@ -52,6 +55,7 @@
       ]
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-ai-rename/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

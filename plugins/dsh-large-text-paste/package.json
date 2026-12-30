@@ -1,7 +1,7 @@
 {
   "name": "dsh-large-text-paste",
-  "description": "Turns a large pasted plain-text block into a pasted-context-N.txt attachment instead of filling the composer, with an ask / attach / inline preference in Interaction & shortcuts and a keep-unsent-attachments switch in Session preferences.",
-  "version": "0.4.15",
+  "description": "Turns large pasted plain-text blocks into pasted-context-N.txt attachments instead of filling the composer. Choose Ask every time, Always attach as file, or Always paste inline in Settings → Interaction & shortcuts → Large paste, and keep unsent drafts with Keep unsent attachments in Session preferences. Preferences are browser-local; sent-message previews read stored bytes through a same-origin, 8 MiB-capped route.",
+  "version": "0.4.16",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -17,8 +17,11 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"
@@ -49,6 +52,7 @@
       ]
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-large-text-paste/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

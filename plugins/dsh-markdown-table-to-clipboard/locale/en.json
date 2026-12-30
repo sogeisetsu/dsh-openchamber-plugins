@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Markdown table copy button",
-    "description": "Adds copy buttons at the top-right of Markdown tables in assistant replies and the right-sidebar Markdown file preview: copy only that table as Markdown text, or as a PNG image. Its answer-footer component shows the turn duration exactly as the Chat header does, opens a clickable model/first-token/generation/tool/other time breakdown, and copies the whole answer as a PNG image; a third component provides a Session preferences setting to hide like and dislike buttons; a fourth component renders literal <br> tags inside Markdown table cells as line breaks.",
+    "description": "Adds Markdown and PNG copy buttons to tables in assistant replies and the right-sidebar Markdown file preview, plus an answer footer with the exact turn Duration and whole-answer PNG copy. Its Duration pill opens a timing and output-speed breakdown; Session preferences adds Hide like and dislike buttons, and literal HTML line-break tags render as cell line breaks. Copying stays local; only the feedback setting is stored in localStorage.",
     "detail": "docs/DETAIL.md"
   }
 }

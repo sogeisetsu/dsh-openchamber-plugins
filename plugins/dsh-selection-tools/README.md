@@ -2,159 +2,357 @@
 
 [![DSH compatible | 0.4.x (>=0.4.0-rc.1)](https://img.shields.io/badge/DSH_compatible-0.4.x_%28%3E%3D0.4.0--rc.1%29-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-DSH 划词工具：在对话消息或 Markdown 文件预览中选中文字，浮条默认提供「评论」和
-「翻译」。评论先暂存在输入框上方，发送时与引用一起写入消息；翻译提供离线单词卡、
-分段句子翻译和可选的 AI 翻译。
+English | [中文](README.zh.md)
 
-中文详解见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md)，English reference 见
-[docs/DETAIL.md](docs/DETAIL.md)。
+![Overview: selection actions, word card, and comment editor](docs/overview.png)
 
-## 功能
+Adds a floating action bar to text selected in DSH Chat messages and Markdown
+file previews, offering **Comment** and **Translate** by default. Comments are
+staged above the composer and written into the message with their quote on send;
+translation offers an offline word card, chunked sentence translation, and
+optional AI translation. Nothing is sent for translation until you click
+**Translate**, and only settings are stored in this browser.
 
-- **评论**：选中文字 →「评论」→ 写评论，引用和评论一起暂存在输入框上方，发送时
-  展开为 Markdown 引用块。每条评论在消息里独立成行；输入框里的记录可随草稿保存、
-  在刷新后恢复。
-- **翻译**：单个英文单词打开单词卡（英美音标、按词性分组的中文释义、发音、不规则
-  形式反查）；句子或段落打开翻译卡（目标语言、复制、重译、长文本分段进度）。
-- **AI 翻译**：打开开关后，单词卡和翻译卡底部出现「AI 翻译」按钮，按需把选中文字
-  交给模型重翻；默认跟随当前对话模型，也可在设置里固定另一个模型。
-- **Markdown 文件预览**：在右侧 Markdown 文件预览中选中文字，也会出现同一组
-  「评论」「翻译」；文件预览评论会记录文件路径。
-- **队列整队插话**：会话运行中、输入框为空且存在排队消息时，按 Enter 把整个队列
-  插入当前回合（等价于 DSH 的 Ctrl/Cmd+Enter）。
+## Contents
 
-## 使用
+- [Requirements and compatibility](#requirements-and-compatibility)
+- [Install](#install)
+- [Usage](#usage)
+- [Settings](#settings)
+- [Limits and data safety](#limits-and-data-safety)
+- [How it works](#how-it-works)
+- [Development checks](#development-checks)
+- [Uninstall](#uninstall)
+- [License](#license)
 
-### 评论
+## Requirements and compatibility
 
-选中文字后点击「评论」，在编辑器里写评论（Enter 添加、Shift+Enter 换行、Esc 取消；
-输入法选字时按 Enter 不会误提交）。确认后，评论出现在输入框上方的评论列表里，
-按草稿顺序排列，可点 ✎ 编辑或 × 删除。发送时引用与评论一起写入消息；如果发送失败
-或被拒绝，草稿和评论都会保留。
+- DSH `^0.4.0-rc.1` with the shipped Chat, Settings and General settings views
+  (`@deepseek-ai/dsh-client-ui-conversation`,
+  `@deepseek-ai/dsh-client-ui-settings`,
+  `@deepseek-ai/dsh-client-ui-settings-general`) and the Client locale service.
+- A browser with `localStorage` for settings to survive a restart. Selected text
+  and translations are never written to disk in either case.
+- Translation providers are external: MyMemory, DSH's built-in translation
+  service, Bing/Google endpoints, and the selected model for AI translation.
+  Offline word lookup uses the bundled dictionary chunk; offline sentence
+  translation reports a network failure.
+- Changing or adding a Host route requires restarting DSH; reloading the page
+  only loads new Client code and leaves the old Host instance answering
+  `ROUTE_UNAVAILABLE` for routes it does not have.
 
-在输入框里用 Backspace 删掉隐藏的评论记录时，评论行会变灰并标注「已从输入框
-移除」，可以点 ↺ 恢复。草稿里存在引用样式文字时，评论行的编辑和删除会暂停并给出
-提示，以免改错位置。
-
-### 翻译
-
-选中文字后点击「翻译」。单个英文单词打开单词卡；句子或段落打开翻译卡。超过单次
-请求上限的文本会自动分段并显示进度，失败时已完成部分保持可见，重试从失败段继续。
-翻译默认先试无需密钥的 MyMemory（国内可直连），再依次回落 DSH 自带的翻译服务
-（必应、谷歌）和匿名端点；卡片会标明实际路线。MyMemory 单次最多 500 字符，超长
-文本会自动分段。
-
-### Markdown 文件预览
-
-在右侧 Markdown 文件预览里选中文字，选区上方浮出「评论」「翻译」（关闭翻译开关
-后只显示「评论」）。评论沿用上方编辑器与暂存流程，并记录预览文件的绝对路径；翻译
-沿用相同的单词卡/翻译卡与语境。其他类型的文件预览不显示浮条。
-
-### AI 翻译
-
-在设置中打开「AI 翻译」后，卡片上才会出现「AI 翻译」按钮；只有点击按钮才会调用
-模型，不会自动请求。选中的是单个单词时，会把所在段落（最多 2000 字符）作为上下文
-一并发送。结果卡片显示 Provider 和模型的显示名，悬停可看完整的 `provider/model` ID。
-
-更详细的行为、设置说明和限制见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md)。
-
-## 设置
-
-打开 **设置 → 划词工具**。设置保存在浏览器 `localStorage`
-（`dsh.selection-tools.settings.v1`）中，重启后仍在；选中的原文、译文不会写入磁盘。
-
-| 设置项 | 选项 | 默认值 |
-| --- | --- | --- |
-| 引用方式 | 评论式（暂存到输入框上方）/ 原生引用（插入输入框） | 评论式 |
-| 翻译 | 开 / 关 | 开 |
-| 默认口音 | 美音 / 英音 | 美音 |
-| 引擎 | 自动（MyMemory → 必应 → 谷歌）/ MyMemory / 必应 / 谷歌 | 自动 |
-| 目标语言 | 中文、English、日本語、한국어、Français、Deutsch、Español | 中文 |
-| 离线词典 | 开 / 关 | 开 |
-| AI 翻译 | 开 / 关 | 关 |
-| AI 模型 | 跟随当前对话的模型 / 固定某个模型 | 跟随当前对话的模型 |
-
-「翻译」关闭时翻译按钮会隐藏，相关设置保留并变灰；「AI 翻译」关闭时「AI 模型」
-选择器不可用。「AI 模型」选择器按 Provider 分组，滚动时组名吸顶；选中后按钮显示
-Provider 和模型名。
-
-## 安装
-
-开发期可直接链接插件目录：
+## Install
 
 ```sh
-dsh plugin --profile desktop add link:"<插件目录的绝对路径>"
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.53
 ```
 
-正式交付使用 `pnpm pack` 生成 tarball，再通过插件管理器安装该 tarball。Client 改动
-重新加载页面后生效；新增或修改 Host 路由需要重启 DSH。
+Or download the release tarball from
+<https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> and pass the
+downloaded `.tgz` path to the same command.
 
-## 模块结构
+For development you can also link the plugin directory directly instead of
+installing a release package:
 
-| 文件 | 职责 |
+```sh
+dsh plugin --profile desktop add link:"<absolute path to the plugin directory>"
+```
+
+Client changes take effect after a page reload; adding or changing a Host route
+requires restarting DSH.
+
+## Usage
+
+### Selection bar
+
+Selecting text in a Chat message or Markdown file preview shows a floating bar
+with **Comment** and **Translate** by default. **Settings → Selection tools**
+can switch the quote action to DSH's native **Quote text** or hide **Translate**.
+A result card is a separate overlay: text inside stays selectable, clicking
+inside never closes it, and Escape or a click outside closes it.
+
+| Action | Chat message | Markdown file preview |
+| --- | --- | --- |
+| **Comment** | Opens the comment editor and stages the quote and comment in the current draft above the input. | Opens the same editor and stages the comment with the previewed file's path. |
+| **Translate** | Opens the word card or translation card. | Opens the same card with the same target language and context. |
+| **Quote text** | Available when **Quote action** is set to native quote; inserts the selection into the input as a DSH quote. | Not offered; preview comments always go through **Comment**. |
+
+**Translate** is hidden in both places when the translation switch is off in
+Settings.
+
+### Quote comments
+
+1. Select text and click **Comment**.
+2. Write the comment in the editor; the quoted excerpt is shown above the input.
+   Press Enter to add, Shift+Enter for a new line, or Escape to cancel. Pressing
+   Enter while an input method is composing text does not submit.
+3. Confirm to stage the quote and comment as one record in the current draft.
+   The record appears in the **Comments** list above the input in draft order.
+   Each row shows an excerpt of the quote and comment (hover for the full text),
+   with edit (✎) and remove (×) controls.
+4. Send the message as usual.
+
+#### Draft behaviour
+
+- The record is hidden in the input box and takes up no space, so it does not
+  interrupt what you are typing. It is part of the draft and is saved with it,
+  so the comment list returns after a page reload.
+- Deleting a hidden record in the input with Backspace turns its row grey and
+  marks it "Removed from the input"; use ↺ to restore it, or × to discard it for
+  good.
+- When the draft contains quote-shaped text (a native DSH quote or a line
+  starting with `>`), the plugin pauses editing and removing rows instead of
+  changing the wrong place; a hint explains why, and adding a new comment still
+  works.
+- Send and draft clearing are owned by DSH: a refused send, a failed send, or a
+  record that cannot be expanded leaves the draft and its staged comments
+  intact.
+- If the plugin is removed while comments are still staged, those records can
+  no longer be read and sending is blocked to protect the draft. Delete the
+  records in the input with Backspace to send again.
+
+#### Sent message text
+
+On send, each comment becomes a Markdown quote block (every line prefixed with
+`>`), a blank line, and the comment text, in draft order; your own typed text is
+left as it is. Each block ends with three newlines: DSH's transcript quote rule
+renders a two-newline run beside a quote as an inline space and each further
+newline as a line break, so the third newline puts the next comment on its own
+line instead of running comments together in one paragraph. Once sent, the quote
+renders as a DSH quote card and the comment as ordinary text.
+
+### Markdown file preview
+
+Selecting text in a Markdown file preview shows the same floating bar above the
+selection with **Comment** and **Translate** (Translate only while the
+translation switch is on). Escape or clicking elsewhere dismisses it.
+
+- **Comment** opens the same editor and stages the comment in the current
+  session draft. The record includes the previewed file's absolute path, so on
+  send it adds a `[评论位置: <path>]` line before the comment. Line numbers are
+  not included because rendered Markdown has no reliable line mapping to the
+  source file; the quoted text is enough to locate it.
+- **Translate** opens the same word or translation card as selecting text in
+  chat, uses the same target language, and for a single word includes the
+  enclosing paragraph as context.
+- Only Markdown previews are supported; other preview types do not show the
+  bar.
+
+### Word lookup and translation
+
+- **One English word** opens a word card: US and UK IPA (the default accent
+  chosen in Settings is marked), a pronunciation button, and Chinese meanings
+  grouped by part of speech. Irregular forms such as `ran`, `mice`, and `went`
+  resolve to their base form. If the offline dictionary is off or lacks the
+  word, the text goes to the translation card.
+- **A sentence or paragraph** opens a translation card: source preview, target
+  language selector, copy, and retranslate. Text longer than one request is
+  split into chunks with a `Translating i/n` progress line; if a later chunk
+  fails, finished chunks stay visible and Retry starts from the failed chunk.
+  The target language selector stays editable while a translation is running;
+  changing it restarts machine translation, and AI translation uses the newly
+  selected target without waiting for a stalled endpoint to time out.
+- Translation first tries the anonymous MyMemory API: it needs no key and was
+  reachable without a proxy from mainland China in testing. Each MyMemory query
+  is limited to 500 characters, so longer text is split into sentence-sized
+  pieces, and its anonymous daily quota is limited. If MyMemory fails or its
+  quota is exhausted, the plugin tries the translation service provided by DSH
+  (Bing, then Google) and the direct Bing/Google endpoints. The card names the
+  route actually used, including fallback routes; on failure it shows the
+  reason instead of presenting the result as coming from the built-in service.
+  Each provider attempt — the built-in service or a direct endpoint — has a
+  ten-second deadline, and the whole request has a hard 32-second deadline. A
+  timeout or transport failure in the built-in service moves straight to the
+  next provider, so a stalled Bing does not consume the budget Google needs; if
+  every route fails, the card shows the real failure instead of an endless
+  progress line.
+
+#### Pronunciation and offline behaviour
+
+Pronunciation tries the Youdao voice endpoint first; if playback has not
+started within four seconds it falls back to the browser's `speechSynthesis`
+voice. Offline, a word card still shows IPA and meanings, while sentence
+translation reports a network failure.
+
+### AI translation
+
+With **AI translation** on in Settings, both the word card and the translation
+card show an **AI translation** button. The plugin never calls a model by
+itself: click the button to send the selected text for a second translation to
+compare with machine translation. By default it uses the current conversation's
+model; you can pin another model in Settings. A pinned model affects only this
+translation, not the conversation's model.
+
+- **Less thinking:** before the request the plugin queries the model's thinking
+  levels and sends the lowest one, leaving as much budget as possible for the
+  translation. If the model exposes no adjustable levels or the lookup fails,
+  no level is sent and the model may still think at its default level.
+- **Progress:** while waiting, the button shows a spinner and a stage label:
+  Connecting…, Thinking… (once the model starts reasoning), and Writing… (once
+  translation starts). Streaming is used when available; if the running DSH
+  version has no streaming endpoint or the browser cannot stream, the plugin
+  falls back to a plain request and only shows the connecting and writing
+  stages.
+- **Model and usage:** the answer header shows the provider and model display
+  names (hover it for the raw `provider/model` id) and offers Copy. A separate
+  line reports the tokens used (input, output, cached; when the
+  provider reports a reasoning count it adds "of which N reasoning", and when
+  thinking was detected but not split out it says "thinking included" without
+  inventing a number). Hover the usage line to see the thinking level actually
+  sent, or why none was sent. Closing the card aborts the call.
+- **Context note:** for a single word, if its enclosing paragraph can be read
+  (up to 2,000 characters), the request includes the paragraph as context and
+  asks the model to explain in one sentence what the word means there; the note
+  renders separately below the translation. A phrase or sentence gets such a
+  note only when the model judges the meaning ambiguous, domain-specific, or
+  otherwise unclear from the translation alone.
+
+### Queue steering with Enter
+
+While a conversation is running, the input is empty, and messages are waiting
+in the queue, pressing Enter in the input steers the whole queue into the
+current turn — the same effect as DSH's Ctrl/Cmd+Enter. It does not trigger when
+focus is outside the input, while a queue message is being edited, while a
+trigger menu is open, when the draft holds text or staged comments, while a
+send is in progress, or when the session does not support steering; in those
+cases the key reaches DSH as usual.
+
+## Settings
+
+Open **Settings → Selection tools**. Settings are saved in this browser under
+`dsh.selection-tools.settings.v1` in `localStorage` and survive a restart;
+apart from these settings, selected text and translations are not written to
+disk. Settings saved under the old key `dsh.selection-reader.settings.v1` are
+migrated once on first load and the old key is dropped.
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| Quote action | Comment (staged above the input) / Native quote (into the input) | Comment |
+| Translation | On / Off | On |
+| Default accent | American / British | American |
+| Engine | Auto (MyMemory → Bing → Google) / MyMemory / Bing / Google | Auto |
+| Target language | Chinese, English, Japanese, Korean, French, German, Spanish | Chinese |
+| Offline dictionary | On / Off | On |
+| AI translation | On / Off | Off |
+| AI model | Follow the conversation model / pinned model | Follow the conversation model |
+
+Turning **Translation** off hides the Translate button but keeps the
+translation options visible and dimmed. The **AI model** picker is disabled
+while AI translation is off. The picker groups models by provider with sticky
+group headings while scrolling, and its button shows the provider and model
+names after selection.
+
+## Limits and data safety
+
+- No selected or translated text is written to disk or a Session log; the five
+  same-origin Host routes pass no session id. Only the settings object lives in
+  this browser's `localStorage`, scoped to the browser profile and not synced
+  across devices.
+- The offline dictionary covers only the common words selected for the bundled
+  chunk; other words go to the translation service. If the dictionary chunk
+  fails to load, only the word card degrades; translation keeps working.
+- Youdao voice and the anonymous translation endpoints are not stable public
+  APIs and may be affected by the network; fallback routes are not guaranteed.
+  MyMemory has a 500-character query limit and a limited anonymous daily quota;
+  the plugin splits long text and falls back to Bing/Google when it is
+  exhausted.
+- AI translation consumes tokens from the chosen model and is subject to that
+  model's context and rate limits. Long paragraphs are sent as one block rather
+  than chunked, so very long text may be rejected or truncated.
+- Word-card context comes from the enclosing DOM block (`p`, `li`,
+  `blockquote`, and so on); fragmented renderers may provide only part of a
+  sentence, and missing context simply omits the context note.
+- Only Markdown file previews show the selection bar; other preview types do
+  not support comments or translation. Line numbers are not available for
+  preview comments.
+- Adding or changing a Host route requires restarting DSH; reloading only the
+  page loads new Client code and leaves an old Host instance returning
+  `ROUTE_UNAVAILABLE`.
+
+## How it works
+
+### Module structure
+
+| File | Responsibility |
 | --- | --- |
-| `index.js`（Host） | 五个同源路由：翻译、限额、模型列表、AI 翻译与 AI 流式翻译 |
-| `client.net.js` | 同源 HTTP 请求、文本分段与语音播放 |
-| `client.dictionary.js` | 构建生成的离线词典数据（词条、音标、变形） |
-| `client.js` | 组合入口：样式、i18n、设置、词典查询、卡片状态、slot 注册 |
-| `client.ui.js` | 选区浮条、共享选区语境与设置页 |
-| `client.card.js` | 单词卡与翻译卡浮层：定位、关闭与内容渲染 |
-| `client.ai.js` | AI 翻译：请求状态、进度条带、模型结果与 token 用量 |
-| `client.comments.js` | 评论草稿记录、发送展开、评论列表/编辑器、队列整队插话 |
+| `index.js` (Host) | Five same-origin routes: translation, limits, model list, AI translation, and AI streaming translation |
+| `client.net.js` | Same-origin HTTP requests, text chunking, and voice playback |
+| `client.dictionary.js` | Build-generated offline dictionary data (entries, IPA, inflections) |
+| `client.js` | Composition entry: styles, i18n, settings, dictionary lookup, card state, slot registration |
+| `client.ui.js` | Selection bar, shared selection context, and settings page |
+| `client.card.js` | Word card and translation card overlays: positioning, dismissal, content rendering |
+| `client.ai.js` | AI translation: request state, progress strip, model result, and token usage |
+| `client.comments.js` | Comment draft records, send expansion, comment list/editor, and queue steering |
 
-## 词典数据
+### Dictionary data
 
-`client.dictionary.js` 是构建生成并随包发布的离线词典 chunk，约 5.1 MB（40,000 词
-中文释义、36,181 词英美音标、680 条不规则变形反查）。`data/*.json` 是构建中间产物，
-已列入 `.gitignore`，不随仓库或发布包分发；它们的内容已经嵌入 `client.dictionary.js`。
+`client.dictionary.js` is a build-generated offline dictionary chunk shipped
+with the package, about 5.1 MB (40,000 words with Chinese meanings, 36,181
+words with US/UK IPA, and 680 irregular inflection reverse lookups). The
+`data/*.json` files are build intermediates, git-ignored and excluded from the
+repository and release package; their contents are embedded in
+`client.dictionary.js`.
 
-重新生成（需要原始语料）：
+Regeneration (requires the raw corpora):
 
 ```sh
 node plugins/dsh-selection-tools/scripts/build-dict.mjs
 node plugins/dsh-selection-tools/scripts/build-chunk.mjs
 ```
 
-## 与 DSH 的耦合
+### Coupling with DSH
 
-- **对话选区浮条**：占用 `conversation.chat.text-interaction` 的 `quote`（`priority: -10`，
-  覆盖内置 `messageQuotes` 的 0）与 `translate` 两个 key；宿主只渲染第一个打开交互的
-  keyed occupant，所以插件在 `quote` 上渲染「评论/引用文本 + 翻译」。卸载插件时 slot
-  effect 自动恢复内置按钮；同一 key 使用相同 priority 会触发 Loader 报错。
-- **评论草稿记录**：通过 `sessions.scope(id).get('conversation').input.for(scope)` 的
-  `insertReference` 写入草稿，并注册同名 source 在发送时展开。DSH 若改动这层 wiring
-  接口，插入会失败并退化为「输入框当前不可用」提示；翻译不受影响。记录展开失败会
-  阻止发送并保留草稿。
-- **文件预览入口**：注册在 `sidebar.right.tab.document.actions`，仅识别
-  `[data-document-markdown]` 区域；Markdown 预览 DOM 结构变化可能影响选区定位。
-- **Host 路由**：`GET selection-tools/limits`、`POST selection-tools/translate`、
-  `GET selection-tools/models`、`POST selection-tools/ai-translate`、
-  `POST selection-tools/ai-translate/stream`。路径在 Host 与 `client.js` 的 `ROUTES`
-  各写一次，改名需同步。新增或修改路由后必须重启 DSH；旧 Host 缺少 AI 路由时客户端
-  自动回落普通请求，或提示 `ROUTE_UNAVAILABLE`。
-- **设置迁移**：旧版设置键 `dsh.selection-reader.settings.v1` 首次加载时自动迁移一
-  次到当前键。
+- **Chat selection bar:** occupies the `quote` (`priority: -10`, overriding the
+  built-in `messageQuotes` at `0`) and `translate` keys of
+  `conversation.chat.text-interaction`. The host renders only the first open
+  keyed occupant, so the plugin renders "Comment/Quote text + Translate" on
+  `quote`. Uninstalling automatically restores the built-in button through the
+  slot effect; using the same key with the same priority triggers a Loader
+  error.
+- **Comment draft records:** writes into the draft through
+  `sessions.scope(id).get('conversation').input.for(scope)` `insertReference`
+  and registers a source of the same name for expansion on send. If DSH changes
+  this wiring, insertion fails and degrades to a "composer is not available"
+  notice; translation is unaffected. A record that cannot be expanded blocks
+  sending and keeps the draft.
+- **File preview entry:** registered in `sidebar.right.tab.document.actions`,
+  recognizing only `[data-document-markdown]` regions; changes to the Markdown
+  preview DOM can affect selection positioning.
+- **Host routes:** `GET selection-tools/limits`,
+  `POST selection-tools/translate`, `GET selection-tools/models`,
+  `POST selection-tools/ai-translate`, and
+  `POST selection-tools/ai-translate/stream`. Their paths are written once in
+  the Host and once in `client.js`'s `ROUTES`, so a rename must update both.
+  Adding or modifying routes requires restarting DSH; when an older Host lacks
+  the AI routes, the client automatically falls back to a plain request or
+  reports `ROUTE_UNAVAILABLE`.
 
-## 已知限制
+## Development checks
 
-- 离线词典只覆盖构建脚本选入的常用词；未收录的词走翻译服务。
-- 有道语音与匿名翻译端点都不是稳定公开 API，可能受网络环境限制；回落路线同样不
-  保证可用。
-- AI 翻译消耗所选模型的 token，并受模型上下文与速率限制；长段落整段发送，不像
-  机器翻译那样分段，超长文本可能被拒绝或截断。
-- 单词卡上下文取自选区所在 DOM 块（`p`、`li`、`blockquote` 等）；取不到时就不发
-  上下文。
-- 其他类型的文件预览暂不支持评论和翻译。
+There is no dedicated `--check` script in this bundle. After touching Client or
+Host JavaScript, run `node --check` on the changed files and
+`node scripts/check-plugin-docs.mjs --only dsh-selection-tools` for the
+bilingual docs. After changing the dictionary inputs, run the two build
+scripts shown under [Dictionary data](#dictionary-data) and confirm the
+regenerated `client.dictionary.js` chunk.
 
-## 许可与数据来源
+## Uninstall
 
-除随包的 [client.dictionary.js](client.dictionary.js) 词典数据文件外，插件自身源码采用
-MIT 许可，见仓库 [LICENSE](../../LICENSE)；`client.dictionary.js` 之外的插件源码仍按
-MIT 分发。
+Disable or remove the bundle in **Settings → Plugins**. The selection bar,
+result cards, settings row, and Host routes disappear. If comments are still
+staged in a draft, those records become unreadable and sending is blocked to
+protect the draft; delete the hidden records in the input with Backspace to
+send again. The `localStorage` settings key remains but is inert.
 
-`client.dictionary.js` 包含由 ECDICT（MIT）、ipa-dict（MIT）生成的词典数据，其中英音
-IPA 源自 GPL-3.0-only 的 ipacards，因此 `client.dictionary.js` 整体按
-**GPL-3.0-only** 分发，完整许可证文本见
-[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)。包元数据
-`MIT AND GPL-3.0-only` 反映这一按文件的混合许可；上游来源与声明见
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+## License
+
+Plugin source is MIT — see the repository [LICENSE](../../LICENSE), except for
+the generated dictionary file [client.dictionary.js](client.dictionary.js),
+which is distributed under **GPL-3.0-only**.
+
+`client.dictionary.js` contains dictionary data generated from ECDICT (MIT) and
+ipa-dict (MIT); because its UK IPA is derived from GPL-3.0-only ipacards, that
+file as a whole is distributed under GPL-3.0-only, with the full license text
+in [LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt). All other source files remain
+MIT-licensed, matching the package metadata `MIT AND GPL-3.0-only`; upstream
+sources and notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

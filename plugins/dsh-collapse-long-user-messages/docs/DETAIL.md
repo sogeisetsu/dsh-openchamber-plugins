@@ -1,43 +1,52 @@
 # Long user message collapsing
 
 Collapses long user message bubbles in Chat to a configurable number of lines
-(default two) and puts a small Show more / Show less control underneath. Short
-messages keep their normal height and get no control; steering messages,
-including prompts sent with `/plan <message>`, are folded too, as is the
-bubble echoing your answer to a Question and every `/goal` command bubble, in a
-plain chat or while a goal is active and its continuation rounds run.
+(default two) and shows a small Show more / Show less control underneath
+overflowing rows. It also folds steering messages such as `/plan` prompts,
+`/goal` command bubbles, and Question answer echoes.
+
+![Overview: long user messages folded and expanded](overview.png)
+
+## Features
+
+- Folds only messages that actually overflow: a message longer than the chosen
+  number of lines shows that many lines; short messages keep their normal
+  height and get no control.
+- Covers settled user rows, steering rows (including `/plan` prompts), `/goal`
+  command bubbles in an ordinary chat or goal mode, and the bubble echoing a
+  Question answer.
+- Adds a **Show more / Show less** control (Chinese: **展开 / 收起**) that
+  toggles the full text; copy still copies the complete message.
+- Applies immediately when the setting changes; turning the feature off removes
+  every clamp and control at once.
+- Visual only: attachments, references, the message copy action, and what the
+  model receives stay unchanged.
+- Additive only; no shipped component is replaced. The fold fails soft if a
+  future DSH release renames the DOM seams it relies on (no clamp, no control).
 
 ## Usage
 
-- **Settings → Session preferences → Long user messages**: turn the feature on with
-  **Enable** and choose **Lines** from 2 to 10. The same number is both the
-  trigger and the folded height; the default `2` keeps the original behaviour.
-  A small ⓘ button beside the selector explains the rule in place.
-- A durable user message that overflows shows folded with `Show more`; steering
-  rows (`/plan` prompts) and `/goal` command bubbles fold the same way. The Goal
-  fold is independent of whether a goal is currently set.
-- The control reveals the complete text and toggles back. Copy still copies the
-  complete text — clipping is visual only. Turning the feature off removes the
-  clamp immediately.
-- The preference is browser-local (`localStorage`), per profile, and applies
-  immediately.
+- Open **Settings → Session preferences → Long user messages**.
+- Turn the feature on with **Enable** and choose **Lines** from 2 to 10
+  (default `2`). The number is both the trigger threshold and the folded height.
+- The **ⓘ** button beside the selector explains the rule: hover for 300 ms or
+  focus it to show the tooltip, click to pin, and click again, press Escape or
+  Tab, or click outside to close.
 
-## Requirements and notes
+## Limits and notes
 
-- DSH `^0.4.0-rc.1` with the shipped Chat view and General settings; a browser
-  engine with CSS `:has()`.
-- The plugin is additive: it clamps the shipped user text span inside the
-  message bubble and never writes into the shipped bubble's DOM beyond its own
-  marker and control. Question-reply rows are the exception: their body gets
-  an inline height cap and an ellipsis element. `/goal` rows use a dedicated
-  clamp rule for the shared `conversation.user.text` Factory span, reached only
-  through the DOM controller because that view has no `data-message-bubble`.
-  The renderer seams it relies on are documented in the repository README; a
-  DSH upgrade that renames them fails soft (no clamp, no control, messages
-  otherwise unaffected).
-- Verified live on DSH `0.2.2-rc.5`; re-verified for the `0.3.0-rc.1` line,
-  including Question reply rows (see the repository README).
+- Requires the shipped Chat view and General settings, plus a browser with CSS
+  `:has()`; without `:has()` messages stay at their normal height.
+- The preference is stored in `localStorage`
+  (`dsh.collapse-long-user-messages.settings.v1`, `{ enabled, maxLines }`),
+  scoped to this browser profile, and does not sync across devices. Without
+  `localStorage` it works until reload.
+- Expansion is per mounted row; it is not persisted. Clicking the message text
+  does not expand it.
+- Clipped text stays in the DOM: selection, copy, find, and assistive technology
+  still see the whole message.
+- Extra structured blocks next to the text stay outside the clamp.
 
 ## License
 
-MIT License — see the repository [LICENSE](../../../LICENSE).
+MIT

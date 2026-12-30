@@ -1,7 +1,7 @@
 {
   "name": "dsh-collapse-long-user-messages",
-  "description": "Collapses long user message bubbles to a configurable number of lines (default two), including steering messages such as /plan prompts and /goal command bubbles in chat or goal mode, and adds a small Show more / Show less control underneath. Enabled and line count are configurable in Session preferences.",
-  "version": "0.1.21",
+  "description": "Collapses long user message bubbles to a configurable number of lines (default two), with a Show more / Show less control underneath. Covers steering messages such as /plan prompts, /goal command bubbles, and Question replies; turn it on and choose the line count in Settings → Session preferences → Long user messages. The preference stays in this browser's localStorage; short messages, attachments, references, and copy actions are unchanged.",
+  "version": "0.1.22",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
@@ -17,8 +17,11 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
+    "docs/overview.png",
+    "docs/overview.zh.png",
     "locale/*.json",
     "icon.svg",
     "LICENSE"
@@ -49,6 +52,7 @@
       ]
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-collapse-long-user-messages/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

@@ -1,46 +1,30 @@
 # Files hidden-files and collapse-all controls
 
-Adds an eye button to the right Sidebar's files page header that shows or hides
-dotfiles and dot-directories in the workspace tree, and a "Collapse all folders"
-button to the files page header and the file tree beside file previews.
+Adds a Hidden files eye button to the right Sidebar's files page header that shows or hides dotfiles and dot-directories in the workspace tree, and a **Collapse all folders** button to the files page header and the file tree beside file previews.
 
-## Why
+![Overview: hidden files off and on in the file tree](overview.png)
 
-The file browser can already show hidden entries — expand its search bar and
-press the eye inside it. That choice is saved per workspace root, but the files
-page starts with the search bar collapsed, so the control is easy to miss.
+## Features
+
+- The file browser can already show hidden entries — expand its search bar and press the eye inside it. That choice is saved per workspace root, but the files page starts with the search bar collapsed, so the control is easy to miss. This plugin puts the switch in the page header.
+- The plugin never writes the preference; it drives the file browser's own magnifier and eye controls, so the file browser stays the single owner of both the setting and its persistence.
+- Press the eye button after the search toggle: it restores the search bar to its previous state (a collapsed bar stays collapsed), reflects `aria-pressed`, and follows changes made with the browser's own eye.
+- The choice persists per workspace root across reloads, because it is the file browser's own saved preference.
+- **Collapse all folders** closes every expanded directory. It sits in the files page header after the eye toggle and inside the search bar of the navigator beside a preview. Like OpenChamber's single `collapse-all` file-tree action, it only collapses; there is no expand-all action, and with nothing expanded it does nothing.
+- If the DSH build does not expose the controls, the eye button shows a localized "unsupported" tooltip and leaves the page untouched.
 
 ## Usage
 
-- Open a session, open the files page in the right Sidebar, and press the eye
-  button after the search toggle. It drives the browser's own eye for you and
-  restores the search bar to its previous state (collapsed stays collapsed).
-- The choice persists per workspace root across reloads, because it is the file
-  browser's own saved preference. The button reflects the current state
-  (`aria-pressed`) and follows changes made with the browser's own eye.
-- The plugin never writes the preference; the file browser stays its single
-  owner. If the DSH build does not expose the controls, the button shows a
-  localized "unsupported" tooltip and leaves the page untouched.
-- Press **Collapse all folders** to close every expanded directory. It sits in
-  the files page header after the eye toggle and inside the search bar of the
-  navigator beside a preview. Like OpenChamber's single `collapse-all` file-tree
-  action, it only collapses; there is no expand-all action.
+- Open a session, open the files page in the right Sidebar, and press the eye button after the search toggle.
+- Press **Collapse all folders** in the files page header or in the search bar of the tree beside a file preview.
 
-## Requirements and notes
+## Limits and notes
 
-- DSH `^0.4.0-rc.1` with the shipped file browser enabled. Client-only; the
-  Host half is an empty `apply()`.
-- Verified live on DSH `0.2.2-rc.5` (dotfiles show and hide, search bar stays
-  collapsed); also user-confirmed working on the `0.3.0-rc.1` line.
-- The collapse-all button was implemented against DSH `0.3.0-rc.4`'s shipped
-  file browser source and user-confirmed live on that line (2026-12-20): it
-  appears beside a file preview and collapses all folders.
-- The coupling to the browser's DOM hooks (`data-files-page`,
-  `data-files-search-toggle`, `data-files-show-hidden`, `data-files-navigator`,
-  `data-files-entry`, `aria-expanded`) is intentional but not a public API; a
-  DSH upgrade that renames them makes the eye take its unsupported path and
-  leaves collapse-all inert.
+- Requires the shipped file browser and a Client half; the Host side is inert.
+- The eye toggle only extends the files page header; beside a file preview the search bar is always shown, so the browser's own eye is already reachable there.
+- While a search query shows a result tree, collapse-all closes the folders of that visible result tree; the underlying file tree's expansion is unchanged until the query is cleared.
+- Coupling to the file browser's DOM hooks and storage key is intentional but not a public API; a DSH upgrade that renames them makes the eye take its unsupported path and leaves collapse-all inert.
 
 ## License
 
-MIT License — see the repository [LICENSE](../../../LICENSE).
+MIT
