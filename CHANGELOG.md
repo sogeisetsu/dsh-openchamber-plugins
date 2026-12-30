@@ -33,7 +33,7 @@ Not in any `v*` tag yet.
 
 All twelve bundles gain the bilingual three-layer documentation (plugin
 description, Overview Detail page, README), with install-command versions
-refreshed. Feature screenshots were added to eight Detail pages and refreshed
+refreshed. Feature screenshots were added to nine Detail pages and refreshed
 on two. Documentation only; no runtime code changed.
 
 | Bundle | Version | Change | Overall update content |

@@ -6,6 +6,8 @@ and message attachments in one reusable zoom preview. Diagrams follow DSH
 theme tokens, work offline, and support a source toggle, right-click copy, and
 SVG / PNG export.
 
+![A rendered flowchart with Show source and Enlarge controls](diagram.png)
+
 ## Features
 
 - Conversation: `mermaid` / `mmd` fences render once streaming settles; raw
