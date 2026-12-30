@@ -287,6 +287,10 @@ window.__ModuleLoader__.load({
 					const onDown = (event) => {
 						const node = ref.current;
 						if (node !== null && node.contains(event.target)) return;
+						// A MenuSelect portal lives outside the card DOM but belongs to it;
+						// pressing its rows must not count as an outside click.
+						if (event.target instanceof Element
+							&& event.target.closest('[data-selection-tools-menu]') !== null) return;
 						cardStore.close();
 					};
 					document.addEventListener('keydown', onKey, true);
