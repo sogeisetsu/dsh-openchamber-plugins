@@ -58,7 +58,7 @@ OpenChamber-style Model Picker is a replacement for the DSH composer's model sel
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.21
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.22
 ```
 
 Or download the release tarball from

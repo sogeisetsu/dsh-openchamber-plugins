@@ -31,6 +31,29 @@ Chinese version: [`ZH/CHANGELOG-zh.md`](ZH/CHANGELOG-zh.md).
 
 Not in any `v*` tag yet.
 
+All twelve bundles gain the bilingual three-layer documentation (plugin
+description, Overview Detail page, README), with install-command versions
+refreshed. Documentation only; no runtime code changed.
+
+| Bundle | Version | Change | Overall update content |
+| --- | --- | --- | --- |
+| `dsh-ai-rename` | 0.2.16 | 0.2.15 → **0.2.16** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-collapse-long-user-messages` | 0.1.22 | 0.1.21 → **0.1.22** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-composer-draft-refine` | 0.5.6 | 0.5.5 → **0.5.6** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-files-show-hidden` | 0.2.3 | 0.2.2 → **0.2.3** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-git-operations` | 2.10.2 | 2.10.1 → **2.10.2** | 1. Added `docs/DETAIL.md` and `docs/DETAIL.zh.md`, pointed `meta.detail` at them, and completed the bilingual three-layer documentation; no runtime change. |
+| `dsh-large-text-paste` | 0.4.16 | 0.4.15 → **0.4.16** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-markdown-table-to-clipboard` | 0.6.3 | 0.6.2 → **0.6.3** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `@sogeisetsu/dsh-mermaid` | 1.1.5 | 1.1.4 → **1.1.5** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-model-favorites` | 2.4.22 | 2.4.21 → **2.4.22** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-selection-tools` | 0.5.53 | 0.5.52 → **0.5.53** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-style-switcher` | 1.19.9 | 1.19.8 → **1.19.9** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+| `dsh-summary-command` | 2.1.11 | 2.1.10 → **2.1.11** | 1. Added the bilingual three-layer documentation (plugin description, Detail, README) and refreshed the install-command version; no runtime change. |
+
+### Skills
+
+No skill changes.
+
 ## v0.8.1 — 2026-12-29
 
 This patch release closes the DSH 0.4.0-rc.2 compatibility audit: it bounds

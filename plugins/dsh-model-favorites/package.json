@@ -1,7 +1,7 @@
 {
   "name": "dsh-model-favorites",
   "description": "An OpenChamber-style replacement for the DSH composer model selector: star any row for a top Favorites shortcut while the model stays in its provider group, then Recent. Literal tokenized search, collapsible groups, thinking levels, inline context, capability details and drag reordering are built in. It replaces the shipped selector while enabled; favorites, Recent and the Session preferences Remember thinking levels switch stay in localStorage.",
-  "version": "2.4.21",
+  "version": "2.4.22",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",

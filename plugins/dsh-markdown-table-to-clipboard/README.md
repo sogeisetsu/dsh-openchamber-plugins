@@ -78,7 +78,7 @@ behaviour is OpenChamber's `MarkdownTable` controls.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.2
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.3
 ```
 
 Or install the release tarball from

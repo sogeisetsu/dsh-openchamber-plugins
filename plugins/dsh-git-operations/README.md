@@ -12,7 +12,7 @@ English | [中文](README.zh.md)
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
-Current version: **2.10.1** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.10.2** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the bundled skill sections below). Each can be disabled independently.
 
 ## Contents
@@ -39,7 +39,7 @@ This package installs three plugin rows: the `git` tool itself, a bundled **`git
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-git-operations@2.10.1
+dsh plugin --profile <profile> add dsh-git-operations@2.10.2
 ```
 
 Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `^0.4.0-rc.1` (the 0.4.x line) as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable.

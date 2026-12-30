@@ -1,7 +1,7 @@
 {
   "name": "dsh-collapse-long-user-messages",
   "description": "Collapses long user message bubbles to a configurable number of lines (default two), with a Show more / Show less control underneath. Covers steering messages such as /plan prompts, /goal command bubbles, and Question replies; turn it on and choose the line count in Settings → Session preferences → Long user messages. The preference stays in this browser's localStorage; short messages, attachments, references, and copy actions are unchanged.",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",

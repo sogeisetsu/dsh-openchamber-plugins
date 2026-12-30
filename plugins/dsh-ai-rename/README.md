@@ -27,7 +27,7 @@ Adds an AI rename action to the sidebar Session menu, shared by row right-click 
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-ai-rename@0.2.15
+dsh plugin --profile <profile> add dsh-ai-rename@0.2.16
 ```
 
 Or download the release tarball from <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> and pass the downloaded `.tgz` path to the same command. Restart DSH once after installing.

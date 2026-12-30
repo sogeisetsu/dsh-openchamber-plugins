@@ -12,7 +12,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.10.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.10.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见下文随包技能各节）。三者可单独开关。
 
 ## 目录
@@ -39,7 +39,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-git-operations@2.10.1
+dsh plugin --profile <profile> add dsh-git-operations@2.10.2
 ```
 
 通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH ^0.4.0-rc.1`（0.4.x 系列）为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。

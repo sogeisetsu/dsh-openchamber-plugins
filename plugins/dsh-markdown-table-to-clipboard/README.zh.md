@@ -44,7 +44,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.2
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.3
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载的 `.tgz` 路径传给同一条命令。需要 DSH `^0.4.0-rc.1`；插件只有 Client 半，安装或更新都不需要重启 DSH。

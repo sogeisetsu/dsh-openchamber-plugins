@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.2 — 2026-12-30
+
+- **Bilingual three-layer documentation.** Added `docs/DETAIL.md` and `docs/DETAIL.zh.md` for the plugin's Overview page, pointed `meta.detail` at them, and rewrote the English and Chinese READMEs and localized plugin descriptions to the `docs/plugin-docs.md` standard. Docs only; no runtime code changed.
+
 ## 2.10.1 — 2026-12-29
 
 - **Bounds the DSH compatibility range to the 0.4.x line.** `engines.dsh` is now `^0.4.0-rc.1` (equivalent to `>=0.4.0-rc.1 <0.5.0-0` for DSH's prerelease-aware matcher) instead of the open-ended `>=0.4.0-rc.1`, so a future breaking 0.5 release will not be accepted automatically. No runtime code changed; the README badge and requirements are refreshed to `0.4.x (>=0.4.0-rc.1)` and `^0.4.0-rc.1`.
