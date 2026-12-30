@@ -217,3 +217,13 @@ Sources: [trusted publishing](https://docs.npmjs.com/trusted-publishers),
   `dsh-summary-command@2.1.10`. The README install commands were already
   synced to those versions in the release commit; every package reports a
   `dist.attestations` provenance statement.
+- Release publish (2026-12-31, run `52814913177`): the `v0.8.2`
+  GitHub Release's workflow published all twelve new versions through OIDC
+  with provenance: `dsh-ai-rename@0.2.16`,
+  `dsh-collapse-long-user-messages@0.1.22`,
+  `dsh-composer-draft-refine@0.5.6`, `dsh-files-show-hidden@0.2.3`,
+  `dsh-git-operations@2.10.2`, `dsh-large-text-paste@0.4.16`,
+  `dsh-markdown-table-to-clipboard@0.6.3`, `@sogeisetsu/dsh-mermaid@1.1.5`,
+  `dsh-model-favorites@2.4.22`, `dsh-selection-tools@0.5.58`,
+  `dsh-style-switcher@1.19.9`, and `dsh-summary-command@2.1.11`. The README
+  install commands were already synced in the release commit.
