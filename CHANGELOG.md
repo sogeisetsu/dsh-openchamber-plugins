@@ -33,8 +33,9 @@ Not in any `v*` tag yet.
 
 All twelve bundles gain the bilingual three-layer documentation (plugin
 description, Overview Detail page, README), with install-command versions
-refreshed. Each Detail page now opens with a bilingual 16:9 Overview image.
-Documentation only; no runtime code changed.
+refreshed. Each Detail page opens with a bilingual 16:9 Overview image, now
+also at the top of each README; every npm package's homepage points to its own
+README. Documentation only; no runtime code changed.
 
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |

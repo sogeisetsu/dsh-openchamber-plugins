@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: selection actions, word card, and comment editor](docs/overview.png)
+
 Adds a floating action bar to text selected in DSH Chat messages and Markdown
 file previews, offering **Comment** and **Translate** by default. Comments are
 staged above the composer and written into the message with their quote on send;

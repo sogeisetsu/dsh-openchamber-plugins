@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: the refine button in the composer toolbar](docs/overview.png)
+
 Adds a Refine draft sparkle button to the composer's right-hand controls that rewrites the draft in place for the same request, with Undo refinement. The draft is never sent as a message; only its text changes, and reference chips or drafts over 12,000 characters are refused. Choose Conservative polish or Expand requirements under Settings → Interaction & shortcuts → Draft refinement style.
 
 ## Contents

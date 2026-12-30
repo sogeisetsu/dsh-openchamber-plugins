@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: the summary row in the slash menu](docs/overview.png)
+
 Adds a `/summary` row to the composer's `/` menu. `/summary <topic>` submits one
 model-visible user message asking the current session for a compact,
 non-destructive summary suitable for handing the work off to a new session

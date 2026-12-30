@@ -4,6 +4,8 @@
 
 [English](README.md) | 中文
 
+![概览：表格复制按钮与回答页脚计时](docs/overview.zh.png)
+
 在助手回复和右侧边栏 Markdown 文件预览里的每张 Markdown 表格右上角加一个小巧的双按钮工具条：
 
 - **复制** 只把 **这张表格** 复制为 Markdown 文本，粘贴到文档、Issue 或表格软件时不会带上周围的解释文字。

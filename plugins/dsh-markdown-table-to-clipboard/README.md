@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: table copy buttons and the answer timing footer](docs/overview.png)
+
 Adds a small two-button toolbar at the top-right of every Markdown table in an
 assistant reply and in the right-sidebar Markdown file preview:
 

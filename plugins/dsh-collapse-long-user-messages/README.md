@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: long user messages folded and expanded](docs/overview.png)
+
 Collapses **long user message bubbles** in Chat to a configurable number of
 lines (default **two**) and puts a small **Show more / Show less** control
 directly underneath. Short messages keep their normal height and get no control.

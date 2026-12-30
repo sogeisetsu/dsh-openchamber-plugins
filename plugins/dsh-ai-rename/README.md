@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: AI rename in the sidebar session menu](docs/overview.png)
+
 Adds an AI rename action to the sidebar Session menu, shared by row right-click and the row's ⋯ button. It builds a short title from the last three turns (including an in-progress turn once its user message is recorded) plus two randomly sampled older turns, then writes the title back as a user rename. Only the title changes; conversation content stays untouched, and a failed generation leaves the existing title as it was.
 
 ## Contents

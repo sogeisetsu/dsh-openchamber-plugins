@@ -40,6 +40,7 @@
       "patch": "./cordis.patch.yml"
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-git-operations/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

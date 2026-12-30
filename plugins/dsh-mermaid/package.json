@@ -35,6 +35,7 @@
       "immediately": true
     }
   },
+  "homepage": "https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/dsh-mermaid/README.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/sogeisetsu/dsh-openchamber-plugins.git",

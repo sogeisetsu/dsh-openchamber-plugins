@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: a rendered Mermaid diagram with its toolbar](docs/overview.png)
+
 Renders Mermaid fences as themed diagrams in the DSH conversation and the
 right-sidebar Markdown preview, with a source toggle, a reusable click-to-zoom
 preview (wheel zoom, drag pan, right-click copy), and SVG / PNG export.

@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: hidden files off and on in the file tree](docs/overview.png)
+
 Adds a Hidden files eye toggle to the right Sidebar's files page header that shows or hides dotfiles and dot-directories, plus a Collapse all folders button in the files page header and the file tree beside previews. Both drive the shipped file browser's own controls instead of storing a second preference; the eye toggle takes an unsupported path when a DSH build does not expose its DOM hooks.
 
 ## Contents

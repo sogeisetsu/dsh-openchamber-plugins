@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: the paste choice bar above the composer](docs/overview.png)
+
 Turns a large pasted plain-text block into a `pasted-context-N.txt` attachment
 instead of filling the composer.
 

@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: the Visual styles panel](docs/overview.png)
+
 Adds a **Visual styles** (`视觉风格`) panel to the left Sidebar with eighteen
 curated looks for the whole DeepSeek Harness interface, independent light and
 dark picks, bundled OFL webfonts, and a five-slot CSS-only font override. DSH's

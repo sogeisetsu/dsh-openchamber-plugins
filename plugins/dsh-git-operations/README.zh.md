@@ -4,6 +4,8 @@
 
 [English](README.md) | 中文
 
+![概览：在 workspace-write 会话里使用 Git，无需反复提权](docs/overview.zh.png)
+
 **安装这个插件后：**
 
 - **在当前工作区权限下直接使用 Git。** 智能体在 `workspace-write` 会话里就能执行 clone / fetch / pull / push 和本地 Git，不必因为 Git 操作把整个会话切到完全权限，也不会再频繁弹出相关提权提示。

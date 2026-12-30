@@ -4,6 +4,8 @@
 
 English | [中文](README.zh.md)
 
+![Overview: use Git in workspace-write without repeated escalation](docs/overview.png)
+
 **After installing this plugin:**
 
 - **Use Git inside the current workspace permission.** The agent can run clone / fetch / pull / push and local Git in a `workspace-write` session instead of switching the session to full access — no repeated escalation prompts just to use Git.

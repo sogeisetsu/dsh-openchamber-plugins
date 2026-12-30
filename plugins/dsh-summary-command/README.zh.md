@@ -4,6 +4,8 @@
 
 [English](README.md) | 中文
 
+![概览：斜杠菜单里的 /summary 行](docs/overview.zh.png)
+
 在输入框的 `/` 菜单里加一行 `/summary`。`/summary <topic>` 会提交一条模型可见的用户消息，请当前会话生成一份紧凑、不打断历史的总结，适合把工作交接给新会话（移植自 OpenChamber 的 `session.summary` magic prompt）。
 
 这一行带本地化文案（`总结` / `Summary`）、自己的图标和说明，读起来与第一方斜杠命令一致。用户的草稿不受影响，请求走会话自己的 prompt 通道。附件与行内文件引用会在两条路径上（输入的整行与选中的 claim）被本地化消息拒绝，而不是被静默丢弃或混进主题文本。引用按形状识别：带引号的 `@"…"` token、含点或反斜杠、以 `/` 开头或以 `/` 结尾的 `@` token，以及 `dsh-resource://…` token。目录提及（`@dir/`）与绝对 POSIX 路径因此也会被拒绝。claim API 只交出文本，所以启发式判断保持保守：普通提及（`@types/node`、`@张三`）以及无扩展名的 POSIX 文件（`@LICENSE`、`@src/Makefile`）会作为主题文本通过。这个缺口是刻意保留的——拒绝所有 `@token` 会误伤正常主题。

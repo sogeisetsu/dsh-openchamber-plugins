@@ -4,6 +4,8 @@
 
 [English](README.md) | 中文
 
+![概览：长用户消息的折叠与展开](docs/overview.zh.png)
+
 把 Chat 里**超长的用户消息气泡**折叠为可配置的行数（默认**两行**），并在下方放一个小号 **展开 / 收起** 控件。短消息保持原高、不出现控件。steering 消息（包括通过 `/plan <message>` 发出的提示）同样折叠；你回答 Question 工具时回显的气泡（`data-question-reply`）也一样。`/goal` 指令气泡也会折叠，无论普通会话，还是已设定目标、正在续跑的模式。
 
 这是把 OpenChamber 可折叠用户消息的阅读体验移植到 DeepSeek Harness。

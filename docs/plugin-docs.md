@@ -48,7 +48,9 @@ the installed DSH `0.4.0-rc.2` sources (`dsh-plugin-detail`,
 Keep both language variants beside each other inside the package; do not put
 plugin translations under the repository-level `ZH/` directory. Add every
 declared document, both READMEs, and every local image referenced by Detail to
-the bundle's `package.json` `files`.
+the bundle's `package.json` `files`. Set `package.json` `homepage` to the
+bundle's README (`https://github.com/sogeisetsu/dsh-openchamber-plugins/blob/main/plugins/<bundle>/README.md`)
+so npm links there.
 
 ## Description (简介)
 
@@ -126,6 +128,10 @@ section order in both languages, skipping sections that do not apply:
 8. `## Development checks` / `## 开发检查`
 9. `## Uninstall` / `## 卸载`
 10. `## License` / `## 许可证`
+
+Open the README with the same Overview image as Detail, directly after the
+language switch: `docs/overview.png` in the English README and
+`docs/overview.zh.png` in the Chinese one, with the same localized alt text.
 
 A "Why" rationale belongs in the summary or under how it works. Keep
 implementation facts, coupling and failure modes, verification state, and source
