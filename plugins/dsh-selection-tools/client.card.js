@@ -73,14 +73,56 @@ window.__ModuleLoader__.load({
 			function WordCard({ data }) {
 				const [accent, setAccent] = React.useState(api.settings().accent);
 				const [voice, setVoice] = React.useState('');
+				const [target, setTarget] = React.useState(api.settings().targetLanguage);
+				const [translation, setTranslation] = React.useState(null);
+				const [busy, setBusy] = React.useState(false);
+				const [error, setError] = React.useState(null);
+				const [copied, setCopied] = React.useState(false);
+				const [attempt, setAttempt] = React.useState(0);
 				const timer = React.useRef(null);
-				const { ai: answer, enabled: aiEnabled, run: runAi } = useAiTranslation({
+				const copiedTimer = React.useRef(null);
+				const controller = React.useRef(null);
+				const { ai: answer, enabled: aiEnabled, run: runAi, reset: resetAi } = useAiTranslation({
 					text: data.word,
 					context: data.context ?? null,
 					sessionId: data.sessionId ?? null,
 				});
 				React.useEffect(() => api.subscribe(() => setAccent(api.settings().accent)), []);
-				React.useEffect(() => () => clearTimeout(timer.current), []);
+				React.useEffect(() => () => {
+					clearTimeout(timer.current);
+					clearTimeout(copiedTimer.current);
+					controller.current?.abort();
+				}, []);
+
+				// The bundled dictionary only carries Chinese meanings; any other
+				// target language goes through the normal translation route.
+				React.useEffect(() => {
+					controller.current?.abort();
+					setTranslation(null);
+					setError(null);
+					setCopied(false);
+					if (target === 'zh') {
+						setBusy(false);
+						return undefined;
+					}
+					const abort = new AbortController();
+					controller.current = abort;
+					setBusy(true);
+					const engine = api.settings().engine;
+					api.net.translateFragment({
+						text: data.word, targetLanguage: target, sourceLanguage: 'auto',
+						provider: engine === 'auto' ? undefined : engine,
+					}, abort.signal).then((value) => {
+						if (abort.signal.aborted) return;
+						setTranslation(value);
+						setBusy(false);
+					}).catch((failure) => {
+						if (abort.signal.aborted) return;
+						setBusy(false);
+						setError({ code: failure.code ?? 'TRANSLATION_FAILED', message: failure.message });
+					});
+					return () => abort.abort();
+				}, [target, attempt]);
 				const ipa = data.ipa ?? {};
 
 				const play = async (which) => {
@@ -107,6 +149,23 @@ window.__ModuleLoader__.load({
 					h('span', null, value ? '/' + value + '/' : '—'));
 				};
 
+				const changeTarget = (next) => {
+					if (String(next) === target) return;
+					setTarget(next);
+					resetAi();
+				};
+				const copy = async () => {
+					if (translation === null) return;
+					try {
+						await navigator.clipboard.writeText(translation.text);
+						setCopied(true);
+						clearTimeout(copiedTimer.current);
+						copiedTimer.current = setTimeout(() => setCopied(false), 1800);
+					} catch { setCopied(false); }
+				};
+				const sameAsSource = translation !== null && translation.text.trim() === data.word.trim();
+				const engineText = translation === null ? null : engineLabel(translation.route);
+
 				return h('div', null,
 					h('div', { style: { ...lemmaLine, paddingRight: 26 } },
 						h('strong', { style: { fontSize: 20, fontWeight: 600, lineHeight: '28px' } }, data.word),
@@ -130,8 +189,42 @@ window.__ModuleLoader__.load({
 							h('span', { style: meaningPos }, line[0]),
 							h('span', null, line[1]))),
 					h('div', { style: sourceLine }, api.t('card.sourceDict')),
-					aiEnabled ? h('div', { style: footer }, h('span', { style: { flex: 1 } }),
-						h(AiButton, { ai: answer, onClick: () => runAi(api.settings().targetLanguage) })) : null,
+					target !== 'zh' ? h('div', { style: section },
+						h('div', { style: { alignItems: 'center', display: 'flex', gap: 8 } },
+							h('span', { style: muted }, api.t('card.translation')),
+							h('span', { style: { flex: 1 } }),
+							h('button', {
+								type: 'button', className: 'sr-btn sr-btn-primary',
+								onClick: copy, disabled: busy || translation === null,
+							}, copied ? api.t('card.copied') : api.t('card.copy'))),
+						h('div', { style: body }, translation === null ? '' : translation.text),
+						engineText === null ? null : h('div', { style: sourceLine }, engineText),
+						sameAsSource
+							? h('div', { style: { ...muted, marginTop: 6, userSelect: 'none' } }, api.t('card.sameAsSource'))
+							: null,
+						error ? h('div', { style: { ...muted, color: 'var(--dsw-alias-state-error-primary)', marginTop: 10 } },
+							api.t('card.error') + ': ' + error.code + ' — ' + error.message,
+							h('div', { style: { marginTop: 8 } },
+								h('button', {
+									type: 'button', className: 'sr-btn sr-btn-primary',
+									onClick: () => setAttempt(n => n + 1),
+								}, api.t('card.retry')))) : null) : null,
+					h('div', { style: footer },
+						h('span', { style: muted }, api.t('card.target')),
+						h(MenuSelect, {
+							value: target,
+							options: TARGETS.map(([value, text]) => ({ value, label: text })),
+							ariaLabel: api.t('card.target'),
+							onChange: changeTarget,
+						}),
+						h('span', { style: { flex: 1 } }),
+						busy ? h('span', {
+							style: { ...muted, alignItems: 'center', display: 'inline-flex' },
+							'aria-live': 'polite',
+						},
+						h('span', { className: 'sr-spin sr-spin-translating', 'aria-hidden': 'true' }),
+						api.t('card.translating')) : null,
+						aiEnabled ? h(AiButton, { ai: answer, onClick: () => runAi(target) }) : null),
 					h(AiSection, { ai: answer, splitNote: true }));
 			}
 

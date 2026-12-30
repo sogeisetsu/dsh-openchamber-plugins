@@ -205,7 +205,10 @@ window.__ModuleLoader__.load({
 						setAi(aiState('failed', { error: failure }));
 					}
 				};
-				const reset = () => setAi(aiState('idle'));
+				const reset = () => {
+					controller.current?.abort();
+					setAi(aiState('idle'));
+				};
 				return { ai, enabled, run, reset };
 			}
 
