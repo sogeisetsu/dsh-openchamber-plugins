@@ -47,13 +47,23 @@ installs re-read its `file:` path (deletion → `ENOENT`); restore it or
   published; bilingual (English then Chinese) notes only in release body:
   status, one line per bundle with version, install steps, changed user-level
   skills with one-line changes, and skill purposes.
+- **Release notes: each bundle line carries only that bundle's own changes.**
+  When several bundles share one change (a documentation refresh, a
+  compatibility update, a shared UI rule, etc.), do not repeat it on every
+  bundle line; describe it once in a separate shared-changes subsection below
+  the bundle lines (for example `Shared changes` / `共同更新`), keeping the
+  same English-then-Chinese bilingual pairing. Before publishing, scan the
+  drafted notes: if the same sentence or the same meaning appears on two or
+  more bundle lines, move it to the shared-changes subsection. Apply the same
+  scan to the CHANGELOG bundle table.
 - [`CHANGELOG.md`](../../../../CHANGELOG.md): committed index, one entry per
   `v*` (date, one-line theme, bundle versions from tag, changed user-level
   skills under `skills/`); from `v0.8.1` each release entry has a **Skills**
   section that says `No skill changes.` when none changed; add in release
   change, move landed `main` work out of `Unreleased`; every release updates
   `CHANGELOG.md` + `ZH/CHANGELOG-zh.md` in version-bump commit (no entry =
-  incomplete); never invent history; untagged work stays in `Unreleased`.
+  incomplete); shared updates go once below the bundle table, not repeated in
+  every row; never invent history; untagged work stays in `Unreleased`.
 - Push tags explicitly (`git push origin v0.5.0`); tarballs in `.tmp/`
   (git-ignored), never tracked dirs.
 - npm: `.github/workflows/publish-npm.yml` on `release: [published]` (or
