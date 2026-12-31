@@ -31,5 +31,7 @@ same commit.
 
 - Proposed work and ideas: [`../todo/`](../todo/README.md).
 - Paused plugins or skills: [`../archive/`](../archive/README.md).
-- Plugin-facing instructions and conventions: [`../AGENTS.md`](../AGENTS.md).
+- Plugin-facing instructions and conventions: [`../AGENTS.md`](../AGENTS.md)
+  and the on-demand plugin references under
+  [`../.dsh/skills/dsh-plugin-authoring/`](../.dsh/skills/dsh-plugin-authoring/SKILL.md).
 - Per-plugin usage, limits and verification state: that plugin's own `README.md`.

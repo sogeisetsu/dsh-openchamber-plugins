@@ -96,6 +96,7 @@ verified end to end).
 
 ```
 .dsh/skills/
+  dsh-plugin-authoring/ # on-demand plugin checklists: contracts, UI pass, delivery
   zh-doc-sync/          # keep ZH/ translations in sync with English docs
   plugin-name-audit/    # flag plugin names that collide with popular community plugins
   dsh-upgrade-audit/    # audit plugins/skills after a DSH version update
@@ -161,9 +162,10 @@ installed version it was verified against:
 
 - During development, install a bundle by linking its directory into the DSH
   profile; a finished feature must instead be installed as a real package
-  (registry spec or packed tarball) — see [AGENTS.md](AGENTS.md) (*Install
-  model*). A Client change needs a page reload; a Host or patch change needs a
-  DSH restart.
+  (registry spec or packed tarball) — see
+  [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md)
+  (*Install model*). A Client change needs a page reload; a Host or patch
+  change needs a DSH restart.
 - A bundle patch is re-composed on every install/enable cycle; deployment-level
   overrides belong in the profile's own patch layer, never in a plugin patch.
 - Releases: cut the bilingual CHANGELOG entry (bundle table plus changed
@@ -171,7 +173,9 @@ installed version it was verified against:
   tarball per bundle plus the skills package. npm
   syncs automatically on publish (selective by version), and
   `scripts/release-install-commands.mjs` regenerates the commands above from
-  the manifests. Full rules: [AGENTS.md](AGENTS.md) (*Releasing*).
+  the manifests. Full rules:
+  [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md)
+  (*Releasing*).
 
 </details>
 
