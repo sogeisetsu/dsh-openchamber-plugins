@@ -53,7 +53,7 @@ export function validateArgs(value, limits = {}) {
     if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
       const count = Array.isArray(value.chain) ? value.chain.length : 0
       const split = count > chainMax
-        ? `; split the ${count} links into ${Math.ceil(count / chainMax)} chains of at most ${chainMax} links, keeping any trailing push last`
+        ? `; split the ${count} links into chains of at most ${chainMax} links, keeping any push last in a chain that also has a local write`
         : ''
       throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays${split}`)
     }

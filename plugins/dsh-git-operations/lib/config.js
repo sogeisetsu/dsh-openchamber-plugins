@@ -44,7 +44,7 @@ export function resolveBatchLimits(config = {}) {
  */
 export function resolveCompactSpillPolicy(config = {}) {
   const clampInt = (value, fallback, min, max) => {
-    if (value === undefined || value === null || value === '') return fallback
+    if (typeof value === 'boolean' || value === undefined || value === null || value === '') return fallback
     const parsed = Number(value)
     if (!Number.isInteger(parsed)) return fallback
     return Math.min(max, Math.max(min, parsed))

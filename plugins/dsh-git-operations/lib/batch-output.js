@@ -190,6 +190,7 @@ export function renderDirectBatchBlocks(results, queries, options = {}) {
       ? compactResultForCommand(args, output, { spillPolicy, spillDir })
       : output
     const renderResult = {
+      ...renderOutput,
       exitCode: result.exitCode,
       stdout: { ...result.stdout, text: renderOutput.stdout.text },
       stderr: { ...result.stderr, text: renderOutput.stderr.text },

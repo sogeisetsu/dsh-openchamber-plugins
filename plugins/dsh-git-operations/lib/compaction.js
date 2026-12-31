@@ -343,15 +343,17 @@ let compactSpillPrunedAt = Number.NEGATIVE_INFINITY
 
 /**
  * Best-effort cleanup of spill files: delete files older than the retention
- * window, then evict the oldest remaining files until the incoming spill fits
- * under the total-bytes cap. Only regular files with the plugin's spill name
- * in the chosen directory are touched. Returns removal counts.
+ * window (unless `removeExpired` is false), then evict the oldest remaining
+ * files until the incoming spill fits under the total-bytes cap. Only regular
+ * files with the plugin's spill name in the chosen directory are touched.
+ * Returns removal counts.
  */
 export function pruneCompactSpills(options = {}) {
   const policy = options.policy ?? resolveCompactSpillPolicy()
   const dir = options.dir ?? tmpdir()
   const now = options.now ?? Date.now()
   const incomingBytes = options.incomingBytes ?? 0
+  const removeExpired = options.removeExpired !== false
   let removedExpired = 0
   let removedForCapacity = 0
   const kept = []
@@ -363,7 +365,7 @@ export function pruneCompactSpills(options = {}) {
       const file = join(dir, entry.name)
       try {
         const stats = statSync(file)
-        if (now - stats.mtimeMs > policy.retentionMs) {
+        if (removeExpired && now - stats.mtimeMs > policy.retentionMs) {
           rmSync(file, { force: true })
           removedExpired += 1
           continue
@@ -389,22 +391,24 @@ export function pruneCompactSpills(options = {}) {
  * Write the uncompacted output to a private temp spill file, with URL userinfo
  * redacted. The random name + `wx` flag avoid following a pre-created path,
  * and mode 0600 keeps the raw Git output readable by the current user only.
- * Cleanup is lazy: it runs at most once per hour before a write, and evicts
- * the oldest files when the incoming spill would exceed the total cap.
+ * Cleanup is lazy: expired files are deleted at most once per hour before a
+ * write, while the total cap is enforced on every write by evicting the oldest
+ * files first when the incoming spill would exceed it.
  */
 export function writeCompactSpill(text, options = {}) {
   const policy = options.policy ?? resolveCompactSpillPolicy()
   const dir = options.dir ?? tmpdir()
   const now = options.now ?? Date.now()
-  if (options.forcePrune === true || now - compactSpillPrunedAt >= COMPACT_SPILL_PRUNE_INTERVAL_MS) {
-    compactSpillPrunedAt = now
-    pruneCompactSpills({
-      policy,
-      dir,
-      now,
-      incomingBytes: Buffer.byteLength(text, 'utf8'),
-    })
-  }
+  const agePruneDue = options.forcePrune === true
+    || now - compactSpillPrunedAt >= COMPACT_SPILL_PRUNE_INTERVAL_MS
+  if (agePruneDue) compactSpillPrunedAt = now
+  pruneCompactSpills({
+    policy,
+    dir,
+    now,
+    incomingBytes: Buffer.byteLength(text, 'utf8'),
+    removeExpired: agePruneDue,
+  })
   const file = join(dir, `${COMPACT_SPILL_PREFIX}${randomUUID()}.txt`)
   writeFileSync(file, redactRemoteUrls(text), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
   return file

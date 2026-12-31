@@ -72,6 +72,7 @@ import {
   quotePowerShell,
   redactRemoteUrls,
   remoteUrlCommand,
+  renderDirectBatchResult,
   renderGitResult,
   renderPushAttempts,
   resolveBatchLimits,
@@ -1567,7 +1568,7 @@ if (process.platform === 'win32') {
     validateArgs({ chain: new Array(CHAIN_MAX).fill(['add', 'x']) })
     assert.throws(
       () => validateArgs({ chain: new Array(CHAIN_MAX + 1).fill(['add', 'x']) }),
-      /chain must be an array of 1 to 8 arrays; split the 9 links into 2 chains of at most 8 links, keeping any trailing push last/,
+      /chain must be an array of 1 to 8 arrays; split the 9 links into chains of at most 8 links, keeping any push last in a chain that also has a local write/,
     )
     assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
     assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
@@ -2549,6 +2550,14 @@ test('resolveCompactSpillPolicy applies defaults, clamps, and ignores invalid va
     }),
     defaults,
   )
+  assert.deepEqual(
+    resolveCompactSpillPolicy({
+      compactSpillRetentionHours: true,
+      compactSpillMaxBytes: false,
+      compactSpillTotalBytes: true,
+    }),
+    defaults,
+  )
 })
 
 test('pruneCompactSpills removes expired spills, then evicts the oldest files for the total cap', () => {
@@ -2617,6 +2626,67 @@ test('writeCompactSpill honours the spill policy directory and prunes expired fi
     } finally {
       rmSync(spillPath, { force: true })
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('writeCompactSpill enforces the total cap on every write while expired cleanup stays hourly', () => {
+  const hour = 3600_000
+  const now = Date.now()
+  const throttleDir = mkdtempSync(join(tmpdir(), 'git-compact-throttle-'))
+  const capDir = mkdtempSync(join(tmpdir(), 'git-compact-capwrite-'))
+  try {
+    const throttlePolicy = { retentionMs: 192 * hour, maxBytes: 100, totalBytes: 1000 }
+    const expired = join(throttleDir, 'dsh-git-compact-expired.txt')
+    writeFileSync(expired, 'old')
+    utimesSync(expired, new Date(now - 193 * hour), new Date(now - 193 * hour))
+    writeCompactSpill('a'.repeat(100), {
+      dir: throttleDir, now, policy: throttlePolicy, forcePrune: true,
+    })
+    assert.equal(existsSync(expired), false)
+    const laterExpired = join(throttleDir, 'dsh-git-compact-expired-later.txt')
+    writeFileSync(laterExpired, 'old')
+    utimesSync(laterExpired, new Date(now - 193 * hour), new Date(now - 193 * hour))
+    const throttled = writeCompactSpill('b'.repeat(100), {
+      dir: throttleDir, now: now + 1000, policy: throttlePolicy,
+    })
+    assert.equal(existsSync(laterExpired), true)
+    assert.equal(existsSync(throttled), true)
+
+    const capPolicy = { retentionMs: 192 * hour, maxBytes: 100, totalBytes: 150 }
+    const first = writeCompactSpill('c'.repeat(100), {
+      dir: capDir, now, policy: capPolicy, forcePrune: true,
+    })
+    const second = writeCompactSpill('d'.repeat(100), {
+      dir: capDir, now: now + 1000, policy: capPolicy,
+    })
+    assert.equal(existsSync(first), false)
+    assert.equal(existsSync(second), true)
+  } finally {
+    rmSync(throttleDir, { recursive: true, force: true })
+    rmSync(capDir, { recursive: true, force: true })
+  }
+})
+
+test('renderDirectBatchResult keeps the compaction marker for directly executed queries', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'git-compact-direct-'))
+  try {
+    const results = [{
+      exitCode: 0,
+      stdout: { text: verboseLog(1) },
+      stderr: { text: '' },
+    }]
+    const text = renderDirectBatchResult(results, [['log', '-5']], {
+      platform: 'win32', kind: 'batch', compact: true, spillDir: dir,
+    })
+    assert.match(text, /\[1\/1\] git log -5 \(exit 0\)/)
+    assert.match(text, /\[output compacted: stdout \(full output: /)
+    assert.doesNotMatch(text, /Author: Tester/)
+    const spillPath = spillPathOf(text)
+    assert.ok(spillPath)
+    assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+    rmSync(spillPath, { force: true })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
