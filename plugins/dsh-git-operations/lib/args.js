@@ -7,7 +7,7 @@
 
 import { looksLikeRemote } from './urls.js'
 
-export const BATCH_MAX = 4
+export const BATCH_MAX = 8
 export const CHAIN_MAX = 8
 export const BATCH_LIMIT_MAX = 8
 
