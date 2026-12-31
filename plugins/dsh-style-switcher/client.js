@@ -767,7 +767,7 @@ window.__ModuleLoader__.load({
           quote: '#075985',
           success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
           primaryFill: '#000000', onPrimary: '#ffffff',
-          codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
+          codeBg: '#eaeaea', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
           sidebarFill: '#f0f0f0',
           syntax: {
             keyword: '#7b5ce5', constant: '#0284c7', string: '#1e8a3e', function: '#2563eb',
@@ -783,7 +783,7 @@ window.__ModuleLoader__.load({
           quote: '#80beff',
           success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
           primaryFill: '#ffffff', onPrimary: '#000000',
-          codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
+          codeBg: '#242424', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
           sidebarFill: '#161616',
           syntax: {
             keyword: '#a888f2', constant: '#80beff', string: '#87d9a4', function: '#ffb26b',
@@ -2244,6 +2244,19 @@ window.__ModuleLoader__.load({
       // look's original depth. #1c1c1b is the perceptual midpoint between
       // Claude's #151515 and VS Code's #232326.
       ...CONVERSATION_CANVAS_RULES,
+      // ZCode's block-level code sits a visible step from the page canvas,
+      // and a hairline around the whole block (banner + code body) keeps that
+      // boundary readable at either end of the light/dark ladder. The stable
+      // `md-code-block` hook is the host's own root class; inline code chips
+      // keep their own fill and hairline.
+      'html[data-dsh-style="zcode"] .md-code-block{border:1px solid var(--dsw-alias-border-l3)}',
+      // The mode picker prints each preset's description at 12px in the
+      // caption role. ZCode light's caption is a quiet metadata step that
+      // lands near 2:1 on the menu surface, so only that description is
+      // promoted to the look's secondary label in light mode; the caption
+      // token and every other use of it stay unchanged. `itemDesc` is the
+      // stable local class name of the preset picker's row description.
+      'html[data-dsh-style="zcode"] body:not([data-ds-dark-theme]) [role="menu"] [class*="_itemDesc"]{color:var(--dsw-alias-label-secondary)}',
       // The right sidebar is the preview surface beside the transcript, not
       // app chrome. In Claude dark it joins the conversation canvas while the
       // left sidebar keeps #111111 and pages outside both keep #151515. Only

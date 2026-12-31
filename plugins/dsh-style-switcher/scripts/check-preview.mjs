@@ -91,6 +91,42 @@ expect(zcodeDark['--dsw-specific-sidebar-fill'] === '#161616', 'ZCode dark left 
 expect(zcodeLight['--dshss-conversation-bg'] === undefined, 'ZCode light must keep its original conversation canvas')
 expect(zcodeLight['--dsw-alias-bg-base'] === '#f8f8f8', 'ZCode light conversation must stay #f8f8f8')
 expect(zcodeLight['--dsw-specific-sidebar-fill'] === '#f0f0f0', 'ZCode light left sidebar must stay #f0f0f0')
+expect(zcodeLight['--dsw-alias-markdown-code-block'] === '#eaeaea', 'ZCode light code block fill must stay #eaeaea')
+expect(zcodeDark['--dsw-alias-markdown-code-block'] === '#242424', 'ZCode dark code block fill must stay #242424')
+expect(zcodeLight['--dsw-alias-markdown-inline-code'] === '#e6e6e6', 'ZCode light inline code fill must stay #e6e6e6')
+expect(zcodeDark['--dsw-alias-markdown-inline-code'] === '#2b2b2b', 'ZCode dark inline code fill must stay #2b2b2b')
+
+for (const [scheme, tokens] of [['light', zcodeLight], ['dark', zcodeDark]]) {
+  const canvas = tokens['--dshss-conversation-bg'] || tokens['--dsw-alias-bg-base']
+  const codeBg = tokens['--dsw-alias-markdown-code-block']
+  const body = tokens['--dsw-alias-label-primary']
+  expect(
+    contrastOn(codeBg, canvas) >= 1.1,
+    `ZCode/${scheme}: code block fill ${codeBg} is too close to the conversation canvas ${canvas}`
+  )
+  expect(
+    deltaE(codeBg, canvas) >= 4.4,
+    `ZCode/${scheme}: code block fill ${codeBg} is only ΔE ${deltaE(codeBg, canvas).toFixed(1)} from the canvas ${canvas}`
+  )
+  expect(
+    contrastOn(body, codeBg) >= 4.5,
+    `ZCode/${scheme}: code text ${body} has insufficient contrast on ${codeBg}`
+  )
+}
+
+expect(
+  STYLESHEET_RAW.includes(
+    'html[data-dsh-style="zcode"] .md-code-block{border:1px solid var(--dsw-alias-border-l3)}'
+  ),
+  'ZCode block-level code hairline rule is missing'
+)
+expect(
+  STYLESHEET_RAW.includes(
+    'html[data-dsh-style="zcode"] body:not([data-ds-dark-theme]) [role="menu"] [class*="_itemDesc"]'
+    + '{color:var(--dsw-alias-label-secondary)}'
+  ),
+  'ZCode light mode-description contrast rule is missing'
+)
 
 for (const [scheme, mode, tokens] of [
   ['light', zcode.light, zcodeLight],
