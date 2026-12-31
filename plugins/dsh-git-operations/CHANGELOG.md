@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.11.0 — 2027-01-01
+
+- **Compaction spill retention now covers the usage report window.** New plugin config `compactSpillRetentionHours` (default 192 = 8 days, 1–720) replaces the fixed 24-hour spill lifetime, leaving a 24-hour boundary margin over the report's default 168-hour window. Cleanup stays lazy (at most once per hour before a spill write); `compactSpillTotalBytes` (default 64 MiB, 1 MiB–1 GiB) evicts the oldest spills when an incoming write would exceed the total cap, and `compactSpillMaxBytes` (default and maximum 4 MiB, the analyzer's readable-spill limit) makes oversized originals return raw instead of compacting, so the full text is never dropped.
+- **The usage report shows the effective spill policy.** The analyzer resolves retention and caps from the selected profile's `git-tool` row (or plugin defaults), adds a header line and `--spill-retention-hours`, and lists the possible unreadable causes (missing, expired or capacity-evicted, oversized, invalid, or outside the temp directory). The bundled skill body and localized descriptions are updated.
+- **`queries` now defaults to 8 commands.** `batchMax` default rises from 4 to 8 (still configurable 1–8), matching `chainMax` and covering the observed 5–6 query batches. Over-limit `queries` / `chain` rejections now append concrete split guidance (how many calls or chains of how many links, keeping a trailing push last) instead of only naming the bound.
+- Tool and skill tests cover spill policy resolution and clamping, age and capacity pruning, oversized-output fallback, batch spill-policy threading, and profile spill-policy resolution.
+
 ## 2.10.2 — 2026-12-30
 
 - **Bilingual three-layer documentation.** Added `docs/DETAIL.md` and `docs/DETAIL.zh.md` for the plugin's Overview page, pointed `meta.detail` at them, and rewrote the English and Chinese READMEs and localized plugin descriptions to the `docs/plugin-docs.md` standard. Docs only; no runtime code changed.

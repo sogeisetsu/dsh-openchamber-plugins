@@ -8,7 +8,7 @@ Adds a `git` tool to DeepSeek Harness so the agent can run Git inside a `workspa
 
 - Run `clone`, `fetch`, `pull`, `push`, and local Git without repeated permission escalations.
 - Batch independent read-only checks with `queries` and run fail-fast local write sequences with `chain`, with an optional trailing `push`.
-- Compact `status` / `log` / `diff` / `show` output by default; the full output is written to a temporary spill file.
+- Compact `status` / `log` / `diff` / `show` output by default; the full output is written to a temporary spill file with configurable 8-day retention and size caps.
 - Retry `ls-remote` / `fetch` once automatically after transient network failures, and retry non-destructive `push` once through a usable proxy; destructive pushes are never auto-retried.
 - Prepare Windows sandbox access for the workspace root and linked-worktree Git directories, and detect or repair missing workspace Low labels.
 - Ship `git-usage-report` and `windows-workspace-write-repair` as separate plugin rows that can be disabled independently.

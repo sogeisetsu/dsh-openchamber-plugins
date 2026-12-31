@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-operations",
-  "version": "2.10.2",
+  "version": "2.11.0",
   "description": "Adds a Git tool for workspace-write sessions without repeated escalation, keeping Git inside the same sandbox. It batches read-only checks, runs fail-fast write chains, and handles proxies, Windows access, and workspace repair. Repositories must stay inside the workspace; HTTPS credentials come from Git Credential Manager.",
   "type": "module",
   "icon": "icon.svg",
