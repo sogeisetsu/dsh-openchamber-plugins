@@ -78,6 +78,7 @@ install it; no restart needed.
 | [`ai-estimates`](skills/ai-estimates) | Estimates in human + AI collaboration terms: AI generation at AI speed, decisions and approvals at human speed, range plus dominant term. | OMO Slim `ai-estimates`, DSH-adapted |
 | [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
 | [`handoff-review`](skills/handoff-review) | Main agent writes an in-chat handoff, a read-only reviewer subagent argues back over several rounds, and the main agent applies minimal fixes; adapted from OpenChamber's `/handoff-review` prompts. | OpenChamber `session.review*` magic prompts, DSH subagent-driven |
+| [`write-plugin-docs`](skills/write-plugin-docs) | Writes and audits DSH plugin docs: bilingual description, Detail (Overview), README pair, 16:9 Overview images, and package metadata, with a bundled validator. | Self-written, DSH-native |
 
 ## Paused work
 
@@ -132,6 +133,7 @@ skills/
   ai-estimates/         # human + AI collaboration estimates
   deanchor/             # examples as intent evidence, not copy targets
   handoff-review/       # subagent-driven handoff review with rebuttal rounds
+  write-plugin-docs/    # DSH plugin docs rules + validator
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
@@ -193,8 +195,8 @@ installed version it was verified against:
   (MIT): the `skill-vetter` track of `install-review`. Full third-party
   copyright lines live in [`skills/THIRD-PARTY.md`](skills/THIRD-PARTY.md).
 - `init` ports OpenCode's `/init` behaviour ([rules docs](https://opencode.ai/docs/rules#initialize),
-  MIT); no upstream prompt text is copied. `dsh-surface-check` and
-  `external-submission` are original to this repository.
+  MIT); no upstream prompt text is copied. `dsh-surface-check`,
+  `external-submission`, and `write-plugin-docs` are original to this repository.
 
 ## License
 
