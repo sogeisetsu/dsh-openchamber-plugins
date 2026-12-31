@@ -726,7 +726,10 @@ export function resolveEffectiveCompactSpillPolicy(options = {}) {
     return {
       profile,
       note: '',
-      retentionHours: { value: defaults.retentionHours, source: explicitPolicy === undefined ? 'plugin-default' : 'explicit' },
+      retentionHours: {
+        value: explicitPolicy?.retentionHours ?? defaults.retentionHours,
+        source: explicitPolicy === undefined ? 'plugin-default' : 'explicit',
+      },
       maxBytes: { value: defaults.maxBytes, source: 'plugin-default' },
       totalBytes: { value: defaults.totalBytes, source: 'plugin-default' },
     }
@@ -1125,7 +1128,7 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`false\` (source: ${settingSource}).`)
     push('Effect: output is not compacted by default; only `args` / `queries` calls that explicitly pass `compact: true` are compacted, and omitting `compact` returns raw output; `chain` does not support compaction.', '')
   }
-  push('Spill files are cleaned lazily before later spill writes (at most once per hour): files older than the retention window are deleted first, then the oldest remaining files are evicted if the total cap would be exceeded; a compacted original larger than the single-file cap is returned raw instead of being spilled.', '')
+  push('Expired spill files are deleted lazily before later spill writes (at most once per hour); the total cap is enforced on every spill write by evicting the oldest files first when the incoming spill would exceed it; a compacted original larger than the single-file cap is returned raw instead of being spilled.', '')
 
   if (compactionStats.compactableCalls === 0) {
     push('In this window there were no compactable calls (successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), so no compaction was observed and no token savings could be estimated.', '')

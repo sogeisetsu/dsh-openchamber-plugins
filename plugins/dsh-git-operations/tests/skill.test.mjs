@@ -488,6 +488,16 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
         totalBytes: { value: 64 * 1024 * 1024, source: 'plugin-default' },
       }
       assert.deepEqual(resolveEffectiveCompactSpillPolicy({ home, envProfile: '', profile: 'desktop' }), defaults)
+      assert.deepEqual(
+        resolveEffectiveCompactSpillPolicy({ home, envProfile: '', profile: 'desktop', explicitRetentionHours: 48 }),
+        {
+          profile: 'desktop',
+          note: '',
+          retentionHours: { value: 48, source: 'explicit' },
+          maxBytes: { value: 4 * 1024 * 1024, source: 'plugin-default' },
+          totalBytes: { value: 64 * 1024 * 1024, source: 'plugin-default' },
+        },
+      )
 
       writePatch('- id: git-tool\n  config:\n    compactSpillRetentionHours: 24\n    compactSpillMaxBytes: 2097152\n    compactSpillTotalBytes: 8388608\n')
       assert.deepEqual(resolveEffectiveCompactSpillPolicy({ home, envProfile: '' }), {
