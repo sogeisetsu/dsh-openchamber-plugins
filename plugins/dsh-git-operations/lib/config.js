@@ -6,6 +6,21 @@ import { isAbsolute, resolve } from 'node:path'
 import { BATCH_LIMIT_MAX, BATCH_MAX, CHAIN_MAX } from './args.js'
 
 /**
+ * Compaction spill policy defaults. Retention is 8 days (192h) so the
+ * usage report's default 168h window is covered with a 24h boundary margin;
+ * the per-file cap matches the analyzer's 4 MiB read cap, and a compacted
+ * result whose original exceeds it is returned raw instead of spilled.
+ */
+export const COMPACT_SPILL_RETENTION_DEFAULT_HOURS = 192
+export const COMPACT_SPILL_RETENTION_MIN_HOURS = 1
+export const COMPACT_SPILL_RETENTION_MAX_HOURS = 24 * 30
+export const COMPACT_SPILL_MAX_BYTES_DEFAULT = 4 * 1024 * 1024
+export const COMPACT_SPILL_MAX_BYTES_FLOOR = 64 * 1024
+export const COMPACT_SPILL_TOTAL_BYTES_DEFAULT = 64 * 1024 * 1024
+export const COMPACT_SPILL_TOTAL_BYTES_FLOOR = 1024 * 1024
+export const COMPACT_SPILL_TOTAL_BYTES_MAX = 1024 * 1024 * 1024
+
+/**
  * Resolve configurable batch/chain limits (1..BATCH_LIMIT_MAX; defaults BATCH_MAX / CHAIN_MAX).
  * Invalid values fall back to the default instead of widening the surface.
  */
@@ -19,6 +34,47 @@ export function resolveBatchLimits(config = {}) {
   return {
     batchMax: clamp(config?.batchMax, BATCH_MAX),
     chainMax: clamp(config?.chainMax, CHAIN_MAX),
+  }
+}
+
+/**
+ * Resolve the compaction spill policy. Invalid values fall back to defaults;
+ * the single-file cap never exceeds the analyzer's 4 MiB readable spill cap,
+ * and the total cap is kept at or above the single-file cap.
+ */
+export function resolveCompactSpillPolicy(config = {}) {
+  const clampInt = (value, fallback, min, max) => {
+    if (value === undefined || value === null || value === '') return fallback
+    const parsed = Number(value)
+    if (!Number.isInteger(parsed)) return fallback
+    return Math.min(max, Math.max(min, parsed))
+  }
+  const retentionHours = clampInt(
+    config?.compactSpillRetentionHours,
+    COMPACT_SPILL_RETENTION_DEFAULT_HOURS,
+    COMPACT_SPILL_RETENTION_MIN_HOURS,
+    COMPACT_SPILL_RETENTION_MAX_HOURS,
+  )
+  const maxBytes = clampInt(
+    config?.compactSpillMaxBytes,
+    COMPACT_SPILL_MAX_BYTES_DEFAULT,
+    COMPACT_SPILL_MAX_BYTES_FLOOR,
+    COMPACT_SPILL_MAX_BYTES_DEFAULT,
+  )
+  const totalBytes = Math.max(
+    maxBytes,
+    clampInt(
+      config?.compactSpillTotalBytes,
+      COMPACT_SPILL_TOTAL_BYTES_DEFAULT,
+      Math.max(maxBytes, COMPACT_SPILL_TOTAL_BYTES_FLOOR),
+      COMPACT_SPILL_TOTAL_BYTES_MAX,
+    ),
+  )
+  return {
+    retentionHours,
+    retentionMs: retentionHours * 60 * 60 * 1000,
+    maxBytes,
+    totalBytes,
   }
 }
 

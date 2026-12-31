@@ -18,6 +18,7 @@ import { credentialConfig } from './credentials.js'
 import {
   isConfinedMode,
   resolveBatchLimits,
+  resolveCompactSpillPolicy,
   resolveSystemProxy,
   resolveWorkdir,
   resolveWorkspaceLabelRepair,
@@ -103,6 +104,7 @@ export function apply(ctx, config = {}) {
   const remoteUrlCache = createRemoteUrlCache()
   const limits = resolveBatchLimits(config)
   const compactDefault = typeof config?.compactOutput === 'boolean' ? config.compactOutput : true
+  const spillPolicy = resolveCompactSpillPolicy(config)
   const workspaceLabelRepair = resolveWorkspaceLabelRepair(config)
   const workspaceProvisioning = resolveWorkspaceProvisioning(config)
   const labelRepairCache = new Map()
@@ -776,10 +778,11 @@ export function apply(ctx, config = {}) {
         const text = directBatch !== undefined
           ? renderDirectBatchResult(directBatch.results, args.queries, {
             mode, platform: process.platform, kind: 'batch', compact,
+            spillPolicy,
             timeoutMs: directBatch.timeoutMs, timedOut: directBatch.timedOut,
           })
           : parseBatchResult(result, args.queries, nonce, {
-            mode, platform: process.platform, compact,
+            mode, platform: process.platform, compact, spillPolicy,
           })
         return finalizeToolText(text + labelRepairNote + provisioningNote)
       }
@@ -859,7 +862,7 @@ export function apply(ctx, config = {}) {
         }
       }
 
-      const renderResult = compact ? compactResultForCommand(args.args, result) : result
+      const renderResult = compact ? compactResultForCommand(args.args, result, { spillPolicy }) : result
       const base = renderGitResult(renderResult)
       const withCredential = isSuccessfulResult(result)
         ? base
