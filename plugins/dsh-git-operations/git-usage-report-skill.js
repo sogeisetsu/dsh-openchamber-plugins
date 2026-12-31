@@ -22,7 +22,7 @@ const BODY_PATH = join(ASSETS_DIR, 'git-usage-report.md')
 /** `BUNDLED_SKILL_RANK` from @deepseek-ai/dsh-skill; hardcoded to stay dependency-free. */
 const BUNDLED_SKILL_RANK = 600
 
-const DESCRIPTION = 'Report actual `git` tool usage and the effective `compactOutput` setting: call volume, '
+const DESCRIPTION = 'Report actual `git` tool usage, the effective `compactOutput` setting, and compaction spill retention: call volume, '
   + 'args/queries/chain split, command and error breakdown, latency, batching, push-retry and compaction '
   + 'adoption, and estimated token savings. Use when asked how often the git tool is used, why git calls are '
   + 'slow, or whether queries/chain/compaction are worth keeping.'

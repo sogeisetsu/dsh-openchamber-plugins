@@ -131,6 +131,7 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
   const {
     runAnalyzer,
     resolveEffectiveCompactOutput,
+    resolveEffectiveCompactSpillPolicy,
     estimateTokens,
     compactionSpillRoots,
     isCompactionSpillPath,
@@ -263,6 +264,14 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
         effectiveCompactOutput: null,
         effectiveCompactOutputSource: 'unconfirmed',
         effectiveCompactOutputProfile: null,
+        spillRetentionHours: null,
+        spillRetentionSource: 'unconfirmed',
+        spillMaxBytes: null,
+        spillMaxBytesSource: 'unconfirmed',
+        spillTotalBytes: null,
+        spillTotalBytesSource: 'unconfirmed',
+        spillPolicyProfile: null,
+        spillPolicyNote: `no profile directory found under ${join(home, 'profiles')}`,
         compactableCalls: 2,
         explicitTrue: 0,
         explicitFalse: 1,
@@ -281,6 +290,7 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       assert.ok(markdown.indexOf('## Mode split') < markdown.indexOf('## Output compaction'))
       assert.ok(markdown.indexOf('## Push proxy retries') < markdown.indexOf('## Output compaction'))
       assert.match(markdown, /could not be confirmed/)
+      assert.match(markdown, /^Spill retention: unconfirmed — no profile directory found under /m)
       assert.match(markdown, /`compact` omitted \(current setting: unconfirmed; compacted in practice: 1\) \| 1/)
       assert.match(markdown, /Token savings could not be estimated: the 1 spill file\(s\)/)
       assert.match(markdown, /## Push proxy retries/)
@@ -366,7 +376,7 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       mkdirSync(join(home, 'profiles', 'desktop'), { recursive: true })
       writeFileSync(
         join(home, 'profiles', 'desktop', 'cordis.patch.yml'),
-        '- id: git-tool\n  name: dsh-git-operations\n  config:\n    compactOutput: false\n',
+        '- id: git-tool\n  name: dsh-git-operations\n  config:\n    compactOutput: false\n    compactSpillRetentionHours: 24\n',
       )
       const makeSpill = (content) => {
         const file = join(tmpdir(), `dsh-git-compact-test-${Math.random().toString(36).slice(2)}.txt`)
@@ -409,6 +419,14 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
         effectiveCompactOutput: false,
         effectiveCompactOutputSource: 'profile',
         effectiveCompactOutputProfile: 'desktop',
+        spillRetentionHours: 24,
+        spillRetentionSource: 'profile',
+        spillMaxBytes: 4 * 1024 * 1024,
+        spillMaxBytesSource: 'plugin-default',
+        spillTotalBytes: 64 * 1024 * 1024,
+        spillTotalBytesSource: 'plugin-default',
+        spillPolicyProfile: 'desktop',
+        spillPolicyNote: '',
         compactableCalls: 2,
         explicitTrue: 1,
         explicitFalse: 0,
@@ -424,6 +442,7 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       withProfileEnvUnset(() => runAnalyzer(['--home', home, '--since', '2000-01-01'], (value) => { markdown += value }))
       assert.match(markdown, /is currently `false` \(source: profile `desktop` configuration\)/)
       assert.match(markdown, /omitting `compact` returns raw output/)
+      assert.match(markdown, /^Spill retention: 24h \(source: profile `desktop` configuration\); caps: 4 MiB per file \/ 64 MiB total \(source: plugin default\)\.$/m)
       assert.match(markdown, /`compact` omitted \(current setting: off; compacted in practice: 1\) \| 1/)
       assert.match(markdown, new RegExp(`Estimated token savings from 2 of 2 compacted output\\(s\\) with a readable spill: about ${expectedSaved} tokens`))
 
@@ -435,6 +454,15 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       assert.equal(JSON.parse(explicitOutput).compaction.effectiveCompactOutput, true)
       assert.equal(JSON.parse(explicitOutput).compaction.effectiveCompactOutputSource, 'explicit')
 
+      let explicitSpill = ''
+      withProfileEnvUnset(() => runAnalyzer(
+        ['--json', '--home', home, '--since', '2000-01-01', '--spill-retention-hours', '48'],
+        (value) => { explicitSpill += value },
+      ))
+      assert.equal(JSON.parse(explicitSpill).compaction.spillRetentionHours, 48)
+      assert.equal(JSON.parse(explicitSpill).compaction.spillRetentionSource, 'explicit')
+      assert.equal(JSON.parse(explicitSpill).compaction.spillMaxBytesSource, 'plugin-default')
+
       let markdownExplicit = ''
       withProfileEnvUnset(() => runAnalyzer(
         ['--home', home, '--since', '2000-01-01', '--profile', 'desktop'],
@@ -443,6 +471,57 @@ if (typeof zlib.zstdCompressSync === 'function' && typeof zlib.zstdDecompressSyn
       assert.match(markdownExplicit, /is currently `false` \(source: profile `desktop` configuration\)/)
     } finally {
       for (const file of spillFiles) rmSync(file, { force: true })
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  test('resolveEffectiveCompactSpillPolicy resolves profile values, defaults, and explicit retention without guessing', () => {
+    const home = mkdtempSync(join(tmpdir(), 'git-usage-spill-policy-'))
+    try {
+      mkdirSync(join(home, 'profiles', 'desktop'), { recursive: true })
+      const writePatch = (content) => writeFileSync(join(home, 'profiles', 'desktop', 'cordis.patch.yml'), content)
+      const defaults = {
+        profile: 'desktop',
+        note: '',
+        retentionHours: { value: 192, source: 'plugin-default' },
+        maxBytes: { value: 4 * 1024 * 1024, source: 'plugin-default' },
+        totalBytes: { value: 64 * 1024 * 1024, source: 'plugin-default' },
+      }
+      assert.deepEqual(resolveEffectiveCompactSpillPolicy({ home, envProfile: '', profile: 'desktop' }), defaults)
+
+      writePatch('- id: git-tool\n  config:\n    compactSpillRetentionHours: 24\n    compactSpillMaxBytes: 2097152\n    compactSpillTotalBytes: 8388608\n')
+      assert.deepEqual(resolveEffectiveCompactSpillPolicy({ home, envProfile: '' }), {
+        profile: 'desktop',
+        note: '',
+        retentionHours: { value: 24, source: 'profile' },
+        maxBytes: { value: 2097152, source: 'profile' },
+        totalBytes: { value: 8388608, source: 'profile' },
+      })
+      assert.deepEqual(
+        resolveEffectiveCompactSpillPolicy({ home, envProfile: '', explicitRetentionHours: 48 }).retentionHours,
+        { value: 48, source: 'explicit' },
+      )
+
+      // A higher row replaces config wholesale; omitted keys fall back to defaults.
+      writePatch('- id: git-tool\n  config:\n    compactSpillRetentionHours: 24\n- id: git-tool\n  config: {}\n')
+      assert.deepEqual(resolveEffectiveCompactSpillPolicy({ home, envProfile: '' }), defaults)
+
+      writePatch('- include: git-tool\n  config:\n    compactSpillRetentionHours: "36"\n')
+      assert.deepEqual(
+        resolveEffectiveCompactSpillPolicy({ home, envProfile: '' }).retentionHours,
+        { value: 36, source: 'profile' },
+      )
+
+      writePatch('- id: git-tool\n  config: { compactSpillRetentionHours: 24 }\n')
+      const unconfirmed = resolveEffectiveCompactSpillPolicy({ home, envProfile: '' })
+      assert.equal(unconfirmed.retentionHours.value, null)
+      assert.equal(unconfirmed.retentionHours.source, 'unconfirmed')
+      assert.equal(unconfirmed.maxBytes.value, null)
+      assert.match(unconfirmed.note, /restricted reader/)
+      const explicit = resolveEffectiveCompactSpillPolicy({ home, envProfile: '', explicitRetentionHours: 48 })
+      assert.deepEqual(explicit.retentionHours, { value: 48, source: 'explicit' })
+      assert.equal(explicit.maxBytes.source, 'unconfirmed')
+    } finally {
       rmSync(home, { recursive: true, force: true })
     }
   })
