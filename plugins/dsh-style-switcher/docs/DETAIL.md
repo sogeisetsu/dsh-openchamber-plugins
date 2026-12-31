@@ -49,6 +49,10 @@ font override.
 - Claude's dark right-side preview sidebar and ZCode's dark conversation use
   lifted reading surfaces without lightening app chrome; ZCode quote excerpts
   use their own blue so they stay distinct from body text in both schemes.
+- ZCode code blocks use `#eaeaea` light / `#242424` dark fills plus a hairline
+  around the block-level code box so they stay distinct from the page, while
+  inline code keeps its own chip; in ZCode light the mode-picker descriptions
+  use the look's secondary label step instead of the faint caption step.
 - Installed font names are read locally through the plugin's Host route and
   your choice is stored in this browser's localStorage. Bundled fonts are
   served by the plugin, while open-source look fonts that are not bundled load

@@ -422,7 +422,7 @@
           quote: '#075985',
           success: '#1e8a3e', warn: '#e07b00', error: '#e03131', idle: '#d6d6d6',
           primaryFill: '#000000', onPrimary: '#ffffff',
-          codeBg: '#f2f2f2', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
+          codeBg: '#eaeaea', inlineCodeBg: '#e6e6e6', module: '#f8f8f8',
           sidebarFill: '#f0f0f0',
           syntax: {
             keyword: '#7b5ce5', constant: '#0284c7', string: '#1e8a3e', function: '#2563eb',
@@ -438,7 +438,7 @@
           quote: '#80beff',
           success: '#46bf72', warn: '#ff8a30', error: '#ff5c5c', idle: '#3a3a3a',
           primaryFill: '#ffffff', onPrimary: '#000000',
-          codeBg: '#1b1b1b', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
+          codeBg: '#242424', inlineCodeBg: '#2b2b2b', module: '#1b1b1b',
           sidebarFill: '#161616',
           syntax: {
             keyword: '#a888f2', constant: '#80beff', string: '#87d9a4', function: '#ffb26b',
