@@ -48,7 +48,7 @@ the sidebar terminal remains theirs.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.9
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.10
 ```
 
 Or install the release tarball from
@@ -283,7 +283,14 @@ so the saved appearance survives the split.
   quiet paper look keeps its character.
 - Keeps a code block's fill a visible step away from the page canvas: a look
   whose declared code fill matched its background lost both the block and its
-  hairline border. The step is enforced in `modeTokens`, not per look.
+  hairline border. The step is enforced in `modeTokens`, not per look. ZCode
+  declares its own `#eaeaea` light / `#242424` dark fills and draws a hairline
+  around the block-level `md-code-block` (banner included), so the boundary
+  survives on its lifted `#1b1b1c` dark conversation canvas; inline code keeps
+  its own chip fill and hairline.
+- Promotes the preset picker's row descriptions to the look's secondary label
+  colour in ZCode light, where the caption step was too faint on the menu
+  surface; the caption token stays unchanged everywhere else.
 - Keeps status colours legible at dot size. A status colour also paints 4–6px
   sidebar dots and the approval panel, so `modeTokens` lifts `warn`, `success`
   and `error` above 3:1 along their own hue (blend toward black on light, white

@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.9
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.10
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载的 `.tgz` 路径传给同一条命令。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。
@@ -119,7 +119,8 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.9
 - 把每套外观的精简角色色板（`bg`、`surface`、`ink`、`accent`、可选的独立 `link`、状态色、圆角尺度、阴影风格、字体栈）展开为完整的 `{ light, dark }` token 表，通过 `ctx.theme.overrideTokens('dsh-style-switcher', tokens)` 应用。该表覆盖宿主的皮肤层：别名、`--dsw-specific-*` 填充、菜单表面、圆角、阴影、阴影高度、焦点与 Shiki 语法变量，使菜单、卡片与代码块一起跟随外观，而不是停留在宿主蓝色。
 - 把输入框的 `--dsw-specific-input-major` 固定为按外观明度导出的不透明中性色，让输入框既不被色板染色，也不会透出面板背后的装饰图案。
 - 深色模式下抬升 `ink-3` 与 `caption`，直到它们相对表面达到 4.5:1。若干外观曾把浅色的低强调色阶带进深色配色；浅色模式只执行「不低于宿主」的下限，让安静的纸感外观保留气质。
-- 让代码块填充色与页面画布保持可见的一档差异：若外观声明的代码填充与背景相同，代码块连同细边框都会消失。这一档在 `modeTokens` 中统一强制，不逐套外观处理。
+- 让代码块填充色与页面画布保持可见的一档差异：若外观声明的代码填充与背景相同，代码块连同细边框都会消失。这一档在 `modeTokens` 中统一强制，不逐套外观处理。ZCode 另外声明了浅色 `#eaeaea` / 深色 `#242424` 的填充，并给块级 `md-code-block`（含标题条）加上细边框，使其边界在提亮的 `#1b1b1c` 深色对话画布上仍然可辨；行内代码保留自己的底色与描边。
+- 在 ZCode 浅色下把预设选择器的简介文字提升为外观的次级标签色，因为 caption 色阶在菜单表面上过淡；该 caption token 在其它位置保持不变。
 - 让状态色在小圆点尺寸下依然可读。状态色也用于 4–6px 侧栏圆点与审批面板，因此 `modeTokens` 沿各自色相把 `warn`、`success`、`error` 抬到 3:1 以上（浅色向黑混合、深色向白混合），不让任一色跌破 UI 下限。Open Code 浅色警告与 VS Code 的浅色 `#dcdcaa` 是两套需要修正的配色；后者现使用 VS Code 真实的 `editorWarning` 金色 `#cca700`。
 - 每个槽位通过同一条只读阶梯解析：外观的逐槽字体栈、DSH 当前 **设置 → 通用** 列表、DSH 内置栈；自定义选择是前置到该基础栈，而不是替换它，因此外观字体仍作为自定义字体之后的回退。每套外观分别存储 `ui`、`body`、`heading`、`sessionTitle` 与 `code`，以便给会话标题单独指定字体（GitHub、Claude、ZCode 这样做）。某槽位没有字体时（极简、霓虹、蓝未定义任何字体）直接回落到宿主基线，不凭空发明字体；面板打印的字体链与样式表实际应用的一致。
 - **从不写入 DSH 的字体设置。** 插件曾通过 `ctx.theme.setFontFamily` 把界面、代码与终端槽位镜像进 `ui-theme`，导致面板的「界面」槽位一并改变对话正文。这种耦合已移除：宿主设置是从主题快照读取的基线，所有插件字体都用限定作用域的 CSS 应用。设置一节描述的一次性升级迁移只恢复仍与旧写入完全一致的那些值。
