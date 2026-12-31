@@ -35,6 +35,7 @@ frontmatter 关掉了其中之一。
 | [`ai-estimates/`](../skills/ai-estimates/) | 按「人 + AI 协作」估算工期：AI 生成按 AI 速度算，决策 / 品味 / 审批 / 现实测试按人的速度算，最后给区间并指出主导项。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `ai-estimates`（已做 DSH 适配） | MIT | 反向护栏防止过于乐观的日期承诺、固定的输出形状并带一个示例、双语描述用于路由。 |
 | [`deanchor/`](../skills/deanchor/) | 把示例 / 模板当作意图证据而不是抄写对象：提炼共有的意图、约束与品味，再产出同一层级但原创的结果。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deanchor`（已做 DSH 适配） | MIT | 可判定的三段式自检、覆盖「样例已在会话里」的触发条件、「模板是格式约束」规则，以及双语描述。 |
 | [`handoff-review/`](../skills/handoff-review/) | 由当前智能体驱动的交接评审：在会话里写交接，启动只读 reviewer 子智能体，逐条带证据权衡、做最小修复，再把同一个 reviewer 送去下一轮（默认 2 轮，硬上限 3）。 | OpenChamber `/handoff-review` magic prompts（`session.review*`） | MIT（提示词改编） | 用技能路线替代自动双会话插件：`subagent` + `send_message` 取代创建会话、文件协议与自动往返；无命令、无文件、不提交。 |
+| [`write-plugin-docs/`](../skills/write-plugin-docs/) | 编写或审查 DSH 插件文档：双语 `meta.description`、Detail（Overview）页、中英文 README、16:9 Overview 图与包元数据。 | 自写（DSH 原生） | MIT（本仓库） | 区分 DSH 0.4.0-rc.2 的实际行为与技能默认写法，按每个 locale 声明的 `meta.detail` 解析实际文档，并附带零依赖校验脚本（`scripts/check-dsh-plugin-docs.mjs`）。 |
 
 ## 说明
 

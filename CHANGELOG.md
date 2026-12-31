@@ -35,6 +35,10 @@ Not in any `v*` tag yet.
 | --- | --- | --- | --- |
 | `dsh-style-switcher` | 1.19.10 | 1.19.9 → **1.19.10** | 1. Gave ZCode code blocks clearly separated fills in both schemes (`#eaeaea` light / `#242424` dark) and a hairline around the block-level code box, leaving inline code's own chip untouched. 2. Promoted the preset picker's mode descriptions to the secondary label colour in ZCode light so they stay readable on the menu surface. |
 
+### Skills
+
+- `write-plugin-docs` — added a DSH-oriented plugin documentation skill covering bilingual descriptions, Detail (Overview) pages, README pairs, 16:9 Overview images, and package metadata, with a zero-dependency validator.
+
 ## v0.8.2 — 2026-12-31
 
 This release adds the bilingual three-layer documentation to all twelve
