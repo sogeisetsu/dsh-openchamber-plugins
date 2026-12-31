@@ -65,5 +65,6 @@ enough to explain the loss.
 
 - [`dsh-calling-a-model-from-a-plugin.md`](dsh-calling-a-model-from-a-plugin.md) —
   the plugin whose install triggered this.
-- [`../AGENTS.md`](../AGENTS.md) (*Install model*) — the development-versus-release
-  install rule this incident belongs to.
+- [delivery.md](../.dsh/skills/dsh-plugin-authoring/references/delivery.md)
+  (*Install model*) — the development-versus-release install rule this incident
+  belongs to.

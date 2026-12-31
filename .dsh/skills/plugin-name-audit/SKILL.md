@@ -119,7 +119,7 @@ Never call a name unique. Say no collision was found on the searched sources.
 
 Renaming a bundle is a multi-file change: do the whole list or none. Run it as
 its own slice on a branch, and reinstall as a *packed* artifact afterwards (see
-`AGENTS.md` → *Install model*).
+`.dsh/skills/dsh-plugin-authoring/references/delivery.md` → *Install model*).
 
 1. `plugins/<old>/package.json` → `name`, and bump `version`.
 2. Directory `plugins/<old>/` → `plugins/<new>/`.

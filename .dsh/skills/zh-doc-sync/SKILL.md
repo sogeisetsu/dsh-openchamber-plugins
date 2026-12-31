@@ -72,6 +72,8 @@ Do not use it to translate unrelated files, plugins, or todo entries.
 
 - `ZH/` links use a `../` prefix (e.g. `../plugins/...`); the checker normalizes
   it, so the English and Chinese link targets must match after normalization.
+- The checker's `PAIRS` list is the source of truth for translated pairs; a
+  new committed translation needs a matching entry there.
 - Keep a language-switch line at the top of `ZH/README-zh.md`
   (`[English](../README.md) | 中文`). The checker treats the two README/AGENTS
   targets as the same language-pair target.
