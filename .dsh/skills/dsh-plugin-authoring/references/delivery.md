@@ -52,7 +52,10 @@ installs re-read its `file:` path (deletion → `ENOENT`); restore it or
   compatibility update, a shared UI rule, etc.), do not repeat it on every
   bundle line; describe it once in a separate shared-changes subsection below
   the bundle lines (for example `Shared changes` / `共同更新`), keeping the
-  same English-then-Chinese bilingual pairing.
+  same English-then-Chinese bilingual pairing. Before publishing, scan the
+  drafted notes: if the same sentence or the same meaning appears on two or
+  more bundle lines, move it to the shared-changes subsection. Apply the same
+  scan to the CHANGELOG bundle table.
 - [`CHANGELOG.md`](../../../../CHANGELOG.md): committed index, one entry per
   `v*` (date, one-line theme, bundle versions from tag, changed user-level
   skills under `skills/`); from `v0.8.1` each release entry has a **Skills**
