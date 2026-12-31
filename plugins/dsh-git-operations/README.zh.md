@@ -104,7 +104,7 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args` / `queries` 调用传 `compact: false` / `compact: true`。`chain` 忽略 `compact`。
 
-spill 文件默认保留 **8 天（192 小时）**，覆盖 `git-usage-report` 默认的 168 小时统计窗口并留出 24 小时余量；可用 `compactSpillRetentionHours`（1–720）调整。清理是惰性的：在之后的某次 spill 写入前（每小时至多一次）执行，先删除已过期文件，再在写入会超过总量上限（`compactSpillTotalBytes`，默认 64 MiB）时按最旧优先驱逐。原始输出超过单文件上限（`compactSpillMaxBytes`，默认且最大 4 MiB，即分析器可读 spill 的上限）时不进行压缩，直接返回原始输出，不丢正文。
+spill 文件默认保留 **8 天（192 小时）**，覆盖 `git-usage-report` 默认的 168 小时统计窗口并留出 24 小时余量；可用 `compactSpillRetentionHours`（1–720）调整。清理是惰性的：已过期文件每小时至多在 spill 写入前删除一次，而总量上限（`compactSpillTotalBytes`，默认 64 MiB）在每次 spill 写入时都会执行——若新写入会超过上限，按最旧优先驱逐。原始输出超过单文件上限（`compactSpillMaxBytes`，默认且最大 4 MiB，即分析器可读 spill 的上限）时不进行压缩，直接返回原始输出，不丢正文。
 
 ### Windows 工作区写入标签修复
 
@@ -201,7 +201,7 @@ Host（中完整性）在任意仓库之外对目标 HTTPS 主机执行 `git cre
 node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ```
 
-报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩。报告头部写明当前生效的 spill 保留期与容量上限；压缩章节开头写明当前生效的 `compactOutput` 值、来源（显式 `--compact-output`、所选 profile 的 `cordis.patch.yml` `git-tool` 行，或插件默认）以及该值的效果，随后给出可压缩调用计数（只统计成功、且至少包含一条 `status` / `log` / `diff` / `show` 命令的 `args` / `queries` 调用）、实际观测到的压缩标记，以及基于可读 spill 原文估算的 token 节省（ASCII 约 4 字符/token，非 ASCII 约 1 字符/token，只是粗略估算）。缺失、过期或因总量上限被驱逐、超大或非法的 spill 会被跳过并如实报告，不会当成 0 补数。无法自动判定 profile 或取值时，可传 `--profile <name>`、`--compact-output true|false` 或 `--spill-retention-hours <n>`。
+报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩。报告头部写明当前生效的 spill 保留期与容量上限；压缩章节开头写明当前生效的 `compactOutput` 值、来源（显式 `--compact-output`、所选 profile 的 `cordis.patch.yml` `git-tool` 行，或插件默认）以及该值的效果，随后给出可压缩调用计数（只统计成功、且至少包含一条 `status` / `log` / `diff` / `show` 命令的 `args` / `queries` 调用）、实际观测到的压缩标记，以及基于可读 spill 原文估算的 token 节省（ASCII 约 4 字符/token，非 ASCII 约 1 字符/token，只是粗略估算）。缺失、过期或因总量上限被驱逐、超大、非法或不在临时目录内的 spill 会被跳过并如实报告，不会当成 0 补数。无法自动判定 profile 或取值时，可传 `--profile <name>`、`--compact-output true|false` 或 `--spill-retention-hours <n>`。
 
 | 项 | 位置 |
 |---|---|
