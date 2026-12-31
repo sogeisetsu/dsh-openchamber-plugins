@@ -28,9 +28,11 @@ Do not use it for ordinary plugin feature work with no DSH version change.
   the relevant guide. The `v<T>` section describes changes from `vT` to its
   successor.
 - **Installed docs and source:** `<DSH install>/docs/tool-catalog.md`,
-  package READMEs, and `src/`. Shell `grep`/`glob` may not traverse
-  `app.asar`; use the file read tools or the running Node/Electron runtime for
-  bounded searches.
+  package READMEs, and `src/`. Paths inside `app.asar` are not readable by
+  `read`, `grep`, or `glob`; first read or extract only the named entries you
+  need into a temporary directory (see the zero-dependency asar reader in
+  `plugins/dsh-style-switcher/scripts/gen-default-tokens.mjs`), search that
+  copy, and delete the scratch copy afterwards.
 - **Project guidance:** `AGENTS.md`, `README.md`, `CHANGELOG.md`, and
   `.dsh/skills/zh-doc-sync/SKILL.md`.
 
