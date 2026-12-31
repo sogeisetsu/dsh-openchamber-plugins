@@ -29,7 +29,11 @@ export function validateArgs(value, limits = {}) {
     }
   } else if (hasQueries) {
     if (!Array.isArray(value.queries) || value.queries.length < 1 || value.queries.length > batchMax) {
-      throw new Error(`invalid arguments: queries must be an array of 1 to ${batchMax} arrays`)
+      const count = Array.isArray(value.queries) ? value.queries.length : 0
+      const split = count > batchMax
+        ? `; split the ${count} queries into ${Math.ceil(count / batchMax)} calls of at most ${batchMax}`
+        : ''
+      throw new Error(`invalid arguments: queries must be an array of 1 to ${batchMax} arrays${split}`)
     }
     for (const query of value.queries) {
       if (!Array.isArray(query) || query.length === 0 || !query.every((item) => typeof item === 'string')) {
@@ -47,7 +51,11 @@ export function validateArgs(value, limits = {}) {
     }
   } else {
     if (!Array.isArray(value.chain) || value.chain.length < 1 || value.chain.length > chainMax) {
-      throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays`)
+      const count = Array.isArray(value.chain) ? value.chain.length : 0
+      const split = count > chainMax
+        ? `; split the ${count} links into chains of at most ${chainMax} links, keeping any push last in a chain that also has a local write`
+        : ''
+      throw new Error(`invalid arguments: chain must be an array of 1 to ${chainMax} arrays${split}`)
     }
     value.chain.forEach((link, index) => {
       if (!Array.isArray(link) || link.length === 0 || !link.every((item) => typeof item === 'string')) {

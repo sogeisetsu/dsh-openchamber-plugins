@@ -34,6 +34,7 @@ Not in any `v*` tag yet.
 | Bundle | Version | Change | Overall update content |
 | --- | --- | --- | --- |
 | `dsh-style-switcher` | 1.19.10 | 1.19.9 → **1.19.10** | 1. Gave ZCode code blocks clearly separated fills in both schemes (`#eaeaea` light / `#242424` dark) and a hairline around the block-level code box, leaving inline code's own chip untouched. 2. Promoted the preset picker's mode descriptions to the secondary label colour in ZCode light so they stay readable on the menu surface. |
+| `dsh-git-operations` | 2.11.0 | 2.10.2 → **2.11.0** | 1. Made compaction spill retention configurable (default 192 hours / 8 days, covering the usage report's default 168-hour window with a 24-hour margin) with per-file (4 MiB) and total (64 MiB) caps; oversized originals are returned raw, expired-file deletion stays lazy (at most hourly), and the total cap is enforced on every spill write. 2. The `git-usage-report` analyzer now resolves and shows the effective spill retention and caps, accepts `--spill-retention-hours`, and lists unreadable spill causes (missing, expired or capacity-evicted, oversized, invalid, or outside the temp directory) without guessing. 3. Raised the default `batchMax` from 4 to 8 and appended concrete split guidance to over-limit `queries` / `chain` rejections. |
 
 ### Skills
 

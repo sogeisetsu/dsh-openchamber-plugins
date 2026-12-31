@@ -14,7 +14,7 @@
 
 它仍然在**同一个工作区沙箱**内运行 Git，不把本地写操作搬到 Host 进程；Host 只通过下文的预配置/修复路径修改沙箱授权本身需要的权限（`workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.10.2**（见 [CHANGELOG.md](CHANGELOG.md)）。
+当前版本：**2.11.0**（见 [CHANGELOG.md](CHANGELOG.md)）。
 本包含三个插件行：`git` 工具本身、随包提供的 **`git-usage-report` 技能**，以及随包提供的 **`windows-workspace-write-repair` 技能**（见下文随包技能各节）。三者可单独开关。
 
 ## 目录
@@ -41,7 +41,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-git-operations@2.10.2
+dsh plugin --profile <profile> add dsh-git-operations@2.11.0
 ```
 
 通过 **插件** 页面安装，或用 `plugin_manager install_bundle` 指向本目录或打包后的 tarball。它通过顶层 `engines.dsh` 声明 `DSH ^0.4.0-rc.1`（0.4.x 系列）为兼容基线（DSH 0.4.0-rc.1 会在安装或激活插件时校验该字段）。bundle 会插入三行（`git-tool`、`git-usage-report` 与 `windows-workspace-write-repair`），可分别开关。
@@ -59,7 +59,7 @@ dsh plugin --profile <profile> add dsh-git-operations@2.10.2
 | 字段 | 含义 |
 |---|---|
 | `args` | 一条 Git 命令，字符串数组，例如 `["status", "--short"]`；默认方式。Windows 上可用时走直接 argv 快速路径。 |
-| `queries` | 最多 `batchMax`（默认 4，可配置 1–8）条互相独立的只读命令，放在**同一次** shell 进程里。Windows 任意权限模式可用；与 `args` / `chain` 互斥；不接受 stdin。 |
+| `queries` | 最多 `batchMax`（默认 8，可配置 1–8）条互相独立的只读命令，放在**同一次** shell 进程里。Windows 任意权限模式可用；与 `args` / `chain` 互斥；不接受 stdin。 |
 | `chain` | 最多 `chainMax`（默认 8，可配置 1–8）条有依赖的本地写命令，**第一条失败就停**；末尾可选一条 `push`，仅当所有本地命令都成功后才执行。Windows 任意权限模式可用；与 `args` / `queries` 互斥；不接受 stdin。 |
 | `pushProxy` | `chain` 末条为 `push` 时可选的字符串：只用于该次链尾 push 的代理地址（例如 `"http://127.0.0.1:7890"`），以 `-c http.proxy=…` 形式应用，不写入 Git 配置。仅当 chain 以尾 push 结尾时允许；链的分段标签仍显示调用方传入的 push 参数，不回显代理地址。 |
 | `cwd` | 工作目录，默认会话工作区；沙箱受限时必须位于工作区内。 |
@@ -104,6 +104,8 @@ Windows 上，`args`、`queries`、`chain` 本地段以及 `chain` 末尾的 `pu
 
 可用插件配置 `compactOutput: false` 全局关闭，或对单次 `args` / `queries` 调用传 `compact: false` / `compact: true`。`chain` 忽略 `compact`。
 
+spill 文件默认保留 **8 天（192 小时）**，覆盖 `git-usage-report` 默认的 168 小时统计窗口并留出 24 小时余量；可用 `compactSpillRetentionHours`（1–720）调整。清理是惰性的：已过期文件每小时至多在 spill 写入前删除一次，而总量上限（`compactSpillTotalBytes`，默认 64 MiB）在每次 spill 写入时都会执行——若新写入会超过上限，按最旧优先驱逐。原始输出超过单文件上限（`compactSpillMaxBytes`，默认且最大 4 MiB，即分析器可读 spill 的上限）时不进行压缩，直接返回原始输出，不丢正文。
+
 ### Windows 工作区写入标签修复
 
 在 Windows 的 `workspace-write` 模式下，已有工作区文件可能缺少沙箱需要的低完整性标签，导致替换失败并报 `unable to unlink old ...: Invalid argument` 或写入 `Permission denied`。插件配置 `workspaceLabelRepair` 控制 `git` 工具的应对方式：
@@ -144,7 +146,10 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 插件配置（写在 bundle 的 `cordis.patch.yml` 或部署覆盖中）控制批处理、压缩、Windows 修复与代理发现：
 
 - `compactOutput`（默认 `true`）：全局开关，决定是否压缩 `args` / `queries` 里的 `status` / `log` / `diff` / `show`；单次调用可用 `compact: true` / `compact: false` 覆盖。
-- `batchMax`（默认 4，可配置 1–8）与 `chainMax`（默认 8，可配置 1–8）：`queries` 与 `chain` 的命令上限；无效值回退到各自默认值。
+- `compactSpillRetentionHours`（默认 192，可配置 1–720）：压缩 spill 文件在被清理删除前保留的小时数。
+- `compactSpillMaxBytes`（默认 4 MiB，可配置 64 KiB–4 MiB）：允许压缩并写入 spill 的原始输出大小上限；超过上限的原始输出直接返回。
+- `compactSpillTotalBytes`（默认 64 MiB，可配置 1 MiB–1 GiB，且不低于单文件上限）：spill 文件的总量预算；清理时若新写入会超过该上限，按最旧优先驱逐。
+- `batchMax`（默认 8，可配置 1–8）与 `chainMax`（默认 8，可配置 1–8）：`queries` 与 `chain` 的命令上限；无效值回退到各自默认值。
 - `workspaceProvisioning`（默认 `"auto"`，或 `"off"`）：工作区根目录与 linked-worktree Git 目录的 Windows 沙箱访问预配置。
 - `workspaceLabelRepair`（默认 `"detect"`，或 `"auto"`、`"off"`）：Windows 工作区 Low 标签提示、在会修改工作区的命令前自动修复，或两者都关闭。
 - `fallbackProxy`（插件配置）、`DSH_GIT_FALLBACK_PROXY`、`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`、Windows 上已启用的当前用户 WinINet 代理，以及 `systemProxy`（设为 `false` 可跳过环境变量/WinINet 探测）：仅在网络失败时按需发现代理，不写入 Git 配置。
@@ -159,7 +164,7 @@ helper（`assets/windows-sandbox-access.ps1`，Windows PowerShell/.NET，无外�
 - 不带显式远端的 `push` / `pull` 使用当前分支的上游远端名，由 Host 先解析。
 - `queries` 只接受 `status`、`log`、`diff`、`show`、`branch`、`remote`、`tag`、`stash`、`rev-list`、`rev-parse`、`worktree`、`config`、`ls-files`、`check-ignore`、`merge-base`、`for-each-ref`、`ls-tree`、`show-ref`、`describe`、`shortlog`、`name-rev`、`blame`、`symbolic-ref`、`reflog` 和 `cat-file` 的只读形态。写/编辑/网络模式、stdin 以及会读取仓库外文件的选项会被拒绝；`tag` / `stash` / `worktree` / `branch` 仅允许读取/列表形式（`branch` 的列表过滤参数 `--merged`、`--no-merged`、`--contains`、`--points-at` 可带提交/对象值，写成 `--flag=<value>` 或紧跟在后的参数均可），`config` 必须带显式读标志。
 - `chain` 只接受本地写命令——`add`、`commit`、`switch`、`checkout`、`merge`、`mv`、`rm`、`apply`、`restore`、`tag`（仅创建）、`stash push`/`pop`/`apply` 和 `branch -d`/`--delete`——外加至多一条末尾 `push`（占用 `chainMax` 名额）。标签签名/删除、`branch -D`/`--force`、交互式编辑器、`commit --no-verify`、全局选项、其他网络命令以及工作区外路径都会被拒绝。末尾 `push` 支持单次 `pushProxy` 字段（不写入 Git 配置），并且和独立 `push` 一样，在瞬时网络失败且有可用代理时自动重试一次，破坏性 push 除外；重试最多让本次调用多花一次尝试的时间，跳过破坏性重试不增加时间。**Git 没有事务**：本地步骤失败后已成功的步骤不会回滚，请自行检查暂存区和工作区；末尾 `push` 仍失败或超时同样计入失败，但本地步骤已经生效且远端状态未确认，重试前应先只读检查远端引用（例如 `["ls-remote","origin"]`）；若 push 根本没有启动，远端未改变。
-- `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 上限默认 4，`chain` 默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
+- `queries` 与 `chain` 在 Windows 任意会话可用，不接受 stdin；非 Windows 用 `args`。`queries` 与 `chain` 上限均默认 8；两者均可通过 `batchMax` / `chainMax` 设为 1–8，无效值回退到各自默认值。完全权限下 `chain` 的路径按当前仓库目录校验，而不是按会话工作区。
 - Windows 上直接 argv 快速路径适用于存在可选 `sandbox` 与 `subprocess` 服务的 `args`、`queries`、`chain` 本地段和 `chain` 末尾 `push`；否则使用 `ctx.shell` 与 marker 协议。`queries` 与 `chain` 本地段按序直接运行每条命令，且不携带凭据环境。大仓库 clone 需要显式传入 `timeoutMs`；工具不会把 Git 放到后台运行。
 - 网络、403、认证失败与部分成功提示在任意权限模式追加；沙箱专属提示仍只限受限 Windows 会话。失败提示只根据失败的命令结果生成，成功输出里看起来像报错的文本（例如 `git diff` / `log` / `show` 的内容）不会追加提示；重试成功与部分成功说明除外。`ls-remote` / `fetch` 的网络重试在任意权限模式生效，重试说明按最终结果状态生成；独立 `push` 和 `chain` 末尾 `push` 在瞬时网络失败且有可用代理时自动重试一次（显式 `-c http.proxy=...` / `pushProxy` 复用一次，否则使用配置或探测到的代理），破坏性 push 除外（不重试、输出 `[push-retry-skipped: …]` 且不探测代理），`clone` 永不自动重试，网络命令超时也会给出代理提示。`queries` / `chain` 批处理在任意 Windows 会话可用。
 
@@ -196,7 +201,7 @@ Host（中完整性）在任意仓库之外对目标 HTTPS 主机执行 `git cre
 node "<基础目录>/analyze-git-usage.mjs" --hours 24
 ```
 
-报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩。其压缩章节开头写明当前生效的 `compactOutput` 值、来源（显式 `--compact-output`、所选 profile 的 `cordis.patch.yml` `git-tool` 行，或插件默认）以及该值的效果，随后给出可压缩调用计数（只统计成功、且至少包含一条 `status` / `log` / `diff` / `show` 命令的 `args` / `queries` 调用）、实际观测到的压缩标记，以及基于可读 spill 原文估算的 token 节省（ASCII 约 4 字符/token，非 ASCII 约 1 字符/token，只是粗略估算）。缺失、过期或非法的 spill 会被跳过并如实报告，不会当成 0 补数。无法自动判定 profile 或取值时，可传 `--profile <name>` 或 `--compact-output true|false`。
+报告包含：调用总量、`args` / `queries` / `chain` 占比、命令分布、按真实错误文本聚合的失败、往返耗时、批量采用情况（包括末尾带 `push` 的链），以及输出压缩。报告头部写明当前生效的 spill 保留期与容量上限；压缩章节开头写明当前生效的 `compactOutput` 值、来源（显式 `--compact-output`、所选 profile 的 `cordis.patch.yml` `git-tool` 行，或插件默认）以及该值的效果，随后给出可压缩调用计数（只统计成功、且至少包含一条 `status` / `log` / `diff` / `show` 命令的 `args` / `queries` 调用）、实际观测到的压缩标记，以及基于可读 spill 原文估算的 token 节省（ASCII 约 4 字符/token，非 ASCII 约 1 字符/token，只是粗略估算）。缺失、过期或因总量上限被驱逐、超大、非法或不在临时目录内的 spill 会被跳过并如实报告，不会当成 0 补数。无法自动判定 profile 或取值时，可传 `--profile <name>`、`--compact-output true|false` 或 `--spill-retention-hours <n>`。
 
 | 项 | 位置 |
 |---|---|
@@ -204,7 +209,7 @@ node "<基础目录>/analyze-git-usage.mjs" --hours 24
 | 分析脚本 | `assets/analyze-git-usage.mjs`（无第三方依赖，zstd 需要 Node 22.15+） |
 | 提供者 | `git-usage-report-skill.js` — 通过 `ctx.skills.registerProvider()` 注册 |
 
-- **压缩设置解析**：压缩章节按 `--compact-output` > 所选 profile 的 `cordis.patch.yml` 中 `git-tool` / `include: git-tool` 行 > 插件默认 `true` 的顺序解析当前 `compactOutput`（profile 选择顺序：`--profile` > `$DSH_PROFILE` > 唯一 profile 目录）。无法确定时（多个 profile、`--patch` overlay、bundle 层覆盖，或带锚点/标签/流式 YAML）会明确写“未确认”，此时可传 `--compact-output true|false` 提供观测到的有效值。脚本不读取 bundle 层，也不读取调用发生时的历史配置，因此省略 `compact` 的行按当前设置标注，实际压缩次数则从结果标记中读取。
+- **压缩设置解析**：报告按 `--compact-output` > 所选 profile 的 `cordis.patch.yml` 中 `git-tool` / `include: git-tool` 行 > 插件默认 `true` 解析 `compactOutput`，并按 `--spill-retention-hours` > 同一行 > 插件默认（保留 192h、单文件 4 MiB、总量 64 MiB）解析 spill 保留期与容量上限；profile 选择顺序为 `--profile` > `$DSH_PROFILE` > 唯一 profile 目录。无法确定时（多个 profile、`--patch` overlay、bundle 层覆盖，或带锚点/标签/流式 YAML）会明确写“未确认”，此时可传 `--compact-output true|false` 或 `--spill-retention-hours <n>` 提供观测到的有效值。脚本不读取 bundle 层，也不读取调用发生时的历史配置，因此省略 `compact` 的行按当前设置标注，实际压缩次数则从结果标记中读取。
 - **只读**：脚本只打开 `~/.dsh/sessions`，不写入、不删除。报告会包含工作区路径，对外分享前请先删减。
 - **独立插件行**：关掉 `git-usage-report` 不影响 `git` 工具；没有 skills 服务的 profile 仍能使用工具。
 - **依赖档案格式**：解析基于当前的 `session.v4.jsonl.zstd` 结构；DSH 若改格式，脚本会报 0 次调用而不是猜测。

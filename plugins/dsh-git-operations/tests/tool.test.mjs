@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   apply,
   analyzePushArgs,
@@ -59,6 +63,7 @@ import {
   parseCompactedOutputMarker,
   parseHttpsUrl,
   parseWindowsProxyServer,
+  pruneCompactSpills,
   PUSH_RETRY_MARKER,
   PUSH_RETRY_SKIPPED_MARKER,
   pickHttpsUrl,
@@ -67,9 +72,11 @@ import {
   quotePowerShell,
   redactRemoteUrls,
   remoteUrlCommand,
+  renderDirectBatchResult,
   renderGitResult,
   renderPushAttempts,
   resolveBatchLimits,
+  resolveCompactSpillPolicy,
   resolveHttpsRemote,
   resolveSystemProxy,
   resolveWorkspaceLabelRepair,
@@ -1245,7 +1252,7 @@ if (process.platform === 'win32') {
 
   test('buildBatchCommand rejects non-win32 and oversized batches', () => {
     assert.throws(() => buildBatchCommand('linux', [['status']]), /win32/)
-    assert.throws(() => buildBatchCommand('win32', new Array(BATCH_MAX + 1).fill(['status'])), /1 to 4/)
+    assert.throws(() => buildBatchCommand('win32', new Array(BATCH_MAX + 1).fill(['status'])), /1 to 8/)
   })
 
   const batchResult = (nonce) => ({
@@ -1383,7 +1390,10 @@ if (process.platform === 'win32') {
     validateArgs({ queries: [['status'], ['log', '-3']] })
     assert.throws(() => validateArgs({}), /exactly one/)
     assert.throws(() => validateArgs({ args: ['status'], queries: [['status']] }), /exactly one/)
-    assert.throws(() => validateArgs({ queries: new Array(5).fill(['status']) }), /1 to 4/)
+    assert.throws(
+      () => validateArgs({ queries: new Array(BATCH_MAX + 1).fill(['status']) }),
+      /queries must be an array of 1 to 8 arrays; split the 9 queries into 2 calls of at most 8/,
+    )
     assert.throws(() => validateArgs({ queries: [[]] }), /non-empty array/)
     assert.throws(() => validateArgs({ queries: [['push']] }), /not an allowed/)
     assert.throws(() => validateArgs({ queries: [['status']], stdin: 'x' }), /stdin/)
@@ -1558,7 +1568,7 @@ if (process.platform === 'win32') {
     validateArgs({ chain: new Array(CHAIN_MAX).fill(['add', 'x']) })
     assert.throws(
       () => validateArgs({ chain: new Array(CHAIN_MAX + 1).fill(['add', 'x']) }),
-      /1 to 8/,
+      /chain must be an array of 1 to 8 arrays; split the 9 links into chains of at most 8 links, keeping any push last in a chain that also has a local write/,
     )
     assert.throws(() => validateArgs({ chain: [['push']] }), /only a final push/)
     assert.throws(() => validateArgs({ chain, stdin: 'x' }), /stdin/)
@@ -2203,12 +2213,12 @@ test('isAllowedChainCommand accepts only safe branch deletion in chain', () => {
 })
 
 test('resolveBatchLimits defaults, clamps, and ignores invalid values', () => {
-  assert.deepEqual(resolveBatchLimits(), { batchMax: 4, chainMax: 8 })
-  assert.deepEqual(resolveBatchLimits({}), { batchMax: 4, chainMax: 8 })
+  assert.deepEqual(resolveBatchLimits(), { batchMax: 8, chainMax: 8 })
+  assert.deepEqual(resolveBatchLimits({}), { batchMax: 8, chainMax: 8 })
   assert.deepEqual(resolveBatchLimits({ batchMax: 6, chainMax: 8 }), { batchMax: 6, chainMax: 8 })
   assert.deepEqual(resolveBatchLimits({ batchMax: 99, chainMax: 0 }), { batchMax: BATCH_LIMIT_MAX, chainMax: 1 })
   assert.deepEqual(resolveBatchLimits({ batchMax: '6', chainMax: 'nope' }), { batchMax: 6, chainMax: 8 })
-  assert.deepEqual(resolveBatchLimits({ batchMax: 2.5, chainMax: -1 }), { batchMax: 4, chainMax: 1 })
+  assert.deepEqual(resolveBatchLimits({ batchMax: 2.5, chainMax: -1 }), { batchMax: 8, chainMax: 1 })
 })
 
 test('validateArgs and batch builders honour configured limits', () => {
@@ -2507,6 +2517,226 @@ test('writeCompactSpill uses a private per-file temp path', () => {
   }
 })
 
+test('resolveCompactSpillPolicy applies defaults, clamps, and ignores invalid values', () => {
+  const defaults = {
+    retentionHours: 192,
+    retentionMs: 192 * 3600_000,
+    maxBytes: 4 * 1024 * 1024,
+    totalBytes: 64 * 1024 * 1024,
+  }
+  assert.deepEqual(resolveCompactSpillPolicy(), defaults)
+  assert.deepEqual(resolveCompactSpillPolicy({}), defaults)
+  assert.deepEqual(
+    resolveCompactSpillPolicy({
+      compactSpillRetentionHours: '24',
+      compactSpillMaxBytes: 1024 * 1024,
+      compactSpillTotalBytes: 8 * 1024 * 1024,
+    }),
+    { retentionHours: 24, retentionMs: 24 * 3600_000, maxBytes: 1024 * 1024, totalBytes: 8 * 1024 * 1024 },
+  )
+  assert.deepEqual(
+    resolveCompactSpillPolicy({
+      compactSpillRetentionHours: 0,
+      compactSpillMaxBytes: 999 * 1024 * 1024,
+      compactSpillTotalBytes: 100,
+    }),
+    { retentionHours: 1, retentionMs: 3600_000, maxBytes: 4 * 1024 * 1024, totalBytes: 4 * 1024 * 1024 },
+  )
+  assert.deepEqual(
+    resolveCompactSpillPolicy({
+      compactSpillRetentionHours: 'nope',
+      compactSpillMaxBytes: 'nope',
+      compactSpillTotalBytes: 'nope',
+    }),
+    defaults,
+  )
+  assert.deepEqual(
+    resolveCompactSpillPolicy({
+      compactSpillRetentionHours: true,
+      compactSpillMaxBytes: false,
+      compactSpillTotalBytes: true,
+    }),
+    defaults,
+  )
+})
+
+test('pruneCompactSpills removes expired spills, then evicts the oldest files for the total cap', () => {
+  const hour = 3600_000
+  const now = Date.now()
+  const ageDir = mkdtempSync(join(tmpdir(), 'git-compact-age-'))
+  const capDir = mkdtempSync(join(tmpdir(), 'git-compact-cap-'))
+  try {
+    const writeAged = (dir, name, bytes, ageMs) => {
+      const file = join(dir, name)
+      writeFileSync(file, 'x'.repeat(bytes))
+      utimesSync(file, new Date(now - ageMs), new Date(now - ageMs))
+      return file
+    }
+    const expired = writeAged(ageDir, 'dsh-git-compact-expired.txt', 10, 193 * hour)
+    const boundary = writeAged(ageDir, 'dsh-git-compact-boundary.txt', 10, 191 * hour)
+    const fresh = writeAged(ageDir, 'dsh-git-compact-fresh.txt', 10, 1 * hour)
+    writeFileSync(join(ageDir, 'other.txt'), 'not a spill')
+    assert.deepEqual(
+      pruneCompactSpills({ policy: resolveCompactSpillPolicy(), dir: ageDir, now, incomingBytes: 0 }),
+      { removedExpired: 1, removedForCapacity: 0 },
+    )
+    assert.equal(existsSync(expired), false)
+    assert.equal(existsSync(boundary), true)
+    assert.equal(existsSync(fresh), true)
+    assert.equal(existsSync(join(ageDir, 'other.txt')), true)
+
+    const oldest = writeAged(capDir, 'dsh-git-compact-oldest.txt', 10, 3 * hour)
+    const middle = writeAged(capDir, 'dsh-git-compact-middle.txt', 10, 2 * hour)
+    const newest = writeAged(capDir, 'dsh-git-compact-newest.txt', 10, 1 * hour)
+    assert.deepEqual(
+      pruneCompactSpills({
+        policy: { retentionMs: 192 * hour, maxBytes: 10, totalBytes: 25 },
+        dir: capDir,
+        now,
+        incomingBytes: 5,
+      }),
+      { removedExpired: 0, removedForCapacity: 1 },
+    )
+    assert.equal(existsSync(oldest), false)
+    assert.equal(existsSync(middle), true)
+    assert.equal(existsSync(newest), true)
+  } finally {
+    rmSync(ageDir, { recursive: true, force: true })
+    rmSync(capDir, { recursive: true, force: true })
+  }
+})
+
+test('writeCompactSpill honours the spill policy directory and prunes expired files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'git-compact-write-'))
+  try {
+    const now = Date.now()
+    const expired = join(dir, 'dsh-git-compact-expired.txt')
+    writeFileSync(expired, 'old')
+    utimesSync(expired, new Date(now - 193 * 3600_000), new Date(now - 193 * 3600_000))
+    const spillPath = writeCompactSpill('raw output https://u:secret@example.com/x', {
+      dir,
+      now,
+      forcePrune: true,
+      policy: resolveCompactSpillPolicy(),
+    })
+    try {
+      assert.ok(spillPath.startsWith(dir))
+      assert.equal(existsSync(expired), false)
+      assert.equal(readFileSync(spillPath, 'utf8'), 'raw output https://***@example.com/x')
+    } finally {
+      rmSync(spillPath, { force: true })
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('writeCompactSpill enforces the total cap on every write while expired cleanup stays hourly', () => {
+  const hour = 3600_000
+  const now = Date.now()
+  const throttleDir = mkdtempSync(join(tmpdir(), 'git-compact-throttle-'))
+  const capDir = mkdtempSync(join(tmpdir(), 'git-compact-capwrite-'))
+  try {
+    const throttlePolicy = { retentionMs: 192 * hour, maxBytes: 100, totalBytes: 1000 }
+    const expired = join(throttleDir, 'dsh-git-compact-expired.txt')
+    writeFileSync(expired, 'old')
+    utimesSync(expired, new Date(now - 193 * hour), new Date(now - 193 * hour))
+    writeCompactSpill('a'.repeat(100), {
+      dir: throttleDir, now, policy: throttlePolicy, forcePrune: true,
+    })
+    assert.equal(existsSync(expired), false)
+    const laterExpired = join(throttleDir, 'dsh-git-compact-expired-later.txt')
+    writeFileSync(laterExpired, 'old')
+    utimesSync(laterExpired, new Date(now - 193 * hour), new Date(now - 193 * hour))
+    const throttled = writeCompactSpill('b'.repeat(100), {
+      dir: throttleDir, now: now + 1000, policy: throttlePolicy,
+    })
+    assert.equal(existsSync(laterExpired), true)
+    assert.equal(existsSync(throttled), true)
+
+    const capPolicy = { retentionMs: 192 * hour, maxBytes: 100, totalBytes: 150 }
+    const first = writeCompactSpill('c'.repeat(100), {
+      dir: capDir, now, policy: capPolicy, forcePrune: true,
+    })
+    const second = writeCompactSpill('d'.repeat(100), {
+      dir: capDir, now: now + 1000, policy: capPolicy,
+    })
+    assert.equal(existsSync(first), false)
+    assert.equal(existsSync(second), true)
+  } finally {
+    rmSync(throttleDir, { recursive: true, force: true })
+    rmSync(capDir, { recursive: true, force: true })
+  }
+})
+
+test('renderDirectBatchResult keeps the compaction marker for directly executed queries', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'git-compact-direct-'))
+  try {
+    const results = [{
+      exitCode: 0,
+      stdout: { text: verboseLog(1) },
+      stderr: { text: '' },
+    }]
+    const text = renderDirectBatchResult(results, [['log', '-5']], {
+      platform: 'win32', kind: 'batch', compact: true, spillDir: dir,
+    })
+    assert.match(text, /\[1\/1\] git log -5 \(exit 0\)/)
+    assert.match(text, /\[output compacted: stdout \(full output: /)
+    assert.doesNotMatch(text, /Author: Tester/)
+    const spillPath = spillPathOf(text)
+    assert.ok(spillPath)
+    assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+    rmSync(spillPath, { force: true })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('compactResultForCommand skips compaction when the original exceeds the single-file cap', () => {
+  const raw = verboseLog(12)
+  const result = { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 }
+  let writes = 0
+  const compacted = compactResultForCommand(['log', '-5'], result, {
+    spillPolicy: { ...resolveCompactSpillPolicy(), maxBytes: 100 },
+    writeSpill: () => { writes += 1; return 'unused' },
+  })
+  assert.equal(compacted, result)
+  assert.equal(writes, 0)
+})
+
+test('parseBatchResult threads the spill policy and directory into compaction', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'git-compact-batch-'))
+  const nonce = 'N'
+  try {
+    const stdout = {
+      text: [
+        `${nonce}_S_0_O`,
+        ...verboseLog(1).split('\n').map((line) => `${nonce}_O_0_${line}`),
+        `${nonce}_X_0_0`,
+      ].join('\n'),
+    }
+    const result = { stdout, stderr: { text: `${nonce}_S_0_E` }, exitCode: 0 }
+    const compacted = parseBatchResult(result, [['log', '-5']], nonce, {
+      platform: 'win32', compact: true, spillDir: dir,
+    })
+    const spillPath = spillPathOf(compacted)
+    assert.ok(spillPath)
+    assert.ok(spillPath.startsWith(dir))
+    assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
+    rmSync(spillPath, { force: true })
+    const skipped = parseBatchResult(result, [['log', '-5']], nonce, {
+      platform: 'win32',
+      compact: true,
+      spillDir: dir,
+      spillPolicy: { ...resolveCompactSpillPolicy(), maxBytes: 10 },
+    })
+    assert.match(skipped, /Author: Tester/)
+    assert.doesNotMatch(skipped, /output compacted/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('parseBatchResult compacts per-query output only when asked', () => {
   const nonce = 'N'
   const logLines = verboseLog(1).split('\n')
@@ -2565,6 +2795,16 @@ await testAsync('apply compacts args output by default', async () => {
   assert.ok(spillPath)
   assert.match(readFileSync(spillPath, 'utf8'), /Author: Tester/)
   rmSync(spillPath, { force: true })
+})
+
+await testAsync('apply returns raw output when the configured single-file spill cap is exceeded', async () => {
+  const raw = verboseLog(800)
+  const { tool } = fakeSandboxContext([
+    { stdout: { text: raw }, stderr: { text: '' }, exitCode: 0 },
+  ], 'workspace-write', { compactSpillMaxBytes: 65536 })
+  const text = await tool.execute({ args: ['log', '-5'] }, {})
+  assert.match(text, /Author: Tester/)
+  assert.doesNotMatch(text, /output compacted/)
 })
 
 await testAsync('apply leaves args output raw when compactOutput is false', async () => {
@@ -2672,7 +2912,7 @@ test('routing guidance is attached to the tool and matches platform, limits, and
   assert.match(guidance, /Use the `git` tool instead of a shell for Git commands/)
   assert.match(tool.description, /instead of pwsh or bash for Git/)
   assert.ok(tool.description.includes('Pass exactly one of `args`'))
-  assert.ok(tool.description.includes('up to 4 independent read-only commands'))
+  assert.ok(tool.description.includes('up to 8 independent read-only commands'))
   assert.ok(tool.description.includes('up to 8 dependent local writes'))
   assert.ok(guidance.includes('prefer one `queries` call for several independent read-only checks'))
   assert.ok(guidance.includes('one `chain` call for dependent local writes'))

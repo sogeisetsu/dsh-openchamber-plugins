@@ -59,6 +59,7 @@ export { resolveHttpsRemote } from './lib/credentials.js'
 export {
   isConfinedMode,
   resolveBatchLimits,
+  resolveCompactSpillPolicy,
   resolveSystemProxy,
   resolveWorkdir,
   resolveWorkspaceLabelRepair,
@@ -120,6 +121,7 @@ export {
   compactResultForCommand,
   extractCompactedOutputPaths,
   parseCompactedOutputMarker,
+  pruneCompactSpills,
   writeCompactSpill,
 } from './lib/compaction.js'
 export { finalizeToolText, renderGitResult } from './lib/render.js'

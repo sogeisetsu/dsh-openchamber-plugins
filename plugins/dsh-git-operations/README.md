@@ -14,7 +14,7 @@ English | [中文](README.zh.md)
 
 It still runs Git inside the **same workspace sandbox** and never moves local writes into the Host process. The Host only changes the permissions the sandbox grant itself needs, through the provisioning/repair paths described below (`workspaceProvisioning: "off"` disables the automatic part).
 
-Current version: **2.10.2** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **2.11.0** (see [CHANGELOG.md](CHANGELOG.md)).
 This package installs three plugin rows: the `git` tool itself, a bundled **`git-usage-report` skill**, and a bundled **`windows-workspace-write-repair` skill** (see the bundled skill sections below). Each can be disabled independently.
 
 ## Contents
@@ -41,7 +41,7 @@ This package installs three plugin rows: the `git` tool itself, a bundled **`git
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-git-operations@2.10.2
+dsh plugin --profile <profile> add dsh-git-operations@2.11.0
 ```
 
 Install through **Plugins**, or `plugin_manager install_bundle` pointing at this directory or its tarball. It declares DSH `^0.4.0-rc.1` (the 0.4.x line) as the compatibility baseline through the top-level `engines.dsh` (DSH 0.4.0-rc.1 checks that field when installing or activating a plugin). The bundle inserts three rows (`git-tool`, `git-usage-report`, `windows-workspace-write-repair`), each independently disableable.
@@ -59,7 +59,7 @@ Ask the agent to use Git; arguments are everything after `git`:
 | Field | Meaning |
 |---|---|
 | `args` | One Git command as a string array, e.g. `["status", "--short"]`; the default mode. On Windows it uses a direct argv fast path when available. |
-| `queries` | Up to `batchMax` (default 4, configurable 1–8) independent read-only commands in **one** shell process. Windows sessions, any permission mode. Mutually exclusive with `args` / `chain`; no stdin. |
+| `queries` | Up to `batchMax` (default 8, configurable 1–8) independent read-only commands in **one** shell process. Windows sessions, any permission mode. Mutually exclusive with `args` / `chain`; no stdin. |
 | `chain` | Up to `chainMax` (default 8, configurable 1–8) dependent local write commands, **stopped at the first failure**; an optional single final `push` runs only after every local command succeeds. Windows sessions, any permission mode. Mutually exclusive with `args` / `queries`; no stdin. |
 | `pushProxy` | Optional string for `chain` calls whose last link is `push`: a proxy URL (e.g. `"http://127.0.0.1:7890"`) applied as `-c http.proxy=…` to that trailing push only. Requires a chain ending in a trailing `push`; never written to Git config. The chain label keeps showing the caller's push arguments, not the proxy URL. |
 | `cwd` | Working directory; defaults to the session workspace, and must be inside it while the sandbox is confined. |
@@ -104,6 +104,8 @@ Compaction is on by default for `status` / `log` / `diff` / `show` in `args` and
 
 Set plugin config `compactOutput: false` to turn compaction off globally, or pass `compact: false` / `compact: true` on one `args` or `queries` call. `chain` ignores `compact`.
 
+Spill files default to **8 days (192 hours)** of retention so the `git-usage-report` default 168-hour window is covered with a 24-hour margin; `compactSpillRetentionHours` (1–720) changes it. Cleanup is lazy: expired files are deleted at most once per hour before a spill write, while the total cap (`compactSpillTotalBytes`, default 64 MiB) is enforced on every spill write by evicting the oldest files first when the incoming spill would exceed it. A compacted original larger than the single-file cap (`compactSpillMaxBytes`, default and maximum 4 MiB, the analyzer's readable-spill limit) is returned raw instead of being spilled, so the full text is never dropped.
+
 ### Windows workspace write-label repair
 
 On Windows `workspace-write`, existing workspace files may predate the sandbox Low mandatory integrity label and fail with `unable to unlink old ...: Invalid argument` or write `Permission denied`. Plugin config `workspaceLabelRepair` controls the tool's response:
@@ -144,7 +146,10 @@ The tool appends network, permission, and partial-push explanations in every per
 Plugin configuration (set in the bundle's `cordis.patch.yml` or deployment overrides) controls batching, compaction, Windows repair, and proxy discovery:
 
 - `compactOutput` (default `true`): global switch for compacting `status` / `log` / `diff` / `show` in `args` and `queries`; override a single call with `compact: true` / `compact: false`.
-- `batchMax` (default 4, configurable 1–8) and `chainMax` (default 8, configurable 1–8): maximum commands in `queries` and `chain`; invalid values fall back to their defaults.
+- `compactSpillRetentionHours` (default 192, configurable 1–720): hours a compaction spill file is kept before cleanup may delete it.
+- `compactSpillMaxBytes` (default 4 MiB, configurable 64 KiB–4 MiB): largest original output that may be compacted to a spill file; larger originals are returned raw instead.
+- `compactSpillTotalBytes` (default 64 MiB, configurable 1 MiB–1 GiB and never below the single-file cap): total size budget for spill files; cleanup evicts the oldest files first when an incoming spill would exceed it.
+- `batchMax` (default 8, configurable 1–8) and `chainMax` (default 8, configurable 1–8): maximum commands in `queries` and `chain`; invalid values fall back to their defaults.
 - `workspaceProvisioning` (default `"auto"`, or `"off"`): Windows sandbox access provisioning for the workspace root and linked-worktree Git directories.
 - `workspaceLabelRepair` (`"detect"` default, `"auto"`, `"off"`): Windows workspace Low-label hint, automatic repair before worktree-mutating commands, or neither.
 - `fallbackProxy` (plugin config), `DSH_GIT_FALLBACK_PROXY`, `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`, Windows per-user WinINet proxy (when enabled), and `systemProxy` (set `false` to skip environment/WinINet discovery): lazy proxy discovery on network failure; nothing is written to Git config.
@@ -159,7 +164,7 @@ Plugin configuration (set in the bundle's `cordis.patch.yml` or deployment overr
 - `push` / `pull` without an explicit remote use the current branch's upstream name, which the Host resolves first.
 - `queries` accepts only read-only forms of `status`, `log`, `diff`, `show`, `branch`, `remote`, `tag`, `stash`, `rev-list`, `rev-parse`, `worktree`, `config`, `ls-files`, `check-ignore`, `merge-base`, `for-each-ref`, `ls-tree`, `show-ref`, `describe`, `shortlog`, `name-rev`, `blame`, `symbolic-ref`, `reflog`, and `cat-file`. Write/edit/network modes, stdin, and options that read files outside the repository are rejected; `tag` / `stash` / `worktree` / `branch` allow only their read/list forms (for `branch`, the listing filters `--merged`, `--no-merged`, `--contains`, and `--points-at` are accepted with their commit/object value written either as `--flag=<value>` or as the next argument), and `config` requires an explicit read flag.
 - `chain` accepts only local write commands — `add`, `commit`, `switch`, `checkout`, `merge`, `mv`, `rm`, `apply`, `restore`, `tag` (create only), `stash push`/`pop`/`apply`, and `branch -d`/`--delete` — plus at most one final `push` (which counts toward `chainMax`). Signing/deleting tags, `branch -D`/`--force`, interactive editors, `commit --no-verify`, global options, other network commands, and out-of-workspace paths are rejected. The trailing `push` accepts a per-call `pushProxy` field (never written to Git config) and, like a standalone `push`, retries once through a usable proxy after a transient network failure unless the push is destructive; a retry adds at most one more attempt's time to the call, while a skipped destructive retry adds none. **Git has no transaction:** steps that succeeded before a local failure are kept; inspect the index/worktree yourself. A trailing `push` that still fails or times out also counts as failed, but local steps already took effect and remote state is unconfirmed — check remote refs read-only (for example `["ls-remote","origin"]`) before retrying; a push that never started leaves the remote unchanged.
-- `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. `queries` defaults to 4 and `chain` to 8; each can be set to 1–8 through `batchMax` / `chainMax`, and invalid values fall back to their default. Under full access, `chain` paths are validated against the cwd repository instead of the session workspace.
+- `queries` and `chain` work in any Windows session and do not accept stdin; use `args` on other platforms. `queries` and `chain` both default to 8; each can be set to 1–8 through `batchMax` / `chainMax`, and invalid values fall back to their default. Under full access, `chain` paths are validated against the cwd repository instead of the session workspace.
 - On Windows, the direct argv fast path applies to `args`, `queries`, local `chain` commands, and a trailing `chain` `push` when the optional `sandbox` and `subprocess` services are available; otherwise `ctx.shell` and the marker protocol are used. `queries` and the local part of `chain` run each command directly in sequence with no credential environment. Large clones need an explicit `timeoutMs`; the tool does not run Git in the background.
 - Network, 403, authentication and partial-push hints appear in every permission mode; sandbox-only hints stay gated to confined Windows sessions. Failure hints come only from a failed command result, so error-shaped text inside successful output (for example `git diff` / `log` / `show` content) never adds a hint; retry-success and partial-push notes still do. `ls-remote` / `fetch` network retries work in every permission mode and their notes follow the final result state; a standalone or chain trailing `push` retries once on a transient network failure when a usable proxy is available (using an explicit `-c http.proxy=...` / `pushProxy` once, otherwise the configured or detected proxy), except a destructive push, which is not retried, gets a `[push-retry-skipped: …]` marker, and does not probe a proxy; `clone` is never retried automatically, and timed-out network commands get a proxy hint. `queries` / `chain` batching works in any Windows session.
 
@@ -199,7 +204,7 @@ Installing this package also adds a second plugin row providing `git-usage-repor
 node "<base directory>/analyze-git-usage.mjs" --hours 24
 ```
 
-The report covers call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by their real message, round-trip latency, batching adoption (including chains ending in `push`), and output compaction. Its compaction section opens with the currently effective `compactOutput` value, its source (explicit `--compact-output`, the selected profile's `cordis.patch.yml` `git-tool` row, or the plugin default), and the effect of that value, followed by compactable call counts (only successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), observed compaction markers, and an estimated token saving from readable spill files (ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate). Missing, expired, or invalid spills are skipped and reported, never guessed as zero. Use `--profile <name>` or `--compact-output true|false` when the profile or value cannot be resolved automatically.
+The report covers call volume, the `args` / `queries` / `chain` split, command mix, errors grouped by their real message, round-trip latency, batching adoption (including chains ending in `push`), and output compaction. The header shows the currently effective spill retention and caps, and its compaction section opens with the currently effective `compactOutput` value, its source (explicit `--compact-output`, the selected profile's `cordis.patch.yml` `git-tool` row, or the plugin default), and the effect of that value, followed by compactable call counts (only successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), observed compaction markers, and an estimated token saving from readable spill files (ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate). Missing, expired or capacity-evicted, oversized, invalid, or outside-the-temp-directory spills are skipped and reported, never guessed as zero. Use `--profile <name>`, `--compact-output true|false`, or `--spill-retention-hours <n>` when the profile or a value cannot be resolved automatically.
 
 | Item | Where |
 |---|---|
@@ -207,7 +212,7 @@ The report covers call volume, the `args` / `queries` / `chain` split, command m
 | Analysis script | `assets/analyze-git-usage.mjs` (no dependencies, Node 22.15+ for zstd) |
 | Provider | `git-usage-report-skill.js` — registers through `ctx.skills.registerProvider()` |
 
-- **Compaction setting resolution.** The compaction section resolves the currently effective `compactOutput` from `--compact-output` > the selected profile's `cordis.patch.yml` `git-tool` / `include: git-tool` row > plugin default `true` (profile selection: `--profile` > `$DSH_PROFILE` > the only profile directory). When that cannot be determined (multiple profiles, `--patch` overlays, bundle-layer overrides, or anchored/tagged/flow YAML) it says "unconfirmed"; pass `--compact-output true|false` to supply the observed value. The script never reads bundle layers or session-time configuration, so omitted calls are labeled with the current setting while the observed compacted count comes from the result markers themselves.
+- **Compaction setting resolution.** The report resolves the currently effective `compactOutput` from `--compact-output` > the selected profile's `cordis.patch.yml` `git-tool` / `include: git-tool` row > plugin default `true`, and the spill retention/caps from `--spill-retention-hours` > the same row > plugin defaults (192h retention, 4 MiB per file, 64 MiB total); profile selection is `--profile` > `$DSH_PROFILE` > the only profile directory. When that cannot be determined (multiple profiles, `--patch` overlays, bundle-layer overrides, or anchored/tagged/flow YAML) it says "unconfirmed"; pass `--compact-output true|false` or `--spill-retention-hours <n>` to supply the observed value. The script never reads bundle layers or session-time configuration, so omitted calls are labeled with the current setting while the observed compacted count comes from the result markers themselves.
 - **Read-only.** The script opens `~/.dsh/sessions` and never writes to or deletes it. It prints workspace paths, so trim them before sharing a report.
 - **Separate row.** Disabling `git-usage-report` leaves the `git` tool working; a profile without the skills service still gets the tool.
 - **Format dependency.** Parsing relies on the current `session.v4.jsonl.zstd` layout; if DSH changes it, the script reports zero calls instead of guessing.

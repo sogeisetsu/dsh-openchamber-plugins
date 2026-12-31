@@ -101,7 +101,7 @@ export const BATCH_MODES = {
 export function renderBatchBlocks(result, queries, nonce, options = {}) {
   const {
     mode, platform = process.platform, kind = 'batch', compact = false,
-    startIndex = 0, total = queries.length,
+    startIndex = 0, total = queries.length, spillPolicy, spillDir,
   } = options
   const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
   const { prefix } = flavor
@@ -129,7 +129,7 @@ export function renderBatchBlocks(result, queries, nonce, options = {}) {
       exitCode: codes[index],
     }
     const renderOutput = compact && result.stdout?.truncated !== true && result.stderr?.truncated !== true
-      ? compactResultForCommand(args, output)
+      ? compactResultForCommand(args, output, { spillPolicy, spillDir })
       : output
     const rendered = renderGitResult(renderOutput)
     const hints = buildFailureHints({ ...output, sandbox: result.sandbox, timedOut: result.timedOut }, {
@@ -160,6 +160,7 @@ export function renderDirectBatchBlocks(results, queries, options = {}) {
   const {
     mode, platform = process.platform, kind = 'batch', compact = false,
     startIndex = 0, total = queries.length, timeoutMs, timedOut: batchTimedOut = false,
+    spillPolicy, spillDir,
   } = options
   const flavor = BATCH_MODES[kind] ?? BATCH_MODES.batch
   const { prefix } = flavor
@@ -186,9 +187,10 @@ export function renderDirectBatchBlocks(results, queries, options = {}) {
       exitCode: result.exitCode,
     }
     const renderOutput = compact && result.stdout?.truncated !== true && result.stderr?.truncated !== true
-      ? compactResultForCommand(args, output)
+      ? compactResultForCommand(args, output, { spillPolicy, spillDir })
       : output
     const renderResult = {
+      ...renderOutput,
       exitCode: result.exitCode,
       stdout: { ...result.stdout, text: renderOutput.stdout.text },
       stderr: { ...result.stderr, text: renderOutput.stderr.text },

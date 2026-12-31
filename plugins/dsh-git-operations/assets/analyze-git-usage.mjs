@@ -18,6 +18,10 @@ import os from 'node:os'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { COMPACTED_OUTPUT_MARKER, extractCompactedOutputPaths } from '../lib/compaction.js'
+import {
+  COMPACT_SPILL_RETENTION_MAX_HOURS,
+  resolveCompactSpillPolicy,
+} from '../lib/config.js'
 import { PUSH_RETRY_MARKER } from '../lib/hints.js'
 import { hasProxyConfig } from '../lib/proxy.js'
 
@@ -44,10 +48,12 @@ Options
   --workspace <s>    only sessions whose workspace path contains s
   --top <n>          rows in the "top" tables (default 10)
   --json             print the raw aggregate instead of Markdown
-  --profile <name>   profile whose cordis.patch.yml sets compactOutput
+  --profile <name>   profile whose cordis.patch.yml sets compactOutput and spill policy
                      (default $DSH_PROFILE, or the only profile directory)
   --compact-output <true|false>
                      override the resolved compactOutput value (explicit)
+  --spill-retention-hours <n>
+                     override the resolved compaction spill retention (explicit)
   --help             show this help
 
 Requires Node 22.15+ for zstd decoding.
@@ -67,6 +73,7 @@ function parseArgs(argv) {
     json: false,
     profile: undefined,
     compactOutput: undefined,
+    spillRetentionHours: undefined,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -84,6 +91,12 @@ function parseArgs(argv) {
       const value = argv[++i]
       if (value !== 'true' && value !== 'false') fail(2, '--compact-output must be true or false')
       opts.compactOutput = value === 'true'
+    } else if (arg === '--spill-retention-hours') {
+      const value = Number(argv[++i])
+      if (!Number.isInteger(value) || value < 1 || value > COMPACT_SPILL_RETENTION_MAX_HOURS) {
+        fail(2, `--spill-retention-hours must be an integer between 1 and ${COMPACT_SPILL_RETENTION_MAX_HOURS}`)
+      }
+      opts.spillRetentionHours = value
     }
     else if (arg === '--help' || arg === '-h') { process.stdout.write(`${HELP}\n`); process.exit(0) }
     else fail(2, `unknown argument: ${arg}`)
@@ -238,7 +251,7 @@ function percentile(sorted, ratio) {
 const COMPACTABLE_COMMANDS = new Set(['status', 'log', 'diff', 'show'])
 const COMPACTION_SPILL_PREFIX = 'dsh-git-compact-'
 const COMPACTION_SPILL_SUFFIX = '.txt'
-const COMPACTION_SPILL_MAX_BYTES = 4 * 1024 * 1024
+const COMPACTION_SPILL_MAX_BYTES = resolveCompactSpillPolicy().maxBytes
 
 function isInsidePath(root, target) {
   const from = path.resolve(root)
@@ -409,11 +422,27 @@ function parsePlainScalar(raw) {
   return { kind: 'plain', value }
 }
 
+const GIT_TOOL_CONFIG_KEYS = [
+  'compactOutput',
+  'compactSpillRetentionHours',
+  'compactSpillMaxBytes',
+  'compactSpillTotalBytes',
+]
+
+function emptyConfigMap() {
+  return {
+    kind: 'map',
+    compactOutput: undefined,
+    compactSpillRetentionHours: undefined,
+    compactSpillMaxBytes: undefined,
+    compactSpillTotalBytes: undefined,
+  }
+}
+
 function parseConfigBlock(childLines) {
-  if (childLines.length === 0) return { kind: 'map', compactOutput: undefined }
+  if (childLines.length === 0) return emptyConfigMap()
   const keyIndent = Math.min(...childLines.map((line) => line.indent))
-  let seenCompactOutput = false
-  let rawCompactOutput
+  const rawValues = new Map()
   for (const line of childLines) {
     if (line.indent !== keyIndent) continue
     if (line.content.trim() === '' || line.content.trim().startsWith('#')) continue
@@ -422,17 +451,28 @@ function parseConfigBlock(childLines) {
     if (match === null) return { kind: 'unknown' }
     const [, key, rest] = match
     if (key === '<<') return { kind: 'unknown' }
-    if (key !== 'compactOutput') continue
-    if (seenCompactOutput) return { kind: 'unknown' }
-    seenCompactOutput = true
-    rawCompactOutput = rest
+    if (!GIT_TOOL_CONFIG_KEYS.includes(key)) continue
+    if (rawValues.has(key)) return { kind: 'unknown' }
+    rawValues.set(key, rest)
   }
-  if (!seenCompactOutput) return { kind: 'map', compactOutput: undefined }
-  const value = stripYamlComment(rawCompactOutput).trim()
-  if (value === '') return { kind: 'unknown' }
-  if (/^(?:true|false)$/i.test(value)) return { kind: 'map', compactOutput: value.toLowerCase() === 'true' }
-  if (value.startsWith('"') || value.startsWith("'")) return { kind: 'map', compactOutput: undefined }
-  return { kind: 'unknown' }
+  const config = emptyConfigMap()
+  for (const [key, raw] of rawValues) {
+    const value = stripYamlComment(raw).trim()
+    if (value === '') return { kind: 'unknown' }
+    if (key === 'compactOutput') {
+      if (/^(?:true|false)$/i.test(value)) config.compactOutput = value.toLowerCase() === 'true'
+      else if (value.startsWith('"') || value.startsWith("'")) config.compactOutput = undefined
+      else return { kind: 'unknown' }
+      continue
+    }
+    const quoted = value.length >= 2
+      && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+    const scalar = quoted ? value.slice(1, -1) : value
+    if (/^\d+$/.test(scalar)) config[key] = Number(scalar)
+    else if (quoted) config[key] = undefined
+    else return { kind: 'unknown' }
+  }
+  return config
 }
 
 function splitTopLevelEntries(lines) {
@@ -511,7 +551,7 @@ function parsePatchEntry(rawLines) {
     if (key !== 'config') continue
     const inline = stripYamlComment(rest).trim()
     if (inline === '{}') {
-      result.config = { kind: 'map', compactOutput: undefined }
+      result.config = emptyConfigMap()
       continue
     }
     if (inline !== '') {
@@ -533,7 +573,7 @@ function parsePatchEntry(rawLines) {
   return result
 }
 
-function readProfileCompactOutput(patchPath) {
+function readProfileGitToolConfig(patchPath) {
   let text
   try {
     text = readFileSync(patchPath, 'utf8')
@@ -542,7 +582,7 @@ function readProfileCompactOutput(patchPath) {
   }
   const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
   const entries = splitTopLevelEntries(lines)
-  let effective
+  let effectiveConfig
   for (const entry of entries) {
     const rawText = entry.lines.join('\n')
     const parsed = entry.topLevelInvalid === true
@@ -560,15 +600,11 @@ function readProfileCompactOutput(patchPath) {
         reason: 'the profile git-tool row uses YAML the restricted reader cannot resolve (anchor, tag, flow mapping, or complex value)',
       }
     }
-    if (parsed.config.kind === 'map' && parsed.config.compactOutput !== undefined) {
-      effective = { value: parsed.config.compactOutput, source: 'profile' }
-    } else {
-      // Config is replaced wholesale by each higher layer: a row without
-      // compactOutput falls back to the plugin default instead of inheriting.
-      effective = { value: true, source: 'plugin-default' }
-    }
+    // Config is replaced wholesale by each higher layer: a row without a key
+    // falls back to the plugin default instead of inheriting an earlier row.
+    effectiveConfig = parsed.config.kind === 'map' ? parsed.config : undefined
   }
-  return { ok: true, effective: effective ?? { value: true, source: 'plugin-default' } }
+  return { ok: true, config: effectiveConfig }
 }
 
 function listProfileNames(home) {
@@ -589,6 +625,38 @@ function listProfileNames(home) {
     .sort()
 }
 
+function selectProfile(home, requestedProfile, envProfile) {
+  const names = listProfileNames(home)
+  let profile = typeof requestedProfile === 'string' && requestedProfile.trim() !== ''
+    ? requestedProfile.trim()
+    : undefined
+  if (profile === undefined) {
+    const envName = typeof envProfile === 'string' ? envProfile.trim() : ''
+    if (envName !== '') profile = envName
+  }
+  if (profile !== undefined) return { profile }
+  if (names.length === 1) return { profile: names[0] }
+  return {
+    profile: null,
+    note: names.length === 0
+      ? `no profile directory found under ${path.join(home, 'profiles')}`
+      : `multiple profile directories exist (${names.join(', ')}) and neither --profile nor DSH_PROFILE selects one`,
+  }
+}
+
+function preflightProfilePatch(home, profile) {
+  const profileDir = path.join(home, 'profiles', profile)
+  try {
+    if (!statSync(profileDir).isDirectory()) throw new Error('not a directory')
+  } catch {
+    return {
+      ok: false,
+      note: `profile "${profile}" was not found under ${path.join(home, 'profiles')}`,
+    }
+  }
+  return { ok: true, patchPath: path.join(profileDir, 'cordis.patch.yml') }
+}
+
 /**
  * Resolve the currently effective `compactOutput` without guessing:
  * explicit flag > the selected profile's cordis.patch.yml git-tool row >
@@ -602,40 +670,88 @@ export function resolveEffectiveCompactOutput(options = {}) {
   if (typeof options.explicit === 'boolean') {
     return { value: options.explicit, source: 'explicit', profile: null, note: '' }
   }
-  const names = listProfileNames(home)
-  let profile = typeof options.profile === 'string' && options.profile.trim() !== ''
-    ? options.profile.trim()
-    : undefined
-  if (profile === undefined) {
-    const envProfile = typeof options.envProfile === 'string' ? options.envProfile.trim() : ''
-    if (envProfile !== '') profile = envProfile
+  const selection = selectProfile(home, options.profile, options.envProfile)
+  if (selection.profile === null) {
+    return { value: null, source: 'unconfirmed', profile: null, note: selection.note }
   }
-  if (profile === undefined) {
-    if (names.length === 1) {
-      profile = names[0]
-    } else {
-      const note = names.length === 0
-        ? `no profile directory found under ${path.join(home, 'profiles')}`
-        : `multiple profile directories exist (${names.join(', ')}) and neither --profile nor DSH_PROFILE selects one`
-      return { value: null, source: 'unconfirmed', profile: null, note }
-    }
+  const profile = selection.profile
+  const located = preflightProfilePatch(home, profile)
+  if (!located.ok) {
+    return { value: null, source: 'unconfirmed', profile, note: located.note }
   }
-  const profileDir = path.join(home, 'profiles', profile)
-  try {
-    if (!statSync(profileDir).isDirectory()) throw new Error('not a directory')
-  } catch {
-    return {
-      value: null,
-      source: 'unconfirmed',
-      profile,
-      note: `profile "${profile}" was not found under ${path.join(home, 'profiles')}`,
-    }
-  }
-  const patchPath = path.join(profileDir, 'cordis.patch.yml')
-  if (!existsSync(patchPath)) return { value: true, source: 'plugin-default', profile, note: '' }
-  const parsed = readProfileCompactOutput(patchPath)
+  if (!existsSync(located.patchPath)) return { value: true, source: 'plugin-default', profile, note: '' }
+  const parsed = readProfileGitToolConfig(located.patchPath)
   if (!parsed.ok) return { value: null, source: 'unconfirmed', profile, note: parsed.reason }
-  return { ...parsed.effective, profile, note: '' }
+  if (parsed.config?.compactOutput !== undefined) {
+    return { value: parsed.config.compactOutput, source: 'profile', profile, note: '' }
+  }
+  return { value: true, source: 'plugin-default', profile, note: '' }
+}
+
+/**
+ * Resolve the effective compaction spill policy the same way: explicit
+ * retention flag > the selected profile's git-tool row > plugin defaults.
+ * Each field carries its own source; unconfirmed fields are null (never
+ * presented as the plugin default).
+ */
+export function resolveEffectiveCompactSpillPolicy(options = {}) {
+  const defaults = resolveCompactSpillPolicy()
+  const explicitRetention = Number.isInteger(options.explicitRetentionHours)
+    && options.explicitRetentionHours > 0
+    ? options.explicitRetentionHours
+    : undefined
+  const explicitPolicy = explicitRetention === undefined
+    ? undefined
+    : resolveCompactSpillPolicy({ compactSpillRetentionHours: explicitRetention })
+  const explicitRetentionField = {
+    value: explicitPolicy?.retentionHours ?? null,
+    source: explicitPolicy === undefined ? 'unconfirmed' : 'explicit',
+  }
+  const unconfirmed = (profile, note) => ({
+    profile,
+    note,
+    retentionHours: explicitRetentionField,
+    maxBytes: { value: null, source: 'unconfirmed' },
+    totalBytes: { value: null, source: 'unconfirmed' },
+  })
+  const home = typeof options.home === 'string' && options.home !== ''
+    ? options.home
+    : (process.env.DSH_HOME || path.join(os.homedir(), '.dsh'))
+  const selection = selectProfile(home, options.profile, options.envProfile)
+  if (selection.profile === null) return unconfirmed(null, selection.note)
+  const profile = selection.profile
+  const located = preflightProfilePatch(home, profile)
+  if (!located.ok) return unconfirmed(profile, located.note)
+  if (!existsSync(located.patchPath)) {
+    return {
+      profile,
+      note: '',
+      retentionHours: {
+        value: explicitPolicy?.retentionHours ?? defaults.retentionHours,
+        source: explicitPolicy === undefined ? 'plugin-default' : 'explicit',
+      },
+      maxBytes: { value: defaults.maxBytes, source: 'plugin-default' },
+      totalBytes: { value: defaults.totalBytes, source: 'plugin-default' },
+    }
+  }
+  const parsed = readProfileGitToolConfig(located.patchPath)
+  if (!parsed.ok) return unconfirmed(profile, parsed.reason)
+  const config = parsed.config ?? {}
+  const policy = resolveCompactSpillPolicy({
+    compactSpillRetentionHours: explicitPolicy === undefined ? config.compactSpillRetentionHours : explicitRetention,
+    compactSpillMaxBytes: config.compactSpillMaxBytes,
+    compactSpillTotalBytes: config.compactSpillTotalBytes,
+  })
+  const sourceOf = (configured, explicit) => explicit
+    ? 'explicit'
+    : configured !== undefined ? 'profile' : 'plugin-default'
+  return {
+    profile,
+    note: '',
+    retentionHours: { value: policy.retentionHours, source: sourceOf(config.compactSpillRetentionHours, explicitPolicy !== undefined) },
+    maxBytes: { value: policy.maxBytes, source: sourceOf(config.compactSpillMaxBytes, false) },
+    totalBytes: { value: policy.totalBytes, source: sourceOf(config.compactSpillTotalBytes, false) },
+  }
 }
 
 export function runAnalyzer(argv = process.argv.slice(2), write = (text) => process.stdout.write(text)) {
@@ -644,6 +760,12 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     home: opts.home,
     profile: opts.profile,
     explicit: opts.compactOutput,
+    envProfile: process.env.DSH_PROFILE,
+  })
+  const spillSetting = resolveEffectiveCompactSpillPolicy({
+    home: opts.home,
+    profile: opts.profile,
+    explicitRetentionHours: opts.spillRetentionHours,
     envProfile: process.env.DSH_PROFILE,
   })
   const sessionsRoot = path.join(opts.home, 'sessions')
@@ -877,6 +999,14 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
       effectiveCompactOutput: compactSetting.value,
       effectiveCompactOutputSource: compactSetting.source,
       effectiveCompactOutputProfile: compactSetting.profile,
+      spillRetentionHours: spillSetting.retentionHours.value,
+      spillRetentionSource: spillSetting.retentionHours.source,
+      spillMaxBytes: spillSetting.maxBytes.value,
+      spillMaxBytesSource: spillSetting.maxBytes.source,
+      spillTotalBytes: spillSetting.totalBytes.value,
+      spillTotalBytesSource: spillSetting.totalBytes.source,
+      spillPolicyProfile: spillSetting.profile,
+      spillPolicyNote: spillSetting.note,
       ...compaction,
     },
     errors: [...errors.entries()]
@@ -904,7 +1034,29 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
   push('# Git tool usage', '')
   push(`Window: ${summary.since} → ${summary.until} (${summary.hours}h)`)
   push(`Sessions on disk: ${summary.sessionsOnDisk}; active in window: ${summary.sessionsInWindow}; with git calls: ${summary.sessionsWithGit}`)
-  push(`Total git calls: ${summary.totalCalls}`, '')
+  push(`Total git calls: ${summary.totalCalls}`)
+
+  const spill = spillSetting
+  const formatBytes = (value) => {
+    if (value === null || value === undefined) return 'unconfirmed'
+    if (value >= 1024 * 1024 && value % (1024 * 1024) === 0) return `${value / (1024 * 1024)} MiB`
+    if (value >= 1024 && value % 1024 === 0) return `${value / 1024} KiB`
+    return `${value} bytes`
+  }
+  const spillSourceText = (field) => {
+    if (field.source === 'explicit') return 'explicit `--spill-retention-hours`'
+    if (field.source === 'profile') return `profile \`${spill.profile}\` configuration`
+    if (field.source === 'plugin-default') return 'plugin default'
+    return `unconfirmed — ${spill.note}`
+  }
+  const retentionDetail = spill.retentionHours.value === null
+    ? `unconfirmed — ${spill.note}; plugin default is ${resolveCompactSpillPolicy().retentionHours}h`
+    : `${spill.retentionHours.value}h (source: ${spillSourceText(spill.retentionHours)})`
+  const capsUnconfirmed = spill.maxBytes.value === null || spill.totalBytes.value === null
+  const capsDetail = capsUnconfirmed
+    ? `unconfirmed${spill.note ? ` — ${spill.note}` : ''}`
+    : `${formatBytes(spill.maxBytes.value)} per file / ${formatBytes(spill.totalBytes.value)} total (source: ${[...new Set([spillSourceText(spill.maxBytes), spillSourceText(spill.totalBytes)])].join('; ')})`
+  push(`Spill retention: ${retentionDetail}; caps: ${capsDetail}.`, '')
 
   const setting = compactSetting
   const compactionStats = summary.compaction
@@ -976,6 +1128,7 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     push(`\`compactOutput\` (plugin config; per-call \`compact\` overrides it) is currently \`false\` (source: ${settingSource}).`)
     push('Effect: output is not compacted by default; only `args` / `queries` calls that explicitly pass `compact: true` are compacted, and omitting `compact` returns raw output; `chain` does not support compaction.', '')
   }
+  push('Expired spill files are deleted lazily before later spill writes (at most once per hour); the total cap is enforced on every spill write by evicting the oldest files first when the incoming spill would exceed it; a compacted original larger than the single-file cap is returned raw instead of being spilled.', '')
 
   if (compactionStats.compactableCalls === 0) {
     push('In this window there were no compactable calls (successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command), so no compaction was observed and no token savings could be estimated.', '')
@@ -984,10 +1137,10 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     if (compactionStats.compactedOutputs === 0) {
       push('No compacted output was found in this window, so there is no token-savings estimate.', '')
     } else if (compactionStats.estimatedSamples === 0) {
-      push(`Token savings could not be estimated: the ${compactionStats.unreadableSpills} spill file(s) named by compacted results were missing, expired, unreadable, or outside the temp directory (this does not mean nothing was saved).`, '')
+      push(`Token savings could not be estimated: the ${compactionStats.unreadableSpills} spill file(s) named by compacted results were missing, expired or evicted by the total-size cap, oversized, invalid, or outside the temp directory (this does not mean nothing was saved).`, '')
     } else {
       const average = Math.round(compactionStats.estimatedTokensSaved / compactionStats.estimatedSamples)
-      push(`Estimated token savings from ${compactionStats.estimatedSamples} of ${compactionStats.compactedOutputs} compacted output(s) with a readable spill: about ${compactionStats.estimatedTokensSaved} tokens (average ${average} per sample; ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate, not an official tokenizer).${compactionStats.unreadableSpills > 0 ? ` ${compactionStats.unreadableSpills} spill file(s) could not be read (missing, expired, or invalid) and were not counted.` : ''}`, '')
+      push(`Estimated token savings from ${compactionStats.estimatedSamples} of ${compactionStats.compactedOutputs} compacted output(s) with a readable spill: about ${compactionStats.estimatedTokensSaved} tokens (average ${average} per sample; ASCII ≈ 4 chars/token, non-ASCII ≈ 1 char/token; a rough estimate, not an official tokenizer).${compactionStats.unreadableSpills > 0 ? ` ${compactionStats.unreadableSpills} spill file(s) could not be read (missing, expired or evicted by the total-size cap, oversized, invalid, or outside the temp directory) and were not counted.` : ''}`, '')
     }
   }
   push('Archives do not record the setting in force at call time, so the omitted row is labeled with the current setting; the observed compacted count is read from the result markers.', '')
@@ -996,7 +1149,7 @@ export function runAnalyzer(argv = process.argv.slice(2), write = (text) => proc
     ['explicit `compact: false`', compactionStats.explicitFalse],
     [`\`compact\` omitted (current setting: ${setting.value === null ? 'unconfirmed' : setting.value ? 'on' : 'off'}; compacted in practice: ${compactionStats.omittedCompacted})`, compactionStats.omitted],
   ])
-  push('', '> Scope: successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command; `chain` does not support compaction and is excluded; failed calls are excluded. Token estimates pair each compaction marker with its command block and compare the spill file against the model-facing block; missing or expired spills are skipped and reported, never guessed.', '')
+  push('', '> Scope: successful `args` / `queries` calls containing at least one `status` / `log` / `diff` / `show` command; `chain` does not support compaction and is excluded; failed calls are excluded. Token estimates pair each compaction marker with its command block and compare the spill file against the model-facing block; missing, expired, evicted, oversized, or invalid spills are skipped and reported, never guessed.', '')
 
   if (summary.days.length > 0) {
     push('## By day', '')
