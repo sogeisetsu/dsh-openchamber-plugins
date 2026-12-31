@@ -33,6 +33,27 @@ Ports OpenChamber features and selected user-level skills to **DeepSeek Harness 
 
 DSH sandbox: keep `origin` on upstream HTTPS; embed token only for the single push via DSH `git`, then restore clean URL. Outside sandbox: normal helpers, clean URL. Never write tokens to `.git/config`, tracked files, logs, or reports; temp credential files in `.tmp/` (git-ignored), deleted after push. Sandbox shell `git` needs `http.sslBackend=openssl`; prefer `git` tool. Report failed or explicit-URL pushes.
 
+## Context discipline
+
+- Never enumerate the whole profile to locate one bundle. `plugin_manager`'s
+  `list_plugins` prints every loader entry; read `<profile>/package.json` and
+  `node_modules/<bundle>/package.json`, or query `cordis_inspect` with a
+  `name`/`root` filter. When only install state matters, the `install_bundle`
+  result is enough.
+- Inspect `app.asar` by extracting only the named module files needed (host UI
+  evidence is usually the matching `*.module.css`, or one specific chunk).
+  Never grep or print minified `lib/client.js` files, and never list the whole
+  package tree just to find one class name.
+- Open large source or style files by `grep` then `read` with
+  `offset`/`limit`; do not read a whole look file, style file, or check script
+  for one rule. Run check scripts directly; read their source only on failure.
+- Cap broad shell output (`Select-Object -First`, `-TotalCount`,
+  `Where-Object`, or line truncation). For exploratory searches that may
+  return large raw output, delegate to a subagent and keep only its concise
+  finding.
+- Before any broad listing or extraction, first ask which single file or field
+  answers the question.
+
 ## Install model — development vs release
 
 **MUST: install for real before reporting a feature complete — never leave a development link.**
