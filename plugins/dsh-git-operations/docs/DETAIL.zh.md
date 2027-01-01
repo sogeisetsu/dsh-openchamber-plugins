@@ -8,10 +8,10 @@
 
 - 执行 `clone`、`fetch`、`pull`、`push` 和本地 Git，不必为 Git 反复提权。
 - 用 `queries` 批量执行互相独立的只读检查，用 `chain` 执行失败即停的本地写命令序列，末尾可选一条 `push`。
-- 默认压缩 `status` / `log` / `diff` / `show` 输出，完整原文写入临时 spill 文件，保留期默认 8 天并带容量上限。
+- 默认压缩 `status` / `log` / `diff` / `show` 输出，完整原文写入临时落盘文件（spill 文件），保留期默认 8 天（可配置）并带容量上限。
 - 瞬时网络失败后自动重试 `ls-remote` / `fetch` 一次，并在有可用代理时自动重试非破坏性 `push` 一次；破坏性 push 绝不自动重试。
-- 为 Windows 工作区根目录和 linked-worktree Git 目录预配置沙箱访问，并检测或修复工作区缺失的 Low 标签。
-- 以独立插件行提供 `git-usage-report` 和 `windows-workspace-write-repair`，可分别禁用。
+- 为 Windows 工作区根目录和链接工作树（linked worktree）的 Git 目录预配置沙箱访问，并检测或修复工作区缺失的 Low 标签。
+- 以独立插件条目提供 `git-usage-report` 和 `windows-workspace-write-repair`，可分别禁用。
 
 ## 用法
 
