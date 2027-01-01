@@ -47,7 +47,7 @@ every `@token` would break normal topics.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-summary-command@2.1.11
+dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 ```
 
 Or install the release tarball from

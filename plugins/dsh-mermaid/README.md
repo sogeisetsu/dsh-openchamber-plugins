@@ -47,7 +47,7 @@ under `src/` and the vendored Mermaid 11 distribution.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.5
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.6
 ```
 
 Or install the release tarball from

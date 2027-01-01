@@ -29,7 +29,7 @@ Adds a Hidden files eye toggle to the right Sidebar's files page header that sho
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.3
+dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.4
 ```
 
 Or download the release tarball from <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> and pass the downloaded `.tgz` path to the same command. Restart DSH once after installing.

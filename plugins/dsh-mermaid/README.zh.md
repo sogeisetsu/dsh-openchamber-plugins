@@ -6,11 +6,11 @@
 
 ![概览：渲染后的 Mermaid 图表及其工具栏](docs/overview.zh.png)
 
-在 DSH 对话和右侧栏 Markdown 预览里把 Mermaid 围栏代码块渲染成跟随主题的图表，支持源码切换、可复用的点击放大预览（滚轮缩放、拖动平移、右键复制）以及 SVG / PNG 导出。
+在 DSH 对话和右侧边栏 Markdown 预览里把 Mermaid 围栏代码块渲染成跟随主题的图表，支持源码切换、可复用的点击放大预览（滚轮缩放、拖动平移、右键复制）以及 SVG / PNG 导出。
 
-同一套预览浮层也会打开右侧栏 Markdown 预览、对话 Markdown 正文和消息附件缩略图里的普通图片。点图片可滚轮缩放与拖动平移，右键可「复制图片 / 放大查看 / 保存图片为 PNG」。图片以不带图表卡片的 plain 呈现直接落在变暗的背景上；复制失败会显示简短状态提示；链接里的图片和从图片开始的拖拽仍交给宿主处理。
+同一套预览浮层也用于打开右侧边栏 Markdown 预览、对话 Markdown 正文和消息附件缩略图里的普通图片。点图片可滚轮缩放、拖动平移；右键可执行「复制图片 / 放大查看 / 保存图片为 PNG」。图片以不带图表卡片边框的普通样式（plain）直接落在变暗的背景上；复制失败时显示简短状态提示；链接里的图片以及从图片上开始的拖拽手势仍交给宿主处理。
 
-整个功能只占**一个包、一个组件行**（`dsh-mermaid`）。可复用的预览浮层（`src/preview-component.js`）及其图表/图片适配器（`src/preview-viewers.js`）都是这一行内部的切片，不是独立的 Cordis 插件。客户端包由 `build.mjs` 按 `src/` 下的有序切片和内置的 Mermaid 11 发行版生成。
+整个功能以**一个包、一个插件条目**（`dsh-mermaid`）交付。可复用的预览浮层（`src/preview-component.js`）及其图表/图片适配器（`src/preview-viewers.js`）只是这一条目内部的切片，不是独立的 Cordis 插件。客户端包由 `build.mjs` 按 `src/` 下的有序切片和随包内置的 Mermaid 11 发行版生成。
 
 ## 目录
 
@@ -25,21 +25,21 @@
 
 ## 环境要求与兼容性
 
-- DSH `^0.4.0-rc.1`（0.4.x 系列），声明在顶层 `engines.dsh`。DSH 0.4.0-rc.1 会在安装或激活插件时校验这个范围，不在范围内的 Host 会被拒绝。
-- 需要 Web Client 界面，以使用对话围栏槽位、右侧栏 Markdown 预览和文档级图片接管。
-- 图表使用内置的 Mermaid 11.17.2 发行版在浏览器本地渲染，离线可用。
+- DSH `^0.4.0-rc.1`（0.4.x 系列），声明在顶层 `engines.dsh`。DSH 0.4.0-rc.1 在安装或激活插件时会校验这个范围，不在此范围内的 Host 会被拒绝。
+- 需要 Web Client 界面，以提供对话围栏插槽、右侧边栏 Markdown 预览和文档级图片接管。
+- 图表由浏览器里随包内置的 Mermaid 11.17.2 发行版渲染，离线可用。
 
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.5
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.6
 ```
 
-也可以按同样方式从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 安装发布压缩包。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。简要介绍见 [`docs/DETAIL.md`](docs/DETAIL.md)，可直接粘贴试用的示例见 [`examples/demo.md`](examples/demo.md)。
+也可用同样方式从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 安装发布压缩包。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。简要概览见 [`docs/DETAIL.md`](docs/DETAIL.md)，可直接粘贴试用的示例见 [`examples/demo.md`](examples/demo.md)。
 
 ## 使用
 
-在任意对话或 Markdown 文件里写一个围栏代码块：
+在任意对话或 Markdown 文件里写围栏代码块：
 
 ````text
 ```mermaid
@@ -50,48 +50,48 @@ flowchart LR
 ```
 ````
 
-支持的图表类型由内置的 Mermaid 11 决定，包括流程图、时序图、类图、状态图、ER 图、甘特图、饼图、gitGraph、思维导图、时间线等。
+支持哪些图表类型完全由随包内置的 Mermaid 11 决定：流程图、时序图、类图、状态图、ER 图、甘特图、饼图、gitGraph、思维导图、时间线等。
 
-- **对话**：带 `mermaid`（或 `mmd`）语言标记的围栏代码块在消息停止流式输出后渲染为图表；流式输出期间仍显示原始代码。用户消息与助手消息都适用。语法错误会在对话中显示带解析信息的错误提示。
-- **右侧栏 Markdown 预览**：预览 `.md` 文件时，Mermaid 代码块下方渲染出图表，代码块在图表就绪后收起；无法解析的块保持代码原样，不会插入图表。
-- **源码切换**：两个界面都提供「查看源码 / 显示图表」，切换是替换而不是叠加，图表状态保留。
-- **放大查看**：点击图表（或工具栏的「放大查看」）或受支持的图片打开浮层，滚轮以鼠标位置为中心缩放，按住拖动平移，按 Esc / 点击背景 / 点关闭按钮退出。图表保留卡片底色；图片使用不带卡片的 plain 呈现，直接显示在变暗的背景上。
-- **复制与保存**：未打开的图表上点右键，可「复制图片 / 放大查看 / 保存为 SVG / 保存为 PNG」，未打开的图片上点右键可「复制图片 / 放大查看 / 保存图片为 PNG」；浮层打开后，在放大内容上点右键可执行对应的复制与保存操作。剪贴板 PNG 与导出的 PNG 都按当前主题底色绘制。右键菜单打开时，滚轮移到菜单上仍可继续缩放。
-- **图片预览**：右侧栏 Markdown 预览图片、对话 Markdown 正文里的图片以及消息附件缩略图都进入同一套可复用的放大浮层，打开前后都支持滚轮缩放、拖动平移与右键复制/保存。链接里的图片仍交给链接处理；从图片开始的拖拽仍由宿主处理。
-- **主题跟随**：浅色/深色切换后图表自动重绘。
+- **对话**：标记 `mermaid`（或 `mmd`）的围栏代码块在消息停止流式输出后渲染为图表；流式期间仍显示原始代码。用户消息与助手消息都适用。语法错误会在对话中显示带解析信息的错误提示。
+- **右侧边栏 Markdown 预览**：预览 `.md` 文件时，每个 Mermaid 代码块下方会渲染出图表，代码块在图表就绪后收起。无法解析的块保持代码原样，不会插入图表。
+- **源码切换**：两个界面都提供「查看源码 / 显示图表」；切换是替换而不是叠加，图表状态保留。
+- **放大查看**：点击图表（或工具栏的「放大查看」按钮）或受支持的图片打开浮层：滚轮以指针位置为中心缩放，拖动可平移，按 Esc / 点击背景 / 点关闭按钮退出。图表保留卡片外观；图片使用不带卡片的普通样式，直接落在变暗的背景上。
+- **复制与导出**：未进入放大浮层时，右键图表可「复制图片 / 放大查看 / 保存为 SVG / 保存为 PNG」，右键图片可「复制图片 / 放大查看 / 保存图片为 PNG」。浮层打开后，在放大内容上右键也有对应的复制与保存操作。剪贴板 PNG 和导出的 PNG 都按当前主题的背景色绘制。在已打开的内容上滚动滚轮时，即使右键菜单开着也能继续缩放。
+- **预览图片**：右侧边栏 Markdown 预览中的图片、对话 Markdown 正文渲染出的图片，以及消息附件缩略图，都进入同一套可复用的放大浮层，打开前后都支持滚轮缩放、拖动平移和右键复制/保存。链接里的图片仍由链接自身处理；从图片开始的拖拽手势仍由宿主处理。
+- **主题跟随**：浅色/深色切换会重绘图表。
 
 ## 限制与数据安全
 
-- 图表由内置的 Mermaid 11.17.2 在浏览器本地渲染，插件离线可用，源码不会发送到任何服务。
+- 图表在浏览器本地用随包内置的 Mermaid 11.17.2 渲染，插件离线可用，图表源码绝不会发送到任何地方。
 - 渲染使用 `securityLevel: 'strict'` 与 `htmlLabels: false`，图表里的 HTML 不会被执行。
-- 复制通过 `navigator.clipboard.write` 与 `ClipboardItem` 把 PNG 写入系统剪贴板，需要安全上下文与剪贴板权限；不可用或被拒绝时会用状态提示告知失败。会污染画布的跨源图片会改用 CORS fetch 重试，若服务端不允许 CORS 仍会失败。
-- 图片的点击与右键在 document 捕获阶段接管，并按 DSH 结构识别：`[data-document-markdown]` 右侧栏预览、MarkdownText 根节点（CSS 模块类名以 `_markdown` 结尾），以及附件画廊（`*_gallery` 容器里带 `data-variant` 的 button）。链接内图片、渲染后的 Mermaid 宿主和插件浮层内的图片会被跳过；图片拖拽后产生的 click 也会被忽略，保证把图片从对话拖出去仍然可用。如果 DSH 以后更改这些生成的类名后缀，需要同步更新接管选择器。
-- 客户端模块在页面解析 `<head>` 阶段就会激活，此时 `document.body` 还不存在；插件把需要 DOM 的工作推迟到 `DOMContentLoaded`。
-- PNG 导出用 data URL 载入 SVG 再绘制到画布（blob URL 在部分页面会被判为跨源、画布导出被拒）。
-- 客户端包把 Mermaid 一并内联（约 3.4 MiB），首次加载只解析一次；Mermaid 本身在第一次渲染图表时才编译执行。
+- 复制通过 `navigator.clipboard.write` 与 `ClipboardItem` 把 PNG 写入系统剪贴板，因此需要安全上下文和剪贴板权限；任一条件不满足或写入被拒时，会用状态提示报告失败。会污染画布的跨源图片会改用 CORS fetch 重试；若服务端不允许 CORS，仍会失败。
+- 图片的点击与右键在 document 捕获阶段接管，并依据 DSH 结构识别：`[data-document-markdown]` 右侧边栏预览、MarkdownText 根节点（CSS 模块类名以 `_markdown` 结尾），以及附件画廊（`*_gallery` 容器里的 `button[data-variant]`）。链接里的图片、已渲染 Mermaid 的宿主元素和插件浮层自身会被跳过；图片拖拽之后产生的点击也会被忽略，以便仍能把图片从对话里拖出去。若 DSH 改动了这些自动生成的类名后缀，需要同步更新接管选择器。
+- 客户端模块在页面解析 `<head>` 时激活，此时 `document.body` 尚不存在；涉及 DOM 的工作推迟到 `DOMContentLoaded`。
+- PNG 导出通过 data URL 载入 SVG 再画到画布上（blob URL 在部分页面会被当作跨源，导致画布导出被拒）。
+- 客户端包把 Mermaid 一并内联（约 3.4 MiB），首次加载时只解析一次；Mermaid 本身要到第一张图表渲染时才编译执行。
 
 ## 工作原理
 
-- 放大浮层是可复用的预览组件（`src/preview-component.js`），图表与图片各自通过 `src/preview-viewers.js` 中的适配器接入；对话图表、预览侧图表和所有预览图片共用同一套打开、关闭、缩放、平移与右键菜单逻辑，新的可预览内容只需提供尺寸、呈现方式与操作项。图表保留卡片底色，图片使用不带卡片的 plain 呈现。整个功能仍然只占 `dsh-mermaid` 一个插件组件行：预览组件与适配器是该组件内部的切片，不是独立的 Cordis 插件行，也不是单独的 npm 包。
-- 对话一侧通过 `conversation.chat.markdown.fence` 槽位实现，按围栏语言分发，因此只有标注了 `mermaid` / `mmd` 的代码块会被渲染。
-- 右侧栏 Markdown 预览没有围栏槽位，其代码块也不暴露围栏语言，因此采用「就地增补」的方式：以 Mermaid 图表关键字开头、且通过 `mermaid.parse` 校验的代码块才会被识别；图表插在代码块之后，代码块在图表就绪时由 CSS 收起，卸载插件后完全恢复原样。
-- 图表不用 Mermaid 自带的 `default` / `dark` 主题，而是用 `base` 主题 + 从页面实时读取的 DSH 主题变量（`--dsw-alias-*`）派生：
-  - 强调色取 `--dsw-alias-link`（浅色 `rgb(65,118,230)`、深色 `rgb(122,170,255)`）；
-  - 节点填充 = 强调色与 `--dsw-alias-bg-layer-1` 按比例混合（浅色约 13%、深色约 26%），因此两种外观下都是带蓝调的 surface，而不是纯黑；
-  - 文字、边框、边线、注释、甘特、饼图与 gitGraph 等元素分别取 `--dsw-alias-label-*`、`--dsw-alias-border-*`、状态色；
-  - 主题变量缺失时回退到一组内置的中性配色。
+- 放大预览是一套可复用组件（`src/preview-component.js`），配图表和图片两类查看器适配器（`src/preview-viewers.js`）。对话与预览里的图表、以及所有预览图片共用同一套打开、关闭、缩放、平移和右键菜单代码；新的可预览内容只需提供尺寸、呈现方式和操作项即可。图表保留卡片外观，图片则不带卡片外观。整个功能仍然只占 `dsh-mermaid` 一个插件条目：预览组件和查看器都是这一条目内部的切片，不是独立的 Cordis 插件条目，也不是单独的 npm 包。
+- 对话侧挂钩 `conversation.chat.markdown.fence` 插槽，按围栏语言分发，因此只渲染标记了 `mermaid` / `mmd` 的代码块。
+- 右侧边栏 Markdown 预览没有围栏插槽，代码块也不暴露围栏语言，因此采用就地增补：只有以 Mermaid 图表关键字开头、且通过 `mermaid.parse` 校验的代码块才会被识别；图表插在代码块之后，代码块在图表就绪后由 CSS 收起，卸载插件时全部恢复原样。
+- 图表不用 Mermaid 自带的 `default` / `dark` 主题，而是用基于 DSH 实时主题变量（`--dsw-alias-*`）派生的 `base` 主题：
+  - 强调色取自 `--dsw-alias-link`（浅色 `rgb(65,118,230)`，深色 `rgb(122,170,255)`）。
+  - 节点填充把强调色与 `--dsw-alias-bg-layer-1` 混合（浅色约 13%，深色约 26%），因此两种外观下都是带蓝调的表面色，而不是纯黑。
+  - 文字、边框、连线、注释、甘特图、饼图扇区和 gitGraph 元素分别取 `--dsw-alias-label-*`、`--dsw-alias-border-*` 和状态色。
+  - 主题变量缺失时回退到一组内置中性配色。
 
 ## 开发检查
 
-`client.js` 是生成的包：修改 `src/` 下有序切片后，在本目录运行 `node build.mjs`，从内置的 Mermaid 发行版重新构建。构建器按 `PARTS` 顺序拼接切片，在 `src/` 与 `PARTS` 不一致时拒绝运行，并支持 `--check` 在 `client.js` 过期时以 1 退出：
+`client.js` 是生成产物：修改 `src/` 下的有序切片后，在本目录运行 `node build.mjs`，从随包内置的 Mermaid 发行版重新构建。构建器按 `PARTS` 顺序拼接切片，若 `src/` 与 `PARTS` 不一致则拒绝运行；`--check` 在 `client.js` 过期时以 1 退出：
 
 ```sh
-node build.mjs          # 写出 client.js
-node build.mjs --check  # 校验已提交的 client.js
-node scripts/check-preview.mjs  # 运行预览浮层与适配器检查
+node build.mjs          # write client.js
+node build.mjs --check  # verify committed client.js
+node scripts/check-preview.mjs  # exercise the preview surface and viewers
 ```
 
-`scripts/check-preview.mjs` 零依赖：它在带伪 DOM 的 VM 里加载 `client.js`，覆盖预览浮层、适配器、右键菜单、剪贴板复制与图片接管。
+`scripts/check-preview.mjs` 零依赖：它在带伪 DOM 的 VM 中加载 `client.js`，覆盖预览浮层、查看器、右键菜单、剪贴板复制和图片接管。
 
 | 切片 | 职责 |
 | --- | --- |
@@ -105,13 +105,13 @@ node scripts/check-preview.mjs  # 运行预览浮层与适配器检查
 | `interactions.js` | 共享预览/菜单/提示服务与复制/保存反馈 |
 | `fence.js` | 对话围栏 React 组件 |
 | `host.js` | 预览图表宿主与围栏/卡片辅助 |
-| `preview.js` | 就地 Mermaid 渲染以及文档级图片接管（侧栏预览、对话 Markdown、附件画廊） |
-| `styles.js` | 页面级样式，含卡片与 plain 图片呈现 |
+| `preview.js` | 就地 Mermaid 渲染以及文档级图片接管（右侧边栏预览、对话 Markdown、附件画廊） |
+| `styles.js` | 页面级样式，含卡片与普通图片呈现 |
 | `plugin.js` | `apply()` 装配 |
 
 ## 卸载
 
-在 **设置 → 插件** 里移除，或用 `plugin_manager` `remove_bundle` `@sogeisetsu/dsh-mermaid`。
+在 **设置 → 插件** 中移除，或用 `plugin_manager` `remove_bundle` `@sogeisetsu/dsh-mermaid`。
 
 ## 许可证
 

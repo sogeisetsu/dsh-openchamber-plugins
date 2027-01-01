@@ -55,7 +55,7 @@ DeepSeek Harness.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.22
+dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.23
 ```
 
 Or download the release tarball from
