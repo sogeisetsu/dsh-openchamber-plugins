@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.58
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.59
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包（tarball），把下载的 `.tgz` 路径传给同一条命令。

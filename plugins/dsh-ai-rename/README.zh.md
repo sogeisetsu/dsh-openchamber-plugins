@@ -29,7 +29,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-ai-rename@0.2.16
+dsh plugin --profile <profile> add dsh-ai-rename@0.2.17
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布包，把下载好的 `.tgz` 路径传给同一条命令。安装完成后重启一次 DSH。

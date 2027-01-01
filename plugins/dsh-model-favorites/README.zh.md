@@ -40,7 +40,7 @@ OpenChamber 风格模型选择器用于替换 DSH 输入框的模型选择器。
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-model-favorites@2.4.22
+dsh plugin --profile <profile> add dsh-model-favorites@2.4.23
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包（tarball），把下载的 `.tgz` 路径传给同一条命令。开发期是把工作目录链接进配置文件；发布安装必须使用打包好的压缩包。

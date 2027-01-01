@@ -1,7 +1,7 @@
 {
   "name": "dsh-markdown-table-to-clipboard",
   "description": "Adds Markdown and PNG copy buttons to tables in assistant replies and the right-sidebar Markdown file preview, plus an answer footer with the exact turn Duration and whole-answer PNG copy. Its Duration pill opens a timing and output-speed breakdown; Session preferences adds Hide like and dislike buttons, and literal HTML line-break tags render as cell line breaks. Copying stays local; only the feedback setting is stored in localStorage.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",

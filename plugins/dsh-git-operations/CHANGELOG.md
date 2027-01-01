@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11.1 — 2027-01-01
+
+- **Chinese documentation retranslated and refined.** Replaced `README.zh.md` and `docs/DETAIL.zh.md` with fresh translations of the current English sources and refreshed the version references. No runtime code changed.
+
 ## 2.11.0 — 2027-01-01
 
 - **Compaction spill retention now covers the usage report window.** New plugin config `compactSpillRetentionHours` (default 192 = 8 days, 1–720) replaces the fixed 24-hour spill lifetime, leaving a 24-hour boundary margin over the report's default 168-hour window. Expired files are still deleted lazily (at most once per hour before a spill write), while `compactSpillTotalBytes` (default 64 MiB, 1 MiB–1 GiB) is enforced on every spill write by evicting the oldest files first when the incoming spill would exceed it; `compactSpillMaxBytes` (default and maximum 4 MiB, the analyzer's readable-spill limit) makes oversized originals return raw instead of compacting, so the full text is never dropped.

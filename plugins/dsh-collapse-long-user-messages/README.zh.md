@@ -33,7 +33,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.22
+dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.23
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载得到的 `.tgz` 路径传给同一条命令。安装后重启 DSH 一次。

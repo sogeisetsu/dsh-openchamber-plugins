@@ -32,7 +32,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.5
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.6
 ```
 
 也可用同样方式从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 安装发布压缩包。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。简要概览见 [`docs/DETAIL.md`](docs/DETAIL.md)，可直接粘贴试用的示例见 [`examples/demo.md`](examples/demo.md)。

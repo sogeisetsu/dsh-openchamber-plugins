@@ -80,7 +80,7 @@ behaviour is OpenChamber's `MarkdownTable` controls.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.3
+dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.4
 ```
 
 Or install the release tarball from

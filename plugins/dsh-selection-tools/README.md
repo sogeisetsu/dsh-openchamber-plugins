@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.58
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.59
 ```
 
 Or download the release tarball from

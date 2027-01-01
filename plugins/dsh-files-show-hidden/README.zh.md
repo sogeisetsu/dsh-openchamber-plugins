@@ -29,7 +29,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.3
+dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.4
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布包，把下载的 `.tgz` 路径传给同一条命令。安装后重启 DSH 一次。

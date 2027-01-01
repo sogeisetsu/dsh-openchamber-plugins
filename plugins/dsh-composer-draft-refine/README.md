@@ -30,7 +30,7 @@ Adds a Refine draft sparkle button to the composer's right-hand controls that re
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-composer-draft-refine@0.5.6
+dsh plugin --profile <profile> add dsh-composer-draft-refine@0.5.7
 ```
 
 Or download the release tarball from <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> and pass the downloaded `.tgz` path to the same command. Restart DSH once after installing.

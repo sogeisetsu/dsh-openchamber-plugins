@@ -48,7 +48,7 @@ the sidebar terminal remains theirs.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.10
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
 ```
 
 Or install the release tarball from
