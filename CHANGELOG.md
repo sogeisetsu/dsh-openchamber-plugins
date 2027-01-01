@@ -39,6 +39,7 @@ Not in any `v*` tag yet.
 ### Skills
 
 - `write-plugin-docs` — added a DSH-oriented plugin documentation skill covering bilingual descriptions, Detail (Overview) pages, README pairs, 16:9 Overview images, and package metadata, with a zero-dependency validator.
+- `translate-zh-en` — added a concise Chinese↔English translation skill: meaning over word order, natural target-language phrasing, preserved tone, code and terminology, with a short contrast example.
 
 ## v0.8.2 — 2026-12-31
 

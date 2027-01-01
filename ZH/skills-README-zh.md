@@ -36,6 +36,7 @@ frontmatter 关掉了其中之一。
 | [`deanchor/`](../skills/deanchor/) | 把示例 / 模板当作意图证据而不是抄写对象：提炼共有的意图、约束与品味，再产出同一层级但原创的结果。 | [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim) `deanchor`（已做 DSH 适配） | MIT | 可判定的三段式自检、覆盖「样例已在会话里」的触发条件、「模板是格式约束」规则，以及双语描述。 |
 | [`handoff-review/`](../skills/handoff-review/) | 由当前智能体驱动的交接评审：在会话里写交接，启动只读 reviewer 子智能体，逐条带证据权衡、做最小修复，再把同一个 reviewer 送去下一轮（默认 2 轮，硬上限 3）。 | OpenChamber `/handoff-review` magic prompts（`session.review*`） | MIT（提示词改编） | 用技能路线替代自动双会话插件：`subagent` + `send_message` 取代创建会话、文件协议与自动往返；无命令、无文件、不提交。 |
 | [`write-plugin-docs/`](../skills/write-plugin-docs/) | 编写或审查 DSH 插件文档：双语 `meta.description`、Detail（Overview）页、中英文 README、16:9 Overview 图与包元数据。 | 自写（DSH 原生） | MIT（本仓库） | 区分 DSH 0.4.0-rc.2 的实际行为与技能默认写法，按每个 locale 声明的 `meta.detail` 解析实际文档，并附带零依赖校验脚本（`scripts/check-dsh-plugin-docs.mjs`）。 |
+| [`translate-zh-en/`](../skills/translate-zh-en/) | 中英双向翻译：译意不译句，目标语要读起来地道，保留原文用途与语气、代码与术语，默认只交付译文。 | 用户提供 | MIT（本仓库） | frontmatter 加引号以通过严格 YAML；按方向给出具体要点（中→英用主动与短句，英→中拆长定语）；明确保护代码、占位符与 Markdown；压缩对照示例。 |
 
 ## 说明
 

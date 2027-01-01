@@ -77,6 +77,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.11
 | [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
 | [`handoff-review`](../skills/handoff-review) | 主智能体在会话里写交接，只读评审子智能体分多轮辩驳，主智能体再做最小修复；改编自 OpenChamber 的 `/handoff-review` 提示词。 | OpenChamber `session.review*` magic prompts，DSH 子智能体驱动 |
 | [`write-plugin-docs`](../skills/write-plugin-docs) | 编写或审查 DSH 插件文档：双语简介、Detail（Overview）、README、16:9 Overview 图与包元数据，并附带校验脚本。 | 自写，DSH 原生 |
+| [`translate-zh-en`](../skills/translate-zh-en) | 中英双向翻译：译意不译句，保留原文语气，代码与术语原样保留，交付地道的目标语文本。 | 用户提供 |
 
 ## 暂停的工作
 
@@ -131,6 +132,7 @@ skills/
   deanchor/             # examples as intent evidence, not copy targets
   handoff-review/       # subagent-driven handoff review with rebuttal rounds
   write-plugin-docs/    # DSH plugin docs rules + validator
+  translate-zh-en/      # concise Chinese<->English translation
 ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
 ```
 
