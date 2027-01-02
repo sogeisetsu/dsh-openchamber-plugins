@@ -6,7 +6,7 @@ Ports OpenChamber features and selected user-level skills to **DeepSeek Harness 
 
 ## Layout
 
-- `.dsh/skills/` — committed project skills (rank 100): `dsh-plugin-authoring`, `zh-doc-sync`, `plugin-name-audit`, `dsh-upgrade-audit`.
+- `.dsh/skills/` — committed project skills (rank 100): `dsh-plugin-authoring`, `zh-doc-sync`, `plugin-name-audit`, `dsh-upgrade-audit`, `npm-publish-no-release`.
 - `scripts/` — zero-dependency checks.
 - `plugins/` — independent DSH bundles: `package.json` (`dsh.bundle.patch`; `dsh.client` for UI), `cordis.patch.yml`, locales, icon, implementation.
 - `skills/` — user skills (`SKILL.md`: YAML `name` + `description`; optional zero-dependency `scripts/`, `references/`, `templates/`), copied to `<dshHome>/skills/` (rank 400); never packed or installed via `plugin_manager`; see [`skills/README.md`](skills/README.md). No sibling-skill or optional-plugin assumptions; name capabilities conditionally or inline fallback.
