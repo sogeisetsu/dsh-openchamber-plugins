@@ -25,17 +25,18 @@ Authentication is npm OIDC trusted publishing inside GitHub Actions
 - A bundle's `package.json` version has moved and its exact `name@version` is
   not on npm yet.
 
-Do not use it for: cutting a whole-repo GitHub Release (follow
-`AGENTS.md` and `references/delivery.md` in `dsh-plugin-authoring`), changing a
+Do not use it for: cutting a whole-repo GitHub Release (follow `AGENTS.md` and
+[delivery.md](../dsh-plugin-authoring/references/delivery.md)), changing a
 plugin's code, or installing/upgrading a local profile (the optional last
 section only).
 
 ## Step 1 — preflight comparison
 
-Set a writable npm cache first. Under `workspace-write`, the default cache under
-the installed app directory can fail with `EPERM`; `npmViewExists` in
-`scripts/npm-publish.mjs` treats **any** non-zero `npm view` as "not on npm",
-so a cache error makes `--dry-run` report false `would publish` lines.
+Set a writable npm cache first. Under `workspace-write`, a default npm cache
+outside the workspace (often under an installed app's directory) can fail with
+`EPERM`; `npmViewExists` in `scripts/npm-publish.mjs` treats **any** non-zero
+`npm view` as "not on npm", so a cache error makes `--dry-run` report false
+`would publish` lines.
 
 ```pwsh
 $env:npm_config_cache = Join-Path $env:TEMP 'dsh-npm-cache'
@@ -47,21 +48,40 @@ Produce the version table to report before publishing:
 ```pwsh
 Get-ChildItem plugins -Directory | ForEach-Object {
   $m = Get-Content (Join-Path $_.FullName 'package.json') -Raw | ConvertFrom-Json
-  [pscustomobject]@{ name=$m.name; repo=$m.version; npm=(npm view $m.name version).Trim() }
+  $raw = npm view $m.name version 2>$null
+  [pscustomobject]@{ name=$m.name; repo=$m.version; 'npm latest'=$(if ($raw) { $raw.Trim() } else { 'not published' }) }
 } | Format-Table -AutoSize
 ```
 
-Confirm GitHub CLI auth and scope (`gh auth status`; the account is
-`sogeisetsu` with `workflow` scope). Local `npm publish` is not the path here:
-it needs an interactive `npm login` / 2FA and cannot mint the Actions OIDC
-credential or provenance.
+The table shows npm `latest`; `--dry-run` decides by exact `name@version`.
 
-**Version-bump condition (not exercised as part of this skill's core evidence):**
-npm forbids publishing the same `name@version` twice, so a bundle whose code
-changed must have a bumped `package.json` version (and the README/CHANGELOG
-updates required by `AGENTS.md`) committed and pushed to `main` *before*
-publishing — `publish-npm.yml` checks out `main`. Never edit an already
-published version in place; bump the patch version instead.
+Confirm GitHub CLI auth with `gh auth status`: the authenticated account needs
+`workflow` scope (this repo uses `sogeisetsu`); stop if it is missing. Record the
+release baseline for Step 3:
+
+```pwsh
+gh release list -R sogeisetsu/dsh-openchamber-plugins -L 3
+```
+
+Local `npm publish` is not the path here: it needs an interactive `npm login` /
+2FA and cannot mint the Actions OIDC credential or provenance.
+
+**Version-bump condition:** npm forbids publishing the same `name@version` twice,
+so a bundle whose code changed needs a bumped `package.json` version, a
+`README.md` update when behaviour or requirements change (`AGENTS.md`
+Conventions), and README install commands synced to the new versions (checked by
+`node scripts/check-readme-versions.mjs`). Those changes must be committed and
+pushed to `main` *before* publishing: this dispatch passes `--ref main`, so
+`actions/checkout@v4` checks out `main` (a `release` trigger checks out the
+release tag), and the workflow never publishes the local working tree. Never
+edit an already published version in place; bump the patch version instead. Stop
+if the versions to publish are not on `main` yet.
+
+**Confirm before dispatch:** state the exact `name@version` list that `--dry-run`
+marks `would publish` plus the `--ref main` dispatch, and note that npm
+publication is public and version-immutable. Do not push to `main` or dispatch
+without explicit user confirmation; when the user's request already names that
+exact scope, stating the list once is the confirmation.
 
 ## Step 2 — trigger the npm-only publish
 
@@ -77,15 +97,21 @@ Read the log, not just the green check:
 
 ```pwsh
 $env:LOCALAPPDATA = Join-Path $env:TEMP 'dsh-gh-localappdata'
-gh run view <run-id> -R sogeisetsu/dsh-openchamber-plugins --log |
-  Select-String -Pattern 'published\s|skip \(already on npm\)|FAILED|npm-publish:|\+ [a-z@].*@[0-9]'
+$log = gh run view <run-id> -R sogeisetsu/dsh-openchamber-plugins --log
+if ($LASTEXITCODE -ne 0) { throw 'gh run view --log failed' }
+$log | Select-String -Pattern 'published\s|skip \(already on npm\)|FAILED|bad-manifest|npm-publish:|\+ [a-z@].*@[0-9]'
 ```
 
 `LOCALAPPDATA` is redirected because `gh`'s log cache defaults to
 `%LOCALAPPDATA%\GitHub CLI`, which `workspace-write` can deny. Success means:
-one `+ <name>@<version>` and one `published <name>@<version>` per expected
-bundle, a `Provenance statement published` line each, the final
-`npm-publish: N bundle(s) considered`, and no `FAILED`.
+each expected bundle has a `+ <name>@<version>` and a `published` line containing
+`<name>@<version>` (status column padded to 24 chars), a
+`Provenance statement published` line each, and the final
+`npm-publish: N bundle(s) considered`; zero `FAILED`, `bad-manifest`, or
+`npm-publish: ... failed` lines. A green run can still be all
+`skip (already on npm)` lines, so check for positive publishes. On any failure,
+halt and re-dispatch after fixing the cause —
+already published bundles are skipped on re-run.
 
 ## Step 3 — verify registry state and the absence of a Release
 
@@ -103,14 +129,14 @@ append a cache-busting query parameter):
 A 404 inside this propagation window is not a failed publish when the Actions
 log already shows `published`.
 
-Finally confirm the release list did not move:
+Finally confirm the release list matches the Step 1 baseline:
 
 ```pwsh
 gh release list -R sogeisetsu/dsh-openchamber-plugins -L 3
 ```
 
 Stop here. The deliverable is the registry versions plus the run id; no
-repository commit, tag, or Release is required by this action.
+additional commit, tag, or Release beyond the prerequisite version-bump push.
 
 Delete any temporary `npm_config_cache` / `LOCALAPPDATA` directories created
 for these commands once verification is done.
