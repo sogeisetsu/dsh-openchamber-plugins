@@ -24,7 +24,7 @@ dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.23
 dsh plugin --profile <profile> add dsh-composer-draft-refine@0.5.7
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.4
 dsh plugin --profile <profile> add dsh-git-operations@2.11.1
-dsh plugin --profile <profile> add dsh-large-text-paste@0.4.17
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.18
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.4
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.8
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.23
@@ -44,7 +44,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 | [`dsh-composer-draft-refine`](../plugins/dsh-composer-draft-refine) | 0.5.7 | 输入框旁的星星按钮：把草稿改写成更清晰的请求，可一键撤销。 |
 | [`dsh-files-show-hidden`](../plugins/dsh-files-show-hidden) | 0.2.4 | 文件页头部的眼睛开关，一键显示或隐藏点文件。 |
 | [`dsh-git-operations`](../plugins/dsh-git-operations) | 2.11.1 | 只用工作区写权限的 Git 操作（clone/fetch/pull/push/local），带代理感知的网络提示/重试，附带用量报告和 Windows 受限工作区写入修复技能。 |
-| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.17 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
+| [`dsh-large-text-paste`](../plugins/dsh-large-text-paste) | 0.4.18 | 把大段粘贴文本转成文件附件，而不是塞满输入框。 |
 | [`dsh-markdown-table-to-clipboard`](../plugins/dsh-markdown-table-to-clipboard) | 0.6.4 | 对话与侧边栏预览里的表格复制按钮；回答页脚显示与官方一致的用时、可点击的模型/工具用时明细和整条回答复制为图片；以及隐藏点赞/点踩按钮的常规设置。 |
 | [`@sogeisetsu/dsh-mermaid`](../plugins/dsh-mermaid) | 1.1.8 | 把 Mermaid 代码块渲染成图表，并为普通图片提供可复用的缩放/复制预览，支持右键复制与 SVG / PNG 导出。 |
 | [`dsh-model-favorites`](../plugins/dsh-model-favorites) | 2.4.23 | 模型选择器：行内星标、收藏、分组与搜索。 |

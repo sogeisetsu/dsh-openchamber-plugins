@@ -27,7 +27,7 @@ dsh plugin --profile <profile> add dsh-collapse-long-user-messages@0.1.23
 dsh plugin --profile <profile> add dsh-composer-draft-refine@0.5.7
 dsh plugin --profile <profile> add dsh-files-show-hidden@0.2.4
 dsh plugin --profile <profile> add dsh-git-operations@2.11.1
-dsh plugin --profile <profile> add dsh-large-text-paste@0.4.17
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.18
 dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.4
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.8
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.23
@@ -49,7 +49,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`dsh-composer-draft-refine`](plugins/dsh-composer-draft-refine) | 0.5.7 | Sparkle button beside the composer that rewrites your draft into a clearer prompt, with undo. |
 | [`dsh-files-show-hidden`](plugins/dsh-files-show-hidden) | 0.2.4 | Eye toggle on the files page header to show or hide dotfiles. |
 | [`dsh-git-operations`](plugins/dsh-git-operations) | 2.11.1 | Git operations (clone/fetch/pull/push/local) on workspace-write permission only, with proxy-aware network hints/retries, plus usage-report and Windows workspace-write repair skills. |
-| [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.17 | Turns large pasted text into a file attachment instead of filling the composer. |
+| [`dsh-large-text-paste`](plugins/dsh-large-text-paste) | 0.4.18 | Turns large pasted text into a file attachment instead of filling the composer. |
 | [`dsh-markdown-table-to-clipboard`](plugins/dsh-markdown-table-to-clipboard) | 0.6.4 | Table copy buttons in chat and the right-sidebar preview; an answer footer with exact turn duration, a clickable model/tool breakdown, and whole-answer image copy; and a General setting to hide like/dislike buttons. |
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.1.8 | Renders Mermaid fences as diagrams plus a reusable zoom/copy preview for ordinary images, with right-click copy and SVG/PNG export. |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.23 | Model picker with row stars, favorites, provider groups and search. |
