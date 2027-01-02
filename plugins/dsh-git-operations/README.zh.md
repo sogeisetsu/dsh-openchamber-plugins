@@ -14,8 +14,7 @@
 
 Git 仍然运行在**同一个工作区沙箱**内，本地写操作绝不会挪到 Host 进程里。Host 只通过下文说明的预配置/修复路径调整沙箱授权本身所需的权限（设置 `workspaceProvisioning: "off"` 可关闭自动部分）。
 
-当前版本：**2.11.1**（见 [CHANGELOG.md](CHANGELOG.md)）。
-本包会安装三个插件条目：`git` 工具本身、随包附带的 **`git-usage-report` 技能**，以及随包附带的 **`windows-workspace-write-repair` 技能**（见下文随包技能各节）。三者可以分别禁用。
+当前版本：**2.11.1**（见 [CHANGELOG.md](CHANGELOG.md)）。本包会安装三个插件条目：`git` 工具本身、随包附带的 **`git-usage-report` 技能**，以及随包附带的 **`windows-workspace-write-repair` 技能**（见下文随包技能各节）。三者可以分别禁用。
 
 ## 目录
 

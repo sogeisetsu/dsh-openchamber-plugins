@@ -160,11 +160,9 @@ $env:BSK_AUTO_START=0; bsk reload --session <sid>
 
 截图只拿到图，判断要有依据。逐项过，每项写清"改了哪里、期望什么、实际看到什么"。
 
-### 1 结构
-该出现的元素是否出现、在不在正确的插槽/区域、有没有被挤掉或重复渲染。
+### 1 结构该出现的元素是否出现、在不在正确的插槽/区域、有没有被挤掉或重复渲染。
 
-### 2 布局
-对齐、间距、栅格列数、溢出与截断。把窗口调窄再截一张，看是否塌陷：
+### 2 布局对齐、间距、栅格列数、溢出与截断。把窗口调窄再截一张，看是否塌陷：
 
 ```powershell
 $env:BSK_AUTO_START=0; bsk window resize --session <sid> --width 800 --height 600
@@ -172,8 +170,7 @@ $env:BSK_AUTO_START=0; bsk window resize --session <sid> --width 800 --height 60
 
 （`bsk open --width/--height` 只对**新建**窗口生效，已开的窗口用 `window resize`。）
 
-### 3 文字
-文案完整、没有被裁剪、字号行高与层级合理。
+### 3 文字文案完整、没有被裁剪、字号行高与层级合理。
 
 ### 4 颜色与 token
 两层验证，缺一不可：
@@ -197,8 +194,7 @@ dsh --patch "$env:TEMP\theme-dark.yml" web --no-open --port 0
 
 判据：明暗两套下都不该出现"某块底色还是白的/黑的"；源码里若是硬编码色值，基本一定在某一套主题下翻车。
 
-### 5 状态
-不要等真实数据，**主动造**。每种状态截一张，做完还原。造状态改的是**真实插件源码**，所以开工先记基线（`git -C <插件目录> status --short`），收尾用 `git diff` 逐条核对、再 `git grep -n "PROBE\|probe\|throw new Error"` 扫一遍；没还原就明说，不要默认自己还原了。
+### 5 状态不要等真实数据，**主动造**。每种状态截一张，做完还原。造状态改的是**真实插件源码**，所以开工先记基线（`git -C <插件目录> status --short`），收尾用 `git diff` 逐条核对、再 `git grep -n "PROBE\|probe\|throw new Error"` 扫一遍；没还原就明说，不要默认自己还原了。
 
 | 状态 | 怎么造 |
 |---|---|
@@ -210,8 +206,7 @@ dsh --patch "$env:TEMP\theme-dark.yml" web --no-open --port 0
 
 判据：五种状态各自有合理呈现（空态有说明、加载态有指示、错误态可读、超长不撑破布局）。
 
-### 6 交互
-不是看静态图，是制造交互态再截：
+### 6 交互不是看静态图，是制造交互态再截：
 
 ```powershell
 $env:BSK_AUTO_START=0

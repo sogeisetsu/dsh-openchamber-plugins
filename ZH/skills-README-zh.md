@@ -13,9 +13,7 @@ copy skills\<name>  <dshHome>\skills\<name>      # Windows
 # or: cp -r skills/<name> ~/.dsh/skills/<name>
 ```
 
-`<dshHome>` 默认是 `~/.dsh`，可用 `$DSH_HOME` 覆盖。DSH 在 rank 400（user-dsh）
-扫描 `<dshHome>/skills/<name>/SKILL.md`，新增、改名、修改或删除的技能无需重启即可
-被发现。技能默认既可由用户调用（输入框里的 `/<name>`），也可由模型调用，除非它的
+`<dshHome>` 默认是 `~/.dsh`，可用 `$DSH_HOME` 覆盖。DSH 在 rank 400（user-dsh）扫描 `<dshHome>/skills/<name>/SKILL.md`，新增、改名、修改或删除的技能无需重启即可被发现。技能默认既可由用户调用（输入框里的 `/<name>`），也可由模型调用，除非它的
 frontmatter 关掉了其中之一。
 
 ## 技能
@@ -40,18 +38,12 @@ frontmatter 关掉了其中之一。
 
 ## 说明
 
-- 脚本是普通 Node（`.mjs`），不依赖第三方库；`install-review` 的扫描器是只读的，
-  只有在你明确要求审查某个 npm / GitHub 目标时才会下载。
+- 脚本是普通 Node（`.mjs`），不依赖第三方库；`install-review` 的扫描器是只读的，只有在你明确要求审查某个 npm / GitHub 目标时才会下载。
 - `dsh-plugin-ui-preview` 处于**暂停并已归档**状态，位于
-  [`archive/dsh-plugin-ui-preview/`](../archive/dsh-plugin-ui-preview/)，且刻意不安装。
-  被暂停或不再继续的技能会移到 `archive/`，而不是留在这里。它的隔离与收尾路径只做过
-  推理与零星实测——从未在真实插件上端到端验证过——而且它依赖 `bsk`，后者需要完整权限
-  而不是工作区权限。用得越顺就意味着把沙箱开得越大。恢复条件见
+  [`archive/dsh-plugin-ui-preview/`](../archive/dsh-plugin-ui-preview/)，且刻意不安装。被暂停或不再继续的技能会移到 `archive/`，而不是留在这里。它的隔离与收尾路径只做过推理与零星实测——从未在真实插件上端到端验证过——而且它依赖 `bsk`，后者需要完整权限而不是工作区权限。用得越顺就意味着把沙箱开得越大。恢复条件见
   [`todo/dsh-plugin-ui-preview-skill.md`](../todo/dsh-plugin-ui-preview-skill.md)。
-- 技能是用户级的：个人规则放项目的 `AGENTS.md` 或技能自身；绝不把本机绝对路径、密钥
-  或凭据提交进技能。
-- 来源记录在上面的表格里；对应的 `todo/` 条目记录借用了什么、为 DSH 改了什么、以及
-  如何验证。每个改编技能的第三方版权行与 MIT 许可文本都收录在
+- 技能是用户级的：个人规则放项目的 `AGENTS.md` 或技能自身；绝不把本机绝对路径、密钥或凭据提交进技能。
+- 来源记录在上面的表格里；对应的 `todo/` 条目记录借用了什么、为 DSH 改了什么、以及如何验证。每个改编技能的第三方版权行与 MIT 许可文本都收录在
   [`THIRD-PARTY.md`](../skills/THIRD-PARTY.md)。
 - 修改任何 `SKILL.md` 之后跑一次 `node scripts/check-skills.mjs`：它能抓到严格 YAML
   的陷阱（未加引号的 `: ` 会让整个技能被丢弃）、未知或拼错的 invocation 键、`name`
@@ -60,7 +52,6 @@ frontmatter 关掉了其中之一。
 - Invocation 策略：默认技能既可由模型调用，也可由用户调用。三处例外是刻意的。
   `handoff-review` 设 `disable-model-invocation: true`，因为它会多轮拉起 reviewer
   子智能体：只保留 `/handoff-review`，其描述也不再出现在模型目录里。`ai-estimates`、
-  `deanchor` 与 `verification-planning` 设 `user-invocable: false`，因为它们改变的是
-  模型的工作方式而不是按需执行任务：它们仍可由模型调用，但从 `/` 菜单里消失。
+  `deanchor` 与 `verification-planning` 设 `user-invocable: false`，因为它们改变的是模型的工作方式而不是按需执行任务：它们仍可由模型调用，但从 `/` 菜单里消失。
   `deepwork` 故意保留两个入口。当已归档的 `dsh-plugin-ui-preview` 移回并恢复时，它也应设
   `disable-model-invocation: true`：它会启动宿主且需要完整权限的 `bsk`，绝不能自己启动。

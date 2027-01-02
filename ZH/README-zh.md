@@ -6,11 +6,8 @@
 [![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
 [![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#许可)
 
-为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的
-插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
-[OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，
-包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。
-需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。
+为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
+[OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。
 
 版本历史（每个版本发布了哪些插件）：[`CHANGELOG.md`](../CHANGELOG.md)，中文版：
 [`CHANGELOG-zh.md`](CHANGELOG-zh.md)；完整的双语说明在各次
@@ -36,8 +33,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
 dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 ```
 
-更喜欢 Release tarball？每次 GitHub Release 都带每个插件一个可直接安装的 tarball，
-下载 `.tgz` 后把路径传给同一条命令即可。设置与限制见各插件自己的 README。
+更喜欢 Release tarball？每次 GitHub Release 都带每个插件一个可直接安装的 tarball，下载 `.tgz` 后把路径传给同一条命令即可。设置与限制见各插件自己的 README。
 
 ## 插件
 
@@ -58,8 +54,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 
 ## 技能
 
-日常 agent 工作的可复用技能——复盘、估算、离开后快速定位、代码简化等等。
-把技能目录复制到 `<dshHome>/skills/` 即可安装，无需重启。
+日常 agent 工作的可复用技能——复盘、估算、离开后快速定位、代码简化等等。把技能目录复制到 `<dshHome>/skills/` 即可安装，无需重启。
 
 | 技能 | 功能 | 来源 |
 | --- | --- | --- |
@@ -140,8 +135,7 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 
 ### 参考笔记
 
-[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的
-那些，每条笔记都写明它是对着哪个已安装版本核实的；该目录索引列出全部笔记。
+[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的那些，每条笔记都写明它是对着哪个已安装版本核实的；该目录索引列出全部笔记。
 
 ### 开发与发布
 
@@ -151,18 +145,15 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   Client 改动重载页面生效；Host 或 patch 改动需要重启 DSH。
 - bundle patch 会在每次安装/启停时重新组装；部署级覆盖写进 profile 自己的
   patch 层，绝不要写进插件 patch。
-- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级
-  技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
-  `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。
-  完整规则见
+- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
+  `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。完整规则见
   [delivery.md](../.dsh/skills/dsh-plugin-authoring/references/delivery.md)（*发版*）。
 
 </details>
 
 ## 致谢
 
-- OpenChamber（MIT）：`/summary` 与 `/handoff-review` 提示词、`/catch-up` 行为、
-  模型选择器的灵感，以及 `dsh-collapse-long-user-messages` 与
+- OpenChamber（MIT）：`/summary` 与 `/handoff-review` 提示词、`/catch-up` 行为、模型选择器的灵感，以及 `dsh-collapse-long-user-messages` 与
   `dsh-selection-tools` 借鉴的消息折叠 / 内联评论行为。
 - [Matt Pocock 的技能集](https://github.com/mattpocock/skills)（MIT）：`grilling`。
 - [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)（MIT）：

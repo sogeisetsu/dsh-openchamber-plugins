@@ -13,16 +13,13 @@ related:
 ## 想法
 
 把 OpenChamber 的 `/summary` 能力移植成 DSH 插件：输入 `/summary`（可选
-`/summary <topic>`）后，用一条「可见请求 + 隐藏指令」的用户消息让当前会话产出
-一份**非破坏性、可交接**的会话摘要——做了什么、进度、改动文件、待决问题、
-用户偏好、技术决策，带格式要求。
+`/summary <topic>`）后，用一条「可见请求 + 隐藏指令」的用户消息让当前会话产出一份**非破坏性、可交接**的会话摘要——做了什么、进度、改动文件、待决问题、用户偏好、技术决策，带格式要求。
 
 ## 为什么重要
 
 - 交接、压缩前留底、跨会话接手时都需要一份可信的摘要，手写既慢又漏；把
   OpenChamber 打磨过的指令搬过来，摘要结构稳定。
-- 用原生斜杠命令投回当前会话，模型看到的就是一条普通用户消息，不会另起会话、
-  不会污染历史之外的东西。
+- 用原生斜杠命令投回当前会话，模型看到的就是一条普通用户消息，不会另起会话、不会污染历史之外的东西。
 
 ## 移植内容与改动
 
@@ -72,27 +69,22 @@ related:
 - `cordis.patch.yml` 只插入一条 Host 行（`summary-command`），Host 半边是空壳
   `apply()`，仅用于让包进入 Web 启动图。
 - 隔离 `DSH_HOME` + `dsh web` + bsk 截图验收：`/` 菜单里该行紧跟在
-  「下载日志 export」之后、「技能」之前，图标、`总结 summary`、右对齐中文说明
-  与官方四行一致（截图存 `.tmp/menu-3.png`）。
+  「下载日志 export」之后、「技能」之前，图标、`总结 summary`、右对齐中文说明与官方四行一致（截图存 `.tmp/menu-3.png`）。
 - 参数路径实测：`/summary handoff` 投出
   "Summarize this session, focused on: handoff."；裸 `/summary` 投出
-  "Summarize this session."，`{{topic_block}}` 为空时无残留。隔离环境无 API Key，
-  模型调用按预期报 `MISSING_CREDENTIAL`（不是插件问题）。
+  "Summarize this session."，`{{topic_block}}` 为空时无残留。隔离环境无 API Key，模型调用按预期报 `MISSING_CREDENTIAL`（不是插件问题）。
 - 安装形态三项核对通过：依赖是 `file:` tarball、`node_modules` 条目 `LinkType`
   为空、bundle 列表包含该插件。
 
 ## 遗留
 
-- 附件拒绝分支只有代码路径，未在预览里实测（claim 未声明 `attachments: true`，
-  带附件的提交会在分发前被组合器拒绝）。
+- 附件拒绝分支只有代码路径，未在预览里实测（claim 未声明 `attachments: true`，带附件的提交会在分发前被组合器拒绝）。
 - 英文界面下的行文案未单独截图验证（走的是同一套 `ctx.locale` 绑定）。
 - 由于不再是 Host 命令，CLI 等没有客户端模块的表面无法使用 `/summary`。
 
 ## 实现记录
 
-- 2026-11-15 —— 确认实现位于 `plugins/dsh-summary-command/`，本机以 link 方式
-  安装于 desktop profile；归档并记录为已完成（打包安装为遗留项）。
-- 2026-11-21 —— 2.0.0：为对齐官方命令行的呈现（图标 + 中文标签 + 中文说明），
-  把 `/summary` 从 Host 命令改成客户端 `/` 触发器（保留 `<topic>` 参数，提交走
+- 2026-11-15 —— 确认实现位于 `plugins/dsh-summary-command/`，本机以 link 方式安装于 desktop profile；归档并记录为已完成（打包安装为遗留项）。
+- 2026-11-21 —— 2.0.0：为对齐官方命令行的呈现（图标 + 中文标签 + 中文说明），把 `/summary` 从 Host 命令改成客户端 `/` 触发器（保留 `<topic>` 参数，提交走
   `session.prompt()`，不动草稿）；补 `client.js` 与插件 README；`pnpm pack`
   后按发布流程用 tarball 真正安装，替换开发期 link。
