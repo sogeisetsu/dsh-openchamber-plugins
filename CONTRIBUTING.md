@@ -15,10 +15,12 @@ document is the human contributor's entry point.
 
 Branch from up-to-date `main` as `<type>/<slug>` (`feature/`, `fix/`, `docs/`),
 with one logical change per commit and `<type>(<scope>): <summary>`. Stage
-explicit paths, never `git add -A`. Stay at a local commit unless merging,
-pushing, tagging, or publishing is explicitly requested — a `main` push
-deploys. Never use `reset --hard`, `clean -fd`, or force-push. Full working
-rules: [`AGENTS.md`](AGENTS.md#working-rules).
+explicit paths, never `git add -A`. Keep work at a local commit until you are
+ready to open a pull request, then push your own `<type>/<slug>` branch
+([Opening a pull request](#opening-a-pull-request)). Only the maintainer merges
+to `main`, pushes `main`, tags, or publishes, and those happen only on explicit
+request — a `main` push deploys. Never use `reset --hard`, `clean -fd`, or
+force-push. Full working rules: [`AGENTS.md`](AGENTS.md#working-rules).
 
 ## Pre-commit checks
 
@@ -49,11 +51,35 @@ change needs a page reload (or Desktop restart); a Host or patch change needs a
 DSH restart. Rules:
 [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md).
 
+## Opening a pull request
+
+For a new plugin or skill, a behavior change, or any substantial refactor, open
+an issue first to agree on scope and naming; small fixes and docs changes can go
+straight to a PR.
+
+1. Update your branch from `main`. Fork contributors add the upstream once with
+   `git remote add upstream https://github.com/sogeisetsu/dsh-openchamber-plugins.git`,
+   then `git fetch upstream` and merge or rebase `upstream/main` into your topic
+   branch.
+2. Push your topic branch: `git push -u origin <type>/<slug>` (for a fork,
+   `origin` is your own fork). Do not push to `main` or force-push.
+3. Open a pull request against `sogeisetsu/dsh-openchamber-plugins:main` using
+   `<type>(<scope>): <summary>` as the title, and fill in
+   [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md):
+   what changed and why, which pre-commit checks you ran with their results,
+   any linked issue, and any live-install or UI verification you could not
+   perform.
+
+There is no CI workflow on pull requests (`.github/workflows/publish-npm.yml`
+only runs on published releases and manual dispatch), so reviewers rely on the
+checks and honest verification notes in your PR description. Merging, tags, and
+releases are maintainer-only; see the next section.
+
 ## Merging, tags, and releases
 
-Merge to `main`, push, tag, or publish **only on explicit request** — a `main`
-push deploys. Bundle tags use `dsh-<bundle>-v<version>` (without the npm scope)
-and whole-repo snapshots use `v<major>.<minor>.<patch>`; tag bodies are
+Merge to `main`, push `main`, tag, or publish **only on explicit request** — a
+`main` push deploys. Bundle tags use `dsh-<bundle>-v<version>` (without the npm
+scope) and whole-repo snapshots use `v<major>.<minor>.<patch>`; tag bodies are
 bilingual, English first. Release notes, CHANGELOG pairing, GitHub Release
 assets, and npm trusted publishing:
 [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md) and
