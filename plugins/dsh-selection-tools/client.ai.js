@@ -115,7 +115,7 @@ window.__ModuleLoader__.load({
 				return { primary: clean, note: '' };
 			}
 
-			function usageText(usage, hadReasoning) {
+			function usageText(usage, hadReasoning, includeReasoning = true) {
 				if (usage === null || usage === undefined) return '';
 				const input = count(usage.inputTokens ?? 0);
 				const output = count(usage.outputTokens ?? 0);
@@ -125,12 +125,12 @@ window.__ModuleLoader__.load({
 				const cached = (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
 				const base = cached === 0 ? text : text + ' · ' + api.t('card.aiCached').replace('{count}', count(cached));
 				const reasoning = usage.reasoningTokens;
-				if (typeof reasoning === 'number' && Number.isFinite(reasoning) && reasoning > 0) {
+				if (includeReasoning && typeof reasoning === 'number' && Number.isFinite(reasoning) && reasoning > 0) {
 					return base + ' · ' + api.t('card.aiReasoning').replace('{count}', count(reasoning));
 				}
 				// A provider may fold the thinking into `outputTokens` without
 				// reporting the split; say that thinking happened, never invent a count.
-				return hadReasoning === true ? base + ' · ' + api.t('card.aiReasoningUnreported') : base;
+				return includeReasoning && hadReasoning === true ? base + ' · ' + api.t('card.aiReasoningUnreported') : base;
 			}
 
 			/**
@@ -251,8 +251,18 @@ window.__ModuleLoader__.load({
 						timer.current = setTimeout(() => setCopied(false), 1800);
 					} catch { setCopied(false); }
 				};
-				const usage = usageText(ai.usage, ai.hadReasoning);
-				const effort = effortNote(ai);
+				// An `off` effort plus unreported reasoning chunks is a single
+				// diagnostic fact, not two contradictory lines.
+				const reasoningTokens = ai.usage?.reasoningTokens;
+				const reasoningReported = typeof reasoningTokens === 'number'
+					&& Number.isFinite(reasoningTokens) && reasoningTokens > 0;
+				const offButReasoning = ai.state === 'done' && ai.effortMode === 'min' && ai.effort === 'off'
+					&& ai.hadReasoning === true;
+				const usage = usageText(ai.usage, ai.hadReasoning, !offButReasoning);
+				const effort = offButReasoning
+					? api.t(reasoningReported ? 'card.aiOffButReasoningDetail' : 'card.aiOffButReasoning')
+						.replace('{detail}', reasoningReported ? api.t('card.aiReasoning').replace('{count}', count(reasoningTokens)) : '')
+					: effortNote(ai);
 				// The word prompt labels the two parts, so the split does not depend on
 				// where the model put its line breaks; the trailing path only honors
 				// a final NOTE: line.
