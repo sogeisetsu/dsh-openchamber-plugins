@@ -296,10 +296,12 @@ window.__ModuleLoader__.load({
    功能不受影响。 */
 [data-composer-chip='selection-tools-comment']{display:none !important}
 /* 已发送引用块之间的视觉分割线：纯展示，不进入发给模型的文本。
-   折叠插件裁切期间隐藏，避免块级子元素干扰 -webkit-line-clamp 与溢出判断。 */
+   只在消息确实被折叠插件裁切（出现未展开的「展开全文」按钮）时隐藏，
+   避免块级子元素干扰 -webkit-line-clamp 与溢出判断；折叠容器对每条
+   用户消息都存在，不能只按 data-expanded 判断，否则短消息也会被藏线。 */
 [data-quote-divider]{display:block;height:0;margin:7px 0;
   border-top:1px solid var(--dsw-alias-border-l3);pointer-events:none}
-:has(> [data-slot="conversation.chat.user.before"] > [data-dsh-user-fold]:not([data-expanded="true"]))
+:has(> [data-slot="conversation.chat.user.before"] > [data-dsh-user-fold]:not([data-expanded="true"]):has(> button[aria-expanded="false"]))
   [data-message-bubble] [data-quote-divider]{display:none}
 [data-slot-factory="conversation.user.text"][class*="ellipsis"] [data-quote-divider]{display:none}
 `;
