@@ -21,6 +21,8 @@ const MAX_CONTEXT_CHARS = 2000
 const REQUEST_TIMEOUT_MS = 32_000
 const ATTEMPT_TIMEOUT_MS = 10_000
 const AI_TIMEOUT_MS = 120_000
+/** Pinned model's first-token deadline; on expiry we retry once with the conversation model. */
+const AI_CONNECT_TIMEOUT_MS = 15_000
 const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
 /** Provider/model id; exact model ids may themselves contain provider-owned slashes. */
 const AI_MODEL_ID = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._:-]{1,40}\/(?=.{1,120}$)[A-Za-z0-9._:-]+(?:\/[A-Za-z0-9._:-]+)*$/
@@ -546,11 +548,12 @@ function finishAiAnswer(text, finish) {
 }
 
 /**
- * Translate through the conversation's own model, without an Agent turn: the
- * request carries one system instruction and one user fragment, so nothing is
- * appended to the Session log.
+ * One AI translation attempt through the selected model route, without an Agent
+ * turn: the request carries one system instruction and one user fragment, so
+ * nothing is appended to the Session log.
+ * @param onFirstChunk - observer called once on the first reasoning and first text chunk.
  */
-async function runAiTranslation(ctx, request, signal) {
+async function runAiAttempt(ctx, request, signal, onFirstChunk) {
   const prepared = await prepareAiCall(ctx, request, signal)
   if (prepared.error !== undefined) return { ok: false, error: prepared.error }
   const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
@@ -558,11 +561,20 @@ async function runAiTranslation(ctx, request, signal) {
   let finish
   let usage = null
   let hadReasoning = false
+  let sentReasoning = false
+  let sentText = false
   for await (const chunk of llm.stream(options)) {
     if (chunk.type === 'text-delta') text += chunk.text
     else if (chunk.type === 'reasoning-delta') hadReasoning = true
     else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
     else if (chunk.type === 'finish') finish = chunk.reason
+    if (chunk.type === 'reasoning-delta' && !sentReasoning) {
+      sentReasoning = true
+      try { onFirstChunk?.(selection, 'reasoning') } catch { /* observer-only */ }
+    } else if (chunk.type === 'text-delta' && !sentText) {
+      sentText = true
+      try { onFirstChunk?.(selection, 'text') } catch { /* observer-only */ }
+    }
   }
   const answer = finishAiAnswer(text, finish)
   if (answer.error !== undefined) return { ok: false, error: answer.error }
@@ -571,6 +583,63 @@ async function runAiTranslation(ctx, request, signal) {
     ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
     effort, effortMode: mode, effortReason: reason, effortDetail: detail,
   }
+}
+
+/**
+ * Run one AI translation, retrying once with the conversation's own model when
+ * a pinned model produces no reasoning or text chunk within
+ * AI_CONNECT_TIMEOUT_MS. Other failures are returned as-is so a broken pinned
+ * model's real error is not hidden behind a silent fallback.
+ */
+async function runWithConnectFallback(ctx, request, signal, observers = {}) {
+  const pinned = pinnedModelOf(request)
+  const conversation = modelSelectionOf(ctx, request.sessionId)
+  const canFallback = pinned !== null && conversation !== null
+    && (pinned.provider !== conversation.provider || pinned.model !== conversation.model)
+  const attempt = async (candidate, allowConnectTimeout) => {
+    const controller = new AbortController()
+    const forwardAbort = () => controller.abort(signal.reason)
+    if (signal.aborted) controller.abort(signal.reason)
+    else signal.addEventListener('abort', forwardAbort, { once: true })
+    let timedOut = false
+    let cleared = false
+    let timer
+    const clear = () => {
+      if (cleared) return
+      cleared = true
+      clearTimeout(timer)
+      signal.removeEventListener('abort', forwardAbort)
+    }
+    if (allowConnectTimeout) {
+      timer = setTimeout(() => {
+        timedOut = true
+        controller.abort(Object.assign(new Error('ai model connection timed out'), { code: 'AI_CONNECT_TIMEOUT' }))
+      }, AI_CONNECT_TIMEOUT_MS)
+    }
+    const firstChunk = (selection, kind) => {
+      clear()
+      try { observers.onFirstChunk?.(selection, kind, candidate === request) } catch { /* observer-only */ }
+    }
+    try {
+      const result = await runAiAttempt(ctx, candidate, controller.signal, firstChunk)
+      clear()
+      if (timedOut && !signal.aborted) return { connectTimeout: true }
+      return result
+    } catch (error) {
+      clear()
+      if (timedOut && !signal.aborted) return { connectTimeout: true }
+      throw error
+    }
+  }
+  const first = await attempt(request, canFallback)
+  if (first.connectTimeout !== true) return first
+  try { observers.onFallback?.(conversation) } catch { /* observer-only */ }
+  return attempt({ ...request, aiModel: null }, false)
+}
+
+/** Compatibility wrapper for the plain AI route. */
+async function runAiTranslation(ctx, request, signal) {
+  return runAiAttempt(ctx, request, signal)
 }
 
 /** One SSE event: an `event:` line plus a JSON `data:` line, blank line ends it. */
@@ -648,7 +717,7 @@ export function apply(ctx) {
       const request = await parseBody(req, res, parseAiRequest)
       if (request === null) return
       try {
-        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', 'AI_TIMEOUT', (signal) => runAiTranslation(ctx, request, signal))
+        const result = await runWithTimeout(AI_TIMEOUT_MS, 'ai translation timed out', 'AI_TIMEOUT', (signal) => runWithConnectFallback(ctx, request, signal))
         sendJson(res, result.ok ? 200 : 502, result)
       } catch (error) {
         sendJson(res, 502, { ok: false, error: failureOf(error) })
@@ -685,37 +754,22 @@ export function apply(ctx) {
       // 'error' on the response.
       res.on('error', () => {})
       try {
-        const prepared = await prepareAiCall(ctx, request, controller.signal)
-        if (prepared.error !== undefined) {
-          sendSse(res, 'error', { ok: false, error: prepared.error })
+        const result = await runWithConnectFallback(ctx, request, controller.signal, {
+          onFallback: (conversation) => {
+            sendSse(res, 'fallback', { ok: true, model: `${conversation.provider}/${conversation.model}` })
+          },
+          onFirstChunk: (_selection, kind) => {
+            sendSse(res, kind, {})
+          },
+        })
+        if (result.ok !== true) {
+          sendSse(res, 'error', { ok: false, error: result.error })
           return
         }
-        const { llm, selection, options, effort, mode, reason, detail, providerName, modelName } = prepared
-        let text = ''
-        let finish
-        let usage = null
-        let hadReasoning = false
-        let sentReasoning = false
-        let sentText = false
-        for await (const chunk of llm.stream(options)) {
-          if (chunk.type === 'text-delta') {
-            text += chunk.text
-            if (!sentText) { sentText = true; sendSse(res, 'text', {}) }
-          } else if (chunk.type === 'reasoning-delta') {
-            hadReasoning = true
-            if (!sentReasoning) { sentReasoning = true; sendSse(res, 'reasoning', {}) }
-          } else if (chunk.type === 'usage') usage = usageOf(chunk.usage)
-          else if (chunk.type === 'finish') finish = chunk.reason
-        }
-        const answer = finishAiAnswer(text, finish)
-        if (answer.error !== undefined) {
-          sendSse(res, 'error', { ok: false, error: answer.error })
-          return
-        }
-        const model = `${selection.provider}/${selection.model}`
+        const { text, model, providerName, modelName, usage, hadReasoning, effort, effortMode, effortReason, effortDetail } = result
         sendSse(res, 'done', {
-          ok: true, text: answer.text, model, providerName, modelName, usage, hadReasoning,
-          effort, effortMode: mode, effortReason: reason, effortDetail: detail,
+          ok: true, text, model, providerName, modelName, usage, hadReasoning,
+          effort, effortMode, effortReason, effortDetail,
         })
       } catch (error) {
         try {
