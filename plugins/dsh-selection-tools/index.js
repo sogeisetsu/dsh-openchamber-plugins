@@ -22,6 +22,8 @@ const REQUEST_TIMEOUT_MS = 32_000
 const ATTEMPT_TIMEOUT_MS = 10_000
 const AI_TIMEOUT_MS = 120_000
 const LANGUAGE_TAG = /^[A-Za-z][A-Za-z-]{1,18}$/
+/** Provider/model id; exact model ids may themselves contain provider-owned slashes. */
+const AI_MODEL_ID = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._:-]{1,40}\/(?=.{1,120}$)[A-Za-z0-9._:-]+(?:\/[A-Za-z0-9._:-]+)*$/
 const DEFAULT_MAX_TEXT_CHARS = 4000
 const MYMEMORY_QUERY_LIMIT = 500
 
@@ -356,7 +358,7 @@ function parseAiRequest(body) {
     context: typeof context === 'string' && context.trim() !== ''
       ? context.slice(0, MAX_CONTEXT_CHARS)
       : null,
-    aiModel: typeof aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(aiModel.trim())
+    aiModel: typeof aiModel === 'string' && AI_MODEL_ID.test(aiModel.trim())
       ? aiModel.trim()
       : null,
   }
@@ -364,8 +366,9 @@ function parseAiRequest(body) {
 
 /**
  * Route the AI translation through the user's pinned model, when set. The
- * value is a provider/model string saved in the Client settings; anything
- * malformed is rejected by parseAiRequest and never reaches here.
+ * value is a provider/model string saved in the Client settings; malformed
+ * values become null in parseAiRequest. The first slash separates the provider
+ * id from the exact model id, which may contain further slashes.
  */
 function pinnedModelOf(request) {
   if (request.aiModel === null) return null
