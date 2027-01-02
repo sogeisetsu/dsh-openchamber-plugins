@@ -91,83 +91,9 @@ verified end to end).
 
 ## For contributors
 
-<details>
-<summary>Repository layout, reference notes, and development/release rules</summary>
-
-### Layout
-
-```
-.dsh/skills/
-  dsh-plugin-authoring/ # on-demand plugin checklists: contracts, UI pass, delivery
-  zh-doc-sync/          # keep ZH/ translations in sync with English docs
-  plugin-name-audit/    # flag plugin names that collide with popular community plugins
-  dsh-upgrade-audit/    # audit plugins/skills after a DSH version update
-todo/                   # idea backlog; see todo/README.md
-docs/                   # durable knowledge notes on DSH internals; see docs/README.md
-plugins/
-  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
-  dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
-  dsh-git-operations/ # workspace-write git operations tool (clone/fetch/pull/push/local) + git-usage-report skill
-  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
-  dsh-mermaid/ # mermaid fence renderer for chat and markdown preview (vendored mermaid, built client)
-  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
-  dsh-ai-rename/        # session menu AI rename (host routes + client action)
-  dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
-  dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
-  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
-  dsh-markdown-table-to-clipboard/ # table copy, answer duration/image footer, hide-feedback setting (client half, host stubs)
-  dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)
-archive/
-  dsh-sidebar-search/   # paused sidebar search; source + postmortem
-  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
-skills/
-  reflect/              # review repeated work → smallest reusable asset
-  grilling/             # design-tree interview for plans and decisions
-  install-review/       # pre-install review of skills, plugins, npm packages
-  init/                 # initialize project AGENTS.md (/init)
-  catch-up/             # post-absence project orientation (read-only)
-  verification-planning/ # design evidence path when existing checks cannot decide
-  simplify/             # behavior-preserving code cleanup
-  deepwork/             # multi-pass workflow for large, high-risk work
-  dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
-  external-submission/  # external issue / PR / security submission rules
-  ai-estimates/         # human + AI collaboration estimates
-  deanchor/             # examples as intent evidence, not copy targets
-  handoff-review/       # subagent-driven handoff review with rebuttal rounds
-  write-plugin-docs/    # DSH plugin docs rules + validator
-  translate-zh-en/      # concise Chinese<->English translation
-ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
-```
-
-`openchamber/` is a read-only reference clone used while porting. It is
-git-ignored and is not part of this repository.
-
-### Reference notes
-
-[`docs/`](docs/README.md) keeps what building a plugin taught us about DSH
-internals — behaviour the public docs do not spell out, each note naming the
-installed version it was verified against; its index lists every note.
-
-### Development and releases
-
-- During development, install a bundle by linking its directory into the DSH
-  profile; a finished feature must instead be installed as a real package
-  (registry spec or packed tarball) — see
-  [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md)
-  (*Install model*). A Client change needs a page reload; a Host or patch
-  change needs a DSH restart.
-- A bundle patch is re-composed on every install/enable cycle; deployment-level
-  overrides belong in the profile's own patch layer, never in a plugin patch.
-- Releases: cut the bilingual CHANGELOG entry (bundle table plus changed
-  user-level skills) in the same change, push the `v*` tag, and attach one
-  tarball per bundle plus the skills package. npm
-  syncs automatically on publish (selective by version), and
-  `scripts/release-install-commands.mjs` regenerates the commands above from
-  the manifests. Full rules:
-  [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md)
-  (*Releasing*).
-
-</details>
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the branch/commit workflow,
+pre-commit checks, installation and verification, and release rules; automated
+agents follow [`AGENTS.md`](AGENTS.md).
 
 ## Credits
 
