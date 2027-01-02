@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.60
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.61
 ```
 
 Or download the release tarball from
@@ -249,7 +249,8 @@ Turning **Translation** off hides the Translate button but keeps the
 translation options visible and dimmed. The **AI model** picker is disabled
 while AI translation is off. The picker groups models by provider with sticky
 group headings while scrolling, and its button shows the provider and model
-names after selection.
+names after selection. Pinned model ids may contain provider-owned slashes (for
+example `nvidia/minimaxai/minimax-m3.1-flash`).
 
 ## Limits and data safety
 
