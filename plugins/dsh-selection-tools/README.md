@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.61
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.62
 ```
 
 Or download the release tarball from
@@ -250,7 +250,9 @@ translation options visible and dimmed. The **AI model** picker is disabled
 while AI translation is off. The picker groups models by provider with sticky
 group headings while scrolling, and its button shows the provider and model
 names after selection. Pinned model ids may contain provider-owned slashes (for
-example `nvidia/minimaxai/minimax-m3.1-flash`).
+example `nvidia/minimaxai/minimax-m3.1-flash`). If a pinned model emits no
+reasoning or text within 15 seconds, the request is aborted and retried once
+with the conversation's own model; other API errors are reported as-is.
 
 ## Limits and data safety
 
