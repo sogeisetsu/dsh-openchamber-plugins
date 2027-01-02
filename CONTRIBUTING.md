@@ -101,8 +101,8 @@ run.
 
 For a new plugin or skill, a behavior change, or any substantial refactor, open
 an issue first to agree on scope and naming; small fixes and docs changes can go
-straight to a PR. For security issues, do not open a public issue — report them
-privately to the maintainer on GitHub.
+straight to a PR. For security issues, do not open a public issue — contact the
+maintainer privately rather than disclosing details in public.
 
 1. Sync your topic branch with upstream `main`:
    - Fork: `git fetch upstream`, then `git merge upstream/main`.
