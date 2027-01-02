@@ -120,7 +120,7 @@ wrapper use the same material.
 | Hover | `var(--dsw-alias-interactive-bg-hover)` — not `bg-layer-2`, which is opaque white in the light palette |
 | Scrollbar | DSH's global skin; rebind `--dsh-scrollbar-thumb{,-hover}` to the `l2` pair on the menu |
 | Rows | `min-height: 34px`, `padding: 6px 8px`, `border-radius: var(--dsw-radius-md)`, `13px/20px` |
-| Group labels | `14px/20px`, weight 500, `--dsw-alias-link` (the theme's accent text token; `label-primary` fallback) — an explicit exception to "no literal hue": this token follows the theme, but a theme that recolours links also recolours the heading. Accepted deliberately so a heading cannot read as another row, provider casing preserved — a step larger and heavier than the `13px/20px` rows. Do **not** hardcode a literal hue here: use the theme's `--dsw-alias-link` (blue only in the default palette, and it moves with the theme). Drag grips and chevrons stay neutral (`label-tertiary` / `label-secondary`). The hierarchy is structural too: the label is a **sticky band** painted with `--dsw-alias-menu-group-header-fill` (light `rgba(248,249,250,0.94)`, dark `rgba(48,49,54,0.94)`), the token the shipped MenuGroup pins headings with. A `0.5px --dsw-alias-border-l2` hairline separates groups; a lighter `0.5px --dsw-alias-border-l1` hairline separates a label from its own rows |
+| Group labels | `14px/20px`, weight 600, `--dsw-alias-link` (the theme's accent text token; `label-primary` fallback) — an explicit exception to "no literal hue": this token follows the theme, but a theme that recolours links also recolours the heading. Accepted deliberately so a heading cannot read as another row, provider casing preserved — a step larger and heavier than the `13px/20px` rows. Do **not** hardcode a literal hue here: use the theme's `--dsw-alias-link` (blue only in the default palette, and it moves with the theme). Drag grips and chevrons stay neutral (`label-tertiary` / `label-secondary`). The hierarchy is structural too: the label is a **sticky band** painted with `--dsw-alias-menu-group-header-fill` (light `rgba(248,249,250,0.94)`, dark `rgba(48,49,54,0.94)`), the token the shipped MenuGroup pins headings with. A `0.5px --dsw-alias-border-l2` hairline separates groups; a lighter `0.5px --dsw-alias-border-l1` hairline separates a label from its own rows |
 
 `--dsw-elevation-prominent` is declared per element under `body *` in
 `@deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css` precisely
@@ -136,7 +136,7 @@ single ancestor or the rebind stops working.
   overlays, which is also why the shipped selector uses the Menu primitive's
   portal mode.
 - Keep the text scale: `13px/20px` rows, `34px` row height, and `14px/20px`
-  medium group labels in the primary ink, in the provider's own casing. Do not
+  semibold group labels in the primary ink, in the provider's own casing. Do not
   try to win the group-vs-row hierarchy by font size alone: the shipped
   MenuGroup and OpenChamber both separate sections with a **sticky header band**
   (and, in OpenChamber, uppercase + wide tracking), while their model rows carry
