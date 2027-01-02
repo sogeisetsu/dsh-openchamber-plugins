@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.59
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.60
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包（tarball），把下载的 `.tgz` 路径传给同一条命令。
@@ -63,6 +63,8 @@ Client 端改动刷新页面后生效；新增或修改 Host 路由需要重启 
 2. 在编辑器里写评论，输入框上方会显示摘录的引用。按 Enter 添加，Shift+Enter 换行，Esc 取消；输入法正在组词时按 Enter 不会提交。
 3. 确认后，引用和评论合成一条记录暂存在当前草稿中。这条记录按草稿顺序出现在输入框上方的 **评论** 列表里。每行显示引用和评论的摘录（悬停可看全文），带编辑（✎）和删除（×）控件。
 4. 照常发送消息。
+
+已发送的气泡里，相邻引用块之间、最后一块与你输入的正文之间会有一条主题色细分割线。它只用于展示，不改变发给模型的文本；气泡被折叠裁切时分割线自动隐藏。
 
 #### 草稿行为
 
@@ -165,6 +167,7 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs
 - **对话选区浮条**：占用 `conversation.chat.text-interaction` 的 `quote`（`priority: -10`，覆盖优先级为 `0` 的内置 `messageQuotes`）和 `translate` 两个键。Host 端只渲染第一个打开的带键占用者，所以插件在 `quote` 上渲染「评论/引用文本 + 翻译」。卸载时通过插槽的副作用自动恢复内置按钮；同一个键用相同优先级会触发 Loader 报错。
 - **评论草稿记录**：通过 `sessions.scope(id).get('conversation').input.for(scope)` 的 `insertReference` 写入草稿，并注册一个同名数据源供发送时展开。如果 DSH 改动这层接线，插入会失败并降级为「输入框当前不可用」提示；翻译不受影响。无法展开的记录会阻止发送并保留草稿。
 - **文件预览入口**：注册在 `sidebar.right.tab.document.actions`，只识别 `[data-document-markdown]` 区域；Markdown 预览 DOM 变化可能影响选区定位。
+- **已发送引用分割线**：注册一条 `UserTextRule`（order `-20`，先于内置 `quote` 规则）和 `conversation.user.text.node` 占用者，在块边界换行处渲染细线。若 DSH 改动 `uiConversation.userText` 或用户文本锚点，规则会软失败，回退为原来的换行显示。
 - **Host 路由**：`GET selection-tools/limits`、`POST selection-tools/translate`、`GET selection-tools/models`、`POST selection-tools/ai-translate`、`POST selection-tools/ai-translate/stream`。路径在 Host 和 `client.js` 的 `ROUTES` 各写一遍，改名要同步改两处。新增或修改路由后必须重启 DSH；旧版 Host 端没有 AI 路由时，Client 端会自动回落到普通请求，或报 `ROUTE_UNAVAILABLE`。
 
 ## 开发检查

@@ -44,7 +44,7 @@ optional AI translation. Nothing is sent for translation until you click
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.59
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.60
 ```
 
 Or download the release tarball from
@@ -91,6 +91,10 @@ Settings.
    Each row shows an excerpt of the quote and comment (hover for the full text),
    with edit (✎) and remove (×) controls.
 4. Send the message as usual.
+
+In the sent bubble, a thin themed hairline separates consecutive quote blocks
+and the last block from your typed body text. It is display-only: model-visible
+text is unchanged, and the divider hides while a collapsed bubble is clamped.
 
 #### Draft behaviour
 
@@ -323,6 +327,10 @@ node plugins/dsh-selection-tools/scripts/build-chunk.mjs
 - **File preview entry:** registered in `sidebar.right.tab.document.actions`,
   recognizing only `[data-document-markdown]` regions; changes to the Markdown
   preview DOM can affect selection positioning.
+- **Sent quote dividers:** registers a `UserTextRule` (order `-20`, ahead of the
+  built-in `quote` rule) and a `conversation.user.text.node` occupant to render
+  a hairline at block-boundary newline runs. If DSH changes `uiConversation.userText`
+  or its user-text anchor, the rule fails soft and the original line breaks show.
 - **Host routes:** `GET selection-tools/limits`,
   `POST selection-tools/translate`, `GET selection-tools/models`,
   `POST selection-tools/ai-translate`, and
