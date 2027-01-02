@@ -101,8 +101,7 @@ run.
 
 For a new plugin or skill, a behavior change, or any substantial refactor, open
 an issue first to agree on scope and naming; small fixes and docs changes can go
-straight to a PR. For security issues, do not open a public issue — contact the
-maintainer privately rather than disclosing details in public.
+straight to a PR.
 
 1. Sync your topic branch with upstream `main`:
    - Fork: `git fetch upstream`, then `git merge upstream/main`.
@@ -121,9 +120,12 @@ maintainer privately rather than disclosing details in public.
    what changed and why, any linked issue, which checks you ran with their
    results, and any live-install or UI verification you could not perform.
 
-There is no CI workflow on pull requests (`.github/workflows/publish-npm.yml`
-only runs on published releases and manual dispatch), so the maintainer reviews
-manually and relies on the checks and honest verification notes in your PR
+Every PR targeting `main` runs
+[`.github/workflows/pr-checks.yml`](.github/workflows/pr-checks.yml): the
+repository-wide checks above, syntax and JSON validation of changed files, and
+bundle checks/tests on Node 22 with no dependencies. CI has no DSH Desktop, so
+live bundle installation and UI checks stay with the contributor, and the
+maintainer still reviews manually using the verification notes in your PR
 description. Keep each PR focused on one logical change; merging, tags, and
 releases are maintainer-only; see the next section.
 

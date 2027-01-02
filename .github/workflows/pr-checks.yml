@@ -1,0 +1,56 @@
+name: PR checks
+
+# Runs on every pull request targeting main. Zero dependencies: Node >= 22 plus
+# the repo's own check scripts, matching CONTRIBUTING.md's pre-commit checks.
+# No DSH Desktop is available here, so live bundle installation and UI checks
+# stay with the contributor and are reported in the PR template.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Repository-wide checks
+        run: |
+          node scripts/check-reference-guard.mjs
+          node scripts/check-contributing.mjs
+          node scripts/check-skills.mjs
+          node scripts/check-skills.mjs .dsh/skills
+          node scripts/check-readme-versions.mjs
+          node scripts/check-plugin-docs.mjs
+          node .dsh/skills/zh-doc-sync/scripts/check-sync.mjs
+
+      - name: Syntax and JSON validation for changed files
+        run: |
+          CHANGED="$(git diff --name-only --diff-filter=ACMR "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")"
+          if [ -z "$CHANGED" ]; then exit 0; fi
+          while IFS= read -r f; do
+            case "$f" in
+              plugins/*/src/*) ;; # concatenated client fragments; covered by build-client.mjs --check
+              *.js|*.mjs) node --check "$f" ;;
+              *.json) node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$f" ;;
+            esac
+          done <<< "$CHANGED"
+
+      - name: Bundle checks
+        run: |
+          for f in plugins/*/scripts/check-*.mjs plugins/*/scripts/test-*.mjs; do
+            if [ -f "$f" ]; then node "$f"; fi
+          done
+          for f in plugins/*/scripts/build-client.mjs; do
+            if [ -f "$f" ]; then node "$f" --check; fi
+          done
+          npm --prefix plugins/dsh-ai-rename test
+          npm --prefix plugins/dsh-git-operations test
