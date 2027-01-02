@@ -83,73 +83,9 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 
 ## 贡献者须知
 
-<details>
-<summary>仓库布局、参考笔记与开发/发布规则</summary>
-
-### 目录结构
-
-```
-.dsh/skills/
-  dsh-plugin-authoring/ # on-demand plugin checklists: contracts, UI pass, delivery
-  zh-doc-sync/          # keep ZH/ translations in sync with English docs
-  plugin-name-audit/    # flag plugin names that collide with popular community plugins
-  dsh-upgrade-audit/    # audit plugins/skills after a DSH version update
-todo/                   # idea backlog; see todo/README.md
-docs/                   # durable knowledge notes on DSH internals; see docs/README.md
-plugins/
-  dsh-collapse-long-user-messages/ # chat long user message collapsing (client half, host stub)
-  dsh-files-show-hidden/ # files-page hidden-entry toggle (client half, host stub)
-  dsh-git-operations/ # workspace-write git operations tool (clone/fetch/pull/push/local) + git-usage-report skill
-  dsh-large-text-paste/ # large paste → .txt attachment; keeps unsent drafts across switches (client half + preview route)
-  dsh-mermaid/ # mermaid fence renderer for chat and markdown preview (vendored mermaid, built client)
-  dsh-summary-command/  # /summary slash-menu row (client half, host stub)
-  dsh-ai-rename/        # session menu AI rename (host routes + client action)
-  dsh-model-favorites/  # model picker: row stars, favorites shortcut + provider groups, capability hover card (client + host route)
-  dsh-selection-tools/ # selection tools: quote comments, word card with IPA/meanings, chunked/AI translation
-  dsh-style-switcher/   # visual styles & custom fonts panel (client + host asset/font routes)
-  dsh-markdown-table-to-clipboard/ # table copy, answer duration/image footer, hide-feedback setting (client half, host stubs)
-  dsh-composer-draft-refine/ # composer sparkle button refining the draft via the session model (client + host route)
-archive/
-  dsh-sidebar-search/   # paused sidebar search; source + postmortem
-  dsh-plugin-ui-preview/ # paused plugin-UI visual verification skill
-skills/
-  reflect/              # review repeated work → smallest reusable asset
-  grilling/             # design-tree interview for plans and decisions
-  install-review/       # pre-install review of skills, plugins, npm packages
-  init/                 # initialize project AGENTS.md (/init)
-  catch-up/             # post-absence project orientation (read-only)
-  verification-planning/ # design evidence path when existing checks cannot decide
-  simplify/             # behavior-preserving code cleanup
-  deepwork/             # multi-pass workflow for large, high-risk work
-  dsh-surface-check/    # Desktop / Web / CLI surface check before UI advice
-  external-submission/  # external issue / PR / security submission rules
-  ai-estimates/         # human + AI collaboration estimates
-  deanchor/             # examples as intent evidence, not copy targets
-  handoff-review/       # subagent-driven handoff review with rebuttal rounds
-  write-plugin-docs/    # DSH plugin docs rules + validator
-  translate-zh-en/      # concise Chinese<->English translation
-ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md is local-only
-```
-
-`openchamber/` 是移植时用的只读参考克隆，已被 git 忽略，不属于本仓库。
-
-### 参考笔记
-
-[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的那些，每条笔记都写明它是对着哪个已安装版本核实的；该目录索引列出全部笔记。
-
-### 开发与发布
-
-- 开发期间把 bundle 目录 link 进 DSH profile 安装；功能完成则必须装成真正的包
-  （registry 规格或打包 tarball）——见
-  [delivery.md](../.dsh/skills/dsh-plugin-authoring/references/delivery.md)（*安装模型*）。
-  Client 改动重载页面生效；Host 或 patch 改动需要重启 DSH。
-- bundle patch 会在每次安装/启停时重新组装；部署级覆盖写进 profile 自己的
-  patch 层，绝不要写进插件 patch。
-- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
-  `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。完整规则见
-  [delivery.md](../.dsh/skills/dsh-plugin-authoring/references/delivery.md)（*发版*）。
-
-</details>
+分支/提交流程、提交前检查、安装验证与发版规则见
+[`CONTRIBUTING.md`](../CONTRIBUTING.md)；自动化代理以
+[`AGENTS.md`](../AGENTS.md) 为准。
 
 ## 致谢
 
