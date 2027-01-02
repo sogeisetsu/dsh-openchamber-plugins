@@ -29,7 +29,7 @@
         'slogan.github': '肇造自兹',
         'slogan.vscode': '打造未来',
         'slogan.claude': '思之毋辍',
-        'slogan.opencode': '默认开放',
+        'slogan.opencode': '开以为常，码以载道',
         'slogan.ibm': '一起创造',
         'slogan.zcode': '简单、迅捷、氛围十足！',
         'slogan.neon': '流光游走',
