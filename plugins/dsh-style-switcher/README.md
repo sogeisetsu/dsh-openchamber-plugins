@@ -48,7 +48,7 @@ the sidebar terminal remains theirs.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.12
 ```
 
 Or install the release tarball from
@@ -291,6 +291,9 @@ so the saved appearance survives the split.
 - Promotes the preset picker's row descriptions to the look's secondary label
   colour in ZCode light, where the caption step was too faint on the menu
   surface; the caption token stays unchanged everywhere else.
+- Gives ZCode's composer command and reference chips the same `--dsw-alias-link`
+  accent as an interactive skill chip in a sent bubble, so a claimed `/skill`
+  keeps one colour across send; invalid chips keep their error colour.
 - Keeps status colours legible at dot size. A status colour also paints 4–6px
   sidebar dots and the approval panel, so `modeTokens` lifts `warn`, `success`
   and `error` above 3:1 along their own hue (blend toward black on light, white

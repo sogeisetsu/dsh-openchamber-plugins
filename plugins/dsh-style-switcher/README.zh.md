@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
+dsh plugin --profile <profile> add dsh-style-switcher@1.19.12
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载的 `.tgz` 路径传给同一条命令。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。
@@ -121,6 +121,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
 - 抬升深色模式下的 `ink-3` 与 `caption`，直到它们相对表面达到 4.5:1。有几套外观曾把浅色模式里的低强调色阶直接带进深色配色；浅色模式只执行「不低于宿主」的下限，让安静的纸感外观保留自己的气质。
 - 让代码块的填充与页面画布保持可见的一档差异：若某套外观声明的代码填充与背景同色，代码块连同细边框都会一并消失。这一档在 `modeTokens` 中统一强制，不在每套外观里单独处理。ZCode 自己声明了浅色 `#eaeaea` / 深色 `#242424` 的填充，并给块级 `md-code-block`（含标题条）加上细边框，使其边界在提亮后的 `#1b1b1c` 深色对话画布上依然可辨；行内代码保留自己的小标签底色与细边框。
 - ZCode 浅色下，把预设选择器的行描述提升为外观的次级标签色，因为 caption 色阶在菜单表面上过淡；其它位置的 caption token 保持不变。
+- ZCode 下让输入框的命令与引用小标签使用与已发送气泡中可点击 skill 标签相同的 `--dsw-alias-link` 强调色，使已选中的 `/skill` 在发送前后颜色一致；失效的小标签仍保留错误色。
 - 让状态色在小圆点尺寸下依然可读。状态色还要绘制 4–6px 的侧边栏圆点和审批面板，因此 `modeTokens` 沿各自色相把 `warn`、`success`、`error` 抬到 3:1 以上（浅色向黑色混合、深色向白色混合），不让其中任何一个跌破 UI 下限。需要这样处理的是 Open Code 浅色警告色与 VS Code 偏淡的 `#dcdcaa`；后者现改用 VS Code 真正的 `editorWarning` 金色 `#cca700`。
 - 每个插槽都沿同一条只读优先级链解析：外观的逐插槽字体栈、DSH 当前的 **设置 → 通用** 列表，再是 DSH 内置栈；自定义选择是前置到这条基础栈上，而不是替换它，因此外观字体仍留在自定义字体之后作为回退。每套外观分别存放 `ui`、`body`、`heading`、`sessionTitle` 与 `code`，以便给会话标题单独指定字体（GitHub、Claude、ZCode 就是这么做的）。某个插槽没配字体时（极简、霓虹、蓝均未定义字体）直接回落到宿主基线，不凭空造一个字体家族；面板打印的字体链与样式表实际应用的一致。
 - **从不写入 DSH 的字体设置。** 插件过去曾通过 `ctx.theme.setFontFamily` 把界面、代码与终端插槽镜像进 `ui-theme`，结果面板的「界面」插槽一改，对话正文也跟着变。这种耦合已经去掉：宿主设置只是从主题快照读取的基线，插件的所有字体都通过限定作用域的 CSS 应用。「设置」一节提到的一次性升级迁移，只恢复仍与旧写入完全一致的值。

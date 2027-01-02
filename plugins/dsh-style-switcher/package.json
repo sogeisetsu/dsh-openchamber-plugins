@@ -1,6 +1,6 @@
 {
   "name": "dsh-style-switcher",
-  "version": "1.19.11",
+  "version": "1.19.12",
   "type": "module",
   "description": "Adds a Visual styles panel to the left Sidebar with eighteen curated looks, separate light and dark picks, bundled OFL fonts, and a five-slot CSS-only font override. Unbundled style fonts load from public CDNs on demand, and the sidebar terminal keeps its font under Settings → General. Picks are saved in this browser's localStorage.",
   "main": "index.js",
