@@ -289,6 +289,13 @@ window.__ModuleLoader__.load({
    宿主 portal 渲染进 span，因此隐藏 span 本身；失效后果只是 chip 重新可见，
    功能不受影响。 */
 [data-composer-chip='selection-tools-comment']{display:none !important}
+/* 已发送引用块之间的视觉分割线：纯展示，不进入发给模型的文本。
+   折叠插件裁切期间隐藏，避免块级子元素干扰 -webkit-line-clamp 与溢出判断。 */
+[data-quote-divider]{display:block;height:0;margin:7px 0;
+  border-top:1px solid var(--dsw-alias-border-l3);pointer-events:none}
+:has(> [data-slot="conversation.chat.user.before"] > [data-dsh-user-fold]:not([data-expanded="true"]))
+  [data-message-bubble] [data-quote-divider]{display:none}
+[data-slot-factory="conversation.user.text"][class*="ellipsis"] [data-quote-divider]{display:none}
 `;
 
 		/** One-time move of pre-rename settings to the current storage key. */
@@ -489,6 +496,7 @@ window.__ModuleLoader__.load({
 				const sessionsReady = sessions !== null && typeof sessions === 'object' && typeof sessions.scope === 'function' ? sessions : null;
 				const ops = commentsModule.createComments({ sessions: sessionsReady });
 				const comments = commentsModule.createCommentsUi({ api, shared, sessions: sessionsReady, ops, commentStore });
+				commentsModule.createQuoteDivider(ctx);
 				const inputTriggers = ctx.get('inputTriggers');
 				if (inputTriggers !== null && typeof inputTriggers === 'object' && typeof inputTriggers.registerSource === 'function') {
 					ctx.effect(() => inputTriggers.registerSource(commentsModule.createSource()), 'selection-tools: comment reference source');
