@@ -3383,7 +3383,7 @@ window.__ModuleLoader__.load({
         'slogan.vscode': '打造未来',
         'slogan.claude': '思之毋辍',
         'slogan.opencode': '开以为常，码以载道',
-        'slogan.ibm': '一起创造',
+        'slogan.ibm': '与世维新',
         'slogan.zcode': '简单、迅捷、氛围十足！',
         'slogan.neon': '流光游走',
         'slogan.pixel-core': '按下开始',
