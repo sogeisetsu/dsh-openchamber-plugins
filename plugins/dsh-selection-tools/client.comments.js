@@ -299,6 +299,54 @@ window.__ModuleLoader__.load({
 			return { start, end: start + 1, draftRev: state.draftRev };
 		}
 
+		/**
+		 * Detect-coordinate view of the composer draft: chips collapse to one
+		 * placeholder character, and each chip's detect start is kept for source
+		 * lookups. Used to decide what boundary sits directly before an insertion
+		 * point (a prior comment chip already ends with its own trailing newlines).
+		 */
+		function detectViewOf(state) {
+			const draft = typeof state?.draft === 'string' ? state.draft : '';
+			const occurrences = Array.isArray(state?.occurrences) ? state.occurrences.slice() : [];
+			occurrences.sort((left, right) => (left.offset | 0) - (right.offset | 0));
+			const chips = [];
+			let detect = '';
+			let cursor = 0;
+			for (const occurrence of occurrences) {
+				const start = Math.max(cursor, occurrence.offset | 0);
+				const end = Math.min(draft.length, (occurrence.offset | 0) + Math.max(0, occurrence.length | 0));
+				detect += draft.slice(cursor, start);
+				chips.push({ start: detect.length, source: occurrence.source });
+				detect += '\uFFFC';
+				cursor = Math.max(cursor, end);
+			}
+			detect += draft.slice(cursor);
+			return { detect, chips };
+		}
+
+		/**
+		 * Newline run needed before a staged comment chip so its `> quote` line
+		 * starts its own block (and the boundary dividers exist):
+		 *   - at the draft start, or directly after an earlier comment chip
+		 *     (which already serializes with three trailing newlines): none;
+		 *   - after two or more newlines: none;
+		 *   - after one newline: one more;
+		 *   - after any other character: two newlines.
+		 * @returns the prefix string to insert before the chip.
+		 */
+		function commentPrefixFor(state, start) {
+			const { detect, chips } = detectViewOf(state);
+			const before = detect.slice(0, Math.max(0, start | 0));
+			if (before === '') return '';
+			if (before.endsWith('\uFFFC')) {
+				const chip = chips.find((entry) => entry.start === before.length - 1);
+				if (chip !== undefined && chip.source === SRC) return '';
+			}
+			if (/\r?\n\r?\n$/.test(before)) return '';
+			if (/\r?\n$/.test(before)) return '\n';
+			return '\n\n';
+		}
+
 		/** Per-session memory of decoded comments: ghost rows make an invisible
 		 * chip's accidental Backspace deletion recoverable. */
 		const commentCache = new Map();
@@ -363,7 +411,15 @@ window.__ModuleLoader__.load({
 				if (typeof file === 'string' && file !== '') payload.file = file;
 				const ref = encodeRef(payload);
 				const insert = { source: SRC, ref, label: clip(comment, LABEL_MAX), appearance: 'session', clipboardText: clipboardFor(ref) };
-				if (facade.insertReference(insert, span) !== true) return 'phase';
+				const prefix = commentPrefixFor(facade.state.getSnapshot(), span.start);
+				let target = span;
+				if (prefix !== '') {
+					if (typeof inputActions.insertText !== 'function') return 'unavailable';
+					if (inputActions.insertText(prefix, { start: span.start, end: span.start, draftRev: span.draftRev }) !== true) return 'phase';
+					const fresh = facade.state.getSnapshot();
+					target = { start: span.start + prefix.length, end: span.end + prefix.length, draftRev: fresh.draftRev };
+				}
+				if (facade.insertReference(insert, target) !== true) return 'phase';
 				// The host appends one separating space after a chip so typed text
 				// never glues to a visible label; with chips hidden that space is the
 				// only visible residue. Remove it when the arithmetic is trustworthy.
