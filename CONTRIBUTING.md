@@ -6,21 +6,59 @@ document is the human contributor's entry point.
 ## Prerequisites
 
 - **Node.js ≥ 22** — every script under `scripts/` is zero-dependency and uses
-  modern Node APIs.
+  modern Node APIs. Static checks need nothing else.
 - **DeepSeek Harness (Desktop)** — to install and verify a bundle end to end.
   `pnpm` comes from the running DSH environment; inside a DSH shell see
   `DSH_NODE_EXECUTABLE` and `DSH_INSTALL_DIR`.
 
+## Getting a checkout
+
+External contributors: fork `sogeisetsu/dsh-openchamber-plugins` on GitHub and
+clone your fork, so `origin` points to your fork. Add the upstream remote once:
+
+```sh
+git remote add upstream https://github.com/sogeisetsu/dsh-openchamber-plugins.git
+```
+
+Contributors with write access to the upstream repository clone it directly; for
+you `origin` is upstream and there is no need for an `upstream` remote.
+`openchamber/` is a git-ignored, read-only reference checkout — never commit
+it.
+
 ## Branches and commits
 
-Branch from up-to-date `main` as `<type>/<slug>` (`feature/`, `fix/`, `docs/`),
-with one logical change per commit and `<type>(<scope>): <summary>`. Stage
-explicit paths, never `git add -A`. Keep work at a local commit until you are
-ready to open a pull request, then push your own `<type>/<slug>` branch
+Fetch `main` first (`git fetch upstream` for a fork, `git fetch origin` for
+direct collaborators), then branch from `upstream/main` or `origin/main`
+respectively as `<type>/<slug>` (`feature/`, `fix/`, `docs/`), with one
+logical change per commit and `<type>(<scope>): <summary>`. Stage explicit
+paths, never `git add -A`. Keep work at a local commit until you are ready to
+open a pull request, then push your own `<type>/<slug>` branch
 ([Opening a pull request](#opening-a-pull-request)). Only the maintainer merges
 to `main`, pushes `main`, tags, or publishes, and those happen only on explicit
 request — a `main` push deploys. Never use `reset --hard`, `clean -fd`, or
-force-push. Full working rules: [`AGENTS.md`](AGENTS.md#working-rules).
+force-push.
+
+If you use a DSH agent inside this repository: agents follow `AGENTS.md`, which
+stops at a local commit unless the user asks for more — explicitly tell the
+agent to push your topic branch when you are ready to open a PR. Full working
+rules: [`AGENTS.md`](AGENTS.md#working-rules).
+
+## Repository conventions
+
+These are not all enforced by scripts, so check them by hand before committing:
+
+- Bump `version` in `plugins/<bundle>/package.json` for any user-visible
+  change; update that bundle's `README.md` when behavior or requirements
+  change.
+- Keep `locale/en.json` and `locale/zh.json` complete, and keep the paired
+  plugin docs (`docs/DETAIL.md` / `docs/DETAIL.zh.md`,
+  `README.md` / `README.zh.md`) in sync. Root English docs have Chinese
+  mirrors under `ZH/`; pairing is owned by the `zh-doc-sync` skill.
+- Keep patches/config small, comment every override, prefer theme tokens and
+  host-native controls, and keep text files LF.
+- Never commit `node_modules`, build output, scratch files, DSH profile paths,
+  tokens, or credentials. `CHANGELOG.md` / `ZH/CHANGELOG-zh.md` pairs are
+  maintained by the maintainer at release time.
 
 ## Pre-commit checks
 
@@ -43,36 +81,50 @@ manifests/locales, and check doc tables, links, and headings.
 
 ## Install and verify
 
-During development install a bundle by pointing `install_bundle` at its
-directory; for a finished feature pack a tarball and install that instead (never
-leave a `link:` entry in the profile). Verify live registration with
-`cordis_inspect`, and report any UI interaction you could not exercise. A Client
+`install_bundle` and `cordis_inspect` are tools called inside a running DSH
+session, not shell commands: use `plugin_manager`'s `install_bundle` action
+with the plugin **directory** during development, then verify live registration
+with `cordis_inspect`. For a finished feature, pack a tarball (`pnpm pack`)
+and install that instead (never leave a `link:` entry in the profile). A Client
 change needs a page reload (or Desktop restart); a Host or patch change needs a
-DSH restart. Rules:
-[delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md).
+DSH restart. Profile checks and release-install rules:
+[delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md)
+(*Install model — development vs release*).
+
+If you cannot run DSH Desktop — for example, a docs-only or skill-only change,
+or no desktop environment — that is acceptable: run every applicable static
+check above and state plainly in the PR what live-install or UI verification
+you could not perform and why. Do not claim end-to-end verification you did not
+run.
 
 ## Opening a pull request
 
 For a new plugin or skill, a behavior change, or any substantial refactor, open
 an issue first to agree on scope and naming; small fixes and docs changes can go
-straight to a PR.
+straight to a PR. For security issues, do not open a public issue — report them
+privately to the maintainer on GitHub.
 
-1. Update your branch from `main`. Fork contributors add the upstream once with
-   `git remote add upstream https://github.com/sogeisetsu/dsh-openchamber-plugins.git`,
-   then `git fetch upstream` and merge or rebase `upstream/main` into your topic
-   branch.
-2. Push your topic branch: `git push -u origin <type>/<slug>` (for a fork,
-   `origin` is your own fork). Do not push to `main` or force-push.
-3. Open a pull request against `sogeisetsu/dsh-openchamber-plugins:main` using
-   `<type>(<scope>): <summary>` as the title, and fill in
+1. Sync your topic branch with upstream `main`:
+   - Fork: `git fetch upstream`, then `git merge upstream/main`.
+   - Direct collaborator: `git fetch origin`, then `git merge origin/main`.
+   Use `git rebase` instead of `git merge` **only on a branch you have not
+   pushed yet**: rebasing a pushed branch requires a force-push, which is not
+   allowed. Resolve conflicts and re-run the applicable checks.
+2. Push your topic branch: `git push -u origin <type>/<slug>`. For a fork,
+   `origin` is your fork; never push to `main`, and never force-push.
+3. On GitHub, open a pull request from your `<type>/<slug>` branch (on your
+   fork, or on upstream for direct collaborators) into
+   `sogeisetsu/dsh-openchamber-plugins:main` (use the "Compare & pull request"
+   prompt after pushing, or Pull requests → New pull request). Use
+   `<type>(<scope>): <summary>` as the title and fill in
    [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md):
-   what changed and why, which pre-commit checks you ran with their results,
-   any linked issue, and any live-install or UI verification you could not
-   perform.
+   what changed and why, any linked issue, which checks you ran with their
+   results, and any live-install or UI verification you could not perform.
 
 There is no CI workflow on pull requests (`.github/workflows/publish-npm.yml`
-only runs on published releases and manual dispatch), so reviewers rely on the
-checks and honest verification notes in your PR description. Merging, tags, and
+only runs on published releases and manual dispatch), so the maintainer reviews
+manually and relies on the checks and honest verification notes in your PR
+description. Keep each PR focused on one logical change; merging, tags, and
 releases are maintainer-only; see the next section.
 
 ## Merging, tags, and releases
@@ -84,6 +136,15 @@ bilingual, English first. Release notes, CHANGELOG pairing, GitHub Release
 assets, and npm trusted publishing:
 [delivery.md](.dsh/skills/dsh-plugin-authoring/references/delivery.md) and
 [npm-publishing.md](docs/npm-publishing.md).
+
+## License and contribution terms
+
+There is no separate CLA. Contributions are accepted under the repository's MIT
+license ([LICENSE](LICENSE)); some generated or vendored files carry their own
+licenses (for example `plugins/dsh-selection-tools/client.dictionary.js` is
+GPL-3.0-only), so keep third-party notices intact and do not mix incompatible
+licenses into those files — see the License section of
+[README.md](README.md) and `THIRD-PARTY-NOTICES.md` in the affected bundle.
 
 ## Where the rules live
 
