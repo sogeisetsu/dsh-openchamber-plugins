@@ -59,6 +59,12 @@
         : 'light';
     }
 
+    /** The look in effect: a unified pick, or the pick for the live scheme. */
+    function styleIdForScheme(selection, scheme) {
+      if (selection.same) return selection.light;
+      return scheme === 'dark' ? selection.dark : selection.light;
+    }
+
     function createStore(initial) {
       let state = normalizeSelection(initial);
       const listeners = new Set();

@@ -2,11 +2,13 @@
 /**
  * Copy check for the eight shipped locales.
  *
- * Two failure modes motivated this script:
+ * Failure modes this script guards:
  *  - a locale missing keys another one has (ragged fallbacks mid-sentence), and
  *  - a key the panel asks for that no locale defines at all, which renders the
  *    raw key name (`t()` falls back to the key). A parity-only check cannot see
- *    that one, so this script also walks `src/` for every `t('…')` call.
+ *    that one, so this script also walks `src/` for every `t('…')` call, and
+ *  - a slogan ending in terminal punctuation other than a question mark or an
+ *    exclamation mark.
  *
  * Usage, from the plugin directory:
  *   node scripts/check-copy.mjs
@@ -23,6 +25,8 @@ const PLUGIN = join(HERE, '..')
 const SRC = join(PLUGIN, 'src')
 const REFERENCE = 'zh'
 const EXPECTED_LOCALES = ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']
+const TERMINAL_PUNCTUATION = /[.,;:!?。，；：！？、…]$/u
+const ALLOWED_SLOGAN_TERMINATOR = /[!?！？]$/u
 
 const fail = (message) => {
   console.error(`check-copy: ${message}`)
@@ -32,7 +36,7 @@ const fail = (message) => {
 const read = (name) => readFile(join(SRC, name), 'utf8')
 
 // The dictionaries are plain object literals merged in three source files.
-const copySources = ['copy-base.js', 'copy-v11.js', 'copy-v14.js']
+const copySources = ['copy-base.js', 'copy-v11.js', 'copy-v14.js', 'slogans.js']
 const copyText = (await Promise.all(copySources.map(read))).join('\n')
 let dictionaries
 try {
@@ -58,6 +62,13 @@ for (const locale of locales) {
     const value = table[key]
     if (typeof value !== 'string' || value.trim() === '') problems.push(`${locale}: empty value for ${key}`)
     else if (value === key) problems.push(`${locale}: value is the raw key for ${key}`)
+    else if (
+      key.startsWith('slogan.')
+      && TERMINAL_PUNCTUATION.test(value)
+      && !ALLOWED_SLOGAN_TERMINATOR.test(value)
+    ) {
+      problems.push(`${locale}: slogan ${key} ends with punctuation`)
+    }
   }
 }
 
@@ -80,7 +91,7 @@ for (const name of sources) {
   // ones passed straight to `t()`: `FONT_SLOT_LABEL = { ui: 'panel.fontSlotUi', … }`
   // and the `panel.fontSyncLocal` branch of the sync hint live outside a `t(...)`
   // call. A literal followed by `+` is a prefix of a composed key, not a key.
-  for (const match of text.matchAll(/'((?:panel|style)\.[A-Za-z0-9_-]+)'(?!\s*\+)/gu)) used.add(match[1])
+  for (const match of text.matchAll(/'((?:panel|style|slogan)\.[A-Za-z0-9_-]+)'(?!\s*\+)/gu)) used.add(match[1])
   // Keys composed from data, which no literal scan can see.
   if (text.includes("'style.' + style.id")) {
     for (const id of lookIds) {

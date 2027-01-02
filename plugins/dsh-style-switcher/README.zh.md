@@ -6,7 +6,7 @@
 
 ![概览：视觉风格面板](docs/overview.zh.png)
 
-在左侧边栏新增 **Visual styles**（`视觉风格`）面板，为整个 DeepSeek Harness 界面带来十八套精调外观，浅色与深色可分别选择，另有随包 OFL 网页字体与五个插槽的纯 CSS 字体覆盖。DSH 自带的 **设置 → 通用** 字体仍是基线：本插件只读取，仅在升级时写入一次，以撤销旧版本镜像写入的值；侧边栏终端仍由那里管理。
+在左侧边栏新增 **Visual styles**（`视觉风格`）面板，为整个 DeepSeek Harness 界面带来十八套精调外观，浅色与深色可分别选择，另有随包 OFL 网页字体与五个插槽的纯 CSS 字体覆盖。DSH 自带的 **设置 → 通用** 字体仍是基线：本插件只读取，仅在升级时写入一次，以撤销旧版本镜像写入的值；侧边栏终端仍由那里管理。在独立的空白新会话首页，标题会跟随当前外观与界面语言：十五套外观各有自己的 slogan，极简、蓝与护眼继续使用 DSH 自带标题。
 
 ## 目录
 
@@ -22,7 +22,7 @@
 
 ## 环境要求与兼容性
 
-- DSH `^0.4.0-rc.1`，并自带主题、布局、侧边栏与语言视图（`@deepseek-ai/dsh-client-ui-theme`、`@deepseek-ai/dsh-client-ui-layout`、`@deepseek-ai/dsh-client-ui-sidebar`、`@deepseek-ai/dsh-client-locale`）。
+- DSH `^0.4.0-rc.1`，并自带主题、布局、侧边栏、对话与语言视图（`@deepseek-ai/dsh-client-ui-theme`、`@deepseek-ai/dsh-client-ui-layout`、`@deepseek-ai/dsh-client-ui-sidebar`、`@deepseek-ai/dsh-client-ui-conversation`、`@deepseek-ai/dsh-client-locale`）。
 - 安装后重启 DSH 一次。Host 端以单个脚本提供 `client.js`，因为模块加载器（Module Loader）无法解析相对导入，所以生成的插件包（bundle）也保持单文件。
 - 所选外观以及用于恢复的停用标记保存在 `localStorage`；外观与字体选择都不会写入 DSH 配置档案（profile）。
 - Host 端的字体路由不另设鉴权门：`webServer.register` 已经拒绝未认证调用（已验证：未认证请求插件资源路由时，在任何处理器运行前就返回 401）。早期版本曾调用 `connection.authorizeIndex(req, res)`，但 `connection` 服务并不提供这个方法，导致每个请求都返回 404，客户端始终列不出本机字体。
@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
+dsh plugin --profile <profile> add dsh-style-switcher@1.20.0
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载的 `.tgz` 路径传给同一条命令。需要 DSH `^0.4.0-rc.1`；安装后重启 DSH 一次。
@@ -61,6 +61,22 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
 | `paris` | Paris / 巴黎 | 塞纳河暮色，配埃菲尔铁塔与桥梁线稿水印 |
 | `ibm` | IBM | Carbon Design System：IBM Plex 字体，十级灰阶上唯一一个交互蓝 `#0f62fe`，方角，无装饰底色 |
 | `zcode` | ZCode | Z.ai 的 ZCode 工作区：中性灰画布（`#f8f8f8` / `#161616`）、黑白单色品牌、克制的天空色点缀、小圆角；深色对话区提亮到 `#1b1b1c`，应用外框仍为 `#161616`，引用摘要用 `#075985` / `#80beff` 与正文区分 |
+
+### 新会话标题
+
+独立会话的空白首页上，标题会跟随当前生效的外观和界面语言。十五套外观各有自己的 slogan：GitHub、VS Code、Claude、IBM 与 ZCode 使用各自的官方原文，OpenCode 与九套世界型外观使用原创 slogan。极简、蓝与护眼继续使用 DSH 自带标题。浅色与深色分别选择不同外观时，标题跟随当时生效的那一套。
+
+只有 ZCode 有官方中文 slogan；其余中文及其他非原文语种都是贴合外观气质的文学化非官方译写。官方原文如下：
+
+| 外观 | 官方原文 | 说明 |
+| --- | --- | --- |
+| GitHub | `Let's build from here` | [About 页](https://github.com/about)；无官方中文 |
+| VS Code | `Build what comes next` | [当前官网标题](https://code.visualstudio.com/)；`Code editing. Redefined.` 为历史句；无官方中文 |
+| Claude | `Keep thinking.` | [2025 品牌 campaign](https://www.youtube.com/watch?v=FDNkDBNR7AM)；当前官网首页为 `Question what's next`；无官方中文 |
+| IBM | `Let's create` | [当前品牌平台](https://newsroom.ibm.com/2022-02-16-With-Lets-create,-IBM-Launches-Brand-Campaign-to-Accelerate-Innovation-with-Clients-and-Partners)；`THINK` 为历史；无官方中文 |
+| ZCode | `Simple, Fast, Vibe‑Ready !` / `简单、迅捷、氛围十足！` | [英文](https://zcode.z.ai/en) / [中文](https://zcode.z.ai/cn)；官方中英双语 |
+
+OpenCode 没有官方 slogan，其文案为原创；九套世界型外观的文案也全部为原创及译写。除表中列出的官方原文外，其余所有译文都是非官方译写，不是品牌官方版本；所有文案以 `src/slogans.js` 为唯一来源。标题文案在结尾不收标点，问号与感叹号除外；因此 Claude 官方原文末尾的句号在显示时省略。
 
 ### 自定义字体
 
@@ -97,6 +113,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
 
 ## 限制与数据安全
 
+- **新会话标题的范围。** slogan 层只作用于独立空白首页的标题；由所有者提供的 `headline`、嵌入会话以及会话页面都不受影响，Preview 徽标、标题字体与布局仍由宿主提供。宿主没有 `conversation.hero.headline` 这个槽时，标题保持原样。
 - 三套外观只提供配色（极简、霓虹、蓝），沿用宿主的正文字体；其余外观都按插槽自带字体家族，其中 GitHub、Claude 与 ZCode 还为会话标题单独配了衬线字体栈。Claude 深色下的右侧预览侧边栏与 ZCode 深色下的对话区使用提亮的阅读表面，却不提亮应用外框；ZCode 的引用摘要使用自己的蓝色，因此在浅色与深色下都能与正文区分。
 - **随包字体与远程字体。** 所有随包字体按 SIL Open Font License 1.1 分发；完整清单见 `assets/README.md`，许可证文本位于 `assets/licenses/`。IBM Plex Sans 随包提供 400/500/600/700 四个字重，因为 `ibm` 外观需要 700 来绘制 Markdown h1–h3，而宿主以 600 绘制标题；其中文仍交给 Noto Sans SC，因为 IBM Plex Sans SC Regular 在界面字号下显得过轻。Inter 提供 400/500/600，让 Claude 外观的标题与加粗标签不会出现合成加粗。中文字体采用 Fontsource 的 `chinese-simplified` 子集（大致覆盖 GB2312），生僻字会沿字体链回退到下一个家族。Fusion Pixel 选的是 12 px 等宽 zh-Hans 版本，原因是它的拉丁区块保留 ASCII 反斜杠，而不是 `MS Gothic` 在 U+005C 上替换成的日元符号。
 - 未随包的开源字体家族（Linux Biolinum、Liberation Serif、Source Serif 4、Sarasa Mono SC，以及 Claude 代码栈用的 PlemoCJK Term SC）通过公共 CDN 声明（`@import` / 远程 `@font-face`），不会下载进包内。随包的中文字体也会远程补取缺失字重：Noto Sans SC 本地带 400/500，600 取自 CDN；Noto Serif SC 本地带 400，500/600 取自 CDN；Source Serif 4 的 400/500/600 全部来自 CDN。离线时它们沿字体链回退。远程声明的字体同样列入 `BUILTIN_FONTS`，方便自定义字体选择器列出并搜索。Sarasa Mono SC 在 `LIGATURE_KNOWN` 中标记为支持连字（它基于 Iosevka），PlemoCJK Term SC 标记为不支持编程连字；每个中文等宽插槽都用 Sarasa Mono SC。Claude 的回退栈改用 Inter，替代已移除的 DM Sans。Times New Roman、Anthropic Sans/Serif/Mono、Segoe UI、Cascadia Code 等闭源字体家族只以纯名称出现在字体栈里。
@@ -115,6 +132,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
 ### Client 端（`client.js`）
 
 - 注册一个 `sidebar.panellist` 启动项（`id: 'style-switcher'`、`order: 60`）及对应的 `main` 面板（`key: 'style-switcher'`）。
+- 在 `conversation.hero.headline` 上注册一个带 `locale: NS` 的 HOC 标题层。对当前生效的外观，它用 `src/slogans.js` 中对应的键按当前界面语言渲染；外观没有 slogan（默认、极简、蓝、护眼）或当前界面语言不在随包八种语言内时，原样返回宿主传入的 `children`，让 DSH 官方标题保留。宿主没有这个槽时该层不会生效。浅色与深色分别选择不同外观时，这一层跟随当前生效的方案。
 - 每张外观卡片都用与实时覆盖相同的已解析 token 表绘制：左侧色条取外观的左侧边栏填充色，主区域取实际生效的对话画布（包括外观显式指定的 `conversationBg`）。预览不另维护第二套手工配色。
 - 把每套外观的精简角色色板（`bg`、`surface`、`ink`、`accent`、可选的独立 `link`、状态色、圆角尺度、阴影风格、字体栈）展开成完整的 `{ light, dark }` token 表，并通过 `ctx.theme.overrideTokens('dsh-style-switcher', tokens)` 应用。该表覆盖宿主的皮肤层：别名、`--dsw-specific-*` 填充、菜单表面、圆角、阴影、抬升层级、焦点与 Shiki 语法变量，让菜单、卡片和代码块一起跟随外观，而不是停在宿主的蓝色上。
 - 把输入框的 `--dsw-specific-input-major` 固定为按外观明度推导出的不透明中性色，使输入框既不被色板染色，也不会透出内容窗格背后的装饰图案。
@@ -161,10 +179,11 @@ Host 端把 `client.js` 作为单个脚本提供，因此 `client.js` 是从 `sr
 | `src/neon-path.js` | 霓虹辉光每次加载随机生成的漂移路径 | ~160 |
 | `src/styles.js` | 面板自身样式表与装饰覆盖层 | ~290 |
 | `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | 八种语言的文案词典 | ~940 |
-| `src/state.js` | 持久化选择、状态存储、应用钩子 | ~260 |
+| `src/slogans.js` | 十五套标题 slogan 的八语言词典、外观键映射与来源说明 | ~170 |
+| `src/state.js` | 持久化选择、状态存储、应用钩子 | ~280 |
 | `src/components.js` | 共享面板部件与字体样张 | ~280 |
 | `src/pickers.js` | 组合框字体选择器 | ~880 |
-| `src/plugin.js` | `apply()`：token 层、属性、字体 CSS、插槽 | ~470 |
+| `src/plugin.js` | `apply()`：token 层、属性、字体 CSS、插槽 | ~480 |
 | `src/99-tail.js` | 导出的 `{ inject, apply }` | ~8 |
 
 ### 插件页文案

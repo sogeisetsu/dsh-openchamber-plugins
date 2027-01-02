@@ -37,6 +37,7 @@ export const PARTS = [
   'copy-base.js',
   'copy-v11.js',
   'copy-v14.js',
+  'slogans.js',
   'state.js',
   'components.js',
   'pickers.js',
