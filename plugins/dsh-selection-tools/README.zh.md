@@ -30,7 +30,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-selection-tools@0.5.60
+dsh plugin --profile <profile> add dsh-selection-tools@0.5.62
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包（tarball），把下载的 `.tgz` 路径传给同一条命令。
@@ -124,7 +124,7 @@ Client 端改动刷新页面后生效；新增或修改 Host 路由需要重启 
 | AI 翻译 | 开 / 关 | 关 |
 | AI 模型 | 跟随当前对话的模型 / 固定某个模型 | 跟随当前对话的模型 |
 
-关闭 **翻译** 会隐藏「翻译」按钮，但翻译相关选项仍显示并置灰。**AI 翻译** 关闭时 **AI 模型** 选择器不可用。选择器按提供方分组，滚动时组名吸顶；选中后按钮显示提供方和模型名。
+关闭 **翻译** 会隐藏「翻译」按钮，但翻译相关选项仍显示并置灰。**AI 翻译** 关闭时 **AI 模型** 选择器不可用。选择器按提供方分组，滚动时组名吸顶；选中后按钮显示提供方和模型名。固定模型的 id 可包含提供方自有斜杠（如 `nvidia/minimaxai/minimax-m3.1-flash`）。若固定模型 15 秒内没有输出推理或正文分片，则中止该请求并改用当前对话的模型重试一次；其他 API 错误照常显示，不自动切换。
 
 ## 限制与数据安全
 

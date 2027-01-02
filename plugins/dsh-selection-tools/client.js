@@ -15,6 +15,8 @@ window.__ModuleLoader__.load({
 		const STORAGE_KEY = 'dsh.selection-tools.settings.v1';
 		/** Settings saved before the rename from dsh-selection-reader; migrated once, then the old key is dropped. */
 		const LEGACY_STORAGE_KEY = 'dsh.selection-reader.settings.v1';
+		/** Provider/model id; exact model ids may themselves contain provider-owned slashes. */
+		const AI_MODEL_ID = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._:-]{1,40}\/(?=.{1,120}$)[A-Za-z0-9._:-]+(?:\/[A-Za-z0-9._:-]+)*$/;
 		/** Same-origin Host routes; the Host half owns their paths. */
 		const ROUTES = {
 			limits: 'selection-tools/limits',
@@ -312,23 +314,27 @@ window.__ModuleLoader__.load({
 			} catch { /* private mode: keep defaults */ }
 		}
 
+		/** Normalize preferences from disk or a settings update with one rule. */
+		function normalizeSettings(raw) {
+			if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ...DEFAULTS };
+			return {
+				accent: raw.accent === 'uk' ? 'uk' : 'us',
+				engine: ['auto', 'mymemory', 'bing', 'google'].includes(raw.engine) ? raw.engine : 'auto',
+				targetLanguage: typeof raw.targetLanguage === 'string' && /^[A-Za-z-]{2,20}$/.test(raw.targetLanguage)
+					? raw.targetLanguage : 'zh',
+				offlineDict: raw.offlineDict !== false,
+				aiTranslate: raw.aiTranslate === true,
+				aiModel: typeof raw.aiModel === 'string' && AI_MODEL_ID.test(raw.aiModel.trim()) ? raw.aiModel.trim() : '',
+				quoteMode: raw.quoteMode === 'native' ? 'native' : 'comment',
+				translate: raw.translate !== false,
+			};
+		}
+
 		function readSettings() {
 			try {
 				const raw = localStorage.getItem(STORAGE_KEY);
 				if (raw === null) return { ...DEFAULTS };
-				const parsed = JSON.parse(raw);
-				if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULTS };
-				return {
-					accent: parsed.accent === 'uk' ? 'uk' : 'us',
-					engine: ['auto', 'mymemory', 'bing', 'google'].includes(parsed.engine) ? parsed.engine : 'auto',
-					targetLanguage: typeof parsed.targetLanguage === 'string' && /^[A-Za-z-]{2,20}$/.test(parsed.targetLanguage)
-						? parsed.targetLanguage : 'zh',
-					offlineDict: parsed.offlineDict !== false,
-					aiTranslate: parsed.aiTranslate === true,
-					aiModel: typeof parsed.aiModel === 'string' && /^[A-Za-z0-9._:-]{1,40}\/[A-Za-z0-9._:-]{1,120}$/.test(parsed.aiModel.trim()) ? parsed.aiModel.trim() : '',
-					quoteMode: parsed.quoteMode === 'native' ? 'native' : 'comment',
-					translate: parsed.translate !== false,
-				};
+				return normalizeSettings(JSON.parse(raw));
 			} catch {
 				return { ...DEFAULTS };
 			}
@@ -396,7 +402,7 @@ window.__ModuleLoader__.load({
 					return () => listeners.delete(listener);
 				},
 				update(patch) {
-					Object.assign(current, patch);
+					Object.assign(current, normalizeSettings({ ...current, ...patch }));
 					try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* private mode */ }
 					for (const listener of listeners) listener();
 				},
