@@ -23,6 +23,22 @@
 
       const t = ctx.locale.bind(NS);
 
+      // A HOC layer on the host's blank-home headline slot. Returning the
+      // host's own children keeps the official headline for the default look
+      // and for the three looks that deliberately have no slogan of their own.
+      const SloganHeadline = function (props) {
+        const selection = useSelection();
+        const scheme = useScheme();
+        const locale = ctx.locale.getSnapshot().active;
+        const key = SLOGAN_KEYS[styleIdForScheme(selection, scheme)];
+        if (typeof key !== 'string' || !Object.prototype.hasOwnProperty.call(EXTRA_SLOGAN_COPY, locale)) {
+          return props.children;
+        }
+        const text = t(key);
+        if (text === key) return props.children;
+        return h('span', null, text);
+      };
+
       ctx.effect(function () {
         const element = document.createElement('style');
         element.dataset.plugin = SOURCE;
@@ -160,11 +176,7 @@
 
       const syncAttribute = function () {
         const selection = store.getSnapshot();
-        const activeId = selection.same
-          ? selection.light
-          : currentScheme() === 'dark'
-            ? selection.dark
-            : selection.light;
+        const activeId = styleIdForScheme(selection, currentScheme());
         if (activeId === 'default') document.documentElement.removeAttribute(STYLE_ATTR);
         else document.documentElement.setAttribute(STYLE_ATTR, activeId);
       };
@@ -458,6 +470,18 @@
             },
           },
           StylePanel
+        );
+      });
+
+      ctx.slots.inject('conversation.hero.headline', function () {
+        return ctx.slots.register(
+          {
+            name: 'conversation.hero.headline',
+            id: 'style-switcher-slogan',
+            order: 0,
+            locale: NS,
+          },
+          SloganHeadline
         );
       });
     }

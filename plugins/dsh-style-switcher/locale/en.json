@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Visual styles",
-    "description": "Adds a Visual styles panel to the left Sidebar with eighteen curated looks, separate light and dark picks, bundled OFL fonts, and a five-slot CSS-only font override. Unbundled style fonts load from public CDNs on demand, and the sidebar terminal keeps its font under Settings → General. Picks are saved in this browser's localStorage.",
+    "description": "Adds a Visual styles panel to the left Sidebar with eighteen curated looks, separate light and dark picks, bundled OFL fonts, and a five-slot CSS-only font override. Fifteen looks replace the blank new-session headline with a localized slogan while Minimal, Blue and Eye comfort keep DSH's own. Picks are saved in this browser's localStorage and Settings → General remains the font baseline.",
     "detail": "docs/DETAIL.md"
   }
 }

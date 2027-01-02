@@ -11,7 +11,9 @@ curated looks for the whole DeepSeek Harness interface, independent light and
 dark picks, bundled OFL webfonts, and a five-slot CSS-only font override. DSH's
 own **Settings → General** fonts stay the baseline: the plugin reads them and
 writes them only once, to undo old versions' mirrored values during the upgrade;
-the sidebar terminal remains theirs.
+the sidebar terminal remains theirs. On a blank new session, fifteen looks
+replace the headline with a localized slogan, while Minimal, Blue and Eye
+comfort keep DSH's own.
 
 ## Contents
 
@@ -27,10 +29,12 @@ the sidebar terminal remains theirs.
 
 ## Requirements and compatibility
 
-- DSH `^0.4.0-rc.1` with the shipped theme, layout, sidebar and locale views
+- DSH `^0.4.0-rc.1` with the shipped theme, layout, sidebar, conversation and
+  locale views
   (`@deepseek-ai/dsh-client-ui-theme`,
   `@deepseek-ai/dsh-client-ui-layout`,
   `@deepseek-ai/dsh-client-ui-sidebar`,
+  `@deepseek-ai/dsh-client-ui-conversation`,
   `@deepseek-ai/dsh-client-locale`).
 - Restart DSH once after installing. The Host serves `client.js` as one script
   because the Module Loader cannot resolve relative imports, so the generated
@@ -48,7 +52,7 @@ the sidebar terminal remains theirs.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
+dsh plugin --profile <profile> add dsh-style-switcher@1.20.0
 ```
 
 Or install the release tarball from
@@ -85,6 +89,32 @@ look or use different ones.
 | `paris` | Paris / 巴黎 | Seine twilight with line-art Eiffel Tower and bridge watermark |
 | `ibm` | IBM | Carbon Design System: IBM Plex type, one interactive blue `#0f62fe` on the ten-step grey ladder, square corners, no decorative wash |
 | `zcode` | ZCode | Z.ai's ZCode workspace: neutral grey canvas (`#f8f8f8` / `#161616`), monochrome black/white brand, restrained sky accents, small radii; the dark conversation is lifted to `#1b1b1c` while app chrome stays `#161616`, and quote excerpts use `#075985` / `#80beff` so they separate from body text |
+
+### Hero headline
+
+On the blank home of a standalone session, the headline follows the look in
+effect and the interface language. Fifteen looks carry a localized slogan:
+GitHub, VS Code, Claude, IBM and ZCode keep their official source lines, while
+OpenCode and the nine world looks use original slogans. Minimal, Blue and Eye
+comfort keep DSH's own headline. With split light/dark picks, the slogan follows
+whichever look is currently active.
+
+Only ZCode has an official Chinese slogan; the Chinese and all other non-source
+languages are literary, non-official translations. The official source lines
+are:
+
+| Look | Official source | Notes |
+| --- | --- | --- |
+| GitHub | `Let's build from here` | [About page](https://github.com/about); no official Chinese |
+| VS Code | `Build what comes next` | [Current site title](https://code.visualstudio.com/); `Code editing. Redefined.` is historical; no official Chinese |
+| Claude | `Keep thinking.` | [2025 brand campaign](https://www.youtube.com/watch?v=FDNkDBNR7AM); current homepage says `Question what's next`; no official Chinese |
+| IBM | `Let's create` | [Current brand platform](https://newsroom.ibm.com/2022-02-16-With-Lets-create,-IBM-Launches-Brand-Campaign-to-Accelerate-Innovation-with-Clients-and-Partners); `THINK` is historical; no official Chinese |
+| ZCode | `Simple, Fast, Vibe‑Ready !` / `简单、迅捷、氛围十足！` | [English](https://zcode.z.ai/en) / [Chinese](https://zcode.z.ai/cn); official bilingual |
+
+OpenCode has no official slogan, so its line is original; the nine world looks
+are original as well. Apart from the official source strings above, every
+translation is non-official, not brand copy; `src/slogans.js` is the single copy
+source.
 
 ### Custom fonts
 
@@ -183,6 +213,11 @@ so the saved appearance survives the split.
 
 ## Limits and data safety
 
+- **Hero headline scope.** The slogan layer only touches the standalone blank-home
+  title. An owner-provided `headline`, embedded conversations and session pages
+  are untouched; the Preview badge, headline type and layout still come from the
+  host. A host without the `conversation.hero.headline` slot keeps its own
+  headline.
 - Three looks ship colour only (minimal, neon, blue) and keep the host text
   font; every other look carries its own families per slot, with GitHub, Claude
   and ZCode giving the session title a separate serif stack. Claude's dark
@@ -263,6 +298,13 @@ so the saved appearance survives the split.
 
 - Registers a `sidebar.panellist` launcher (`id: 'style-switcher'`,
   `order: 60`) and a corresponding `main` panel (`key: 'style-switcher'`).
+- Registers a `conversation.hero.headline` HOC layer with `locale: NS`. For the
+  active look it renders the slogan keyed in `src/slogans.js` in the current
+  interface language; for a look without a slogan (default, Minimal, Blue and
+  Eye comfort) or an interface locale outside the eight shipped dictionaries it
+  returns the host's own children, leaving the official headline in place. A
+  host without that slot never applies the layer. With split light/dark picks
+  the layer follows the active scheme.
 - Paints every style card from the same resolved token map as the live
   override: its rail is the look's left-sidebar fill and its main field is the
   effective conversation canvas, including a look's explicit `conversationBg`.
@@ -441,10 +483,11 @@ the artifact stay in one step.
 | `src/neon-path.js` | per-load randomised drift path for the neon glow | ~160 |
 | `src/styles.js` | the panel's own stylesheet and decorative overlays | ~290 |
 | `src/copy-base.js`, `src/copy-v11.js`, `src/copy-v14.js` | the eight locale dictionaries | ~940 |
-| `src/state.js` | persisted selection, store, apply hooks | ~260 |
+| `src/slogans.js` | the fifteen hero slogans in eight locales, look-key map and provenance notes | ~170 |
+| `src/state.js` | persisted selection, store, apply hooks | ~280 |
 | `src/components.js` | shared panel pieces and the font specimen | ~280 |
 | `src/pickers.js` | the combobox font pickers | ~880 |
-| `src/plugin.js` | `apply()`: token layer, attribute, font CSS, slots | ~470 |
+| `src/plugin.js` | `apply()`: token layer, attribute, font CSS, slots | ~480 |
 | `src/99-tail.js` | the exported `{ inject, apply }` | ~8 |
 
 ### Plugin page copy

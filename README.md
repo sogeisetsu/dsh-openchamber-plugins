@@ -32,7 +32,7 @@ dsh plugin --profile <profile> add dsh-markdown-table-to-clipboard@0.6.4
 dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.8
 dsh plugin --profile <profile> add dsh-model-favorites@2.4.23
 dsh plugin --profile <profile> add dsh-selection-tools@0.5.65
-dsh plugin --profile <profile> add dsh-style-switcher@1.19.13
+dsh plugin --profile <profile> add dsh-style-switcher@1.20.0
 dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 ```
 
@@ -54,7 +54,7 @@ of a registry spec. Each plugin's own README covers its settings and limits.
 | [`@sogeisetsu/dsh-mermaid`](plugins/dsh-mermaid) | 1.1.8 | Renders Mermaid fences as diagrams plus a reusable zoom/copy preview for ordinary images, with right-click copy and SVG/PNG export. |
 | [`dsh-model-favorites`](plugins/dsh-model-favorites) | 2.4.23 | Model picker with row stars, favorites, provider groups and search. |
 | [`dsh-selection-tools`](plugins/dsh-selection-tools) | 0.5.65 | Quoted comments, word lookup and chunked/AI translation for selected text in chat and Markdown previews. |
-| [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.19.13 | Visual styles panel with curated looks and bundled fonts for five text roles. |
+| [`dsh-style-switcher`](plugins/dsh-style-switcher) | 1.20.0 | Visual styles panel with curated looks, bundled fonts for five text roles, and per-look new-session slogans. |
 | [`dsh-summary-command`](plugins/dsh-summary-command) | 2.1.12 | `/summary` row in the slash menu that produces a hand-off-ready session summary. |
 
 ## Skills

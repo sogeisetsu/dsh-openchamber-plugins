@@ -2,7 +2,8 @@
 
 Eighteen curated looks for the whole DeepSeek Harness interface, with
 independent light and dark picks, bundled OFL fonts, and a five-slot CSS-only
-font override.
+font override, and a blank-session headline that can carry a look-specific
+slogan.
 
 ![Overview: the Visual styles panel](overview.png)
 
@@ -10,6 +11,12 @@ font override.
 
 - **Eighteen looks** — from a plain paper surface to Claude, Open Code, GitHub,
   VS Code, IBM, ZCode, pixel, city and illustrated themes.
+- **Look-specific hero headline** — fifteen looks replace the blank new-session
+  headline with a slogan in all eight interface languages; Minimal, Blue and
+  Eye comfort keep DSH's own. The official lines come from GitHub, VS Code,
+  Claude, IBM and ZCode; only ZCode has an official Chinese line, so every
+  other translation is literary and non-official. OpenCode has no official
+  slogan and its line is original.
 - **Independent light and dark picks**: use one look for both, or a different
   look per side. A pick applies immediately to tokens, code highlighting, menus
   and the window frame, and is saved on this device.
@@ -33,6 +40,8 @@ font override.
 
 - Click the palette icon in the left Sidebar to open **Visual styles** and
   choose a look for light and/or dark.
+- Start a blank new session with a look that carries a slogan; its headline
+  follows the active light/dark look and the current interface language.
 - Turn on custom fonts to set the five slots. Every expanded slot prints the
   chain it really uses — custom, look, Settings or built-in — so the family
   that draws Latin and Chinese is visible instead of described.
@@ -57,6 +66,12 @@ font override.
   your choice is stored in this browser's localStorage. Bundled fonts are
   served by the plugin, while open-source look fonts that are not bundled load
   from public CDNs on demand and fall back to the chain when offline.
+- Five brand-derived headlines keep their official source language: GitHub's
+  About page, VS Code's current site title, Claude's 2025 brand campaign, IBM's
+  brand platform, and ZCode's bilingual homepage. Only ZCode's Chinese line is
+  an official localisation; other-language renderings are non-official literary
+  translations. OpenCode has no official slogan. Sources are listed in the
+  README.
 
 ## License
 
