@@ -79,7 +79,7 @@ install it; no restart needed.
 | [`deanchor`](skills/deanchor) | Treats examples and templates as intent evidence, not copy targets; extracts the shared intent and produces an original result at the same level. | OMO Slim `deanchor`, DSH-adapted |
 | [`handoff-review`](skills/handoff-review) | Main agent writes an in-chat handoff, a read-only reviewer subagent argues back over several rounds, and the main agent applies minimal fixes; adapted from OpenChamber's `/handoff-review` prompts. | OpenChamber `session.review*` magic prompts, DSH subagent-driven |
 | [`write-plugin-docs`](skills/write-plugin-docs) | Writes and audits DSH plugin docs: bilingual description, Detail (Overview), README pair, 16:9 Overview images, and package metadata, with a bundled validator. | Self-written, DSH-native |
-| [`translate-zh-en`](skills/translate-zh-en) | Bidirectional Chinese↔English translation: translate meaning, keep the original tone, preserve code and terms, and deliver natural target-language text. | User-supplied |
+| [`translate-zh-en`](skills/translate-zh-en) | Bidirectional Chinese↔English translation: translate meaning, keep the original tone, preserve code and terms, and deliver natural target-language text. | Self-written, DSH-native |
 
 ## Paused work
 
