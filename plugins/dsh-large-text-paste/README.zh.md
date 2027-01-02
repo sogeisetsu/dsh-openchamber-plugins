@@ -34,7 +34,7 @@ Host 端随预览功能（`0.2.0`）改过一次，又因 `0.3.2` 收紧读取�
 ## 安装
 
 ```sh
-dsh plugin --profile <profile> add dsh-large-text-paste@0.4.18
+dsh plugin --profile <profile> add dsh-large-text-paste@0.4.19
 ```
 
 也可以从 <https://github.com/sogeisetsu/dsh-openchamber-plugins/releases> 下载发布压缩包，把下载得到的 `.tgz` 路径传给同一条命令。需要 DSH `^0.4.0-rc.1`（见 `engines.dsh`）；安装后重启 DSH 一次。

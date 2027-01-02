@@ -1,7 +1,7 @@
 {
   "name": "dsh-large-text-paste",
   "description": "Turns large pasted plain-text blocks into pasted-context-N.txt attachments instead of filling the composer. Choose Ask every time, Always attach as file, or Always paste inline in Settings → Interaction & shortcuts → Large paste, and keep unsent drafts with Keep unsent attachments in Session preferences. Preferences are browser-local; sent-message previews read stored bytes through a same-origin, 8 MiB-capped route.",
-  "version": "0.4.18",
+  "version": "0.4.19",
   "type": "module",
   "main": "index.js",
   "icon": "icon.svg",
