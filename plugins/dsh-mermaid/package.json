@@ -1,6 +1,6 @@
 {
   "name": "@sogeisetsu/dsh-mermaid",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Renders Mermaid code fences as themed diagrams in chat and the right-sidebar Markdown preview, with a view source / show diagram toggle, click-to-zoom preview, and SVG / PNG export. The same preview opens ordinary images from Markdown, chat, message attachments, and composer draft attachments with wheel zoom, drag pan, and right-click copy image. Rendering runs locally in the browser, so diagram source is never sent anywhere.",
   "type": "module",
   "main": "index.js",

@@ -48,7 +48,7 @@ under `src/` and the vendored Mermaid 11 distribution.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.7
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.8
 ```
 
 Or install the release tarball from
@@ -76,13 +76,15 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
 - **Conversation**: a fenced code block marked `mermaid` (or `mmd`) renders as
   a diagram once the message stops streaming; while streaming, the raw code
   stays visible. Applies to user and assistant messages alike. Syntax errors
-  show an error notice (with the parse message) in the conversation.
+  show an error notice (with the parse message) in the conversation, and the
+  toolbar's "zoom" control stays disabled until a diagram renders.
 - **Right-sidebar Markdown preview**: previewing an `.md` file renders the
   diagram below each Mermaid code block, and the block collapses once the
   diagram is ready. An unparsable block stays as code, with no diagram
   injected.
 - **Source toggle**: both surfaces offer "view source / show diagram"; the
-  toggle replaces rather than stacks, and the diagram state is kept.
+  toggle replaces rather than stacks, and the diagram state is kept. The
+  adjacent "zoom" control uses a lighter label token than "view source".
 - **Zoom**: click a diagram (or the toolbar's zoom button) or a supported image
   to open the overlay: scroll to zoom around the pointer, drag to pan, Esc /
   background click / the close button to dismiss. Diagrams keep the card

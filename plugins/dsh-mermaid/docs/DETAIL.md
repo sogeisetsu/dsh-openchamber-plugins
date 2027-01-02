@@ -28,7 +28,8 @@ SVG / PNG export.
   attachment thumbnails, plus draft image attachments in the composer input,
   share the same preview, with wheel zoom, drag pan, and right-click copy/save.
 - Light/dark switches redraw diagrams; syntax errors show a parse notice in
-  chat, while unparsable preview blocks stay as code.
+  chat (with the zoom control disabled until a diagram renders), while
+  unparsable preview blocks stay as code.
 
 ## Usage
 
