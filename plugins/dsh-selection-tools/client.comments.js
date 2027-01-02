@@ -45,6 +45,10 @@ window.__ModuleLoader__.load({
 		const REF_PREFIX = 'stc1:';
 		const LABEL_MAX = 40;
 		const CLIPBOARD_MAX = 120;
+		/** UserText node ID for the presentational hairline between sent quote blocks. */
+		const DIVIDER_ID = 'selection-tools.quote-divider';
+		const QUOTE_LINE_RE = /^ {0,3}>[^\r\n]*/gmu;
+		const NEWLINE_RUN_RE = /(?:\r?\n){2,}/gu;
 
 		function freshId() {
 			return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -68,6 +72,68 @@ window.__ModuleLoader__.load({
 
 		function encodeRef(payload) {
 			return REF_PREFIX + toBase64Url(JSON.stringify(payload));
+		}
+
+		/**
+		 * Original-text offsets of block-boundary newline runs in a sent message.
+		 * `blockFor` emits three newlines between comment blocks and before the typed
+		 * body; native DSH quotes use two before a `>` line. Two newlines *after* a
+		 * quote line are the quote-to-comment inline space, not a divider boundary.
+		 */
+		function dividerRanges(text) {
+			const quotes = [];
+			for (const match of text.matchAll(QUOTE_LINE_RE)) {
+				quotes.push({ start: match.index, end: match.index + match[0].length });
+			}
+			if (quotes.length === 0) return [];
+			const lastQuoteEnd = quotes[quotes.length - 1].end;
+			const ranges = [];
+			let bodyBoundary = false;
+			for (const match of text.matchAll(NEWLINE_RUN_RE)) {
+				const start = match.index;
+				const end = start + match[0].length;
+				const before = text.slice(0, start);
+				const after = text.slice(end);
+				if (before.trim() === '' || after.trim() === '') continue;
+				if (/^ {0,3}>[^\r\n]/u.test(after)) {
+					ranges.push({ start, end });
+				} else if (!bodyBoundary && start >= lastQuoteEnd && match[0].length >= 3) {
+					ranges.push({ start, end });
+					bodyBoundary = true;
+				}
+			}
+			return ranges;
+		}
+
+		/** Lower order than the built-in quote rule (-10) so same-start boundaries resolve to our divider node. */
+		const quoteDividerRule = {
+			id: DIVIDER_ID,
+			order: -20,
+			match(text, from) {
+				for (const range of dividerRanges(text)) {
+					if (range.start >= from) {
+						return { id: DIVIDER_ID, start: range.start, end: range.end, data: { kind: 'divider' } };
+					}
+				}
+				return undefined;
+			},
+		};
+
+		/** Presentational hairline, rendered only inside sent user text. */
+		function QuoteDivider() {
+			return h('span', { className: 'sr-quote-divider', 'data-quote-divider': '', 'aria-hidden': 'true' });
+		}
+
+		/** Register the divider UserText rule and its slot node; both dispose with the plugin effect. */
+		function createQuoteDivider(ctx) {
+			ctx.effect(() => {
+				const userText = ctx.uiConversation && ctx.uiConversation.userText;
+				if (!userText || typeof userText.register !== 'function') return undefined;
+				return userText.register(quoteDividerRule);
+			}, 'selection-tools: quote divider rule');
+			ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({
+				name: 'conversation.user.text.node', key: DIVIDER_ID, priority: 100,
+			}, QuoteDivider));
 		}
 
 		/** @returns `{ quote, comment, id, file? }` or undefined for anything unreadable. */
@@ -887,6 +953,6 @@ window.__ModuleLoader__.load({
 			return { CommentEditor, CommentsDock, FileCommentAction };
 		}
 
-		return { createSource, createComments, createCommentsUi };
+		return { createSource, createComments, createCommentsUi, createQuoteDivider };
 	},
 });

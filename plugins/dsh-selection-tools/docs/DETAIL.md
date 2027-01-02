@@ -12,8 +12,9 @@ Nothing is sent for translation until you click **Translate**.
 - **Quote comments:** stage the quote and your comment as one record above the
   input, edit or remove rows, and send them together. On send, each comment
   expands into a Markdown quote block followed by the comment text, with each
-  comment on its own line. Staged comments survive a page reload as part of the
-  draft; a failed or refused send keeps the draft intact.
+  comment on its own line and a thin themed hairline between blocks and before
+  the typed body. Staged comments survive a page reload as part of the draft;
+  a failed or refused send keeps the draft intact.
 - **Offline word cards:** select one English word for US and UK IPA, a
   pronunciation button, Chinese meanings grouped by part of speech, and
   irregular base-form lookup such as `ran` or `mice`. Pronunciation uses the
