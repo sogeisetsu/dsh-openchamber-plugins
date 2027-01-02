@@ -26,7 +26,7 @@ if (!source.includes(anchor)) {
 }
 const instrumented = source.replace(
   anchor,
-  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, createPreviewAugmenter, previewImageFor, ui };\n" + anchor,
+  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, createPreviewAugmenter, previewImageFor, renderInto, STYLES, ui };\n" + anchor,
 )
 if (instrumented === source) {
   console.error('check-preview: failed to instrument the factory')
@@ -295,6 +295,7 @@ class FakeDocument extends FakeEventTarget {
   createElement(tagName) {
     return tagName === 'canvas' ? new FakeCanvas() : new FakeElement(tagName)
   }
+  getElementById() { return null }
   querySelectorAll() { return [] }
 }
 
@@ -366,6 +367,7 @@ WINDOW.__ModuleLoader__ = loader
 const sandbox = {
   window: WINDOW,
   document: DOCUMENT,
+  __loadMermaid: () => {},
   Node: FakeNode,
   Element: FakeElement,
   navigator: WINDOW.navigator,
@@ -393,7 +395,7 @@ loader.definition.factory(name => {
   if (name === 'react') return {}
   throw new Error(`unexpected require: ${name}`)
 })
-const { ui, previewImageFor, createPreviewAugmenter } = sandbox.__mermaidPreviewCheck
+const { ui, previewImageFor, createPreviewAugmenter, renderInto, STYLES } = sandbox.__mermaidPreviewCheck
 
 const failures = []
 let checks = 0
@@ -743,6 +745,41 @@ ui.dispose()
 expect('dispose removes the overlay', byClass('dsh-mermaid-overlay'), undefined)
 expect('dispose removes the menu', byClass('dsh-mermaid-menu'), undefined)
 expect('dispose removes the toast', byClass('dsh-mermaid-toast'), undefined)
+
+// --- Render state drives the zoom button's availability ---
+const fenceWrap = DOCUMENT.createElement('div')
+fenceWrap.className = 'dsh-mermaid-wrap'
+const fenceBlock = DOCUMENT.createElement('div')
+fenceBlock.className = 'dsh-mermaid-block'
+const fenceToolbar = DOCUMENT.createElement('div')
+fenceToolbar.className = 'dsh-mermaid-toolbar'
+const sourceToggle = DOCUMENT.createElement('button')
+sourceToggle.className = 'dsh-mermaid-toggle'
+const zoomToggle = DOCUMENT.createElement('button')
+zoomToggle.className = 'dsh-mermaid-toggle dsh-mermaid-zoom'
+fenceToolbar.appendChild(sourceToggle)
+fenceToolbar.appendChild(zoomToggle)
+fenceWrap.appendChild(fenceBlock)
+fenceWrap.appendChild(fenceToolbar)
+DOCUMENT.body.appendChild(fenceWrap)
+
+sandbox.mermaid = {
+  initialize() {},
+  async render() { throw new Error('parse error on line 5') },
+}
+await renderInto(fenceBlock, 'bad', 'failed')
+expect('failed render marks the block', fenceBlock.getAttribute('data-state'), 'error')
+expect('failed render disables the zoom button', zoomToggle.disabled, true)
+expect('failed render leaves the source toggle enabled', Boolean(sourceToggle.disabled), false)
+
+sandbox.mermaid.render = async () => ({ svg: '<svg></svg>' })
+await renderInto(fenceBlock, 'good', 'failed')
+expect('successful render marks the block', fenceBlock.getAttribute('data-state'), 'ready')
+expect('successful render enables the zoom button', zoomToggle.disabled, false)
+expect('zoom button uses a lighter label token than the source toggle',
+  /\.dsh-mermaid-zoom\s*\{[^}]*--dsw-alias-label-tertiary/.test(STYLES), true)
+expect('disabled zoom button uses the caption token',
+  /\.dsh-mermaid-zoom:disabled[^{]*\{[^}]*--dsw-alias-label-caption/.test(STYLES), true)
 
 if (failures.length > 0) {
   for (const failure of failures) console.error(`check-preview: ${failure}`)

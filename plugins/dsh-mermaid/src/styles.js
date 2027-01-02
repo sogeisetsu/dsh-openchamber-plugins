@@ -39,6 +39,19 @@ const STYLES = `
 .dsh-mermaid-toggle:hover {
   color: var(--dsw-alias-label-primary);
 }
+/* "Zoom" sits beside "View source": one token lighter in both appearances,
+   and dimmed further with no pointer affordance while no diagram is available. */
+.dsh-mermaid-zoom {
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-mermaid-zoom:hover:not(:disabled) {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-mermaid-zoom:disabled,
+.dsh-mermaid-zoom:disabled:hover {
+  color: var(--dsw-alias-label-caption);
+  cursor: default;
+}
 .dsh-mermaid-host {
   display: block;
   overflow-x: auto;
