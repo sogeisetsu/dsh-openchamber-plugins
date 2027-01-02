@@ -4048,6 +4048,23 @@ let renderSequence = 0;
 const renderGenerations = new WeakMap();
 
 /**
+ * Find the zoom control in the toolbar beside one diagram target, if present.
+ * @param target - the block or figure that receives the rendered diagram.
+ * @returns the zoom button, or null when no toolbar is mounted beside it.
+ */
+function zoomButtonOf(target) {
+  const parent = target.parentNode;
+  if (parent === null || parent === undefined) return null;
+  for (const sibling of parent.childNodes) {
+    if (sibling.className !== 'dsh-mermaid-toolbar') continue;
+    for (const control of sibling.childNodes) {
+      if (control.classList !== undefined && control.classList.contains('dsh-mermaid-zoom')) return control;
+    }
+  }
+  return null;
+}
+
+/**
  * Render one Mermaid source into a target element, replacing its content.
  * @param target - the element that receives the diagram or the failure notice.
  * @param source - the Mermaid source text.
@@ -4059,6 +4076,8 @@ async function renderInto(target, source, failedLabel) {
   renderGenerations.set(target, generation);
   const current = () => renderGenerations.get(target) === generation;
   const id = `dsh-mermaid-${(renderSequence += 1)}`;
+  const zoom = zoomButtonOf(target);
+  if (zoom !== null) zoom.disabled = true;
   target.setAttribute('data-state', 'pending');
   target.textContent = '';
   try {
@@ -4067,6 +4086,7 @@ async function renderInto(target, source, failedLabel) {
     if (!current()) return false;
     target.innerHTML = result.svg;
     target.setAttribute('data-state', 'ready');
+    if (zoom !== null) zoom.disabled = false;
     if (typeof result.bindFunctions === 'function') {
       try { result.bindFunctions(target) } catch (_failure) { /* interactions are optional */ }
     }
@@ -4083,6 +4103,7 @@ async function renderInto(target, source, failedLabel) {
     notice.appendChild(detail);
     target.appendChild(notice);
     target.setAttribute('data-state', 'error');
+    if (zoom !== null) zoom.disabled = true;
     return false;
   } finally {
     // A failed render can leave Mermaid's measuring node behind.
@@ -4090,7 +4111,6 @@ async function renderInto(target, source, failedLabel) {
     if (leftover !== null) leftover.remove();
   }
 }
-
 // ---------------------------------------------------------------------------
 // Diagram interactions: zoom overlay, context menu, SVG/PNG export.
 // ---------------------------------------------------------------------------
@@ -4962,13 +4982,28 @@ function insideAttachmentGallery(image) {
   return gallery !== null && gallery !== undefined && hasClassSuffix(gallery, '_gallery');
 }
 
+/** Whether one image is a ready draft-attachment thumbnail in the composer rail. */
+function insideComposerAttachments(image) {
+  const button = image.parentNode;
+  if (button === null || button === undefined || button.tagName !== 'BUTTON') return false;
+  if (!hasClassSuffix(button, '_thumbnail')) return false;
+  // Failed or refused uploads turn the thumbnail into a retry or refusal control.
+  if (hasClassSuffix(button, '_thumbnailFailed') || hasClassSuffix(button, '_thumbnailRefused')) return false;
+  for (let current = button.parentNode; current !== null && current !== undefined; current = current.parentNode) {
+    if (hasClassSuffix(current, '_imageItem')) return true;
+    if (hasClassSuffix(current, '_rail') && current.getAttribute('role') === 'group') return true;
+  }
+  return false;
+}
+
 /**
  * Resolve a previewable image from an event target, or null.
  *
  * Covers the right-sidebar Markdown preview, images rendered by DSH's
  * MarkdownText in the conversation (where the host otherwise opens its own
- * non-zooming lightbox), and message attachment thumbnails. Images inside
- * links, the plugin's own overlay, and rendered Mermaid hosts are left alone.
+ * non-zooming lightbox), message attachment thumbnails, and draft image
+ * attachments in the composer rail. Images inside links, the plugin's own
+ * overlay, and rendered Mermaid hosts are left alone.
  */
 function previewImageFor(target) {
   if (!(target instanceof Element)) return null;
@@ -4979,7 +5014,8 @@ function previewImageFor(target) {
   if (image.closest('a') !== null) return null;
   if (image.closest(PREVIEW_SELECTOR) === null
     && !insideMarkdownRoot(image)
-    && !insideAttachmentGallery(image)) return null;
+    && !insideAttachmentGallery(image)
+    && !insideComposerAttachments(image)) return null;
   const source = image.currentSrc || image.src || '';
   if (source === '') return null;
   return { image, source, alt: image.alt || '' };
@@ -5227,6 +5263,19 @@ const STYLES = `
 }
 .dsh-mermaid-toggle:hover {
   color: var(--dsw-alias-label-primary);
+}
+/* "Zoom" sits beside "View source": one token lighter in both appearances,
+   and dimmed further with no pointer affordance while no diagram is available. */
+.dsh-mermaid-zoom {
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-mermaid-zoom:hover:not(:disabled) {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-mermaid-zoom:disabled,
+.dsh-mermaid-zoom:disabled:hover {
+  color: var(--dsw-alias-label-caption);
+  cursor: default;
 }
 .dsh-mermaid-host {
   display: block;

@@ -26,7 +26,7 @@ if (!source.includes(anchor)) {
 }
 const instrumented = source.replace(
   anchor,
-  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, createPreviewAugmenter, previewImageFor, ui };\n" + anchor,
+  "globalThis.__mermaidPreviewCheck = { createPreviewComponent, createSvgViewer, createImageViewer, createPreviewAugmenter, previewImageFor, renderInto, STYLES, ui };\n" + anchor,
 )
 if (instrumented === source) {
   console.error('check-preview: failed to instrument the factory')
@@ -295,6 +295,7 @@ class FakeDocument extends FakeEventTarget {
   createElement(tagName) {
     return tagName === 'canvas' ? new FakeCanvas() : new FakeElement(tagName)
   }
+  getElementById() { return null }
   querySelectorAll() { return [] }
 }
 
@@ -366,6 +367,7 @@ WINDOW.__ModuleLoader__ = loader
 const sandbox = {
   window: WINDOW,
   document: DOCUMENT,
+  __loadMermaid: () => {},
   Node: FakeNode,
   Element: FakeElement,
   navigator: WINDOW.navigator,
@@ -393,7 +395,7 @@ loader.definition.factory(name => {
   if (name === 'react') return {}
   throw new Error(`unexpected require: ${name}`)
 })
-const { ui, previewImageFor, createPreviewAugmenter } = sandbox.__mermaidPreviewCheck
+const { ui, previewImageFor, createPreviewAugmenter, renderInto, STYLES } = sandbox.__mermaidPreviewCheck
 
 const failures = []
 let checks = 0
@@ -650,6 +652,37 @@ gallery.appendChild(frameButton)
 DOCUMENT.body.appendChild(gallery)
 expect('previewImageFor accepts an attachment gallery image', previewImageFor(attachmentImg)?.source, 'blob:attachment-image')
 
+const rail = DOCUMENT.createElement('div')
+rail.className = 'YtDIAG_rail'
+rail.setAttribute('role', 'group')
+const composerItem = DOCUMENT.createElement('div')
+composerItem.className = 'YtDIAG_item'
+const imageItem = DOCUMENT.createElement('div')
+imageItem.className = 'Onur9G_imageItem'
+const thumbButton = DOCUMENT.createElement('button')
+thumbButton.className = 'Onur9G_thumbnail'
+const composerImg = fakeImage('blob:composer-image')
+thumbButton.appendChild(composerImg)
+imageItem.appendChild(thumbButton)
+composerItem.appendChild(imageItem)
+rail.appendChild(composerItem)
+DOCUMENT.body.appendChild(rail)
+expect('previewImageFor accepts a composer draft thumbnail', previewImageFor(composerImg)?.source, 'blob:composer-image')
+
+const failedButton = DOCUMENT.createElement('button')
+failedButton.className = 'Onur9G_thumbnail Onur9G_thumbnailFailed'
+const failedImg = fakeImage('blob:failed-image')
+failedButton.appendChild(failedImg)
+imageItem.appendChild(failedButton)
+expect('previewImageFor ignores a failed composer thumbnail', previewImageFor(failedImg), null)
+
+const refusedButton = DOCUMENT.createElement('button')
+refusedButton.className = 'Onur9G_thumbnail Onur9G_thumbnailRefused'
+const refusedImg = fakeImage('blob:refused-image')
+refusedButton.appendChild(refusedImg)
+imageItem.appendChild(refusedButton)
+expect('previewImageFor ignores a refused composer thumbnail', previewImageFor(refusedImg), null)
+
 const otherButton = DOCUMENT.createElement('button')
 const otherImg = fakeImage('blob:other-image')
 otherButton.appendChild(otherImg)
@@ -683,6 +716,24 @@ expect('clicking an attachment image opens the plugin overlay', overlayRoot.hidd
 expect('attachment image mounts its own img', stage.childNodes[0]?.src, 'blob:attachment-image')
 ui.overlay.close()
 
+composerImg.click()
+expect('clicking a composer thumbnail opens the plugin overlay', overlayRoot.hidden, false)
+const openedComposer = stage.childNodes[0]
+expect('composer thumbnail mounts its own img', openedComposer?.src, 'blob:composer-image')
+openedComposer.complete = true
+openedComposer.naturalWidth = 800
+openedComposer.naturalHeight = 600
+openedComposer.dispatchEvent(new FakeEvent('load', { target: openedComposer, bubbles: false }))
+expect('composer image fits after load', `${openedComposer.style.width}x${openedComposer.style.height}`, '800pxx600px')
+const composerWheel = wheel(openedComposer, -100, 400, 300)
+openedComposer.dispatchEvent(composerWheel)
+expect('wheel zooms the opened composer image', openedComposer.style.width, '920px')
+expect('composer image wheel zoom prevents page scrolling', composerWheel.defaultPrevented, true)
+ui.overlay.close()
+
+failedImg.click()
+expect('clicking a failed composer thumbnail is not intercepted', overlayRoot.hidden, true)
+
 linkImg.click()
 expect('clicking an image inside a link is not intercepted', overlayRoot.hidden, true)
 
@@ -694,6 +745,41 @@ ui.dispose()
 expect('dispose removes the overlay', byClass('dsh-mermaid-overlay'), undefined)
 expect('dispose removes the menu', byClass('dsh-mermaid-menu'), undefined)
 expect('dispose removes the toast', byClass('dsh-mermaid-toast'), undefined)
+
+// --- Render state drives the zoom button's availability ---
+const fenceWrap = DOCUMENT.createElement('div')
+fenceWrap.className = 'dsh-mermaid-wrap'
+const fenceBlock = DOCUMENT.createElement('div')
+fenceBlock.className = 'dsh-mermaid-block'
+const fenceToolbar = DOCUMENT.createElement('div')
+fenceToolbar.className = 'dsh-mermaid-toolbar'
+const sourceToggle = DOCUMENT.createElement('button')
+sourceToggle.className = 'dsh-mermaid-toggle'
+const zoomToggle = DOCUMENT.createElement('button')
+zoomToggle.className = 'dsh-mermaid-toggle dsh-mermaid-zoom'
+fenceToolbar.appendChild(sourceToggle)
+fenceToolbar.appendChild(zoomToggle)
+fenceWrap.appendChild(fenceBlock)
+fenceWrap.appendChild(fenceToolbar)
+DOCUMENT.body.appendChild(fenceWrap)
+
+sandbox.mermaid = {
+  initialize() {},
+  async render() { throw new Error('parse error on line 5') },
+}
+await renderInto(fenceBlock, 'bad', 'failed')
+expect('failed render marks the block', fenceBlock.getAttribute('data-state'), 'error')
+expect('failed render disables the zoom button', zoomToggle.disabled, true)
+expect('failed render leaves the source toggle enabled', Boolean(sourceToggle.disabled), false)
+
+sandbox.mermaid.render = async () => ({ svg: '<svg></svg>' })
+await renderInto(fenceBlock, 'good', 'failed')
+expect('successful render marks the block', fenceBlock.getAttribute('data-state'), 'ready')
+expect('successful render enables the zoom button', zoomToggle.disabled, false)
+expect('zoom button uses a lighter label token than the source toggle',
+  /\.dsh-mermaid-zoom\s*\{[^}]*--dsw-alias-label-tertiary/.test(STYLES), true)
+expect('disabled zoom button uses the caption token',
+  /\.dsh-mermaid-zoom:disabled[^{]*\{[^}]*--dsw-alias-label-caption/.test(STYLES), true)
 
 if (failures.length > 0) {
   for (const failure of failures) console.error(`check-preview: ${failure}`)

@@ -11,7 +11,8 @@ right-sidebar Markdown preview, with a source toggle, a reusable click-to-zoom
 preview (wheel zoom, drag pan, right-click copy), and SVG / PNG export.
 
 The same preview surface also opens ordinary images from the right-sidebar
-Markdown preview, the chat Markdown body, and message attachment thumbnails.
+Markdown preview, the chat Markdown body, message attachment thumbnails, and
+draft image attachments in the composer input.
 Click an image for wheel zoom and drag pan, or right-click it for "copy image /
 zoom / save image as PNG". Images render plain on the dimmed backdrop (no
 diagram card frame); copy failures show a short status toast; images inside
@@ -47,7 +48,7 @@ under `src/` and the vendored Mermaid 11 distribution.
 ## Install
 
 ```sh
-dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.6
+dsh plugin --profile <profile> add @sogeisetsu/dsh-mermaid@1.1.8
 ```
 
 Or install the release tarball from
@@ -75,13 +76,15 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
 - **Conversation**: a fenced code block marked `mermaid` (or `mmd`) renders as
   a diagram once the message stops streaming; while streaming, the raw code
   stays visible. Applies to user and assistant messages alike. Syntax errors
-  show an error notice (with the parse message) in the conversation.
+  show an error notice (with the parse message) in the conversation, and the
+  toolbar's "zoom" control stays disabled until a diagram renders.
 - **Right-sidebar Markdown preview**: previewing an `.md` file renders the
   diagram below each Mermaid code block, and the block collapses once the
   diagram is ready. An unparsable block stays as code, with no diagram
   injected.
 - **Source toggle**: both surfaces offer "view source / show diagram"; the
-  toggle replaces rather than stacks, and the diagram state is kept.
+  toggle replaces rather than stacks, and the diagram state is kept. The
+  adjacent "zoom" control uses a lighter label token than "view source".
 - **Zoom**: click a diagram (or the toolbar's zoom button) or a supported image
   to open the overlay: scroll to zoom around the pointer, drag to pan, Esc /
   background click / the close button to dismiss. Diagrams keep the card
@@ -94,10 +97,11 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
   are drawn on the current theme's background. Scrolling the wheel over the
   opened content keeps zooming even while its right-click menu is open.
 - **Preview images**: images in the right-sidebar Markdown preview, images
-  rendered by the chat Markdown body, and message attachment thumbnails enter
-  the same reusable preview overlay, with wheel zoom, drag pan, and right-click
-  copy/save both before and after opening. Images inside links are left to
-  their link; drag gestures starting on an image remain available to the host.
+  rendered by the chat Markdown body, message attachment thumbnails, and draft
+  image attachments in the composer input enter the same reusable preview
+  overlay, with wheel zoom, drag pan, and right-click copy/save both before and
+  after opening. Images inside links are left to their link; drag gestures
+  starting on an image remain available to the host.
 - **Theme following**: light/dark switches redraw the diagrams.
 
 ## Limits and data safety
@@ -115,7 +119,9 @@ sequence, class, state, ER, gantt, pie, gitGraph, mindmap, timeline and more.
 - Image clicks and right-clicks are handled in the document capture phase and
   recognised by DSH structure: the `[data-document-markdown]` sidebar preview,
   MarkdownText roots (CSS-module class token ending `_markdown`), and attachment
-  gallery frames (`button[data-variant]` inside a `*_gallery` wrapper). Images
+  gallery frames (`button[data-variant]` inside a `*_gallery` wrapper), and
+  composer draft thumbnails (`button` with `_thumbnail` inside an `_imageItem`
+  or a `role="group"` `_rail`, excluding failed or refused uploads). Images
   inside links, rendered Mermaid hosts, and the plugin overlay itself are
   skipped, and a click that follows an image drag is ignored so moving an image
   out of the conversation still works. If DSH changes these generated class
@@ -186,7 +192,7 @@ clipboard copy, and image takeover.
 | `interactions.js` | shared preview/menu/toast service and copy/save feedback |
 | `fence.js` | Chat fence React component |
 | `host.js` | preview diagram host and fence/card helpers |
-| `preview.js` | in-place Mermaid rendering plus document-level image takeover (sidebar preview, chat Markdown, attachment galleries) |
+| `preview.js` | in-place Mermaid rendering plus document-level image takeover (sidebar preview, chat Markdown, attachment galleries, composer draft thumbnails) |
 | `styles.js` | page-wide styles, including card and plain-image preview presentations |
 | `plugin.js` | `apply()` wiring |
 

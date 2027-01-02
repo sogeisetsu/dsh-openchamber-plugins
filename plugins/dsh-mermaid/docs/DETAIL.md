@@ -2,7 +2,8 @@
 
 Renders Mermaid code fences as themed diagrams in the conversation and the
 right-sidebar Markdown preview, and opens ordinary images from Markdown, chat,
-and message attachments in one reusable zoom preview. Diagrams follow DSH
+message attachments, and composer draft attachments in one reusable zoom
+preview. Diagrams follow DSH
 theme tokens, work offline, and support a source toggle, right-click copy, and
 SVG / PNG export.
 
@@ -24,10 +25,11 @@ SVG / PNG export.
   open overlay offers matching copy and save actions. Clipboard and exported
   PNGs use the current theme background.
 - Images in the right-sidebar Markdown preview, chat Markdown body, and message
-  attachment thumbnails share the same preview, with wheel zoom, drag pan, and
-  right-click copy/save.
+  attachment thumbnails, plus draft image attachments in the composer input,
+  share the same preview, with wheel zoom, drag pan, and right-click copy/save.
 - Light/dark switches redraw diagrams; syntax errors show a parse notice in
-  chat, while unparsable preview blocks stay as code.
+  chat (with the zoom control disabled until a diagram renders), while
+  unparsable preview blocks stay as code.
 
 ## Usage
 
