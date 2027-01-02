@@ -177,13 +177,14 @@
       // A look can give quotes their own role without changing status colours;
       // the fallback preserves the host's previous accent for unthemeable pages.
       'html[data-dsh-style] [data-quote-preview]{color:var(--dshss-quote-color,var(--dsw-alias-state-business-primary))}',
-      // ZCode's monochrome accent makes composer command/reference chips black,
-      // while an interactive skill chip in a sent bubble uses --dsw-alias-link.
-      // Give the composer chips the same link role so a claimed /skill keeps one
-      // accent across send, without changing --dsw-alias-state-business-primary
-      // for other controls (such as the active tab). Invalid chips keep their
-      // error colour.
-      'html[data-dsh-style="zcode"] [data-composer-command] span[class*="_reference"]:not([class*="_invalid"]),html[data-dsh-style="zcode"] [data-composer-chip] span[class*="_reference"]:not([class*="_invalid"]){color:var(--dsw-alias-link)}',
+      // ZCode's monochrome accent makes composer reference tokens black, while
+      // an interactive skill chip in a sent bubble uses --dsw-alias-link. Give
+      // the composer side the same link role across all three DOM shapes:
+      // claimed command chips, atomic reference chips, and editable plain-text
+      // references (such as a /skill picked from the menu). Invalid chips keep
+      // their error colour, and --dsw-alias-state-business-primary stays intact
+      // for other controls (such as the active tab).
+      'html[data-dsh-style="zcode"] [data-composer-text-ref],html[data-dsh-style="zcode"] [data-composer-command] span[class*="_reference"]:not([class*="_invalid"]),html[data-dsh-style="zcode"] [data-composer-chip] span[class*="_reference"]:not([class*="_invalid"]){color:var(--dsw-alias-link)}',
       // Brand mark. The official whale and wordmark artwork stay in place: they
       // are the product's own mark and the mark slot is sized by the host, so
       // swapping its geometry is what broke the hero before. Each look only
