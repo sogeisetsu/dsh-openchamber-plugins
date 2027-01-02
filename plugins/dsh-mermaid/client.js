@@ -4962,13 +4962,28 @@ function insideAttachmentGallery(image) {
   return gallery !== null && gallery !== undefined && hasClassSuffix(gallery, '_gallery');
 }
 
+/** Whether one image is a ready draft-attachment thumbnail in the composer rail. */
+function insideComposerAttachments(image) {
+  const button = image.parentNode;
+  if (button === null || button === undefined || button.tagName !== 'BUTTON') return false;
+  if (!hasClassSuffix(button, '_thumbnail')) return false;
+  // Failed or refused uploads turn the thumbnail into a retry or refusal control.
+  if (hasClassSuffix(button, '_thumbnailFailed') || hasClassSuffix(button, '_thumbnailRefused')) return false;
+  for (let current = button.parentNode; current !== null && current !== undefined; current = current.parentNode) {
+    if (hasClassSuffix(current, '_imageItem')) return true;
+    if (hasClassSuffix(current, '_rail') && current.getAttribute('role') === 'group') return true;
+  }
+  return false;
+}
+
 /**
  * Resolve a previewable image from an event target, or null.
  *
  * Covers the right-sidebar Markdown preview, images rendered by DSH's
  * MarkdownText in the conversation (where the host otherwise opens its own
- * non-zooming lightbox), and message attachment thumbnails. Images inside
- * links, the plugin's own overlay, and rendered Mermaid hosts are left alone.
+ * non-zooming lightbox), message attachment thumbnails, and draft image
+ * attachments in the composer rail. Images inside links, the plugin's own
+ * overlay, and rendered Mermaid hosts are left alone.
  */
 function previewImageFor(target) {
   if (!(target instanceof Element)) return null;
@@ -4979,7 +4994,8 @@ function previewImageFor(target) {
   if (image.closest('a') !== null) return null;
   if (image.closest(PREVIEW_SELECTOR) === null
     && !insideMarkdownRoot(image)
-    && !insideAttachmentGallery(image)) return null;
+    && !insideAttachmentGallery(image)
+    && !insideComposerAttachments(image)) return null;
   const source = image.currentSrc || image.src || '';
   if (source === '') return null;
   return { image, source, alt: image.alt || '' };

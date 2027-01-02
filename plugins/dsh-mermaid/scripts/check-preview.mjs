@@ -650,6 +650,37 @@ gallery.appendChild(frameButton)
 DOCUMENT.body.appendChild(gallery)
 expect('previewImageFor accepts an attachment gallery image', previewImageFor(attachmentImg)?.source, 'blob:attachment-image')
 
+const rail = DOCUMENT.createElement('div')
+rail.className = 'YtDIAG_rail'
+rail.setAttribute('role', 'group')
+const composerItem = DOCUMENT.createElement('div')
+composerItem.className = 'YtDIAG_item'
+const imageItem = DOCUMENT.createElement('div')
+imageItem.className = 'Onur9G_imageItem'
+const thumbButton = DOCUMENT.createElement('button')
+thumbButton.className = 'Onur9G_thumbnail'
+const composerImg = fakeImage('blob:composer-image')
+thumbButton.appendChild(composerImg)
+imageItem.appendChild(thumbButton)
+composerItem.appendChild(imageItem)
+rail.appendChild(composerItem)
+DOCUMENT.body.appendChild(rail)
+expect('previewImageFor accepts a composer draft thumbnail', previewImageFor(composerImg)?.source, 'blob:composer-image')
+
+const failedButton = DOCUMENT.createElement('button')
+failedButton.className = 'Onur9G_thumbnail Onur9G_thumbnailFailed'
+const failedImg = fakeImage('blob:failed-image')
+failedButton.appendChild(failedImg)
+imageItem.appendChild(failedButton)
+expect('previewImageFor ignores a failed composer thumbnail', previewImageFor(failedImg), null)
+
+const refusedButton = DOCUMENT.createElement('button')
+refusedButton.className = 'Onur9G_thumbnail Onur9G_thumbnailRefused'
+const refusedImg = fakeImage('blob:refused-image')
+refusedButton.appendChild(refusedImg)
+imageItem.appendChild(refusedButton)
+expect('previewImageFor ignores a refused composer thumbnail', previewImageFor(refusedImg), null)
+
 const otherButton = DOCUMENT.createElement('button')
 const otherImg = fakeImage('blob:other-image')
 otherButton.appendChild(otherImg)
@@ -682,6 +713,24 @@ attachmentImg.click()
 expect('clicking an attachment image opens the plugin overlay', overlayRoot.hidden, false)
 expect('attachment image mounts its own img', stage.childNodes[0]?.src, 'blob:attachment-image')
 ui.overlay.close()
+
+composerImg.click()
+expect('clicking a composer thumbnail opens the plugin overlay', overlayRoot.hidden, false)
+const openedComposer = stage.childNodes[0]
+expect('composer thumbnail mounts its own img', openedComposer?.src, 'blob:composer-image')
+openedComposer.complete = true
+openedComposer.naturalWidth = 800
+openedComposer.naturalHeight = 600
+openedComposer.dispatchEvent(new FakeEvent('load', { target: openedComposer, bubbles: false }))
+expect('composer image fits after load', `${openedComposer.style.width}x${openedComposer.style.height}`, '800pxx600px')
+const composerWheel = wheel(openedComposer, -100, 400, 300)
+openedComposer.dispatchEvent(composerWheel)
+expect('wheel zooms the opened composer image', openedComposer.style.width, '920px')
+expect('composer image wheel zoom prevents page scrolling', composerWheel.defaultPrevented, true)
+ui.overlay.close()
+
+failedImg.click()
+expect('clicking a failed composer thumbnail is not intercepted', overlayRoot.hidden, true)
 
 linkImg.click()
 expect('clicking an image inside a link is not intercepted', overlayRoot.hidden, true)
