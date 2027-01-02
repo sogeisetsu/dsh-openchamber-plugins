@@ -33,17 +33,13 @@ description: 安装前审查：装任何第三方 skill、DSH 插件、npm 包�
 
 ## 轨道 A：Skill 审查
 
-### A1 来源检查
-来源（官方市场 / GitHub / 转贴）、作者是否已知、下载量/星数、最后更新、是否有第三方评审。
+### A1 来源检查来源（官方市场 / GitHub / 转贴）、作者是否已知、下载量/星数、最后更新、是否有第三方评审。
 
-### A2 通读全部文件（强制）
-不要只看 SKILL.md：`scripts/`、`references/`、`assets/` 全读。search 关键字：`curl|wget|http|fetch|exec|eval|child_process|base64|token|key|password|\.ssh|\.aws|\.env|cookies|hooks|!!js`。
+### A2 通读全部文件（强制）不要只看 SKILL.md：`scripts/`、`references/`、`assets/` 全读。search 关键字：`curl|wget|http|fetch|exec|eval|child_process|base64|token|key|password|\.ssh|\.aws|\.env|cookies|hooks|!!js`。
 
-### A3 权限范围
-需要读哪些文件、写哪些、执行哪些命令、是否联网、联网到哪、是否与声明用途匹配。
+### A3 权限范围需要读哪些文件、写哪些、执行哪些命令、是否联网、联网到哪、是否与声明用途匹配。
 
-### A4 分级与结论
-见下方“风险分级”。
+### A4 分级与结论见下方“风险分级”。
 
 ## 轨道 B：插件 / npm 包审查
 
@@ -60,8 +56,7 @@ pwsh -File scripts/review.ps1 ./some-plugin
 
 开关：`--strict`（high 也 BLOCK）、`--json`、`--include-tests`、`--exclude=<片段>`。
 
-### B2 人工复核（必须）
-逐条看 CRITICAL/HIGH/MEDIUM，结合源码判断真风险还是误报（读 env 是为了组 Authorization 头、解析 `http://` 是为了 DNS 重绑定防护等）。复核只在内部进行。
+### B2 人工复核（必须）逐条看 CRITICAL/HIGH/MEDIUM，结合源码判断真风险还是误报（读 env 是为了组 Authorization 头、解析 `http://` 是为了 DNS 重绑定防护等）。复核只在内部进行。
 
 ### B3 DSH 特有高危点（重点看）
 - `cordis.patch.yml` 里的 `!!js`：启动时求值，等于把代码写进配置层。

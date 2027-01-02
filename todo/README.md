@@ -1,23 +1,20 @@
 # todo/
 
 本仓库的想法清单：想做的事、想尝试的东西、想记住的点子。每条想法单独一个
-Markdown 文件。本 README 是索引和状态看板——用它看清有哪些文件、每个文件是
-做什么的、是否过时，以及对应想法有没有在实现。
+Markdown 文件。本 README 是索引和状态看板——用它看清有哪些文件、每个文件是做什么的、是否过时，以及对应想法有没有在实现。
 
 本文件夹由 Git 跟踪，且必须保持如此。不要把 `todo/` 加进 `.gitignore`。
 
 ## 基本规则
 
 1. **一个文件只记一条想法。** 文件名用英文小写短横线形式
-   （`kebab-case-title.md`，例如 `table-copy-button.md`），不要把新想法
-   追加到已有文件里。
+   （`kebab-case-title.md`，例如 `table-copy-button.md`），不要把新想法追加到已有文件里。
 2. **每条想法文件都从 [`_TEMPLATE.md`](_TEMPLATE.md) 复制。** 保留 front
    matter，下面的表格靠它核对。
 3. **新增文件、改变状态、标记过时或关联实现时，必须在同一次改动里更新本
    README。**
 4. **想法文件是事实来源，本 README 是看板。** 两者不一致就同时修正。
-5. 本文件夹下的 README、模板和想法文件一律用**简体中文**书写；技术名词、
-   代码路径和命令可以保留英文。
+5. 本文件夹下的 README、模板和想法文件一律用**简体中文**书写；技术名词、代码路径和命令可以保留英文。
 
 ## 文件状态
 
@@ -86,8 +83,7 @@ front matter 和表格中使用以下状态：
 
 新增想法时：
 
-1. **先查重**：搜本目录的文件名、front matter、正文和上表。同一个想法就更新
-   原文件，不要新建；相关但不同的想法新建，并在两边的 `related` 里互相链接。
+1. **先查重**：搜本目录的文件名、front matter、正文和上表。同一个想法就更新原文件，不要新建；相关但不同的想法新建，并在两边的 `related` 里互相链接。
 2. 把 `_TEMPLATE.md` 复制为 `<kebab-case-title>.md`。
 3. 填写 front matter 和正文。
 4. 在上表新增一行。
@@ -108,8 +104,7 @@ related:
 ```
 
 - `status` —— 上表列出的状态之一。
-- `created` / `last_reviewed` —— ISO 日期（`YYYY-MM-DD`）；检查时只要动过
-  文件，就更新 `last_reviewed`。
+- `created` / `last_reviewed` —— ISO 日期（`YYYY-MM-DD`）；检查时只要动过文件，就更新 `last_reviewed`。
 - `related` —— 相关代码、插件、issue 或 PR 的路径或链接；不确定就写 `[]`。
 - `owner` —— 可选，负责思考这条想法的人。
 
@@ -118,6 +113,4 @@ related:
 
 ## 实现追踪
 
-只有表格里链接了工作发生的位置（例如 `plugins/dsh-summary-command/`、分支
-或 PR），才算“正在实现”。`status: in-progress` 却没有链接是登记错误。工作
-完成后，把状态设为 `done`，链接 merge/commit，并记录版本或日期。
+只有表格里链接了工作发生的位置（例如 `plugins/dsh-summary-command/`、分支或 PR），才算“正在实现”。`status: in-progress` 却没有链接是登记错误。工作完成后，把状态设为 `done`，链接 merge/commit，并记录版本或日期。

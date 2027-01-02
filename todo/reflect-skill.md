@@ -12,21 +12,16 @@ related:
 
 ## 想法
 
-把 OMO Slim 的 `reflect` 移植成 DSH 用户级技能：从真实使用证据里找重复的
-摩擦，提出**最小可用**的改进；核心立场是「什么都不做」也是一个成功结论，没有
-证据就不要造资产。
+把 OMO Slim 的 `reflect` 移植成 DSH 用户级技能：从真实使用证据里找重复的摩擦，提出**最小可用**的改进；核心立场是「什么都不做」也是一个成功结论，没有证据就不要造资产。
 
 ## 为什么重要
 
-- 同一个请求、同一套手工步骤反复出现时，把重复劳动沉淀成规则/技能/设置，
-  比每次重新解释便宜。
-- 作用域是这类建议最容易出错的地方：单工作区的证据被写成全局规则会污染所有
-  项目；这个技能把「证据覆盖范围 → 允许写 project 还是 global」做成了硬门槛。
+- 同一个请求、同一套手工步骤反复出现时，把重复劳动沉淀成规则/技能/设置，比每次重新解释便宜。
+- 作用域是这类建议最容易出错的地方：单工作区的证据被写成全局规则会污染所有项目；这个技能把「证据覆盖范围 → 允许写 project 还是 global」做成了硬门槛。
 
 ## 移植内容与改动
 
-- 原型：**OMO Slim**（[alvinunreal/oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim)）
-  的 `reflect`（MIT）。
+- 原型：**OMO Slim**（[alvinunreal/oh-my-opencode-slim](https://github.com/alvinunreal/oh-my-opencode-slim)）的 `reflect`（MIT）。
 - 借用的部分：
   - 工作流：复盘 → 建议最小改进（技能 / agent / 命令 / 配置 / 手册 / 不改）；
   - 证据源清单（当前会话、项目约定、历史会话、外部文档，先便宜后昂贵）；
@@ -36,8 +31,7 @@ related:
   - DSH 没有 OpenCode 的斜杠命令参数机制，改为**对话式解析**（把用户的话映射成
     `reflect --sessions`、`--last N`、`--workspace auto|all|<slug>`、`--since`、
     `--focus`、`--dry-run` 等形态，缺省按最保守解释）；
-  - 新增 `scripts/mine-sessions.mjs`：零第三方依赖、只读，解压多帧 zstd 会话
-    日志并产出摘要，缓存到 `~/.dsh/reflect-cache/`；
+  - 新增 `scripts/mine-sessions.mjs`：零第三方依赖、只读，解压多帧 zstd 会话日志并产出摘要，缓存到 `~/.dsh/reflect-cache/`；
   - 新增**阶段 3.5 前置校验**：如果证据只覆盖单个工作区，就禁止写全局
     `~/.dsh/AGENTS.md`，优先写项目级；全局改动必须用户显式批准。
 

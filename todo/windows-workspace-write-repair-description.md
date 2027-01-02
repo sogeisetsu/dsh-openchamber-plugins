@@ -14,17 +14,14 @@ related:
 
 `dsh-git-operations` 通过 `ctx.skills.registerProvider` 注册的
 `windows-workspace-write-repair` Skill，其描述当前为 466 字符；DSH 的
-`dsh-tool-skill` 默认在 500 字符处截断会话目录中的描述，只剩 34 字符余量。
-下次发布 `dsh-git-operations` 时，顺手把这段描述压缩到约 400 字符以内（保留
+`dsh-tool-skill` 默认在 500 字符处截断会话目录中的描述，只剩 34 字符余量。下次发布 `dsh-git-operations` 时，顺手把这段描述压缩到约 400 字符以内（保留
 Windows workspace-write 写入失败、`Access is denied` / `Permission denied` /
 `unable to unlink old ...`、Low integrity label、`WRITE_DAC`/`WRITE_OWNER`、
-sandbox grant、先只读诊断且完整权限批准后才修复等触发与边界），并随该次发布
-提升插件补丁版本、更新 README 与 CHANGELOG。
+sandbox grant、先只读诊断且完整权限批准后才修复等触发与边界），并随该次发布提升插件补丁版本、更新 README 与 CHANGELOG。
 
 ## 为什么重要
 
-当前不会截断，但只剩 34 字符；未来任何文案增补都可能越过 500 字符上限，导致
-模型看到的目录描述被截断。该描述位于插件运行时代码
+当前不会截断，但只剩 34 字符；未来任何文案增补都可能越过 500 字符上限，导致模型看到的目录描述被截断。该描述位于插件运行时代码
 （`workspace-repair-skill.js`）中，单独为它发版不划算，所以与下一次
 `dsh-git-operations` 发布合并处理。
 
@@ -38,6 +35,4 @@ sandbox grant、先只读诊断且完整权限批准后才修复等触发与边�
 
 ## 实现记录
 
-- 2026-12-30 —— 创建。来源：精简 `skills/verification-planning/SKILL.md` 描述时的
-  全仓库 Skill 描述扫描；`verification-planning` 已另行压缩，本项记录尚未开始的
-  插件侧后续。
+- 2026-12-30 —— 创建。来源：精简 `skills/verification-planning/SKILL.md` 描述时的全仓库 Skill 描述扫描；`verification-planning` 已另行压缩，本项记录尚未开始的插件侧后续。

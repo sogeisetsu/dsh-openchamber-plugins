@@ -6,11 +6,8 @@
 [![Latest release](https://img.shields.io/github/v/release/sogeisetsu/dsh-openchamber-plugins?display_name=tag&sort=semver&style=flat-square)](https://github.com/sogeisetsu/dsh-openchamber-plugins/releases)
 [![License: MIT + GPL-3.0-only](https://img.shields.io/badge/license-MIT%20%2B%20GPL--3.0--only-green?style=flat-square)](#许可)
 
-为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的
-插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
-[OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，
-包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。
-需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。
+为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）准备的插件与技能集合：填补 DSH 没有提供的日常便利，素材来自
+[OpenChamber](https://github.com/openchamber/openchamber) 与其他 agent 生态的精选功能，包括长消息折叠、带收藏的模型选择器、Mermaid 图表、划词工具、草稿优化等等。需要 DSH `^0.4.0-rc.1`（0.4.x 系列）。
 
 版本历史（每个版本发布了哪些插件）：[`CHANGELOG.md`](../CHANGELOG.md)，中文版：
 [`CHANGELOG-zh.md`](CHANGELOG-zh.md)；完整的双语说明在各次
@@ -36,8 +33,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.19.11
 dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 ```
 
-更喜欢 Release tarball？每次 GitHub Release 都带每个插件一个可直接安装的 tarball，
-下载 `.tgz` 后把路径传给同一条命令即可。设置与限制见各插件自己的 README。
+更喜欢 Release tarball？每次 GitHub Release 都带每个插件一个可直接安装的 tarball，下载 `.tgz` 后把路径传给同一条命令即可。设置与限制见各插件自己的 README。
 
 ## 插件
 
@@ -58,8 +54,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 
 ## 技能
 
-日常 agent 工作的可复用技能——复盘、估算、离开后快速定位、代码简化等等。
-把技能目录复制到 `<dshHome>/skills/` 即可安装，无需重启。
+日常 agent 工作的可复用技能——复盘、估算、离开后快速定位、代码简化等等。把技能目录复制到 `<dshHome>/skills/` 即可安装，无需重启。
 
 | 技能 | 功能 | 来源 |
 | --- | --- | --- |
@@ -77,7 +72,7 @@ dsh plugin --profile <profile> add dsh-summary-command@2.1.12
 | [`deanchor`](../skills/deanchor) | 把示例/模板当作意图证据而不是抄写对象：提炼共有意图，产出同层级但原创的结果。 | OMO Slim 的 `deanchor`，已做 DSH 适配 |
 | [`handoff-review`](../skills/handoff-review) | 主智能体在会话里写交接，只读评审子智能体分多轮辩驳，主智能体再做最小修复；改编自 OpenChamber 的 `/handoff-review` 提示词。 | OpenChamber `session.review*` magic prompts，DSH 子智能体驱动 |
 | [`write-plugin-docs`](../skills/write-plugin-docs) | 编写或审查 DSH 插件文档：双语简介、Detail（Overview）、README、16:9 Overview 图与包元数据，并附带校验脚本。 | 自写，DSH 原生 |
-| [`translate-zh-en`](../skills/translate-zh-en) | 中英双向翻译：译意不译句，保留原文语气，代码与术语原样保留，交付地道的目标语文本。 | 用户提供 |
+| [`translate-zh-en`](../skills/translate-zh-en) | 中英双向翻译：译意不译句，保留原文语气，代码与术语原样保留，交付地道的目标语文本。 | 自写，DSH 原生 |
 
 ## 暂停的工作
 
@@ -140,19 +135,7 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
 
 ### 参考笔记
 
-[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的
-那些，每条笔记都写明它是对着哪个已安装版本核实的：
-
-- [`docs/dsh-slash-menu-rows.md`](../docs/dsh-slash-menu-rows.md)——第三方命令怎么
-  在输入框的 `/` 菜单里拿到一行「看起来像官方」的呈现：为什么 Host 的
-  `CommandDefinition` 带不了 label 和图标、`commandUi` 贡献行与自建
-  `inputTriggers` 源的区别、分组顺序和无标题分组的手法，以及两种路线各自的代价。
-- [`docs/dsh-selection-text-interactions.md`](../docs/dsh-selection-text-interactions.md)
-  ——为什么划词浮条里的第二颗按钮永远不显示、怎样用更低的插槽优先级遮蔽内置的
-  `quote` occupant，以及结果卡为什么必须放进 `shell.overlay` 而不是选区表面里。
-- [`docs/dsh-calling-a-model-from-a-plugin.md`](../docs/dsh-calling-a-model-from-a-plugin.md)
-  ——怎样通过 `ctx.llm` 用当前对话自己的模型做一次不经 Agent 轮次的调用、怎样读到
-  当前选择，以及为什么 profile 里的插件无法直接 import Harness 包。
+[`docs/`](../docs/README.md) 存放做插件时了解到的 DSH 内部行为——公开文档没写清楚的那些，每条笔记都写明它是对着哪个已安装版本核实的；该目录索引列出全部笔记。
 
 ### 开发与发布
 
@@ -162,18 +145,15 @@ ZH/                     # Chinese docs; README-zh.md is committed, AGENTS-zh.md 
   Client 改动重载页面生效；Host 或 patch 改动需要重启 DSH。
 - bundle patch 会在每次安装/启停时重新组装；部署级覆盖写进 profile 自己的
   patch 层，绝不要写进插件 patch。
-- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级
-  技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
-  `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。
-  完整规则见
+- 发布：切版时在同一次改动里更新双语 CHANGELOG 条目（bundle 表 + 有变化的用户级技能），推 `v*` tag，并附上每个 bundle 一个 tarball 与技能包。npm 在发布时自动同步（按版本选择性发布），
+  `scripts/release-install-commands.mjs` 从清单重新生成上面的安装命令。完整规则见
   [delivery.md](../.dsh/skills/dsh-plugin-authoring/references/delivery.md)（*发版*）。
 
 </details>
 
 ## 致谢
 
-- OpenChamber（MIT）：`/summary` 与 `/handoff-review` 提示词、`/catch-up` 行为、
-  模型选择器的灵感，以及 `dsh-collapse-long-user-messages` 与
+- OpenChamber（MIT）：`/summary` 与 `/handoff-review` 提示词、`/catch-up` 行为、模型选择器的灵感，以及 `dsh-collapse-long-user-messages` 与
   `dsh-selection-tools` 借鉴的消息折叠 / 内联评论行为。
 - [Matt Pocock 的技能集](https://github.com/mattpocock/skills)（MIT）：`grilling`。
 - [OMO Slim](https://github.com/alvinunreal/oh-my-opencode-slim)（MIT）：
