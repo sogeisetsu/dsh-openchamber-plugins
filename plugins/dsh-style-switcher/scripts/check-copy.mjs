@@ -2,11 +2,13 @@
 /**
  * Copy check for the eight shipped locales.
  *
- * Two failure modes motivated this script:
+ * Failure modes this script guards:
  *  - a locale missing keys another one has (ragged fallbacks mid-sentence), and
  *  - a key the panel asks for that no locale defines at all, which renders the
  *    raw key name (`t()` falls back to the key). A parity-only check cannot see
- *    that one, so this script also walks `src/` for every `t('…')` call.
+ *    that one, so this script also walks `src/` for every `t('…')` call, and
+ *  - a slogan ending in terminal punctuation other than a question mark or an
+ *    exclamation mark.
  *
  * Usage, from the plugin directory:
  *   node scripts/check-copy.mjs
@@ -23,6 +25,8 @@ const PLUGIN = join(HERE, '..')
 const SRC = join(PLUGIN, 'src')
 const REFERENCE = 'zh'
 const EXPECTED_LOCALES = ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']
+const TERMINAL_PUNCTUATION = /[.,;:!?。，；：！？、…]$/u
+const ALLOWED_SLOGAN_TERMINATOR = /[!?！？]$/u
 
 const fail = (message) => {
   console.error(`check-copy: ${message}`)
@@ -58,6 +62,13 @@ for (const locale of locales) {
     const value = table[key]
     if (typeof value !== 'string' || value.trim() === '') problems.push(`${locale}: empty value for ${key}`)
     else if (value === key) problems.push(`${locale}: value is the raw key for ${key}`)
+    else if (
+      key.startsWith('slogan.')
+      && TERMINAL_PUNCTUATION.test(value)
+      && !ALLOWED_SLOGAN_TERMINATOR.test(value)
+    ) {
+      problems.push(`${locale}: slogan ${key} ends with punctuation`)
+    }
   }
 }
 

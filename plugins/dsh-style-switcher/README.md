@@ -114,7 +114,9 @@ are:
 OpenCode has no official slogan, so its line is original; the nine world looks
 are original as well. Apart from the official source strings above, every
 translation is non-official, not brand copy; `src/slogans.js` is the single copy
-source.
+source. Hero headlines end without punctuation, except for a question mark or
+exclamation mark; Claude's official final period is therefore omitted when
+displayed.
 
 ### Custom fonts
 

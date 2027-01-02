@@ -45,7 +45,7 @@
       en: {
         'slogan.github': "Let's build from here",
         'slogan.vscode': 'Build what comes next',
-        'slogan.claude': 'Keep thinking.',
+        'slogan.claude': 'Keep thinking',
         'slogan.opencode': 'Open by default',
         'slogan.ibm': "Let's create",
         'slogan.zcode': 'Simple, Fast, Vibe‑Ready !',

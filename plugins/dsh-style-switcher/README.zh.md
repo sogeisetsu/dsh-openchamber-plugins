@@ -76,7 +76,7 @@ dsh plugin --profile <profile> add dsh-style-switcher@1.20.0
 | IBM | `Let's create` | [当前品牌平台](https://newsroom.ibm.com/2022-02-16-With-Lets-create,-IBM-Launches-Brand-Campaign-to-Accelerate-Innovation-with-Clients-and-Partners)；`THINK` 为历史；无官方中文 |
 | ZCode | `Simple, Fast, Vibe‑Ready !` / `简单、迅捷、氛围十足！` | [英文](https://zcode.z.ai/en) / [中文](https://zcode.z.ai/cn)；官方中英双语 |
 
-OpenCode 没有官方 slogan，其文案为原创；九套世界型外观的文案也全部为原创及译写。除表中列出的官方原文外，其余所有译文都是非官方译写，不是品牌官方版本；所有文案以 `src/slogans.js` 为唯一来源。
+OpenCode 没有官方 slogan，其文案为原创；九套世界型外观的文案也全部为原创及译写。除表中列出的官方原文外，其余所有译文都是非官方译写，不是品牌官方版本；所有文案以 `src/slogans.js` 为唯一来源。标题文案在结尾不收标点，问号与感叹号除外；因此 Claude 官方原文末尾的句号在显示时省略。
 
 ### 自定义字体
 
